@@ -1,0 +1,18 @@
+{
+  "registered": "2026-12-24",
+  "phase": "0",
+  "source": "adr/0003-trace-store.md",
+  "rule": "Written before spike C runs. Never edited: a deviation is a new dated file in this folder.",
+  "spike_c": {
+    "where": "a free Hugging Face CPU Space (Docker)",
+    "store": {
+      "candidates": ["duckdb", "chdb"],
+      "workload": "100,000 request rows and 20,000 texts of about 2 KB, written in batches of 100 like the gateway does, then the same four reads",
+      "decision": "DuckDB, because it also runs on the Windows development PC, unless chDB is at least 2x faster on the median read AND no more than 2x slower on writes AND its process stays under 1 GB. If DuckDB cannot finish the workload, chDB."
+    },
+    "temporal": {
+      "must_all_hold": ["the dev server and a worker start inside the Space", "after the server is killed and started again from a copy of its SQLite file, a waiting workflow finishes exactly once"]
+    },
+    "gateway_overhead": "measured and published, no bar (EVALS section 2)"
+  }
+}
