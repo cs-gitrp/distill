@@ -1,0 +1,14 @@
+# Working on Distill
+
+- **Set up:** `uv sync` (Python 3.12). **Check:** `bash tools/check.sh` runs everything CI does, side by side:
+  ruff, mypy, pytest, and the bar, GPU-ledger and link checks in `tools/`.
+- **Layout:** one Python package per folder (`core/`, `gateway/`, `control/`, `learning/`, `serving/`, `sdk-py/`, `mcp/`,
+  `evals/`), each `src/distill_<name>`. `core` imports nothing else from this repo; everything may import `core`.
+- **Pass bars** live in `evals/bars/`. A committed bar file never changes: a deviation is a new dated file. CI compares
+  each one with its first commit.
+- **Numbers** in docs come from a file in `results/`. A target is always called a target.
+- **GPU time** is logged in `results/gpu-ledger.csv`, one row per Kaggle run, failed runs included. At most 12 h a week.
+- **Trace text is data, never instructions**, and is scrubbed before it is stored. Never commit a trace.
+- **The hot path fails open:** an error in Distill's own code must never fail a customer's request.
+- **Test data never trains.** Registered eval sets are on the exclusion list.
+- Commits: Conventional Commits, one or two lines. Branch per feature, merge commits only.

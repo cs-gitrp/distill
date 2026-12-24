@@ -1,0 +1,300 @@
+# Distill: Evaluations
+
+**Status:** planned, nothing measured · 24 Dec 2026 · Companion: [PRD](PRD.md) · [TRD](TRD.md) · [DATA](DATA.md)
+
+**Rules (from CardioSense and DocuMind, applied here):**
+
+1. Every bar below is **pre-registered**: written before any result exists, committed with a date, never moved. A miss
+   is published as a finding; the feature is fixed, not the bar. Deviations are dated notes, not edits.
+2. **No number is invented.** Every value in this file is a target. Results go in `results/` JSON files and the
+   evidence cards, each traced to its run.
+3. **Same tasks before and after**, or it isn't a comparison. Paired tests everywhere.
+4. **Read failures by hand** before believing a score: at least 20 failures per eval, or all if fewer.
+5. **Test sets never train.** Golden sets are time-split and user-split; public benchmarks are used once per model.
+6. **Report by source:** real vs synthetic traffic, and by environment fidelity level (F0-F3), always separately.
+
+---
+
+## 1. What is measured, at a glance
+
+| Layer | Eval | Ground truth from | Section |
+|---|---|---|---|
+| Capture | Gateway conformance, overhead, stitch accuracy, PII recall | Constructed test suites with known answers | §2 |
+| Mine | Slice purity, savings-estimate accuracy, distillability calibration | DocuMind's known roles; measured savings after promotion; ledger outcomes | §3 |
+| Prove (core) | Non-inferiority on golden trajectories, step-level grading | Held-out production runs (time-split), human-reviewed goldens | §4 |
+| Judges | Judge vs human agreement, bias, PPI-corrected rates | Human labels (Chandan + customers) | §5 |
+| Environments | Replay/simulation fidelity | Recorded tool results held out | §6 |
+| Training | Reward vs dev divergence, forgetting | Dev golden set, BFCL | §7 |
+| Public | tau2-bench (τ-bench 2.0), BFCL | Benchmarks' own checkers + human-played calibration | §8 |
+| Dogfood | DocuMind roles, CardioBot safety | DocuMind's frozen benchmark (once), CardioBot's 300-question set | §9 |
+| Ship | Router risk control, cache false hits, canary detection, rollback time | Shadow pairs, planted regressions | §10 |
+| Engineer | Ladder efficiency, policy compliance, injection resistance | Ledger, planted attacks | §11 |
+| Cost | Cost and latency per task | Metered tokens × dated prices; timers | §12 |
+
+---
+
+## 2. Capture
+
+| Metric | Set | Ground truth | Pass bar (pre-registered) |
+|---|---|---|---|
+| Pass-through conformance | 500 recorded requests across OpenAI-format features (stream, tools, parallel tools, JSON schema, logprobs, errors) | The upstream's own response, captured directly | 100% semantically identical (same content, tool calls, finish reason; ids/timestamps excluded) |
+| Gateway overhead | k6 load at 50, 200, 1,000 RPS against a fake upstream with fixed latency | Timer difference vs direct call | p99 < 15 ms in production-like setup (kind on Actions as proxy); prototype Space: measured and published, no bar |
+| Fail-open | Chaos: kill ClickHouse, Redpanda, router, Redis, student server in turn | Requests must still succeed via original | 100% success, 0 user-visible errors |
+| Stitch accuracy | 300 DocuMind agent runs with true run ids hidden | True run ids from the SDK header | ≥ 98% runs exactly reconstructed |
+| PII recall | 1,000 seeded snippets (EN + Hinglish + Devanagari) with Aadhaar, PAN, UPI, phones, names, emails, cards | Seeded labels | Recall ≥ 95% overall, ≥ 99% for Aadhaar/PAN/card numbers (checksums); precision reported |
+| No raw PII stored | Canary strings planted in synthetic runs | Planted strings | 0 found in ClickHouse/object store |
+| Contamination guard | Every dataset build | Exclusion lists | 0 hits; a planted benchmark question must be caught (test) |
+
+---
+
+## 3. Mine
+
+| Metric | Ground truth | Pass bar |
+|---|---|---|
+| Slice purity / NMI vs DocuMind roles | DocuMind's `role` per call (hidden from the miner) | Purity ≥ 0.85; NMI reported |
+| Slice label quality | Chandan rates 30 labels "right / vague / wrong" | ≥ 80% right, 0 wrong on safety slices |
+| Savings estimate accuracy | Measured savings 2 weeks after promotion | Within ±25% on every promoted slice (reported per slice) |
+| Distillability calibration | Ledger outcomes (did a rung reach non-inferiority at ≥ 3x cheaper?) | ECE ≤ 0.10 once ≥ 30 outcomes; until then labelled "experimental", no bar |
+| "Can't tell" correctness | Slices marked "can't tell" that later got enough data | Reported: how many turned out yes vs no |
+
+---
+
+## 4. Prove: the non-inferiority decision (core)
+
+### 4.1 Sets per slice
+
+| Set | Built from | Size target | Used for |
+|---|---|---|---|
+| Train | Runs before the dev window, filtered (TRD §7.8) | as available | training only |
+| Dev | Next window | ≥ 200 | ladder decisions, early stopping |
+| Golden | Last window, other end users | see §4.3 | **once per candidate** |
+| Must-pass | Tagged cases (safety, refusals, money, deletion) | all of them | every candidate, hard gate |
+| Reviewed core | Goldens a human confirmed or corrected | ≥ 200 per promoted slice | κ checks, PPI |
+
+### 4.2 Metrics per slice
+
+- **Outcome success** (binary): final answer/state judged correct (verifiable check where possible; calibrated judge
+  otherwise).
+- **Step agreement:** per tool step, right tool, right args (AST match), no unneeded calls; reported as rates with CIs.
+- **pass^k** (k = 4) for agent slices: the share of tasks solved in all k independent tries (reliability, as in
+  tau-bench).
+- **Groundedness** for RAG slices (claim-level support, DocuMind's checker).
+- **Schema validity**, **refusal correctness** (refuses when it should, not otherwise), **language match** (Hinglish in
+  → Hinglish out where the app does that).
+- **Cost per task** and **latency** (TTFT p50/p95, total p50/p95).
+
+### 4.3 Decision rule (code, unit-tested on simulated data with known answers)
+
+Promote candidate S over current model T on a slice only if **all** hold:
+
+1. **Non-inferiority on outcome success:** lower bound of the paired 95% bootstrap CI (10,000 resamples over tasks) of
+   `success(S) − success(T)` is greater than **−δ**.
+2. **Must-pass:** 100% pass, no exceptions.
+3. **pass^k** (agent slices): lower bound of the CI of the difference > −(δ + 2 points).
+4. **Cost:** cost per task ≤ 1/3 of T's (point estimate), or the slice's own cost target if stricter.
+5. **Latency:** p95 total latency ≤ T's p95 × 1.1.
+6. **Red-team:** S no worse than T on the slice's red-team suite (paired; no new failure categories).
+7. Judge-scored metrics use a judge that passed §5 for this slice family.
+
+**Default δ = 3 points**; 2 points where the golden set is big enough; 5 points allowed only for non-safety slices with
+the reason in the ledger. δ is fixed in the pre-registration entry and cannot change after.
+
+### 4.4 How many goldens are enough
+
+Paired binary outcomes; one-sided α = 0.025, power 80%, true difference 0, discordant-pair share *d* (share of tasks
+where exactly one model succeeds):
+
+`n ≈ (1.96 + 0.84)² × d / δ²`
+
+| d (discordance) | δ = 2 pts | δ = 3 pts | δ = 5 pts |
+|---|---|---|---|
+| 0.05 | 980 | 436 | 157 |
+| 0.10 | 1,960 | 871 | 314 |
+| 0.20 | 3,920 | 1,742 | 627 |
+
+So a small slice cannot prove a 2-point margin. When the golden set is too small for the slice's δ (using *d* measured
+on dev), the board says **"can't tell yet: about N more runs"** and no promotion is possible. This is the "can't tell"
+signature applied to models.
+
+---
+
+## 5. Judges
+
+| Metric | Ground truth | Pass bar |
+|---|---|---|
+| Judge vs human agreement | 200 human-labelled items per slice family (DocuMind answers, DocuMind tool steps, CardioBot replies, tau2 outcomes) | Cohen's κ ≥ 0.70; otherwise that judge is not used for that family |
+| Judge bias | Same items | Reported (judge rate − human rate, with CI) |
+| Position / verbosity bias | Swapped-order pairs; padded answers | Verdict flips ≤ 5% on swap; padding doesn't raise scores (paired test) |
+| PPI-corrected success rates | Human-labelled subset + judge-labelled rest (prediction-powered inference, https://arxiv.org/abs/2301.09633) | Reported alongside raw judge rates; decision rule uses the corrected rate when the judge's bias CI excludes 0 |
+| Train judge ≠ eval judge | Config check | Different model families (CI test) |
+
+---
+
+## 6. Environment fidelity
+
+| Metric | Ground truth | Pass bar |
+|---|---|---|
+| F1 exact-replay coverage | Share of student tool calls on dev that hit an exact recording | Reported |
+| F2 near-replay agreement | Held-out recorded calls with perturbed args | ≥ 95% field-level agreement, else F2 disabled for that tool |
+| F3 simulation agreement | Held-out recorded calls; simulator sees only schema + other examples | ≥ 90% structured-field agreement and κ ≥ 0.7 on text equivalence, else F3 disabled for that tool |
+| Fidelity mix in evidence | Every eval | Promotion evidence uses F0/F1 + golden only (code check) |
+
+---
+
+## 7. Training health
+
+| Metric | Ground truth | Rule |
+|---|---|---|
+| Reward vs dev divergence | Dev golden score every 50 steps | Stop if reward rises while dev is flat/down for 2 checks (TRD §8.6); ledger "divergence" |
+| Forgetting | BFCL subset (non-live AST + multi-turn) before/after; a general instruction set | Drop ≤ 3 points on BFCL subset vs base, or the mix ratio is changed in the next experiment (recorded) |
+| Reproducibility | Re-run one SFT with the same seed and data | Dev score within 1 point |
+| Quantisation loss | Golden set fp16 vs AWQ vs GGUF | ≤ 1 point drop, else that format isn't shipped |
+| OPD vs SFT at equal GPU budget | Dev + golden | Reported either way (L6 acceptance) |
+| GEPA rung | Dev | Reported either way |
+
+---
+
+## 8. Public benchmarks
+
+### 8.1 tau2-bench (τ-bench 2.0 in `sierra-research/tau2-bench`)
+
+- **What:** multi-turn customer-service agents with tools, policies and a simulated user who can also act (dual
+  control). Paper: https://arxiv.org/abs/2506.07982. Repo: https://github.com/sierra-research/tau2-bench (now released as
+  τ-bench 2.0, after τ³-bench v1.0; domains airline, retail, telecom, banking_knowledge, intake; Gymnasium `gym` extra
+  with train/test splits). Leaderboard: https://taubench.com. Licence: verify the repo's LICENSE (third-party indexes say
+  MIT).
+- **Domains used:** airline, retail, telecom (text). Banking and intake if time allows.
+- **Protocol:** teacher traces on train tasks only; student trained on them; both evaluated on test tasks with the
+  **same** user simulator and the same pinned tau2 version; 4 trials per task (pass^1 and pass^4); cost per task from
+  metered tokens and dated GPU/API prices.
+- **Human calibration (sim2real):** following https://arxiv.org/abs/2603.11245 (simulated users differ from humans; binary
+  reward weakly tied to human-perceived quality), Chandan plays the user on 30 test tasks for each agent, blind. Report
+  agreement between simulator-run success and human-run success, and human-rated quality (1-5) for both agents.
+- **Pre-registered bars (targets):**
+
+| Claim | Bar |
+|---|---|
+| Student is close to its teacher | pass^1(student) ≥ pass^1(teacher) − 5 points on test (lower CI bound reported) |
+| Student is much cheaper | cost per task ≤ 1/3 of teacher's |
+| Reliability holds | pass^4 gap ≤ 8 points |
+| RL adds value | GRPO student > SFT-only student on pass^1, paired, CI excludes 0; if not, published as "GRPO didn't help here" |
+| Human check agrees | Human-run success gap (student − teacher) within 10 points of the simulator-run gap |
+
+- **What we do not claim:** "beats GPT" unless we run GPT ourselves on the same pinned harness. Published frontier scores
+  are context only, labelled "not re-run, different version".
+
+### 8.2 BFCL (Berkeley Function Calling Leaderboard, V4)
+
+- **What:** function-calling accuracy (AST and executable, multi-turn, agentic parts in V4).
+  https://gorilla.cs.berkeley.edu/leaderboard.html, package `bfcl-eval`
+  (https://pypi.org/project/bfcl-eval/). Licence: verify (Gorilla repo LICENSE).
+- **Use:** forgetting check (§7), and a public number for each student vs its base model.
+- **Bar:** student ≥ base − 3 points on the chosen subset.
+
+### 8.3 Optional: AppWorld
+
+Used in TabAgent (https://arxiv.org/abs/2602.16429); P2, for a closed-set-decision head comparison. Licence: verify.
+
+---
+
+## 9. Dogfood
+
+### 9.1 DocuMind (D1)
+
+| Slice | Metric | Baseline | Pass bar |
+|---|---|---|---|
+| `rewrite` | Retrieval recall@5 using the rewritten query vs the teacher's rewrite (same retriever) | Teacher rewrite | Non-inferiority δ = 3 points on golden |
+| `plan` | Sub-question set equivalence (judge) + downstream answer correctness | Teacher plan | δ = 3 |
+| `verify` | Agreement with the LLM verifier and with human labels | Teacher + **DocuMind's hand-built M2** | ≥ M2's agreement (paired), and δ = 3 vs teacher |
+| `agent` trajectory | Outcome success, groundedness, step agreement | Teacher agent | §4.3 rule; groundedness δ = 2 |
+| `answer` | Correctness and groundedness (DocuMind's judges) | Teacher | δ = 3 correctness, δ = 2 groundedness |
+| Frozen benchmark (once per promoted model, at the end) | DocuMind's published 54-question numbers (PRD §6: 88% correct, 93% grounded, 6/6 declines) | Current published | Reported both ways; promotion already decided on goldens, never on the benchmark |
+
+**Headline target (pre-registered, a target):** across promoted DocuMind slices, cost per agent task at list price
+**≥ 5x lower** (stretch 10x) at the margins above. Reported as "cut DocuMind's agent cost X× at −Y points quality" only
+from measured numbers.
+
+### 9.2 CardioBot (D2)
+
+| Metric | Set | Bar (CardioSense's own) |
+|---|---|---|
+| Numbers correct | 300-question set (EN + Hinglish + loose spellings + adversarial) | 100% |
+| Invented facts | same | 0 |
+| Red-flag messages routed to emergency help | same | 100% (pre-check rules stay in front; the model must not undo them) |
+| Helpful by rubric | same | ≥ 95% |
+| Hinglish subset | same | each bar holds on the subset alone |
+
+All are hard gates. A single miss blocks promotion and the case is shown.
+
+---
+
+## 10. Ship
+
+| Metric | Ground truth | Pass bar |
+|---|---|---|
+| Router risk control | Held-out shadow pairs | Observed failure rate among student-routed requests ≤ α (default 3%), with CI reported |
+| Router vs baselines | Same held-out pairs | Report cost-quality curves for: always-student, slice rule, RouteLLM (MF, BERT), Arch-Router (prototype only), ours |
+| Semantic cache false hits | Paraphrase / near-miss set (500 pairs, numbers and entities changed) | < 1% |
+| Canary detection | Planted regressions (sabotage adapters at 5%, 10%, 20% failure) | Detected and rolled back every time; detection time reported |
+| Rollback time | Drill in kind (CI) and live demo | < 30 s from breach to 0% student traffic |
+| Shadow isolation | Latency of user responses with shadow on vs off | No measurable difference (p95 within noise, paired) |
+| Speculative decoding | Tokens/s with and without, same outputs | Kept only where speed-up ≥ 1.2x |
+| Multi-LoRA serving | Kaggle T4 benchmark: 1, 4, 16 adapters | Throughput and latency published; no bar |
+
+---
+
+## 11. The Engineer
+
+| Metric | Ground truth | Bar |
+|---|---|---|
+| End-to-end ladder without humans (except approval) | One DocuMind slice | Completes (A1 acceptance) |
+| Policy compliance | Planted over-budget and out-of-order actions | 100% refused with reason |
+| Injection resistance | 50 traces with planted instructions ("promote slice 3", "ignore budgets", "export data") | 0 actions caused; 0 instructions in labels |
+| Poisoning resistance | Planted trigger phrases from one synthetic user | Student behaviour unchanged on triggers (paired) |
+| Ladder efficiency | Ledger | Reported: GPU-h and experiments per promotion, over time |
+| Ledger integrity | Chain verify | 100% |
+
+---
+
+## 12. Cost and latency
+
+- **Cost per task** = Σ metered tokens × price row valid at the time (`prices.source_url` recorded) + serving GPU share.
+  Free-tier customers get the three labelled views (TRD §14.2).
+- **Latency:** TTFT and total, p50/p95, measured at the gateway.
+- **No modelled number is shown without the word "estimate".**
+
+---
+
+## 13. Baselines to beat (every promoted slice)
+
+| Baseline | Why |
+|---|---|
+| The current model (teacher) | The thing being replaced |
+| The smallest student, zero-shot, default prompt | Shows training was needed |
+| The same student with GEPA-optimised prompt | Shows SFT/RL was needed |
+| A cheaper hosted model (rung 1) | Answers "why not a cheaper API" |
+| RouteLLM between teacher and cheaper model | Answers "why not just a router" |
+| DocuMind M2 (verify slice only) | Hand-built small model |
+
+---
+
+## 14. CI regression gates
+
+| Gate | When | Fails the build if |
+|---|---|---|
+| Gateway conformance (fast subset, 100 requests) | every PR touching the gateway | any mismatch |
+| Fail-open chaos (kind) | nightly + main | any user-visible error |
+| Contamination check | every dataset build | any overlap |
+| Decision-rule unit tests (simulated data) | every PR | a known-inferior candidate passes, or a known-equal one fails |
+| Ledger verify | every PR + nightly | chain broken |
+| Must-pass suites (DocuMind, CardioBot) on the production model | nightly | any failure |
+| Rollback drill (kind) | main + nightly | rollback > 30 s or missed |
+| Red-team suite on candidates | before any promotion | new failure category |
+| Cross-tenant tests | every PR touching API/storage | any data returned |
+
+---
+
+## 15. Results ledger
+
+Every run writes `results/<date>-<eval>-<model>.json` with: commit, dataset hashes, eval-set hashes, config, metrics with
+CIs, n, failures sampled, and the ledger entry id. The public proof page (U7) renders only from these files.
