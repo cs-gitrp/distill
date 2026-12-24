@@ -82,9 +82,9 @@ class MemorySink:
 
 @pytest.fixture
 def make_gateway(upstream):
-    def make(sink=None, base_url=None, keep=Keep.CONTENT, explicit=True, router=None, **settings):
+    def make(sink=None, base_url=None, keep=Keep.CONTENT, explicit=True, router=None, forget=None, **settings):
         app = App("documind", "web", base_url or upstream.state.url, UPSTREAM_KEY, keep, explicit)
         s = Settings(apps={key_digest(KEY): app}, code_key=b"k" * 32, **settings)
-        return create_app(s, sink, **({"router": router} if router else {}))
+        return create_app(s, sink, forget=forget, **({"router": router} if router else {}))
 
     return make
