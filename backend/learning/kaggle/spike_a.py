@@ -101,7 +101,7 @@ try:
     # the checkpoint's own class keeps parameter names as vLLM and llama.cpp expect them
     model = (
         getattr(transformers, arch)
-        .from_pretrained(model_id, dtype=torch.float16 if gpu else torch.float32, attn_implementation="sdpa")
+        .from_pretrained(model_id, dtype=torch.float16 if gpu else torch.float32)
         .to("cuda" if gpu else "cpu")
     )
     res |= {

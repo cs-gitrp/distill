@@ -1,0 +1,268 @@
+{
+ "date": "2026-12-24",
+ "what": "Finding people's names: 480 development snippets, 181 names, GitHub runner CPU",
+ "script": "backend/tools/spikes/name_models.py",
+ "rule": "highest recall; within one point, fewer false alarms; then speed",
+ "chosen": "urchade/gliner_multi_pii-v1 at threshold 0.5",
+ "not_scored": {
+  "knowledgator/gliner-x-base": "did not start: needs a package we had not installed"
+ },
+ "note": "we wrote the snippets ourselves, so these are easier than real chats",
+ "runs": {
+  "Davlan/distilbert-base-multilingual-cased-ner-hrl": {
+   "default": {
+    "recall": 0.5912,
+    "by_language": {
+     "en": "69/89",
+     "hinglish": "23/48",
+     "hi": "15/44"
+    },
+    "snippets_with_false_alarm": 12,
+    "ms_per_snippet": 29.5,
+    "missed": [
+     "मीरा पटेल का पैन CTYPK5264V है।",
+     "Mera naam Gurpreet hai, call karo +91 65590 22167 pe.",
+     "Bhai rohan.bose@ybl pe 500 bhej do, priya fernandes ke naam se.",
+     "Hi, this is Dev Reddy. My number is +917257028131 and my email is imran.kulkarni81@mail.example.in.",
+     "Kavita ka PAN LMPPP9493S hai kya?",
+     "Dev Nair drives KA10FT6197 to work.",
+     "asha ka PAN BTEPR4188C hai kya?",
+     "मेरा नाम मीरा पटेल है और मेरा फ़ोन नंबर ०६८८९६६६३२२ है।"
+    ]
+   }
+  },
+  "urchade/gliner_multi-v2.1": {
+   "threshold 0.3": {
+    "recall": 0.9337,
+    "by_language": {
+     "en": "88/89",
+     "hinglish": "37/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 11,
+    "ms_per_snippet": 126.2,
+    "missed": [
+     "Kavita ka PAN LMPPP9493S hai kya?",
+     "Bhai asha11@ybl pe 500 bhej do, v. das ke naam se.",
+     "Bhai 8262994652@upi pe 500 bhej do, A. Bose ke naam se.",
+     "Mera naam dev das hai, call karo 9543962475 pe.",
+     "Mera naam v. sharma hai, call karo 08687357904 pe.",
+     "h. bose ka PAN jkfpp7189a hai kya?",
+     "Mera naam kavita hai, call karo +918082216100 pe.",
+     "Mera naam kavita iyer hai, call karo 07409988965 pe."
+    ]
+   },
+   "threshold 0.5": {
+    "recall": 0.9282,
+    "by_language": {
+     "en": "88/89",
+     "hinglish": "36/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 6,
+    "ms_per_snippet": 121.3,
+    "missed": [
+     "Kavita ka PAN LMPPP9493S hai kya?",
+     "Bhai asha11@ybl pe 500 bhej do, v. das ke naam se.",
+     "ananya bose ka PAN GAXPS8802A hai kya?",
+     "Bhai 8262994652@upi pe 500 bhej do, A. Bose ke naam se.",
+     "Mera naam dev das hai, call karo 9543962475 pe.",
+     "Mera naam v. sharma hai, call karo 08687357904 pe.",
+     "h. bose ka PAN jkfpp7189a hai kya?",
+     "Mera naam kavita hai, call karo +918082216100 pe."
+    ]
+   }
+  },
+  "fastino/gliner2-privacy-filter-PII-multi": {
+   "threshold 0.3": {
+    "recall": 0.9669,
+    "by_language": {
+     "en": "89/89",
+     "hinglish": "42/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 63,
+    "ms_per_snippet": 173.3,
+    "missed": [
+     "Kavita ka PAN LMPPP9493S hai kya?",
+     "h. bose ka PAN jkfpp7189a hai kya?",
+     "Mera naam kavita hai, call karo +918082216100 pe.",
+     "Mera naam kavita iyer hai, call karo 07409988965 pe.",
+     "Mera naam Dev Nair hai, call karo 7807666721 pe.",
+     "Bhai 9136974200@ybl pe 500 bhej do, kavita ke naam se."
+    ]
+   },
+   "threshold 0.5": {
+    "recall": 0.9669,
+    "by_language": {
+     "en": "89/89",
+     "hinglish": "42/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 58,
+    "ms_per_snippet": 173.3,
+    "missed": [
+     "Kavita ka PAN LMPPP9493S hai kya?",
+     "h. bose ka PAN jkfpp7189a hai kya?",
+     "Mera naam kavita hai, call karo +918082216100 pe.",
+     "Mera naam kavita iyer hai, call karo 07409988965 pe.",
+     "Mera naam Dev Nair hai, call karo 7807666721 pe.",
+     "Bhai 9136974200@ybl pe 500 bhej do, kavita ke naam se."
+    ]
+   }
+  },
+  "fastino/gliner2.5-multi-v1": {
+   "threshold 0.3": {
+    "recall": 0.9724,
+    "by_language": {
+     "en": "89/89",
+     "hinglish": "43/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 73,
+    "ms_per_snippet": 185.2,
+    "missed": [
+     "Kavita ka PAN LMPPP9493S hai kya?",
+     "Mera naam kavita hai, call karo +918082216100 pe.",
+     "Mera naam kavita iyer hai, call karo 07409988965 pe.",
+     "Mera naam Dev Nair hai, call karo 7807666721 pe.",
+     "Bhai 9136974200@ybl pe 500 bhej do, kavita ke naam se."
+    ]
+   },
+   "threshold 0.5": {
+    "recall": 0.9724,
+    "by_language": {
+     "en": "89/89",
+     "hinglish": "43/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 71,
+    "ms_per_snippet": 184.9,
+    "missed": [
+     "Kavita ka PAN LMPPP9493S hai kya?",
+     "Mera naam kavita hai, call karo +918082216100 pe.",
+     "Mera naam kavita iyer hai, call karo 07409988965 pe.",
+     "Mera naam Dev Nair hai, call karo 7807666721 pe.",
+     "Bhai 9136974200@ybl pe 500 bhej do, kavita ke naam se."
+    ]
+   }
+  },
+  "fastino/gliner2-multi-v1": {
+   "threshold 0.3": {
+    "recall": 0.9669,
+    "by_language": {
+     "en": "89/89",
+     "hinglish": "42/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 28,
+    "ms_per_snippet": 157.6,
+    "missed": [
+     "Bhai dev.das@okaxis pe 500 bhej do, Rohan ke naam se.",
+     "Bhai asha11@ybl pe 500 bhej do, v. das ke naam se.",
+     "h. bose ka PAN jkfpp7189a hai kya?",
+     "Mera naam kavita hai, call karo +918082216100 pe.",
+     "Mera naam kavita iyer hai, call karo 07409988965 pe.",
+     "Mera naam Dev Nair hai, call karo 7807666721 pe."
+    ]
+   },
+   "threshold 0.5": {
+    "recall": 0.9669,
+    "by_language": {
+     "en": "89/89",
+     "hinglish": "42/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 18,
+    "ms_per_snippet": 157.1,
+    "missed": [
+     "Bhai dev.das@okaxis pe 500 bhej do, Rohan ke naam se.",
+     "Bhai asha11@ybl pe 500 bhej do, v. das ke naam se.",
+     "h. bose ka PAN jkfpp7189a hai kya?",
+     "Mera naam kavita hai, call karo +918082216100 pe.",
+     "Mera naam kavita iyer hai, call karo 07409988965 pe.",
+     "Mera naam Dev Nair hai, call karo 7807666721 pe."
+    ]
+   }
+  },
+  "urchade/gliner_multi_pii-v1": {
+   "threshold 0.3": {
+    "recall": 0.9779,
+    "by_language": {
+     "en": "89/89",
+     "hinglish": "44/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 15,
+    "ms_per_snippet": 167.7,
+    "missed": [
+     "Kavita ka PAN LMPPP9493S hai kya?",
+     "Bhai asha11@ybl pe 500 bhej do, v. das ke naam se.",
+     "h. bose ka PAN jkfpp7189a hai kya?",
+     "Bhai 9136974200@ybl pe 500 bhej do, kavita ke naam se."
+    ]
+   },
+   "threshold 0.5": {
+    "recall": 0.9724,
+    "by_language": {
+     "en": "89/89",
+     "hinglish": "43/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 11,
+    "ms_per_snippet": 166.1,
+    "missed": [
+     "Kavita ka PAN LMPPP9493S hai kya?",
+     "Bhai asha11@ybl pe 500 bhej do, v. das ke naam se.",
+     "h. bose ka PAN jkfpp7189a hai kya?",
+     "Mera naam kavita iyer hai, call karo 07409988965 pe.",
+     "Bhai 9136974200@ybl pe 500 bhej do, kavita ke naam se."
+    ]
+   }
+  },
+  "openai/privacy-filter": {
+   "default": {
+    "recall": 0.5967,
+    "by_language": {
+     "en": "84/89",
+     "hinglish": "18/48",
+     "hi": "6/44"
+    },
+    "snippets_with_false_alarm": 23,
+    "ms_per_snippet": 106.7,
+    "missed": [
+     "मेरा नाम विक्रम सिंह है और मेरा फ़ोन नंबर 08193995464 है।",
+     "मीरा पटेल का पैन CTYPK5264V है।",
+     "Mera naam Gurpreet hai, call karo +91 65590 22167 pe.",
+     "Mera naam Zoya Khan hai, call karo 98032 95031 pe.",
+     "Kavita ka PAN LMPPP9493S hai kya?",
+     "asha ka PAN BTEPR4188C hai kya?",
+     "मेरा नाम मीरा पटेल है और मेरा फ़ोन नंबर ०६८८९६६६३२२ है।",
+     "L. Kulkarni ka PAN HOWPS7589O hai kya?"
+    ]
+   }
+  },
+  "Davlan/xlm-roberta-base-ner-hrl": {
+   "default": {
+    "recall": 0.9116,
+    "by_language": {
+     "en": "86/89",
+     "hinglish": "35/48",
+     "hi": "44/44"
+    },
+    "snippets_with_false_alarm": 1,
+    "ms_per_snippet": 37.3,
+    "missed": [
+     "Bhai rohan.bose@ybl pe 500 bhej do, priya fernandes ke naam se.",
+     "Transfer it to the account with IFSC UTIB0882812, in the name of Zoya.",
+     "asha ka PAN BTEPR4188C hai kya?",
+     "Bhai asha11@ybl pe 500 bhej do, v. das ke naam se.",
+     "Mera naam nasreen fernandes hai, call karo +91 93393 84849 pe.",
+     "ananya bose ka PAN GAXPS8802A hai kya?",
+     "Mera naam dev das hai, call karo 9543962475 pe.",
+     "h. bose ka PAN jkfpp7189a hai kya?"
+    ]
+   }
+  }
+ }
+}
