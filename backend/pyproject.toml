@@ -31,7 +31,12 @@ distill-mcp = { workspace = true }
 distill-evals = { workspace = true }
 
 [dependency-groups]
-dev = ["mypy>=1.13", "pytest>=8.3", "ruff>=0.8"]
+dev = [
+    "mypy>=1.13",
+    "openai>=3.76.1",
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
 
 [tool.ruff]
 line-length = 120
@@ -54,4 +59,5 @@ files = ["core/src", "gateway/src", "control/src", "learning/src", "serving/src"
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"
+pythonpath = ["gateway/tests"]
 testpaths = ["core/tests", "gateway/tests", "control/tests", "learning/tests", "serving/tests", "sdk-py/tests", "mcp/tests", "evals/tests", "tools/tests"]

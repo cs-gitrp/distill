@@ -1,0 +1,195 @@
+"""The gateway: an OpenAI-compatible pass-through that records what went by.
+
+Request and reply bodies are forwarded as the bytes they arrived as, so what the caller sees is what the upstream sent.
+Distill's own steps (routing, capture) are wrapped: if one fails, the request still goes to the model the caller named.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import time
+import uuid
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+from typing import Any
+
+import httpx
+from distill_core.codes import Coder
+from distill_core.events import CaptureEvent, Keep, Links
+from fastapi import FastAPI, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
+
+from .capture import Capture, Sink, keep_for, links_for
+from .config import App, Settings
+
+log = logging.getLogger(__name__)
+
+ENDPOINTS = ("chat/completions", "responses", "embeddings")
+# what the caller needs from the upstream's reply; everything else is about the hop, not the answer
+REPLY_HEADERS = ("content-type", "retry-after", "x-request-id", "x-should-retry")
+REPLY_PREFIXES = ("x-ratelimit-", "openai-")
+USAGE_TAIL = 8_192
+
+Router = Callable[[App, dict[str, Any]], str]
+
+
+def error(status: int, message: str, kind: str) -> JSONResponse:
+    body = {"error": {"message": message, "type": kind, "param": None, "code": kind}}
+    return JSONResponse(body, status, headers={"X-Distill-Error": kind})
+
+
+def always_original(app: App, body: dict[str, Any]) -> str:
+    return "original"
+
+
+def create_app(
+    settings: Settings,
+    sink: Sink | None = None,
+    client: httpx.AsyncClient | None = None,
+    router: Router = always_original,
+) -> FastAPI:
+    capture = Capture(sink, settings.buffer_events)
+    coder = Coder(settings.code_key)
+
+    @asynccontextmanager
+    async def lifespan(api: FastAPI) -> AsyncIterator[None]:
+        timeout = httpx.Timeout(settings.read_timeout_s, connect=settings.connect_timeout_s)
+        limits = httpx.Limits(max_connections=1_000, max_keepalive_connections=100)
+        api.state.client = client or httpx.AsyncClient(timeout=timeout, limits=limits)
+        await capture.start()
+        yield
+        await capture.stop()
+        if client is None:
+            await api.state.client.aclose()
+
+    api = FastAPI(title="Distill gateway", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    api.state.capture = capture
+
+    @api.get("/v1/health")
+    async def health() -> dict[str, Any]:
+        return {"ok": True, "capture": capture.stats()}
+
+    async def forward(request: Request, endpoint: str) -> Response:
+        started, now = time.perf_counter(), time.time()
+        app = settings.app_for(request.headers.get("authorization"))
+        if app is None:
+            return error(401, "Unknown Distill key.", "invalid_api_key")
+        body = b""
+        async for chunk in request.stream():
+            body += chunk
+            if len(body) > settings.max_body_bytes:
+                return error(413, "The request is too large.", "request_too_large")
+
+        parsed = _object(body)
+        named = parsed.get("model")
+        model = named if isinstance(named, str) else None
+        route = "original"
+        if request.headers.get("x-distill-route") != "original":
+            try:
+                route = router(app, parsed)
+            except Exception as e:  # fail open: the caller's own model answers
+                log.warning("gateway: routing failed (%s)", type(e).__name__)
+        try:
+            keep, links = keep_for(app, request.headers), links_for(app, request.headers, coder)
+        except Exception as e:
+            log.warning("gateway: preparing capture failed (%s)", type(e).__name__)
+            keep, links = Keep.OFF, Links()
+
+        http: httpx.AsyncClient = request.app.state.client
+        headers = {"Authorization": f"Bearer {app.upstream_key}", "Accept-Encoding": "identity"}
+        for name in ("content-type", "accept"):
+            if value := request.headers.get(name):
+                headers[name] = value
+        sending = time.perf_counter()
+        overhead_ms = (sending - started) * 1000
+        try:
+            outgoing = http.build_request(request.method, f"{app.base_url}/{endpoint}", content=body, headers=headers)
+            upstream = await http.send(outgoing, stream=True)
+        except httpx.TimeoutException:
+            return error(504, "The model provider did not answer in time.", "upstream_timeout")
+        except httpx.HTTPError:
+            return error(502, "The model provider could not be reached.", "upstream_unreachable")
+        upstream_ms = (time.perf_counter() - sending) * 1000
+        streamed = "text/event-stream" in upstream.headers.get("content-type", "")
+        content = keep is Keep.CONTENT
+
+        async def relay() -> AsyncIterator[bytes]:
+            first: float | None = None
+            whole: bytearray | None = bytearray() if content else None
+            tail = b""
+            completed = False
+            try:
+                async for chunk in upstream.aiter_raw():
+                    if first is None:
+                        first = (time.perf_counter() - started) * 1000
+                    if keep is not Keep.OFF:
+                        tail = (tail + chunk)[-USAGE_TAIL:]
+                        if whole is not None:
+                            whole += chunk
+                            if len(whole) > settings.max_captured_bytes:
+                                whole = None
+                    yield chunk
+                completed = True
+            finally:
+                await upstream.aclose()
+                fits = whole is not None and len(body) <= settings.max_captured_bytes
+                capture.put(
+                    CaptureEvent(
+                        request_id=uuid.uuid4().hex,
+                        tenant=app.tenant,
+                        app=app.name,
+                        at=now,
+                        endpoint=endpoint,
+                        model=model,
+                        route=route,
+                        status=upstream.status_code,
+                        streamed=streamed,
+                        completed=completed,
+                        total_ms=(time.perf_counter() - started) * 1000,
+                        upstream_ms=upstream_ms,
+                        overhead_ms=overhead_ms,
+                        first_byte_ms=first,
+                        keep=keep if fits or not content else Keep.METADATA,
+                        run_id=_short(request.headers.get("x-distill-run")),
+                        task=_short(request.headers.get("x-distill-task")),
+                        links=links,
+                        request_body=body if fits else None,
+                        response_body=bytes(whole) if whole is not None and fits else None,
+                        usage_tail=tail,
+                    )
+                )
+
+        back = {k: v for k, v in upstream.headers.items() if _passes(k.lower())}
+        back["X-Distill-Route"] = route
+        return StreamingResponse(relay(), upstream.status_code, back)
+
+    for path in ENDPOINTS:
+        api.add_api_route(f"/v1/{path}", _handler(forward, path), methods=["POST"], response_model=None)
+    api.add_api_route("/v1/models", _handler(forward, "models"), methods=["GET"], response_model=None)
+    return api
+
+
+def _handler(forward: Callable[[Request, str], Any], path: str) -> Callable[[Request], Any]:
+    async def handle(request: Request) -> Response:
+        reply: Response = await forward(request, path)
+        return reply
+
+    return handle
+
+
+def _object(body: bytes) -> dict[str, Any]:
+    """The request as an object, or empty when it isn't one: refusing it is the provider's job."""
+    try:
+        parsed = json.loads(body)
+    except ValueError:
+        return {}
+    return parsed if isinstance(parsed, dict) else {}
+
+
+def _passes(header: str) -> bool:
+    return header in REPLY_HEADERS or header.startswith(REPLY_PREFIXES)
+
+
+def _short(value: str | None) -> str | None:
+    return value[:128] if value else None
