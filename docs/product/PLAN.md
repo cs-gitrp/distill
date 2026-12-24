@@ -58,12 +58,12 @@ Track actual hours in `results/gpu-ledger.csv`; never plan more than 12 h in one
 | 3 | **Spike B:** which free providers return token log-probs (and prompt log-probs) for Groq, OpenRouter, Gemini; does Kaggle T4 give 2 GPUs; can Qwen3.5-9B (4-bit) + 2B student share 2×T4; vLLM LoRA on T4 for the chosen student; llama.cpp speed on a CPU Space | ADR-0001 (tutor ladder) confirmed or changed with evidence |
 | 4 | **Spike C:** DuckDB vs chDB on a CPU Space; `temporal server start-dev` inside the Space with SQLite snapshot; baseline gateway overhead from the Space | Prototype store chosen; Space boots gateway + API + Temporal |
 
-- [ ] Repo + CI + layout
-- [ ] ADR-0001 tutor ladder · ADR-0002 student choice · ADR-0003 trace store · ADR-0004 gateway language gate · ADR-0005 promotion needs a human · ADR-0006 cheapest fix first
-- [ ] Phase 1 pass bars committed
+- [x] Repo + CI + layout
+- [x] ADR-0001 tutor ladder · ADR-0002 student choice · ADR-0003 trace store · ADR-0004 gateway language gate · ADR-0005 promotion needs a human · ADR-0006 cheapest fix first
+- [x] Phase 1 pass bars committed
 - [ ] Spike A results table
 - [ ] Spike B results table
-- [ ] Spike C results table
+- [x] Spike C results table (ADR-0003, ADR-0004)
 
 ## Phase 1: The 60-second demo slice (days 5-18)
 
@@ -87,8 +87,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 17 | **U1, U4** web: live cost meter, evidence card, approve flow (sign-in required), promotion moment animation | Designed (DESIGN.md), browser-checked both themes |
 | 18 | **U3** side-by-side replay; record the 60-second demo; tag `v0.1.0` | **Milestone M1: first live 60-second demo** |
 
-- [ ] C1 gateway pass-through + conformance subset
-- [ ] C1 capture + fail-open
+- [x] C1 gateway pass-through + conformance subset (100 of 100 identical)
+- [x] C1 capture + fail-open
 - [ ] D1 DocuMind provider + headers (DocuMind branch)
 - [ ] C5 Langfuse import (DocuMind history)
 - [ ] C4 scrubber v1 + seeded PII set
@@ -321,6 +321,7 @@ states the training use (its promises bind every ingest, see `CLAUDE.md`); Cardi
 
 Still open:
 
+0. **Prototype host:** free Docker Spaces are gone; see [ADR-0007](../../adr/0007-prototype-host.md).
 1. **Teacher terms:** for the public demo, use only open-weight teachers (cleanest, the default until decided), or also
    show a frontier-teacher run under the licence gate?
 2. **The 79.6-on-tau2 claim:** the cited paper (arXiv 2512.15943) is a 350M ToolBench result. Until a source is found it
