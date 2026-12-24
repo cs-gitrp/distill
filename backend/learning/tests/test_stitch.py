@@ -93,6 +93,45 @@ def test_runs_going_on_at_once_over_the_same_document_stay_apart():
     assert len({ids[0] for ids in got}) == 3
 
 
+PAGE = "\n".join(f"line {i} of the lease says that item {i} is kept for {i + 2} weeks at the office" for i in range(40))
+
+
+def test_two_people_reading_the_same_page_are_told_apart():
+    """The passages are far longer than the question. Found on DocuMind's first recorded calls, 24 Dec 2026."""
+    a = Agent()
+    short = "You answer briefly.\nPassages:\n{}\n\nQuestion: {}\nAnswer:"
+    alone = {a.call(short.format(PAGE, f"what about item number {i} then"), f"It is kept {i} weeks.") for i in range(2)}
+    got = [[] for _ in QA]
+    for step in range(3):
+        for i, (question, sub, text) in enumerate(QA):
+            prompt = [
+                (plan(question), json.dumps({"sub_questions": [sub]})),
+                (answer(question, PAGE), text),
+                (verify(text, PAGE), "[]"),
+            ][step]
+            got[i].append(a.call(*prompt))
+    assert [len(set(ids)) for ids in got] == [1, 1, 1]
+    assert len(alone | {ids[0] for ids in got}) == 5
+
+
+CONDENSE = "Rewrite the latest message as one question.\n\nConversation:\n{}\n\nLatest message: {}\n\nReturn ONLY JSON"
+
+
+@pytest.mark.parametrize("latest", ["and why?", "what about the heater then"])
+def test_a_follow_up_rewritten_first_starts_its_own_run(latest):
+    a = Agent()
+    for qa in QA:  # so the app's own wording is known
+        first = {a.call(*step) for step in run_steps(qa)}
+        assert len(first) == 1
+        history = f"user: {qa[0]}\nassistant: {qa[2]}\n- one more point\n- and another"
+        whole = f"Why does this hold: {qa[1]} in the first year"
+        second = [a.call(CONDENSE.format(history, latest), json.dumps({"question": whole}))]
+        second += [
+            a.call(*step) for step in run_steps((whole, f"reason for {qa[1]}", f"Because of rule {qa[0]}."), history)
+        ]
+        assert len(set(second)) == 1 and first.isdisjoint(second)
+
+
 def test_a_follow_up_that_quotes_the_last_answer_is_a_new_run():
     a = Agent()
     first = {a.call(*step) for step in run_steps(QA[0])}
