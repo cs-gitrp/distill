@@ -51,6 +51,15 @@ def test_a_planted_benchmark_question_is_removed_and_counted():
     assert d.report["removed"] == {"train: holds test data": 1}
 
 
+def test_only_the_last_question_of_a_conversation_is_a_test():
+    rows = [row(n) | {"conversation_code": f"c{n // 3}"} for n in range(300)]
+    d = build(rows, GUARD, LOOSE)
+    for part in (d.dev, d.golden):
+        assert len({r["conversation_code"] for r in part}) == len(part)
+    assert {int(r["request_id"][1:]) % 3 for r in d.golden} == {2}
+    assert len({r["conversation_code"] for r in d.train}) < len(d.train) == 195
+
+
 def test_near_copies_go_but_the_shared_prompt_is_not_a_copy():
     rows = [row(n) for n in range(100)]
     text = " ".join(random.Random(99).sample(WORDS, 40))

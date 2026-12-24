@@ -23,7 +23,7 @@ END = 150
 LLAMA = "b13683"
 
 # %%
-import json, os, subprocess, sys, time, urllib.request
+import json, os, shutil, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 START = time.time()
@@ -600,6 +600,7 @@ for c in calls:
 print("calls with their text:", sum(bool(c["request_body"] and c["response_body"]) for c in calls))
 print("calls:", len(calls), "without a run:", len(runs.get(None, [])), "status:", Counter(c["status"] for c in calls))
 print("runs:", len([r for r in runs if r]), Counter(tuple(v) for k, v in runs.items() if k).most_common(12))
+shutil.copytree(W / "docs", OUT / "docs", dirs_exist_ok=True)
 path2 = OUT / "rewrites.jsonl"
 again = [json.loads(line) for line in path2.read_text(encoding="utf-8").splitlines()] if path2.exists() else []
 print("rewrites:", len(again), Counter(c["status"] for c in again))

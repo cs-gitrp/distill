@@ -1,6 +1,7 @@
 """Finds people's names with GLiNER, the model that won the comparison in `tools/spikes/name_models.py`.
 
-Needs the `names` extra (`uv sync --extra names`); nothing else in this package does.
+Needs `gliner==0.2.31 tiktoken protobuf` and torch, which nothing else in this package does. They are large, so only the
+jobs that scrub install them.
 """
 
 from __future__ import annotations

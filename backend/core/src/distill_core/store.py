@@ -192,14 +192,18 @@ class TraceStore:
         Only what the original model wrote: a student must not learn from its own answers.
         """
         sql = """
-            SELECT r.request_id, r.run_id, r.task, r.started_at, r.model, r.source, r.user_code, q.train, a.train
+            SELECT r.request_id, r.run_id, r.task, r.started_at, r.model, r.source, r.user_code,
+                r.conversation_code, q.train, a.train
             FROM requests r
             JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
             JOIN texts a ON a.request_id = r.request_id AND a.tenant = r.tenant AND a.side = 'reply'
             WHERE r.tenant = ? AND r.started_at >= ? AND r.shadow_of IS NULL AND r.route NOT LIKE 'student:%'
               AND (?::VARCHAR IS NULL OR r.task = ?)
             ORDER BY r.started_at, r.request_id"""
-        names = ("request_id", "run_id", "task", "at", "model", "source", "user_code", "request", "reply")
+        names = (
+            "request_id", "run_id", "task", "at", "model", "source", "user_code", "conversation_code", "request",
+            "reply",
+        )  # fmt: skip
         with self._lock:
             rows = self._db.execute(sql, [tenant, self._clock() - self._keep_s, task, task]).fetchall()
         return [dict(zip(names, r, strict=True)) for r in rows]
