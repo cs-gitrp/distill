@@ -1,0 +1,29 @@
+{
+  "registered": "2026-12-24",
+  "phase": "0",
+  "source": "adr/0002-student-model-choice.md",
+  "rule": "Written before spike A runs. Never edited: a deviation is a new dated file in this folder.",
+  "spike_a": {
+    "candidates": [
+      "Qwen/Qwen3.5-2B",
+      "Qwen/Qwen3.5-4B",
+      "google/gemma-4-E2B-it",
+      "Qwen/Qwen3-4B-Instruct-2507"
+    ],
+    "job": "LoRA SFT, 200 optimiser steps, fp16, Kaggle T4, same data, seed and settings for every model",
+    "must_all_hold": [
+      "loads",
+      "200 steps with a finite loss at every step",
+      "mean loss of the last 20 steps below the mean loss of the first 20",
+      "peak memory fits one T4",
+      "GGUF export loads and generates in llama.cpp",
+      "adapter serves in the pinned vLLM"
+    ],
+    "decision": "Qwen3.5-2B is the default student for short outputs and Qwen3.5-4B for agent slices if each passes. A size that fails is replaced by Qwen3-4B-Instruct-2507.",
+    "reported_without_bar": [
+      "tokens per second",
+      "peak memory",
+      "held-out loss before and after"
+    ]
+  }
+}
