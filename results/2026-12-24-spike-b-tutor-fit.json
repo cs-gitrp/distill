@@ -1,0 +1,16 @@
+{
+ "eval": "spike-b, tutor half",
+ "date": "2026-12-24",
+ "where": "Kaggle T4 x2, kernel distill-spike-a",
+ "tutor": "Qwen/Qwen3.5-9B in 4 bits on card 0",
+ "student": "Qwen/Qwen3.5-2B on card 1",
+ "same_vocabulary": true,
+ "student_tokens_per_s": 56.7,
+ "score_s": 36.23,
+ "scored_tokens": 249,
+ "finite": true,
+ "mean_reverse_kl_estimate": 0.4661,
+ "tutor_peak_gb": 9.0,
+ "student_peak_gb": 5.2,
+ "note": "One short sample. Scoring took 36 s for 249 tokens, first-use compilation included; it has to be measured properly before on-policy distillation is planned in hours."
+}

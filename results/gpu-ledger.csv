@@ -2,3 +2,4 @@ date_utc,week,kernel,purpose,accelerator,gpu_hours,status,note
 2026-12-24,2026-W52,distill-spike-a,"spike A, first try",T4 x2,0.12,error,"stopped by us: a cell file had lost an import, results could not be saved"
 2026-12-24,2026-W52,distill-spike-a,"spike A: train 4 candidates, tutor fit",T4 x2,0.68,complete,"training and tutor done; serving did not run (vLLM install failed, our setup); 40.5 min incl. queue, 32.8 min of work"
 2026-12-24,2026-W52,distill-spike-a-serve,spike A: serve the 4 adapters in vLLM 0.34.0,T4 x2,0.21,complete,Qwen3-4B-Instruct-2507 serves; the other three stopped at start-up
+2026-12-24,2026-W52,distill-spike-a-serve,"spike A: serve the 3 that stopped, setup fixed",T4 x2,0.34,complete,Qwen3.5-2B and 4B serve; Gemma 4 E2B needs 96 KB of shared memory in vLLM's Triton kernel and a T4 has 64 KB

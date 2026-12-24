@@ -61,8 +61,8 @@ Track actual hours in `results/gpu-ledger.csv`; never plan more than 12 h in one
 - [x] Repo + CI + layout
 - [x] ADR-0001 tutor ladder · ADR-0002 student choice · ADR-0003 trace store · ADR-0004 gateway language gate · ADR-0005 promotion needs a human · ADR-0006 cheapest fix first
 - [x] Phase 1 pass bars committed
-- [ ] Spike A results table
-- [ ] Spike B results table
+- [x] Spike A results table: Qwen3.5-2B and Qwen3.5-4B are the students (`results/2026-12-24-spike-a.json`)
+- [x] Spike B results table: no hosted tutor, a self-hosted one fits (`results/2026-12-24-spike-b-*.json`)
 - [x] Spike C results table (ADR-0003, ADR-0004)
 
 ## Phase 1: The 60-second demo slice (days 5-18)
@@ -321,7 +321,7 @@ states the training use (its promises bind every ingest, see `CLAUDE.md`); Cardi
 
 Still open:
 
-0. **Prototype host:** free Docker Spaces are gone; see [ADR-0007](../../adr/0007-prototype-host.md).
+0. **Prototype host:** decided 24 Dec 2026: the `cs-hug/distill` Space, see [ADR-0007](../../adr/0007-prototype-host.md).
 1. **Teacher terms:** for the public demo, use only open-weight teachers (cleanest, the default until decided), or also
    show a frontier-teacher run under the licence gate?
 2. **The 79.6-on-tau2 claim:** the cited paper (arXiv 2512.15943) is a 350M ToolBench result. Until a source is found it
