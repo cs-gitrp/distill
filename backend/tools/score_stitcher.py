@@ -2,7 +2,8 @@
 
     python tools/score_stitcher.py <calls.jsonl> <dev|test>
 
-How it counts is fixed in evals/bars/2026-12-24-phase1-c3-method.json and its correction. The `test` part is scored once.
+How it counts is fixed in evals/bars/2026-12-24-phase1-c3-method.json and its correction.
+The `test` part is scored once.
 """
 
 from __future__ import annotations
