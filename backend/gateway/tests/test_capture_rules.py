@@ -1,0 +1,85 @@
+"""What may be kept. These rules carry DocuMind's privacy promises, so the default is always to keep less."""
+
+import httpx
+import pytest
+from conftest import KEY, MemorySink, serve
+from distill_core.codes import Coder
+from distill_core.events import Keep
+from distill_gateway.capture import keep_for, links_for
+from distill_gateway.config import App, from_env
+
+FULL = {
+    "x-distill-capture": "content",
+    "x-distill-user": "asha@example.com",
+    "x-distill-conversation": "conv-1",
+    "x-distill-sources": "doc-1, doc-2",
+}
+
+
+def app(keep=Keep.CONTENT, explicit=True):
+    return App("documind", "web", "http://x", "k", keep, explicit)
+
+
+@pytest.mark.parametrize(
+    ("changes", "expected"),
+    [
+        ({}, Keep.CONTENT),
+        ({"x-distill-capture": None}, Keep.METADATA),  # the app did not say the text may be kept
+        ({"x-distill-capture": "off"}, Keep.OFF),  # private mode
+        ({"x-distill-capture": "yes please"}, Keep.OFF),  # unclear
+        ({"x-distill-user": None}, Keep.METADATA),  # a deletion could not find it
+        ({"x-distill-conversation": " "}, Keep.METADATA),
+        ({"x-distill-sources": None}, Keep.METADATA),
+        ({"x-distill-sources": "none"}, Keep.CONTENT),  # said out loud: no document was used
+    ],
+)
+def test_text_is_kept_only_when_the_request_says_so_and_can_be_found_again(changes, expected):
+    headers = {k: v for k, v in (FULL | changes).items() if v is not None}
+    assert keep_for(app(), headers) is expected
+
+
+def test_a_request_can_never_keep_more_than_the_app_allows():
+    assert keep_for(app(Keep.METADATA), FULL) is Keep.METADATA
+    assert keep_for(app(Keep.OFF), FULL) is Keep.OFF
+
+
+def test_ids_become_codes_that_differ_by_kind_tenant_and_key():
+    links = links_for(app(), FULL, Coder(b"a" * 32))
+    assert len(links.sources) == 2
+    assert "asha" not in repr(links) and "doc-1" not in repr(links)
+    assert links == links_for(app(), FULL, Coder(b"a" * 32))
+    assert links.user != links_for(app(), FULL, Coder(b"b" * 32)).user
+    coder = Coder(b"a" * 32)
+    assert len({coder.code("user", "t", "1"), coder.code("source", "t", "1"), coder.code("user", "u", "1")}) == 3
+    with pytest.raises(ValueError, match="32 bytes"):
+        Coder(b"short")
+
+
+def test_raw_text_and_ids_reach_the_sink_only_for_content(recorded, upstream, make_gateway):
+    sink = MemorySink()
+    upstream.state.playing = recorded[0]
+    body = recorded[0]["request"].encode()
+    auth = {"Authorization": f"Bearer {KEY}"}
+    with serve(make_gateway(sink)) as url:
+        for extra in (FULL, {**FULL, "x-distill-capture": "metadata"}, {**FULL, "x-distill-capture": "off"}):
+            httpx.post(f"{url}/v1/chat/completions", content=body, headers=auth | extra)
+    kept, metadata = sink.events
+    assert (kept.request_body, kept.response_body) == (body, recorded[0]["reply"]["body"].encode())
+    assert (metadata.keep, metadata.request_body, metadata.response_body) == (Keep.METADATA, None, None)
+    assert "asha" not in repr(kept.links)
+
+
+def test_settings_name_keys_and_never_show_them():
+    env = {
+        "DISTILL_APPS": '[{"tenant":"documind","name":"web","key_env":"K","upstream":"groq","upstream_key_env":"G"}]',
+        "K": "dk_1",
+        "G": "gsk_secret",
+        "DISTILL_CODE_KEY": "c" * 40,
+    }
+    settings = from_env(env)
+    found = settings.app_for("Bearer dk_1")
+    assert found and found.base_url == "https://api.groq.com/openai/v1" and found.keep is Keep.METADATA
+    assert settings.app_for("Bearer dk_2") is None and settings.app_for(None) is None
+    assert "gsk_secret" not in repr(settings) and "c" * 40 not in repr(settings)
+    with pytest.raises(ValueError, match="G is not set"):
+        from_env(env | {"G": ""})

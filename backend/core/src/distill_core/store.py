@@ -1,0 +1,214 @@
+"""The trace store (prototype engine: DuckDB, one file, one writer).
+
+What it guarantees, whoever calls it:
+
+- **No raw text.** A row's text comes from a scrubber. Without one, only counts, timings and codes are stored.
+- **90 days at most.** `retention_days` cannot be set higher, `purge` removes what is older, and reads skip it anyway.
+- **Deletions stay deleted.** Deleting by user, conversation, source or run removes the rows and leaves a block, so a
+  record of the same thing arriving later (a retry, a restored backup) is refused text and never reaches a training set.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import threading
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+import duckdb
+
+from .events import CaptureEvent, Keep
+
+MAX_RETENTION_DAYS = 90
+DAY = 86_400.0
+
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS requests (
+    request_id VARCHAR PRIMARY KEY, tenant VARCHAR NOT NULL, app VARCHAR NOT NULL, started_at DOUBLE NOT NULL,
+    run_id VARCHAR, task VARCHAR, endpoint VARCHAR, model VARCHAR, route VARCHAR, status INTEGER, streamed BOOLEAN,
+    completed BOOLEAN, total_ms DOUBLE, upstream_ms DOUBLE, overhead_ms DOUBLE, first_byte_ms DOUBLE,
+    input_tokens INTEGER, output_tokens INTEGER, source VARCHAR NOT NULL,
+    user_code VARCHAR, conversation_code VARCHAR);
+CREATE TABLE IF NOT EXISTS sources (tenant VARCHAR NOT NULL, request_id VARCHAR NOT NULL, source_code VARCHAR NOT NULL);
+CREATE TABLE IF NOT EXISTS texts (
+    tenant VARCHAR NOT NULL, request_id VARCHAR NOT NULL, side VARCHAR NOT NULL,
+    display VARCHAR NOT NULL, train VARCHAR NOT NULL, tags VARCHAR NOT NULL);
+CREATE TABLE IF NOT EXISTS blocked (
+    tenant VARCHAR NOT NULL, kind VARCHAR NOT NULL, code VARCHAR NOT NULL, deleted_at DOUBLE NOT NULL);
+"""
+
+FIND = {
+    "user": "user_code = ?",
+    "conversation": "conversation_code = ?",
+    "run": "run_id = ?",
+    "source": "request_id IN (SELECT request_id FROM sources WHERE source_code = ?)",
+}
+
+
+@dataclass(frozen=True, slots=True)
+class Scrubbed:
+    """One side of a request with personal details removed: tags for display, stand-in values for training."""
+
+    display: str
+    train: str
+    tags: tuple[str, ...]
+
+
+# Given a run id (or request id), the request body and the reply. Returns None if it could not be scrubbed safely.
+Scrubber = Callable[[str, bytes, bytes], tuple[Scrubbed, Scrubbed] | None]
+
+
+class TraceStore:
+    def __init__(
+        self,
+        path: Path | str,
+        scrub: Scrubber | None = None,
+        retention_days: float = MAX_RETENTION_DAYS,
+        clock: Callable[[], float] = time.time,
+        source: str = "real",
+    ) -> None:
+        if not 0 < retention_days <= MAX_RETENTION_DAYS:
+            raise ValueError(f"records may be kept for at most {MAX_RETENTION_DAYS} days")
+        self._path = None if str(path) == ":memory:" else Path(path)
+        if self._path:
+            self._fresh.unlink(missing_ok=True)  # left by a crash during `_compact`
+        self._db = duckdb.connect(str(path))
+        self._db.execute(SCHEMA)
+        self._scrub = scrub
+        self._keep_s = retention_days * DAY
+        self._clock = clock
+        self._source = source
+        self._lock = threading.Lock()
+
+    def close(self) -> None:
+        self._db.close()
+
+    # writing
+
+    def write(self, events: list[CaptureEvent]) -> None:
+        with self._lock:
+            self._db.execute("BEGIN")
+            try:
+                for e in events:
+                    if e.keep is not Keep.OFF:
+                        self._write_one(e)
+                self._db.execute("COMMIT")
+            except Exception:
+                self._db.execute("ROLLBACK")
+                raise
+
+    def _write_one(self, e: CaptureEvent) -> None:
+        if self._is_blocked(e):
+            return
+        used_in, used_out = token_counts(e.usage_tail)
+        row = [
+            e.request_id, e.tenant, e.app, e.at, e.run_id, e.task, e.endpoint, e.model, e.route, e.status, e.streamed,
+            e.completed, e.total_ms, e.upstream_ms, e.overhead_ms, e.first_byte_ms, used_in, used_out, self._source,
+            e.links.user, e.links.conversation,
+        ]  # fmt: skip
+        self._db.execute(f"INSERT INTO requests VALUES ({', '.join('?' * len(row))})", row)  # noqa: S608
+        for code in e.links.sources:
+            self._db.execute("INSERT INTO sources VALUES (?, ?, ?)", [e.tenant, e.request_id, code])
+        whole = e.request_body is not None and e.response_body is not None and e.completed
+        if e.keep is not Keep.CONTENT or self._scrub is None or not whole or e.status != 200:
+            return
+        sides = self._scrub(e.run_id or e.request_id, e.request_body or b"", e.response_body or b"")
+        for side, text in zip(("request", "reply"), sides or (), strict=False):
+            values = [e.tenant, e.request_id, side, text.display, text.train, json.dumps(text.tags)]
+            self._db.execute("INSERT INTO texts VALUES (?, ?, ?, ?, ?, ?)", values)
+
+    def _is_blocked(self, e: CaptureEvent) -> bool:
+        pairs = [("user", e.links.user), ("conversation", e.links.conversation), ("run", e.run_id)]
+        pairs += [("source", s) for s in e.links.sources]
+        for kind, code in pairs:
+            # A user who deleted everything may carry on using the app: only what is older than the deletion is refused.
+            # Anything else that was deleted stays blocked for good.
+            newer = " AND deleted_at >= ?" if kind == "user" else ""
+            args: list[Any] = [e.tenant, kind, code] + ([e.at] if newer else [])
+            sql = f"SELECT 1 FROM blocked WHERE tenant = ? AND kind = ? AND code = ?{newer} LIMIT 1"  # noqa: S608
+            if code and self._db.execute(sql, args).fetchone():
+                return True
+        return False
+
+    # forgetting
+
+    def delete(self, tenant: str, kind: str, code: str) -> int:
+        """Remove every record of a user, conversation, source or run, and block it. Returns how many went."""
+        where = FIND[kind]
+        with self._lock:
+            self._db.execute("INSERT INTO blocked VALUES (?, ?, ?, ?)", [tenant, kind, code, self._clock()])
+            return self._remove(f"tenant = ? AND {where}", [tenant, code])
+
+    def purge(self) -> int:
+        """Remove everything past its keeping time."""
+        with self._lock:
+            return self._remove("started_at < ?", [self._clock() - self._keep_s])
+
+    def _remove(self, where: str, args: list[Any]) -> int:
+        found = self._db.execute(f"SELECT request_id FROM requests WHERE {where}", args).fetchall()  # noqa: S608
+        ids = [r[0] for r in found]
+        self._db.execute("BEGIN")
+        for table in ("texts", "sources", "requests"):
+            self._db.execute(f"DELETE FROM {table} WHERE request_id IN (SELECT unnest(?::VARCHAR[]))", [ids])  # noqa: S608
+        self._db.execute("COMMIT")
+        if ids:
+            self._compact()
+        return len(ids)
+
+    @property
+    def _fresh(self) -> Path:
+        assert self._path is not None  # noqa: S101 - only called for stores on disk
+        return self._path.with_name(self._path.name + ".fresh")
+
+    def _compact(self) -> None:
+        """Copy what is left into a new file and swap it in: DuckDB keeps deleted text in the old one."""
+        if self._path is None:
+            return
+        self._fresh.unlink(missing_ok=True)
+        row = self._db.execute("SELECT current_database()").fetchone()
+        name = row[0] if row else ""
+        self._db.execute(f"ATTACH '{str(self._fresh).replace(chr(39), chr(39) * 2)}' AS fresh")
+        try:
+            self._db.execute(f'COPY FROM DATABASE "{name}" TO fresh')
+        finally:
+            self._db.execute("DETACH fresh")
+        self._db.close()
+        try:
+            self._fresh.replace(self._path)
+            self._path.with_name(self._path.name + ".wal").unlink(missing_ok=True)
+        finally:
+            self._db = duckdb.connect(str(self._path))
+
+    # reading
+
+    def training_rows(self, tenant: str, task: str | None = None) -> list[dict[str, Any]]:
+        """Scrubbed text of the records that may still be used, oldest first."""
+        sql = """
+            SELECT r.request_id, r.run_id, r.task, r.started_at, r.model, r.source, r.user_code, q.train, a.train
+            FROM requests r
+            JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
+            JOIN texts a ON a.request_id = r.request_id AND a.tenant = r.tenant AND a.side = 'reply'
+            WHERE r.tenant = ? AND r.started_at >= ? AND (?::VARCHAR IS NULL OR r.task = ?)
+            ORDER BY r.started_at, r.request_id"""
+        names = ("request_id", "run_id", "task", "at", "model", "source", "user_code", "request", "reply")
+        with self._lock:
+            rows = self._db.execute(sql, [tenant, self._clock() - self._keep_s, task, task]).fetchall()
+        return [dict(zip(names, r, strict=True)) for r in rows]
+
+    def count(self, tenant: str) -> int:
+        with self._lock:
+            row = self._db.execute("SELECT count(*) FROM requests WHERE tenant = ?", [tenant]).fetchone()
+        return int(row[0]) if row else 0
+
+
+COUNTS = re.compile(rb'"(prompt|completion)_tokens"\s*:\s*(\d+)')
+
+
+def token_counts(tail: bytes) -> tuple[int | None, int | None]:
+    """Token counts from the end of a reply, streamed or not. The last mention wins."""
+    found = {kind: int(n) for kind, n in COUNTS.findall(tail)}
+    return found.get(b"prompt"), found.get(b"completion")
