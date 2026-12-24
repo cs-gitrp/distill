@@ -20,7 +20,7 @@ class StuckSink:
         time.sleep(1.5)
 
 
-def broken_router(app, body):
+def broken_router(ask):
     raise RuntimeError("the router is down")
 
 

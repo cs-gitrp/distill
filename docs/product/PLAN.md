@@ -96,8 +96,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] C9 traffic synthesiser v1
 - [ ] M1 mining v1 + labeller
 - [ ] M4 golden builder
-- [ ] C8 contamination guard
-- [ ] L9 ledger v1
+- [x] C8 contamination guard
+- [x] L9 ledger v1
 - [ ] Kaggle runner activity
 - [ ] L4 SFT on `rewrite`
 - [ ] P1/P4/P6 evaluator v1 + decision-rule tests

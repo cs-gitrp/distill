@@ -188,3 +188,21 @@ def test_the_store_gets_the_run():
     ask = {"messages": [{"role": "user", "content": "hello there my friend"}]}
     Stitching(Store(), Stitcher(KEY).run_for).write([event(1, 1.0, ask, body), event(2, 2.0, ask, body, run="mine")])
     assert [e.run_id for e in kept] == ["s_r1", "mine"]
+
+
+def test_a_shadow_copy_joins_its_request_and_is_no_step_of_the_run():
+    kept, asked = [], []
+
+    class Sink:
+        def write(self, events):
+            kept.extend(events)
+
+    def run_for(e):
+        asked.append(e.request_id)
+        return f"run-of-{e.request_id}"
+
+    say = {"messages": [{"role": "user", "content": "hello"}]}, {"choices": []}
+    first = event(1, 1000.0, *say)
+    copy = replace(event(2, 1001.0, *say), shadow_of="r1", route="shadow:s1")
+    Stitching(Sink(), run_for).write([first, copy, replace(copy, request_id="r3", shadow_of="unknown")])
+    assert [e.run_id for e in kept] == ["run-of-r1", "run-of-r1", None] and asked == ["r1"]

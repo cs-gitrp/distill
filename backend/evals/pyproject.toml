@@ -3,7 +3,11 @@ name = "distill-evals"
 version = "0.0.0"
 description = "Pass bars, decision rule, scorers, evidence cards"
 requires-python = ">=3.12"
-dependencies = ["distill-core", "distill-learning"]
+dependencies = [
+    "distill-core",
+    "distill-learning",
+    "numpy>=2.1",
+]
 
 [tool.uv.sources]
 distill-core = { workspace = true }

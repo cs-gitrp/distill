@@ -33,6 +33,7 @@ MOST = 0.8  # of a piece's shingles must be in the prompt
 MAX_WORDS = 20_000  # per call
 COMMON = 3  # a piece opened or answered in this many runs is a template
 REMEMBERED_PIECES = 50_000
+REMEMBERED_REQUESTS = 10_000
 WORD = re.compile(r"[\w\u0900-\u097f]+")
 
 Hashes = frozenset[int]
@@ -236,6 +237,17 @@ class Stitching:
     def __init__(self, sink: Sink, run_for: Callable[[CaptureEvent], str | None]) -> None:
         self._sink = sink
         self._run_for = run_for
+        self._runs: OrderedDict[str, str] = OrderedDict()  # request -> run, to find a shadow copy's run
 
     def write(self, events: list[CaptureEvent]) -> None:
-        self._sink.write([e if e.run_id else replace(e, run_id=self._run_for(e)) for e in events])
+        self._sink.write([replace(e, run_id=self._run(e)) for e in events])
+
+    def _run(self, e: CaptureEvent) -> str | None:
+        if e.shadow_of:  # it belongs where the request it copies is, and is no step of its own
+            return e.run_id or self._runs.get(e.shadow_of)
+        run = e.run_id or self._run_for(e)
+        if run:
+            self._runs[e.request_id] = run
+            while len(self._runs) > REMEMBERED_REQUESTS:
+                self._runs.popitem(last=False)
+        return run
