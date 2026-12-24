@@ -1,0 +1,48 @@
+"""What the gateway hands to capture after a request is over."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+
+class Keep(StrEnum):
+    """How much of a request may be stored."""
+
+    OFF = "off"  # nothing at all
+    METADATA = "metadata"  # counts, timings and codes, never text
+    CONTENT = "content"  # text too, after scrubbing
+
+
+@dataclass(frozen=True, slots=True)
+class Links:
+    """Codes a deletion can find a record by."""
+
+    user: str | None = None
+    conversation: str | None = None
+    sources: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class CaptureEvent:
+    request_id: str
+    tenant: str
+    app: str
+    at: float  # unix time the request arrived
+    endpoint: str
+    model: str | None
+    route: str
+    status: int
+    streamed: bool
+    completed: bool  # False when the client left or the upstream broke off
+    total_ms: float
+    upstream_ms: float  # until the upstream's headers arrived
+    overhead_ms: float  # Distill's own work before the request was sent on
+    first_byte_ms: float | None
+    keep: Keep
+    run_id: str | None = None
+    task: str | None = None
+    links: Links = field(default_factory=Links)
+    request_body: bytes | None = None  # raw, in memory only; present only when keep is CONTENT
+    response_body: bytes | None = None
+    usage_tail: bytes = b""  # end of the reply, where token counts are; parsed for numbers only
