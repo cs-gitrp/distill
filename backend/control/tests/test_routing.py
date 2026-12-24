@@ -1,0 +1,90 @@
+"""The sabotage drill in one process: a broken student is let in, noticed, and gone, and nobody gets a bad answer."""
+
+import json
+import random
+import time
+
+import httpx
+import pytest
+from distill_control.rollout import Limits, Rollout, Stage
+from distill_control.routing import Route, Routes, json_with
+from distill_core.events import Keep
+from distill_gateway.app import create_app
+from distill_gateway.config import App, Settings, key_digest
+from distill_gateway.students import Student
+from fastapi.testclient import TestClient
+
+CARD = "sha256:card"
+SETTINGS = Settings({key_digest("dk"): App("t", "a", "http://up/v1", "k", Keep.METADATA)}, b"k" * 32)
+
+
+class World:
+    def __init__(self, broken=0.0, seed=1, stage=Stage.CANARY, steps=(1.0,)):
+        self.rng, self.broken = random.Random(seed), broken
+        self.rollout = Rollout("rewrite", "s1", CARD, Limits(least_s=0), steps)
+        if stage is Stage.CANARY:
+            self.rollout.start(0.0, CARD)
+        student = Student("s1", "http://student/v1", "tiny")
+        routes = Routes({("t", "a", "rewrite"): Route(self.rollout, student, json_with(question=str))})
+        http = httpx.AsyncClient(transport=httpx.MockTransport(self.model))
+        self.client = TestClient(create_app(SETTINGS, None, http, router=routes))
+
+    async def model(self, request):
+        text = '{"question": "what is owed?"}'
+        if request.url.host == "student" and self.rng.random() < self.broken:
+            text = "Sure! Here is your question: what is owed?"
+        body = json.dumps({"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}).encode()
+
+        async def chunks():
+            yield body
+
+        return httpx.Response(200, headers={"content-type": "application/json"}, content=chunks())
+
+    def ask(self, n, task="rewrite"):
+        headers = {"Authorization": "Bearer dk", "X-Distill-Task": task, "X-Distill-Conversation": f"c{n}"}
+        r = self.client.post("/v1/chat/completions", headers=headers, json={"model": "big", "messages": []})
+        return r.headers["X-Distill-Route"], r.json()["choices"][0]["message"]["content"]
+
+
+@pytest.mark.parametrize("broken", [0.05, 0.10, 0.20])
+def test_a_sabotaged_student_is_sent_back_and_no_bad_answer_gets_out(broken):
+    w = World(broken)
+    with w.client:
+        started = time.monotonic()
+        for n in range(1_500):
+            _, text = w.ask(n)
+            assert json.loads(text)["question"]  # every single caller got something it can read
+            if w.rollout.stage is Stage.ROLLED_BACK:
+                break
+        assert w.rollout.stage is Stage.ROLLED_BACK and "can't read" in w.rollout.history[-1].why
+        assert w.ask(9_999)[0] == "original"
+        assert time.monotonic() - started < 30
+
+
+def test_a_good_student_goes_all_the_way():
+    w = World(steps=(0.5, 1.0))
+    with w.client:
+        first = [w.ask(n)[0] for n in range(300)]
+        assert 90 < first.count("student:s1") < 210 and set(first) == {"student:s1", "original"}
+        for n in range(700):
+            w.ask(n)
+    assert w.rollout.stage is Stage.PRODUCTION
+
+
+def test_in_shadow_people_only_get_the_original():
+    w = World(stage=Stage.SHADOW)
+    with w.client:
+        assert {w.ask(n)[0] for n in range(20)} == {"original"}
+
+
+def test_other_tasks_are_left_alone():
+    w = World()
+    with w.client:
+        assert w.ask(1, task="answer")[0] == "original" and w.ask(1)[0] == "student:s1"
+
+
+def test_what_the_app_can_read():
+    ok = json_with(question=str)
+    assert ok('{"question": "x"}') and ok(' {"question": "x", "more": 1}\n')
+    for bad in ("", "x", "[]", "{}", '{"question": ""}', '{"question": 3}', '```json\n{"question": "x"}\n```'):
+        assert not ok(bad)
