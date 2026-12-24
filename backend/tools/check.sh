@@ -12,6 +12,7 @@ run tests-rest uv run --no-sync pytest -q --tb=short --ignore=gateway/tests
 run bars uv run --no-sync python tools/check_bars.py
 run gpu-ledger uv run --no-sync python tools/check_gpu_ledger.py
 run links uv run --no-sync python tools/check_links.py
+run ledger uv run --no-sync python tools/ledger.py verify
 wait
 bad=0
 for rc in "$out"/*.rc; do
