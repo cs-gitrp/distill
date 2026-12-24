@@ -22,7 +22,8 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .capture import Capture, Sink, keep_for, links_for
-from .config import App, Settings
+from .config import Settings
+from .students import ORIGINAL, Answer, Ask, Plan, Router, Shadows, Student, ask_student
 
 log = logging.getLogger(__name__)
 
@@ -32,7 +33,6 @@ REPLY_HEADERS = ("content-type", "retry-after", "x-request-id", "x-should-retry"
 REPLY_PREFIXES = ("x-ratelimit-", "openai-")
 USAGE_TAIL = 8_192
 
-Router = Callable[[App, dict[str, Any]], str]
 Forget = Callable[[str, str, str], int]  # tenant, kind, code -> how many records went
 FORGETTABLE = ("user", "conversation", "source")
 
@@ -42,8 +42,8 @@ def error(status: int, message: str, kind: str) -> JSONResponse:
     return JSONResponse(body, status, headers={"X-Distill-Error": kind})
 
 
-def always_original(app: App, body: dict[str, Any]) -> str:
-    return "original"
+def always_original(ask: Ask) -> Plan:
+    return ORIGINAL
 
 
 def create_app(
@@ -55,6 +55,7 @@ def create_app(
 ) -> FastAPI:
     capture = Capture(sink, settings.buffer_events)
     coder = Coder(settings.code_key)
+    shadows = Shadows()
 
     @asynccontextmanager
     async def lifespan(api: FastAPI) -> AsyncIterator[None]:
@@ -63,6 +64,7 @@ def create_app(
         api.state.client = client or httpx.AsyncClient(timeout=timeout, limits=limits)
         await capture.start()
         yield
+        await shadows.stop()
         await capture.stop()
         if client is None:
             await api.state.client.aclose()
@@ -72,7 +74,7 @@ def create_app(
 
     @api.get("/v1/health")
     async def health() -> dict[str, Any]:
-        return {"ok": True, "capture": capture.stats()}
+        return {"ok": True, "capture": capture.stats(), "shadows_skipped": shadows.skipped}
 
     @api.post("/v1/forget", response_model=None)
     async def forget_records(request: Request) -> Response:
@@ -110,23 +112,68 @@ def create_app(
         parsed = _object(body)
         named = parsed.get("model")
         model = named if isinstance(named, str) else None
-        route = "original"
-        if request.headers.get("x-distill-route") != "original":
-            try:
-                route = router(app, parsed)
-            except Exception as e:  # fail open: the caller's own model answers
-                log.warning("gateway: routing failed (%s)", type(e).__name__)
+        request_id = uuid.uuid4().hex
         try:
             keep, links = keep_for(app, request.headers), links_for(app, request.headers, coder)
         except Exception as e:
             log.warning("gateway: preparing capture failed (%s)", type(e).__name__)
             keep, links = Keep.OFF, Links()
+        task = _short(request.headers.get("x-distill-task"))
+        plan, route = ORIGINAL, "original"
+        if endpoint == "chat/completions" and request.headers.get("x-distill-route") != "original":
+            try:
+                plan = router(Ask(app, task, links.conversation or request_id, parsed))
+            except Exception as e:  # fail open: the caller's own model answers
+                log.warning("gateway: routing failed (%s)", type(e).__name__)
 
         http: httpx.AsyncClient = request.app.state.client
         headers = {"Authorization": f"Bearer {app.upstream_key}", "Accept-Encoding": "identity"}
         for name in ("content-type", "accept"):
             if value := request.headers.get(name):
                 headers[name] = value
+        content = keep is Keep.CONTENT
+
+        def tried(a: Answer, route: str, shadow_of: str | None = None) -> CaptureEvent:
+            fits = max(len(a.request), len(a.reply)) <= settings.max_captured_bytes
+            took_ms = a.result.seconds * 1000
+            return CaptureEvent(
+                request_id=uuid.uuid4().hex if shadow_of else request_id,
+                tenant=app.tenant,
+                app=app.name,
+                at=a.result.at if shadow_of else now,
+                endpoint=endpoint,
+                model=model,
+                route=route,
+                status=a.status,
+                streamed=False,
+                completed=a.result.used,
+                total_ms=took_ms,
+                upstream_ms=took_ms,
+                overhead_ms=0.0,
+                first_byte_ms=None,
+                keep=keep if fits or not content else Keep.METADATA,
+                run_id=_short(request.headers.get("x-distill-run")),
+                task=task,
+                links=links,
+                request_body=a.request if content and fits else None,
+                response_body=a.reply if content and fits else None,
+                usage_tail=a.reply[-USAGE_TAIL:],
+                shadow_of=shadow_of,
+            )
+
+        # a streamed answer can't be checked before it is shown, so only the original streams
+        if plan.student and not parsed.get("stream"):
+            answer = await ask_student(http, plan.student, plan, parsed)
+            if answer.result.used:
+                route = f"student:{plan.student.name}"
+                capture.put(tried(answer, route))
+                return Response(answer.reply, 200, {"Content-Type": "application/json", "X-Distill-Route": route})
+            route = f"escalated:{plan.student.name}"
+
+        async def copy_to(shadow: Student) -> None:
+            answer = await ask_student(http, shadow, plan, parsed, shadow=True)
+            capture.put(tried(answer, f"shadow:{shadow.name}", request_id))
+
         sending = time.perf_counter()
         overhead_ms = (sending - started) * 1000
         try:
@@ -138,7 +185,6 @@ def create_app(
             return error(502, "The model provider could not be reached.", "upstream_unreachable")
         upstream_ms = (time.perf_counter() - sending) * 1000
         streamed = "text/event-stream" in upstream.headers.get("content-type", "")
-        content = keep is Keep.CONTENT
 
         async def relay() -> AsyncIterator[bytes]:
             first: float | None = None
@@ -162,7 +208,7 @@ def create_app(
                 fits = whole is not None and len(body) <= settings.max_captured_bytes
                 capture.put(
                     CaptureEvent(
-                        request_id=uuid.uuid4().hex,
+                        request_id=request_id,
                         tenant=app.tenant,
                         app=app.name,
                         at=now,
@@ -178,13 +224,16 @@ def create_app(
                         first_byte_ms=first,
                         keep=keep if fits or not content else Keep.METADATA,
                         run_id=_short(request.headers.get("x-distill-run")),
-                        task=_short(request.headers.get("x-distill-task")),
+                        task=task,
                         links=links,
                         request_body=body if fits else None,
                         response_body=bytes(whole) if whole is not None and fits else None,
                         usage_tail=tail,
                     )
                 )
+                # a pair is only worth making when both halves may be kept
+                if plan.shadow and content and completed and upstream.status_code == 200:
+                    shadows.run(copy_to(plan.shadow))
 
         back = {k: v for k, v in upstream.headers.items() if _passes(k.lower())}
         back["X-Distill-Route"] = route

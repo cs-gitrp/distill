@@ -152,3 +152,11 @@ def test_deleted_text_is_gone_from_the_file_too(make, tmp_path):
     left = on_disk(tmp_path)
     assert b"stand-in text of run8 " in left
     assert b"stand-in text of run7 " not in left
+
+
+def test_a_students_own_answers_never_train_the_next_one(make):
+    store = make()
+    store.write([event(1), event(2, route="student:s1"), event(3, route="shadow:s1", shadow_of="r1"), event(4)])
+    store.write([event(5, route="escalated:s1")])  # here the original answered after all
+    assert [r["request_id"] for r in store.training_rows("documind")] == ["r1", "r4", "r5"]
+    assert store.count("documind") == 5

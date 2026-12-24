@@ -32,7 +32,8 @@ CREATE TABLE IF NOT EXISTS requests (
     run_id VARCHAR, task VARCHAR, endpoint VARCHAR, model VARCHAR, route VARCHAR, status INTEGER, streamed BOOLEAN,
     completed BOOLEAN, total_ms DOUBLE, upstream_ms DOUBLE, overhead_ms DOUBLE, first_byte_ms DOUBLE,
     input_tokens INTEGER, output_tokens INTEGER, source VARCHAR NOT NULL,
-    user_code VARCHAR, conversation_code VARCHAR);
+    user_code VARCHAR, conversation_code VARCHAR, shadow_of VARCHAR);
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS shadow_of VARCHAR;
 CREATE TABLE IF NOT EXISTS sources (tenant VARCHAR NOT NULL, request_id VARCHAR NOT NULL, source_code VARCHAR NOT NULL);
 CREATE TABLE IF NOT EXISTS texts (
     tenant VARCHAR NOT NULL, request_id VARCHAR NOT NULL, side VARCHAR NOT NULL,
@@ -108,7 +109,7 @@ class TraceStore:
         row = [
             e.request_id, e.tenant, e.app, e.at, e.run_id, e.task, e.endpoint, e.model, e.route, e.status, e.streamed,
             e.completed, e.total_ms, e.upstream_ms, e.overhead_ms, e.first_byte_ms, used_in, used_out, self._source,
-            e.links.user, e.links.conversation,
+            e.links.user, e.links.conversation, e.shadow_of,
         ]  # fmt: skip
         self._db.execute(f"INSERT INTO requests VALUES ({', '.join('?' * len(row))})", row)  # noqa: S608
         for code in e.links.sources:
@@ -186,13 +187,17 @@ class TraceStore:
     # reading
 
     def training_rows(self, tenant: str, task: str | None = None) -> list[dict[str, Any]]:
-        """Scrubbed text of the records that may still be used, oldest first."""
+        """Scrubbed text of the records that may still be used, oldest first.
+
+        Only what the original model wrote: a student must not learn from its own answers.
+        """
         sql = """
             SELECT r.request_id, r.run_id, r.task, r.started_at, r.model, r.source, r.user_code, q.train, a.train
             FROM requests r
             JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
             JOIN texts a ON a.request_id = r.request_id AND a.tenant = r.tenant AND a.side = 'reply'
-            WHERE r.tenant = ? AND r.started_at >= ? AND (?::VARCHAR IS NULL OR r.task = ?)
+            WHERE r.tenant = ? AND r.started_at >= ? AND r.shadow_of IS NULL AND r.route NOT LIKE 'student:%'
+              AND (?::VARCHAR IS NULL OR r.task = ?)
             ORDER BY r.started_at, r.request_id"""
         names = ("request_id", "run_id", "task", "at", "model", "source", "user_code", "request", "reply")
         with self._lock:

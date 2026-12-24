@@ -46,3 +46,4 @@ class CaptureEvent:
     request_body: bytes | None = None  # raw, in memory only; present only when keep is CONTENT
     response_body: bytes | None = None
     usage_tail: bytes = b""  # end of the reply, where token counts are; parsed for numbers only
+    shadow_of: str | None = None  # a student's try at that request; nobody saw it
