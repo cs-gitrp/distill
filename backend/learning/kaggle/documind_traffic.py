@@ -284,9 +284,11 @@ if not all(ok):
 import json
 import sys
 
-import fitz
+import pymupdf
 
-print(json.dumps({p: "\n".join(page.get_text() for page in fitz.open(p)) for p in sys.argv[1:]}))
+out, *paths = sys.argv[1:]
+with open(out, "w") as f:
+    json.dump({p: "\n".join(page.get_text() for page in pymupdf.open(p)) for p in paths}, f)
 
 # %% file: /tmp/w/traffic.py
 import json
@@ -400,7 +402,8 @@ for name, (_, url) in DOCS.items():
     )
 have = [k for k in DOCS if (folder / f"{k}.pdf").exists() and (folder / f"{k}.pdf").read_bytes()[:4] == b"%PDF"]
 print("missing:", sorted(set(DOCS) - set(have)))
-texts = json.loads(run(f"{W}/dm/bin/python {W}/read.py " + " ".join(f"{folder}/{k}.pdf" for k in have)))
+run(f"{W}/dm/bin/python {W}/read.py {W}/texts.json " + " ".join(f"{folder}/{k}.pdf" for k in have))
+texts = json.loads((W / "texts.json").read_text())
 (W / "docs.json").write_text(
     json.dumps([{"id": k, "title": DOCS[k][0], "text": texts[f"{folder}/{k}.pdf"]} for k in have])
 )
