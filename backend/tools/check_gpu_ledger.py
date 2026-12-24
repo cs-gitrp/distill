@@ -28,6 +28,6 @@ def problems(path: Path) -> list[str]:
 
 
 if __name__ == "__main__":
-    found = problems(Path(__file__).resolve().parent.parent / "results" / "gpu-ledger.csv")
+    found = problems(Path(__file__).resolve().parents[2] / "results" / "gpu-ledger.csv")
     print("\n".join(found) or "gpu ledger: ok")
     sys.exit(bool(found))

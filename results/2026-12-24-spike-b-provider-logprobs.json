@@ -1,0 +1,120 @@
+{
+  "measured_at": "2026-12-24T10:30:52+00:00",
+  "supplied_text": "The capital of France is Paris.",
+  "rows": [
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-20b",
+      "own_output": {
+        "status": 400,
+        "returned": false,
+        "error": "`logprobs` is not supported with this model"
+      },
+      "prompt_logprobs": {
+        "status": 400,
+        "returned": false,
+        "error": "property 'prompt_logprobs' is unsupported"
+      },
+      "echo_completions": {
+        "status": 404,
+        "returned": false,
+        "error": "Unknown request URL: POST /openai/v1/completions. Please check the URL for typos, or see the docs at https://console.groq.com/docs/"
+      }
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "own_output": {
+        "status": 400,
+        "returned": false,
+        "error": "`logprobs` is not supported with this model"
+      },
+      "prompt_logprobs": {
+        "status": 400,
+        "returned": false,
+        "error": "property 'prompt_logprobs' is unsupported"
+      },
+      "echo_completions": {
+        "status": 404,
+        "returned": false,
+        "error": "Unknown request URL: POST /openai/v1/completions. Please check the URL for typos, or see the docs at https://console.groq.com/docs/"
+      }
+    },
+    {
+      "provider": "groq",
+      "model": "qwen/qwen3.8-27b",
+      "own_output": {
+        "status": 400,
+        "returned": false,
+        "error": "`logprobs` is not supported with this model"
+      },
+      "prompt_logprobs": {
+        "status": 400,
+        "returned": false,
+        "error": "property 'prompt_logprobs' is unsupported"
+      },
+      "echo_completions": {
+        "status": 404,
+        "returned": false,
+        "error": "Unknown request URL: POST /openai/v1/completions. Please check the URL for typos, or see the docs at https://console.groq.com/docs/"
+      }
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "own_output": {
+        "status": 400,
+        "returned": false,
+        "error": "Invalid JSON payload received. Unknown name \"logprobs\": Cannot find field.\nInvalid JSON payload received. Unknown name \"top_logprobs\": Cannot find field."
+      },
+      "prompt_logprobs": {
+        "status": 400,
+        "returned": false,
+        "error": "Invalid JSON payload received. Unknown name \"prompt_logprobs\": Cannot find field."
+      },
+      "echo_completions": {
+        "status": 404,
+        "returned": false,
+        "error": ""
+      }
+    },
+    {
+      "provider": "openrouter",
+      "model": "nvidia/nemotron-3.5-lightning:free",
+      "own_output": {
+        "status": 200,
+        "returned": false,
+        "error": null
+      },
+      "prompt_logprobs": {
+        "status": 200,
+        "returned": false,
+        "error": null
+      },
+      "echo_completions": {
+        "status": 200,
+        "returned": false,
+        "error": null
+      }
+    },
+    {
+      "provider": "openrouter",
+      "model": "google/gemma-4-31b-it:free",
+      "own_output": {
+        "status": 429,
+        "returned": false,
+        "error": "Provider returned error"
+      },
+      "prompt_logprobs": {
+        "status": 429,
+        "returned": false,
+        "error": "Provider returned error"
+      },
+      "echo_completions": {
+        "status": 429,
+        "returned": false,
+        "error": "Provider returned error"
+      }
+    }
+  ]
+}

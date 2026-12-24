@@ -3,7 +3,10 @@ name = "distill-gateway"
 version = "0.0.0"
 description = "OpenAI-compatible gateway: pass-through, capture, routing"
 requires-python = ">=3.12"
-dependencies = ["distill-core"]
+dependencies = [
+    "distill-core",
+    "httpx>=0.29.0",
+]
 
 [tool.uv.sources]
 distill-core = { workspace = true }
