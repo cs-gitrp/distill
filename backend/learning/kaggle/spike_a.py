@@ -2,7 +2,8 @@
 # # Spike A: which small model can Distill train on a free T4?
 #
 # Four candidates get the same job: 200 steps of LoRA fine-tuning in fp16 (the T4 has no bf16) on the same small public
-# chat set, same seed, same settings. Then each adapter is served by vLLM.
+# chat set, same seed, same settings. `spike_a_serve` then serves each adapter with
+# vLLM.
 #
 # The rule for choosing was committed before this ran: `evals/bars/2026-12-24-phase0-spike-a.json` in
 # [cs-gitrp/distill](https://github.com/cs-gitrp/distill). The GGUF half runs in a free CPU notebook (`spike_a_gguf`).
@@ -13,7 +14,6 @@
 # %%
 MODELS = ["Qwen/Qwen3.5-2B", "Qwen/Qwen3-4B-Instruct-2507", "Qwen/Qwen3.5-4B", "google/gemma-4-E2B-it"]
 STEPS = 200
-SERVE = True
 TUTOR = True
 
 # %%
@@ -34,8 +34,7 @@ print("GPUs:", GPUS, "| driver CUDA:", CUDA, "| disk:", shutil.disk_usage("/tmp"
 
 # %% [markdown]
 # ## Install
-# Training and serving get separate environments: vLLM pins its own torch and transformers. vLLM installs in the
-# background while the models train.
+# Serving has its own notebook (`spike_a_serve`), because vLLM pins its own torch and transformers.
 
 
 # %%
@@ -53,17 +52,6 @@ r = subprocess.run(
     text=True,
 )
 print(r.returncode, r.stderr[-1500:], f"{time.time() - t:.0f} s")
-
-VLLM = "0.35.0" if CUDA >= 13 else "0.32.0"
-VARIANT = "cu130" if CUDA >= 13 else "cu129"
-vllm_install = None
-if SERVE:
-    vllm_install = sh(
-        f"uv venv -q -p {sys.executable} /tmp/vllm && uv pip install -q -p /tmp/vllm/bin/python vllm=={VLLM} "
-        f"--extra-index-url https://wheels.vllm.ai/{VLLM}/{VARIANT} --torch-backend={VARIANT}",
-        "vllm-install.log",
-    )
-print("vLLM", VLLM, VARIANT)
 
 # %% [markdown]
 # ## The training job
@@ -246,85 +234,6 @@ ax.legend()
 plt.show()
 
 # %% [markdown]
-# ## Does the adapter serve in vLLM?
-# The same 8 held-out prompts, greedy, through the base model and through the adapter. "Serves" means both answer and
-# the adapter changes at least one answer (otherwise it was silently ignored).
-
-# %% file: /tmp/spike/serve_one.py
-import json
-import sys
-import time
-import traceback
-from pathlib import Path
-
-if __name__ == "__main__":
-    from datasets import load_dataset
-    from vllm import LLM, SamplingParams
-    from vllm.lora.request import LoRARequest
-
-    model_id, out = sys.argv[1], Path(sys.argv[2])
-    res = {"model": model_id}
-    try:
-        t = time.time()
-        extra = (
-            {}
-            if "2507" in model_id
-            else {"limit_mm_per_prompt": {"image": 0, "video": 0} | ({"audio": 0} if "gemma" in model_id else {})}
-        )
-        llm = LLM(
-            model_id,
-            dtype="float16",
-            enable_lora=True,
-            max_lora_rank=16,
-            max_model_len=2048,
-            gpu_memory_utilization=0.9,
-            max_num_seqs=32,
-            **extra,
-        )
-        res["start_s"] = round(time.time() - t, 1)
-        ds = load_dataset("HuggingFaceTB/everyday-conversations-llama3.1-2k", split="test_sft")
-        chats = [r["messages"][:-1] for r in ds if r["messages"][-1]["role"] == "assistant"][:64]
-        sp = SamplingParams(temperature=0, max_tokens=64)
-        kw = {} if "2507" in model_id else {"chat_template_kwargs": {"enable_thinking": False}}
-        lora = LoRARequest("spike", 1, str(out / "adapter"))
-        for name, req in (("base", None), ("adapter", lora)):
-            llm.chat(chats[:2], sp, lora_request=req, use_tqdm=False, **kw)
-            t = time.time()
-            got = llm.chat(chats, sp, lora_request=req, use_tqdm=False, **kw)
-            s = time.time() - t
-            res[name] = {
-                "answers": [g.outputs[0].text for g in got[:8]],
-                "out_tokens_per_s": round(sum(len(g.outputs[0].token_ids) for g in got) / s, 1),
-            }
-        res["changed"] = sum(a != b for a, b in zip(res["base"]["answers"], res["adapter"]["answers"]))
-        res["serves"] = all(res["adapter"]["answers"]) and res["changed"] > 0
-    except Exception:
-        res |= {"serves": False, "error": traceback.format_exc()[-3000:]}
-    (out / "serve.json").write_text(json.dumps(res, indent=1))
-
-
-# %%
-def serve_lane(i, models):
-    for m in models:
-        if not (OUT / slug(m) / "adapter").exists():
-            continue
-        log = f"serve-{slug(m)}.log"
-        try:
-            sh(f"/tmp/vllm/bin/python {TMP}/serve_one.py {m} {OUT}/{slug(m)}", log, env=on_gpu(i)).wait(timeout=900)
-        except subprocess.TimeoutExpired:
-            print(m, "serving timed out after 15 min")
-        f = OUT / slug(m) / "serve.json"
-        print(slug(m), f.read_text()[:2500] if f.exists() else (OUT / log).read_text()[-2500:], flush=True)
-
-
-if SERVE and GPUS:
-    print("vLLM install:", vllm_install.wait(), (OUT / "vllm-install.log").read_text()[-800:])
-    t = time.time()
-    with ThreadPoolExecutor(LANES) as pool:
-        list(pool.map(lambda i: serve_lane(i, MODELS[i::LANES]), range(LANES)))
-    print(f"serving took {(time.time() - t) / 60:.1f} min")
-
-# %% [markdown]
 # ## Spike B: can a 9B tutor and a 2B student share the two cards?
 # On-policy distillation needs the tutor's probability for every token the student wrote. The tutor sits on card 0 in
 # 4-bit, the student on card 1 in fp16.
@@ -412,22 +321,21 @@ if TUTOR and GPUS == 2:
 summary = {
     "gpus": GPUS,
     "driver_cuda": CUDA,
-    "vllm": VLLM,
     "minutes": round((time.time() - START) / 60, 1),
     "models": {},
 }
 for m in MODELS:
     d = OUT / slug(m)
     summary["models"][m] = {
-        k: json.loads((d / f"{k}.json").read_text()) for k in ("train", "serve") if (d / f"{k}.json").exists()
+        k: json.loads((d / f"{k}.json").read_text()) for k in ("train",) if (d / f"{k}.json").exists()
     }
 if (OUT / "tutor.json").exists():
     summary["tutor"] = json.loads((OUT / "tutor.json").read_text())
 (OUT / "summary.json").write_text(json.dumps(summary, indent=1))
 for m, d in summary["models"].items():
-    tr, se = d.get("train", {}), d.get("serve", {})
+    tr = d.get("train", {})
     print(
         f"{slug(m):24} finite={tr.get('finite')} loss {tr.get('first20', 0):.3f} -> {tr.get('last20', 0):.3f} "
-        f"peak={tr.get('peak_gb')} GB  {tr.get('tokens_per_s')} tok/s  vLLM LoRA={se.get('serves')}"
+        f"peak={tr.get('peak_gb')} GB  {tr.get('tokens_per_s')} tok/s"
     )
 print("minutes:", summary["minutes"])
