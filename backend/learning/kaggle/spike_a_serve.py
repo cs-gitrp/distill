@@ -10,7 +10,7 @@
 
 # %%
 MODELS = ["Qwen/Qwen3.5-2B", "Qwen/Qwen3-4B-Instruct-2507", "Qwen/Qwen3.5-4B", "google/gemma-4-E2B-it"]
-VLLM = "0.35.0"
+VLLM = "0.34.0"
 
 # %%
 import json, os, subprocess, sys, time
@@ -29,17 +29,16 @@ ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "
 
 # %% [markdown]
 # ## Install
-# vLLM 0.35.0 asks for torchaudio 2.11.1, which is published for CUDA 13.2 only; the T4 driver has 13.0. We send no
-# audio, so the nearest build for 13.0 stands in.
+# vLLM 0.34.0 is the newest release whose own requirements exist for CUDA 13.0, which is what the T4 driver has. 0.35.0
+# asks for torchaudio and torchvision builds published for CUDA 13.2 only.
 
 # %%
-(TMP / "override.txt").write_text("torchaudio==2.11.0\n")
 PY = "/tmp/vllm/bin/python"
 t = time.time()
 for cmd in (
     f"{sys.executable} -m pip install -q uv",
     f"uv venv -q -p {sys.executable} /tmp/vllm",
-    f"uv pip install -q -p {PY} vllm=={VLLM} datasets --override {TMP}/override.txt "
+    f"uv pip install -q -p {PY} vllm=={VLLM} datasets "
     f"--extra-index-url https://wheels.vllm.ai/{VLLM}/cu130 --torch-backend=cu130",
     f"{PY} -c 'import vllm, torch, torchaudio, transformers, datasets; from vllm import LLM; "
     f"from vllm.lora.request import LoRARequest; "
