@@ -35,7 +35,7 @@ def moved_bars(root: Path) -> list[str]:
 
 
 if __name__ == "__main__":
-    root = Path(__file__).resolve().parent.parent
+    root = Path(__file__).resolve().parents[2]
     if _git(root, "rev-parse", "--is-shallow-repository").strip() == b"true":
         sys.exit("check_bars needs the full history (fetch-depth: 0)")
     found = moved_bars(root)

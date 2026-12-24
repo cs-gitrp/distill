@@ -1,0 +1,157 @@
+"""Run a job on Kaggle as a readable notebook, and log GPU time.
+
+    python tools/kaggle_run.py push  learning/kaggle/<job>.py [--gpu] [--name N] [--set KEY=VALUE] [--from KERNEL]
+    python tools/kaggle_run.py wait  <name> [--poll 30]
+    python tools/kaggle_run.py pull  <name>
+    python tools/kaggle_run.py log   <name> --purpose TEXT --hours H --status complete
+
+A job is a Python file split by `# %%` lines. `# %% [markdown]` starts a text cell, `# %% file: x.py` a cell that writes
+that file on Kaggle. `--set` replaces the value of a top-level `KEY = ...` line, because Kaggle does not pass on our
+environment. GPU jobs always ask for the T4 by name: the default maps to a retired card and can queue for hours.
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[2]
+OUT = ROOT / ".kaggle-out"
+OWNER = os.environ.get("KAGGLE_OWNER", "chandan294")
+ACCELERATOR = "NvidiaTeslaT4"
+
+
+def notebook(source: str) -> dict[str, Any]:
+    cells: list[dict[str, Any]] = []
+    for part in re.split(r"^# %%", source, flags=re.M)[1:]:
+        head, _, body = part.partition("\n")
+        head, body = head.strip(), body.strip("\n")
+        if head == "[markdown]":
+            text = "\n".join(re.sub(r"^# ?", "", line) for line in body.splitlines())
+            cells.append({"cell_type": "markdown", "metadata": {}, "source": text})
+            continue
+        if head.startswith("file:"):
+            body = f"%%writefile {head.removeprefix('file:').strip()}\n{body}"
+        cells.append({"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": body})
+    kernel = {"display_name": "Python 3", "language": "python", "name": "python3"}
+    return {"cells": cells, "metadata": {"kernelspec": kernel}, "nbformat": 4, "nbformat_minor": 4}
+
+
+def with_settings(source: str, settings: list[str]) -> str:
+    for item in settings:
+        key, value = item.split("=", 1)
+        line = re.compile(rf"^{re.escape(key)} = .*$", re.M)
+        n = len(line.findall(source))
+        if n != 1:
+            raise SystemExit(f"--set {key}: expected one `{key} = ...` line in the job, found {n}")
+        source = line.sub(f"{key} = {value}".replace("\\", r"\\"), source)
+    return source
+
+
+def kaggle(*args: str) -> str:
+    env = {**os.environ, "PYTHONUTF8": "1"}
+    exe = os.environ.get("KAGGLE_EXE", "E:/chandan/.tools/trainenv/Scripts/kaggle.exe")
+    r = subprocess.run([exe, *args], capture_output=True, text=True, encoding="utf-8", env=env, check=False)
+    return "\n".join(x for x in (r.stdout + r.stderr).splitlines() if "outdated `kaggle`" not in x)
+
+
+def push(a: argparse.Namespace) -> None:
+    name = a.name or "distill-" + Path(a.job).stem.replace("_", "-")
+    folder = OUT / name / "push"
+    folder.mkdir(parents=True, exist_ok=True)
+    source = with_settings(Path(a.job).read_text(encoding="utf-8"), a.set)
+    (folder / "job.ipynb").write_text(json.dumps(notebook(source), indent=1), encoding="utf-8")
+    meta = {
+        "id": f"{OWNER}/{name}",
+        "title": name,
+        "code_file": "job.ipynb",
+        "language": "python",
+        "kernel_type": "notebook",
+        "is_private": True,
+        "enable_gpu": a.gpu,
+        "enable_tpu": False,
+        "enable_internet": True,
+        "dataset_sources": [],
+        "competition_sources": [],
+        "kernel_sources": [f"{OWNER}/{k}" for k in a.source],
+    }
+    (folder / "kernel-metadata.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
+    extra = ["--accelerator", ACCELERATOR] if a.gpu else []
+    reply = kaggle("kernels", "push", "-p", str(folder), "-t", str(a.timeout), *extra)
+    print(reply)
+    if "successfully pushed" not in reply.lower():
+        sys.exit("push failed")
+
+
+def wait(a: argparse.Namespace) -> None:
+    seen = ""
+    started = time.monotonic()
+    while True:
+        reply = kaggle("kernels", "status", f"{OWNER}/{a.name}")
+        found = re.search(r"KernelWorkerStatus\.(\w+)", reply)
+        status = found[1] if found else reply.strip()[-200:]
+        if status != seen:
+            print(f"{(time.monotonic() - started) / 60:5.1f} min  {status}", flush=True)
+            seen = status
+        if status in {"COMPLETE", "ERROR", "CANCEL_ACKNOWLEDGED", "CANCELLED"}:
+            sys.exit(status != "COMPLETE")
+        time.sleep(a.poll)
+
+
+def pull(a: argparse.Namespace) -> None:
+    folder = OUT / a.name / "output"
+    folder.mkdir(parents=True, exist_ok=True)
+    pattern = ["--file-pattern", a.only] if a.only else []
+    print(kaggle("kernels", "output", f"{OWNER}/{a.name}", "-p", str(folder), "-o", *pattern))
+
+
+def log(a: argparse.Namespace) -> None:
+    now = datetime.now(UTC).date()
+    year, week, _ = now.isocalendar()
+    row = [now.isoformat(), f"{year}-W{week:02d}", a.name, a.purpose, "T4 x2", f"{a.hours:.2f}", a.status, a.note]
+    with (ROOT / "results" / "gpu-ledger.csv").open("a", encoding="utf-8", newline="") as f:
+        csv.writer(f, lineterminator="\n").writerow(row)
+    print(row)
+
+
+def main() -> None:
+    p = argparse.ArgumentParser()
+    sub = p.add_subparsers(required=True)
+    s = sub.add_parser("push")
+    s.add_argument("job")
+    s.add_argument("--gpu", action="store_true")
+    s.add_argument("--name")
+    s.add_argument("--set", action="append", default=[])
+    s.add_argument("--from", dest="source", action="append", default=[])
+    s.add_argument("--timeout", type=int, default=7200)
+    s.set_defaults(run=push)
+    s = sub.add_parser("wait")
+    s.add_argument("name")
+    s.add_argument("--poll", type=int, default=30)
+    s.set_defaults(run=wait)
+    s = sub.add_parser("pull")
+    s.add_argument("name")
+    s.add_argument("--only", help="regular expression on file names")
+    s.set_defaults(run=pull)
+    s = sub.add_parser("log")
+    s.add_argument("name")
+    s.add_argument("--purpose", required=True)
+    s.add_argument("--hours", type=float, required=True)
+    s.add_argument("--status", required=True, choices=["complete", "error", "cancelled"])
+    s.add_argument("--note", default="")
+    s.set_defaults(run=log)
+    a = p.parse_args()
+    a.run(a)
+
+
+if __name__ == "__main__":
+    main()

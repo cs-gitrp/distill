@@ -22,6 +22,6 @@ def broken_links(root: Path) -> list[str]:
 
 
 if __name__ == "__main__":
-    found = broken_links(Path(__file__).resolve().parent.parent)
+    found = broken_links(Path(__file__).resolve().parents[2])
     print("\n".join(found) or "links: all resolve")
     sys.exit(bool(found))

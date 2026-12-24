@@ -1,8 +1,10 @@
 # Working on Distill
 
-- **Set up:** `uv sync` (Python 3.12). **Check:** `bash tools/check.sh` runs everything CI does, side by side:
-  ruff, mypy, pytest, and the bar, GPU-ledger and link checks in `tools/`.
-- **Layout:** one Python package per folder (`core/`, `gateway/`, `control/`, `learning/`, `serving/`, `sdk-py/`, `mcp/`,
+- **Two halves:** `backend/` (all the Python) and `frontend/` (the web app and the TypeScript SDK). Shared at the top:
+  `evals/bars/`, `results/`, `docs/`, `adr/`, `deploy/`.
+- **Set up:** `cd backend && uv sync` (Python 3.12). **Check:** `bash backend/tools/check.sh` runs everything CI does:
+  ruff, mypy, pytest, and the bar, GPU-ledger and link checks in `backend/tools/`.
+- **Packages:** one per folder in `backend/` (`core/`, `gateway/`, `control/`, `learning/`, `serving/`, `sdk-py/`, `mcp/`,
   `evals/`), each `src/distill_<name>`. `core` imports nothing else from this repo; everything may import `core`.
 - **Pass bars** live in `evals/bars/`. A committed bar file never changes: a deviation is a new dated file. CI compares
   each one with its first commit.

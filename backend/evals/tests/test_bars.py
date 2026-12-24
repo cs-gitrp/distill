@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-BARS = Path(__file__).resolve().parent.parent / "bars"
+BARS = Path(__file__).resolve().parents[3] / "evals" / "bars"
 
 
 def test_bar_files_are_dated_and_well_formed():

@@ -30,3 +30,18 @@ training on outputs (licence gate, L10).
 - Sequence-level distillation only (SFT on teacher text): kept as rung 3, but it is off-policy and compounds errors in
   long agent episodes.
 - Using a closed teacher's top-k log-probs on its own samples: not on-policy, tokenizer mismatch.
+
+## Evidence (spike B)
+
+Measured 24 Dec 2026, [results file](../results/2026-12-24-spike-b-provider-logprobs.json). Each model was asked for
+log-probabilities of its own output and of text we supply (`prompt_logprobs`, and `echo` on `/completions`).
+
+| Provider | Models | Own output | Supplied text |
+|---|---|---|---|
+| Groq | gpt-oss-20b, gpt-oss-120b, Qwen3.8-27B | refused | refused |
+| Gemini (OpenAI-format endpoint) | 3.5 Flash-Lite | refused | refused |
+| OpenRouter free | Nemotron 3.5 Lightning | accepted, nothing returned | accepted, nothing returned |
+| OpenRouter free | Gemma 4 31B | not tested: rate-limited | not tested: rate-limited |
+
+So no free hosted teacher can score a student's tokens today, and the tutor must be a model we host ourselves. Whether a
+9B tutor and a 2B student fit on Kaggle's two T4s is measured in spike A's notebook.
