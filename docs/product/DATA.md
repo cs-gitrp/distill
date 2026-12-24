@@ -10,7 +10,7 @@ LICENSE file or model card before first use and update this table.
 | Data | Source / link | Licence | Size | Used for | Production implication |
 |---|---|---|---|---|---|
 | DocuMind agent traces (real) | Captured by the Distill gateway; Langfuse history import | Chandan's own data; users' content under DocuMind's privacy page | small (personal project traffic) | D1 slices, goldens | DocuMind's privacy page must say traces may train DocuMind's own models; scrubbed before storage |
-| DocuMind traces (synthetic) | Traffic synthesiser driving the real agent on non-benchmark documents | own | as needed (budgeted by free quota) | D1 volume | Labelled synthetic; reported separately |
+| DocuMind traces (synthetic) | Traffic synthesiser (`backend/learning/kaggle/documind_traffic.py`) driving the real agent on 13 US government documents that no DocuMind benchmark or training set uses; gpt-oss-20b self-hosted | own | as needed (budgeted by GPU hours) | D1 volume | Labelled synthetic; reported separately |
 | DocuMind frozen benchmark (54 questions + corpus) | `documind-backend/evals/benchmark` | own | 54 questions | **Exclusion list**; final once-per-model check | Never trained on |
 | CardioBot traces | Distill gateway on CardioBot's Groq path | own; CardioSense users' chat text | small | D2 | CardioSense privacy page update; health text is sensitive: scrub, short retention |
 | CardioBot 300-question eval set | `cardiosense_ml/guide/eval` | own | 300 | Must-pass golden | Never trained on |
@@ -40,8 +40,9 @@ LICENSE file or model card before first use and update this table.
 
 | Teacher | Where | Weights licence | Output-use terms | Distill policy |
 |---|---|---|---|---|
-| gpt-oss-120b / 20b | Groq free tier (DocuMind's main) | Apache-2.0 | Groq's terms for API outputs: verify | `outputs_trainable = unknown` until checked; open weights mean the self-hosted path is clean |
-| Qwen3.8-27B | Groq (DocuMind, CardioBot) | verify (Qwen3.8 licence) | Groq terms: verify | same |
+| gpt-oss-120b / 20b | Groq free tier (DocuMind's main) | Apache-2.0 | Groq's [services agreement](https://console.groq.com/docs/legal/services-agreement) (22 Jun 2026, read 24 Dec 2026): outputs belong to the customer and training on them isn't ruled out, but §6.3(e) forbids using the service to "directly or indirectly, develop or improve products, services, or other offerings that are similar or compete with the Cloud Services" | `yes`, only for a model that runs inside the tenant's own app and is never published or offered as a model service. Anything wider uses the self-hosted path |
+| gpt-oss-20b, self-hosted | llama.cpp on Kaggle | Apache-2.0 | none beyond the licence | `yes`. Used for DocuMind's synthetic traffic, so nothing public depends on a provider's terms |
+| Qwen3.8-27B | Groq (DocuMind, CardioBot) | verify (Qwen3.8 licence) | Groq: as above | `unknown` until its licence is read |
 | Gemini 3.5 flash-lite | Google AI Studio free tier | closed | Google's API terms restrict using outputs to develop competing models (verify current wording); free tier may use prompts to improve Google products (noted in DocuMind's router) | **blocked by default** in the licence gate |
 | Nemotron, Gemma via OpenRouter `:free` | OpenRouter | NVIDIA Open Model Licence / Apache-2.0 (verify) | OpenRouter + upstream terms: verify | per model |
 | GPT / Claude / Gemini (customers' frontier) | Customer's own keys | closed | OpenAI, Anthropic and Google terms each restrict using outputs to build competing models (verify current wording) | **blocked by default**; tenant override records their legal basis (e.g. narrow internal task model), shown on every model card |

@@ -1,0 +1,17 @@
+{
+  "registered": "2026-12-24",
+  "phase": "1",
+  "clarifies": "2026-12-24-phase1.json",
+  "bar": "C3.stitch",
+  "rule": "Written before any DocuMind run was recorded. The bar (0.98) does not change; this only fixes how it is counted.",
+  "traffic": "Synthetic conversations answered by the real DocuMind agent (backend/learning/kaggle/documind_traffic.py). The agent's model is gpt-oss-20b served by llama.cpp instead of Groq's gpt-oss-20b, because 300 runs would take weeks of the free daily quota.",
+  "input": "Every recorded call that finished with status 200, from all modes, in order of arrival, with several people asking at once. Run, person, conversation and document headers are removed; nothing but the request, the reply and the time is left.",
+  "scored_runs": "Runs of the research agent (their first call is the planning step), in order of their first call. The first 60 are for development. The next 300 are scored once.",
+  "exact": "A run is exact when the calls the stitcher put together are the same set as the calls that carried its hidden id. A call from elsewhere in the group, or a missing one, makes it wrong.",
+  "too_few": "With fewer than 300 runs after the first 60, the bar stays undecided and is not reported as a pass.",
+  "reported_without_bar": [
+    "share for the simpler question-and-answer mode",
+    "runs split and runs merged",
+    "how many people were asking at once"
+  ]
+}
