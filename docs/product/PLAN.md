@@ -91,7 +91,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [x] C1 capture + fail-open
 - [ ] D1 DocuMind provider + headers (DocuMind branch)
 - [ ] C5 Langfuse import (DocuMind history)
-- [ ] C4 scrubber v1 + seeded PII set
+- [x] C4 scrubber v1 + seeded PII set: 98.3% of details, 100% of Aadhaar/PAN/card numbers (`results/2026-12-24-c4-scrubber.json`)
 - [ ] C3 stitcher
 - [ ] C9 traffic synthesiser v1
 - [ ] M1 mining v1 + labeller
