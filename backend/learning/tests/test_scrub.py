@@ -148,6 +148,12 @@ def test_stand_ins_are_never_a_usable_detail():
                 assert not [f for f in find(new) if f.kind == kind], (kind, v, new)
 
 
+@pytest.mark.parametrize("piece", ["", " ", "9", "98-", "AB", "a.", "१२"])
+def test_leftover_pieces_of_overlapping_finds_are_replaced_too(piece):
+    for kind in ("PHONE", "AADHAAR", "CARD", "PAN", "GSTIN", "IFSC", "VEHICLE", "PASSPORT", "PERSON", "UPI", "EMAIL"):
+        assert StandIns(KEY, "r").value(kind, piece) is not None
+
+
 def test_a_person_never_stands_in_for_themselves():
     r = random.Random(1)
     for n in range(300):

@@ -30,6 +30,10 @@ LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
 # Never replaced with something that looks usable
 GONE = {"SECRET": "[removed]", "ADDRESS": "[address]", "BIRTH_DATE": "[date of birth]"}
 
+LENGTH = {
+    "PHONE": 10, "AADHAAR": 12, "CARD": 13, "PAN": 10, "GSTIN": 15, "IFSC": 11, "VEHICLE": 7, "PASSPORT": 8,
+}  # fmt: skip
+
 
 def plain(value: str) -> str:
     """Letters and digits only, so that "98765 43210" and "9876543210" are the same detail."""
@@ -78,7 +82,9 @@ class StandIns:
         """Same length and spacing, other digits and letters, and one feature no real number of its kind has."""
         chars = [c for c in value if c.isalnum()]
         out = [str(r.randint(0, 9)) if c.isdigit() else r.choice(LETTERS) for c in chars]
-        if kind == "PHONE":
+        if len(out) < LENGTH.get(kind, 0):
+            pass  # what is left of a number that overlaps another find: there is no rule to break
+        elif kind == "PHONE":
             national = max(len(out) - 10, 0)
             out[:national] = chars[:national]
             out[national] = "1"  # no Indian subscriber number starts with 1
