@@ -6,7 +6,9 @@ run() { local name=$1; shift; ( "$@" >"$out/$name" 2>&1; echo $? >"$out/$name.rc
 run lint uv run --no-sync ruff check .
 run format uv run --no-sync ruff format --check .
 run types uv run --no-sync mypy
-run tests uv run --no-sync pytest -q
+# the gateway's tests open real sockets and wait on them; the rest is quick
+run tests-gateway uv run --no-sync pytest -q --tb=short gateway
+run tests-rest uv run --no-sync pytest -q --tb=short --ignore=gateway/tests
 run bars uv run --no-sync python tools/check_bars.py
 run gpu-ledger uv run --no-sync python tools/check_gpu_ledger.py
 run links uv run --no-sync python tools/check_links.py
@@ -14,6 +16,6 @@ wait
 bad=0
 for rc in "$out"/*.rc; do
   name=$(basename "$rc" .rc)
-  if [ "$(cat "$rc")" = 0 ]; then echo "ok    $name: $(tail -1 "$out/$name")"; else bad=1; echo "FAIL  $name"; cat "$out/$name"; fi
+  if [ "$(cat "$rc")" = 0 ]; then echo "ok    $name: $(tail -1 "$out/$name")"; else bad=1; echo "FAIL  $name"; tail -45 "$out/$name" | cut -c1-240; fi
 done
 exit $bad
