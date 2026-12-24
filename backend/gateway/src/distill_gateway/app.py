@@ -6,6 +6,7 @@ Distill's own steps (routing, capture) are wrapped: if one fails, the request st
 
 from __future__ import annotations
 
+import asyncio
 import json
 import logging
 import time
@@ -32,6 +33,8 @@ REPLY_PREFIXES = ("x-ratelimit-", "openai-")
 USAGE_TAIL = 8_192
 
 Router = Callable[[App, dict[str, Any]], str]
+Forget = Callable[[str, str, str], int]  # tenant, kind, code -> how many records went
+FORGETTABLE = ("user", "conversation", "source")
 
 
 def error(status: int, message: str, kind: str) -> JSONResponse:
@@ -48,6 +51,7 @@ def create_app(
     sink: Sink | None = None,
     client: httpx.AsyncClient | None = None,
     router: Router = always_original,
+    forget: Forget | None = None,
 ) -> FastAPI:
     capture = Capture(sink, settings.buffer_events)
     coder = Coder(settings.code_key)
@@ -69,6 +73,28 @@ def create_app(
     @api.get("/v1/health")
     async def health() -> dict[str, Any]:
         return {"ok": True, "capture": capture.stats()}
+
+    @api.post("/v1/forget", response_model=None)
+    async def forget_records(request: Request) -> Response:
+        """Delete everything kept about a user, conversation or source, and refuse it from now on.
+
+        Says 200 only once it has happened: on anything else the caller must ask again.
+        """
+        app = settings.app_for(request.headers.get("authorization"))
+        if app is None:
+            return error(401, "Unknown Distill key.", "invalid_api_key")
+        asked = _object(await request.body())
+        kind, raw = asked.get("kind"), asked.get("id")
+        if kind not in FORGETTABLE or not isinstance(raw, str) or not raw.strip():
+            return error(400, f"Send a kind ({', '.join(FORGETTABLE)}) and an id.", "invalid_request")
+        if forget is None:
+            return error(503, "This gateway has no store to delete from.", "store_unavailable")
+        try:
+            removed = await asyncio.to_thread(forget, app.tenant, kind, coder.code(kind, app.tenant, raw.strip()))
+        except Exception as e:
+            log.error("gateway: a deletion failed (%s)", type(e).__name__)
+            return error(503, "The deletion did not go through. Send it again.", "store_unavailable")
+        return JSONResponse({"removed": removed})
 
     async def forward(request: Request, endpoint: str) -> Response:
         started, now = time.perf_counter(), time.time()

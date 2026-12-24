@@ -1,0 +1,89 @@
+{
+ "date": "2026-12-24",
+ "what": "C4 scrubber on the held-back half of the seeded set, scored once",
+ "run": "https://github.com/cs-gitrp/distill/actions/runs/51572853660",
+ "script": "backend/tools/score_scrubber.py",
+ "bars": {
+  "C4.recall_all": {
+   "bar": ">= 0.95",
+   "got": 0.9829,
+   "passed": true
+  },
+  "C4.recall_checksum": {
+   "bar": ">= 0.99",
+   "got": 1.0,
+   "passed": true
+  }
+ },
+ "honest_limits": [
+  "we wrote the sentences ourselves; real chats are messier",
+  "names in Hindi script are the weak spot: 109 of 127 found",
+  "the set has few distinct names, so one hard name counts many times",
+  "free-text addresses and birth dates are not in the set and are not looked for"
+ ],
+ "score": {
+  "split": "test",
+  "seed": 2026,
+  "snippets": 1000,
+  "snippets_with_details": 830,
+  "recall_all": 0.9829,
+  "recall_checksum": 1.0,
+  "precision": 0.9937,
+  "by_kind": {
+   "AADHAAR": "130/130",
+   "CARD": "77/77",
+   "EMAIL": "72/72",
+   "GSTIN": "55/55",
+   "IFSC": "47/47",
+   "PAN": "108/108",
+   "PERSON": "462/484",
+   "PERSON/en": "271/271",
+   "PERSON/hi": "109/127",
+   "PERSON/hinglish": "82/86",
+   "PHONE": "165/165",
+   "UPI": "104/104",
+   "VEHICLE": "47/47",
+   "all": "1267/1289",
+   "everything but names/en": "464/464",
+   "everything but names/hi": "158/158",
+   "everything but names/hinglish": "183/183"
+  },
+  "leaked_snippets": 22,
+  "refused": 0,
+  "ms_per_snippet": 114.2,
+  "missed": [
+   "PERSON: राधिका जोशी ने 09897684697 से फ़ोन किया था।",
+   "PERSON: Sir main salma bol raha hoon, mera number 899-924-8005 hai",
+   "PERSON: पूजा चौहान ने ६४६५८ ७३०६४ से फ़ोन किया था।",
+   "PERSON: राधिका जोशी ने ७२१२६ ६८६९२ से फ़ोन किया था।",
+   "PERSON: पूजा चौहान ने ०८४६१८०७५६७ से फ़ोन किया था।",
+   "PERSON: राधिका जोशी ने ६२४१५७४३८९ से फ़ोन किया था।",
+   "PERSON: राधिका जोशी ने ८१५५३ ६३५४९ से फ़ोन किया था।",
+   "PERSON: राधिका जोशी ने ०९१२११३१६१५ से फ़ोन किया था।",
+   "PERSON: Sir main tenzin bol raha hoon, mera number +91 90034 71072 hai",
+   "PERSON: पूजा चौहान ने ०६६३१९७३२१३ से फ़ोन किया था।",
+   "PERSON: पूजा चौहान ने +९१ ६२६४९ १५२०५ से फ़ोन किया था।",
+   "PERSON: राधिका जोशी ने ७१२३२९४६८५ से फ़ोन किया था।",
+   "PERSON: पूजा चौहान ने 997-843-8699 से फ़ोन किया था।",
+   "PERSON: राधिका जोशी ने 72477 08665 से फ़ोन किया था।",
+   "PERSON: राधिका जोशी ने 09093749641 से फ़ोन किया था।",
+   "PERSON: पूजा चौहान ने +91 71834 80453 से फ़ोन किया था।",
+   "PERSON: पूजा चौहान ने 71870 53623 से फ़ोन किया था।",
+   "PERSON: पूजा चौहान ने 6195643292 से फ़ोन किया था।",
+   "PERSON: Kya tenzin ka naam page 12 pe likha hai?",
+   "PERSON: Sir main a. menon bol raha hoon, mera number 97205 86006 hai",
+   "PERSON: राधिका जोशी ने +91 61130 71580 से फ़ोन किया था।",
+   "PERSON: पूजा चौहान ने 970-243-9685 से फ़ोन किया था।"
+  ],
+  "replaced_for_nothing": [
+   "PERSON: Sir",
+   "PERSON: Sir",
+   "PERSON: Sir",
+   "PERSON: Sir",
+   "PERSON: Sir",
+   "PERSON: Sir",
+   "PERSON: main",
+   "PERSON: Sir"
+  ]
+ }
+}
