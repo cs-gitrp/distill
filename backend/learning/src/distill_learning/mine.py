@@ -1,0 +1,131 @@
+"""Finds the tasks an app gives its model (M1): calls that ask for the same kind of work become one slice.
+
+An app's prompts are mostly its own words with a person's words filled in. The app's words repeat from call to call, so
+they can be told apart by counting, and they say what the task is. Two calls belong together when most of what the app
+wrote in them is the same, and they ask for the same shape of answer. Calls without wording of their own (a bare chat)
+are left for the embedding step.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from collections import Counter, defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+
+SHINGLE = 4  # words
+REPEATED = 3  # wording is the app's own once it is in this many calls from different people or runs
+ALIKE = 0.5  # share of wording two calls of one task have in common, at least
+LEAST = 3  # calls; a smaller group isn't a slice yet
+WORD = re.compile(r"[^\W\d_]+")  # numbers, dates and ids say nothing about the task
+
+Wording = frozenset[str]
+
+
+@dataclass(frozen=True, slots=True)
+class Call:
+    id: str
+    run: str
+    request: dict[str, Any]
+
+
+@dataclass(frozen=True, slots=True)
+class Slice:
+    id: int
+    calls: tuple[str, ...]
+    wording: tuple[str, ...]  # the app's words most of its calls share, for the labeller
+    shape: str
+
+
+@dataclass(frozen=True, slots=True)
+class Mined:
+    slices: tuple[Slice, ...]
+    left: tuple[str, ...]  # calls in no slice
+
+    def slice_of(self) -> dict[str, int]:
+        return {c: s.id for s in self.slices for c in s.calls}
+
+
+def mine(calls: Sequence[Call]) -> Mined:
+    texts = [_shingles(c.request) for c in calls]
+    runs: defaultdict[str, set[str]] = defaultdict(set)
+    for c, t in zip(calls, texts, strict=True):
+        for piece in t:
+            if len(runs[piece]) < REPEATED:
+                runs[piece].add(c.run)
+    own = [frozenset(p for p in t if len(runs[p]) >= REPEATED) for t in texts]
+
+    groups: list[tuple[str, Counter[str], list[int]]] = []  # shape, wording counts, members
+    alone: list[int] = []
+    # calls with the most common wording first, so a group starts from a typical call
+    count = Counter((shape(c.request), w) for c, w in zip(calls, own, strict=True))
+    order = sorted(range(len(calls)), key=lambda i: (-count[shape(calls[i].request), own[i]], i))
+    for i in order:
+        if not own[i]:
+            alone.append(i)
+            continue
+        kind = shape(calls[i].request)
+        scored = [(_likeness(own[i], g), n) for n, g in enumerate(groups) if g[0] == kind]
+        best, at = max(scored, default=(0.0, -1))
+        if best < ALIKE:
+            groups.append((kind, Counter(), []))
+            at = len(groups) - 1
+        groups[at][1].update(own[i])
+        groups[at][2].append(i)
+
+    kept = sorted((g for g in groups if len(g[2]) >= LEAST), key=lambda g: (-len(g[2]), min(g[2])))
+    slices = tuple(
+        Slice(
+            n,
+            tuple(calls[i].id for i in sorted(members)),
+            tuple(sorted(p for p, k in words.items() if 2 * k > len(members))),
+            kind,
+        )
+        for n, (kind, words, members) in enumerate(kept)
+    )
+    inside = {c for s in slices for c in s.calls}
+    return Mined(slices, tuple(c.id for c in calls if c.id not in inside))
+
+
+def shape(request: dict[str, Any]) -> str:
+    """What the answer has to look like: free text, JSON of some kind, or a choice of tools."""
+    tools = sorted(t["function"]["name"] for t in request.get("tools") or [] if isinstance(t.get("function"), dict))
+    wanted = request.get("response_format") or {}
+    schema = (wanted.get("json_schema") or {}).get("name") or ""
+    return "|".join([wanted.get("type") or "text", schema, *tools])
+
+
+def purity(found: dict[str, int], truth: dict[str, str]) -> float:
+    """Share of calls whose slice is mostly about their own task. A call in no slice counts as wrong."""
+    by_slice: defaultdict[int, Counter[str]] = defaultdict(Counter)
+    for call, task in truth.items():
+        if call in found:
+            by_slice[found[call]][task] += 1
+    return sum(max(c.values()) for c in by_slice.values()) / len(truth) if truth else 0.0
+
+
+def _likeness(wording: Wording, group: tuple[str, Counter[str], list[int]]) -> float:
+    """Overlap with what more than half of the group's calls say, relative to the smaller of the two."""
+    _, words, members = group
+    usual = {p for p, k in words.items() if 2 * k > len(members)}
+    small = min(len(wording), len(usual))
+    return len(wording & usual) / small if small else 0.0
+
+
+def _shingles(request: dict[str, Any]) -> Wording:
+    out: set[str] = set()
+    for m in request.get("messages") or []:
+        if m.get("role") in ("assistant", "tool"):  # what was said before isn't the task
+            continue
+        content = m.get("content") or ""
+        text = content if isinstance(content, str) else "\n".join(p.get("text", "") for p in content)
+        for line in text.splitlines():
+            w = [x.casefold() for x in WORD.findall(line)]
+            out |= {" ".join(w[i : i + SHINGLE]) for i in range(len(w) - SHINGLE + 1)}
+    return frozenset(out)
+
+
+def read(request_id: str, run: str, request: str) -> Call:
+    return Call(request_id, run, json.loads(request))
