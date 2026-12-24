@@ -47,15 +47,16 @@ select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
 ignore = ["RUF001", "RUF002", "RUF003"]
 
 [tool.ruff.lint.per-file-ignores]
+"evals/src/distill_evals/pii_set.py" = ["E501", "S311", "SIM905"] # seeded made-up data
 "**/tests/**" = ["S101", "S105", "S106", "S311"]
 "tools/**" = ["S603", "S607"]
 # notebooks: every cell has its own imports, shell commands and temporary folders
 "tools/spikes/spike_c/**" = ["E501", "S", "B905", "ASYNC"]
-"learning/kaggle/**" = ["E401", "E402", "I001", "S", "B905"]
+"learning/kaggle/**" = ["E401", "E402", "F401", "F811", "I001", "S", "B905"]
 
 [tool.mypy]
 strict = true
-exclude = ["/tests/", "/spike_c/"]
+exclude = ["/tests/", "/spikes/"]
 files = ["core/src", "gateway/src", "control/src", "learning/src", "serving/src", "sdk-py/src", "mcp/src", "evals/src", "tools"]
 
 [tool.pytest.ini_options]

@@ -439,6 +439,11 @@ tools the agent runs itself. Output: `runs` and `steps` rows (§10.2).
   UPI IDs (`handle@psp`), Indian mobile (`+91`/10 digits starting 6-9), IFSC, GSTIN, vehicle numbers, plus Presidio's
   defaults (names, emails, cards, IBAN). Names in Hinglish/Devanagari via a multilingual NER model (GLiNER multi PII
   or similar; pick in Phase 2 with the seeded set; licence check in DATA.md).
+- **As built (24 Dec 2026):** no Presidio. Our own patterns with check digits plus GLiNER multi PII for names cover the
+  list above without spaCy. Tags carry a short code instead of a number (`<PERSON_7f3a>`): the code comes from a secret
+  key and the run, so it stays consistent across a run's requests without storing any mapping. Stand-ins are built so
+  they can't be anyone's (a phone starting with 1, an Aadhaar starting with 1, a card that fails its check digit).
+  Free-text postal addresses and birth dates are **not** found yet, only fields that name them.
 - **Two outputs:** (a) *display* text with tags (`<PERSON_1>`), consistent within a run; (b) *training* text with
   realistic **surrogates** (Faker `en_IN`), consistent within a run, so the student learns on natural text and is not
   trained to emit tags. The tag ↔ surrogate ↔ original mapping is **not stored** by default; tenants can enable an

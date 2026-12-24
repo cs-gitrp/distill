@@ -70,7 +70,11 @@ print("vLLM", VLLM, VARIANT)
 # One process per model and per card. It writes every step's loss, peak memory, speed and held-out loss.
 
 # %% file: /tmp/spike/train_one.py
-import math, sys, time, traceback
+import json
+import math
+import sys
+import time
+import traceback
 from pathlib import Path
 
 import torch
@@ -97,7 +101,7 @@ try:
     # the checkpoint's own class keeps parameter names as vLLM and llama.cpp expect them
     model = (
         getattr(transformers, arch)
-        .from_pretrained(model_id, dtype=torch.float16 if gpu else torch.float32, attn_implementation="sdpa")
+        .from_pretrained(model_id, dtype=torch.float16 if gpu else torch.float32)
         .to("cuda" if gpu else "cpu")
     )
     res |= {
@@ -247,7 +251,10 @@ plt.show()
 # the adapter changes at least one answer (otherwise it was silently ignored).
 
 # %% file: /tmp/spike/serve_one.py
-import json, sys, time, traceback
+import json
+import sys
+import time
+import traceback
 from pathlib import Path
 
 if __name__ == "__main__":
@@ -323,7 +330,9 @@ if SERVE and GPUS:
 # 4-bit, the student on card 1 in fp16.
 
 # %% file: /tmp/spike/tutor.py
-import json, time, traceback
+import json
+import time
+import traceback
 from pathlib import Path
 
 import torch

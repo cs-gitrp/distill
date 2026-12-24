@@ -1,0 +1,34 @@
+name: Scrubber score
+
+# The development half runs on every change to the scrubber. The test half is started by hand, once.
+on:
+  workflow_dispatch:
+    inputs:
+      split: { type: choice, options: [dev, test], default: dev }
+  push:
+    paths:
+      - backend/learning/src/distill_learning/**
+      - backend/evals/src/distill_evals/pii_set.py
+      - backend/tools/score_scrubber.py
+      - .github/workflows/scrubber-score.yml
+
+permissions:
+  contents: read
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked && uv pip install --torch-backend cpu torch gliner==0.2.31 tiktoken protobuf
+      - run: uv run --no-sync python tools/score_scrubber.py ${{ inputs.split || 'dev' }} 1000 ${{ inputs.split == 'test' && 2026 || 1 }} | tee score.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: scrubber-${{ inputs.split || 'dev' }}
+          path: backend/score.json

@@ -31,8 +31,7 @@ LICENSE file or model card before first use and update this table.
 | Gemma 4 E2B / E4B | https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/ | Apache-2.0 (from Gemma 4 on) | Second student family | Fine |
 | Qwen3-4B-Instruct-2507 | Hugging Face `Qwen/Qwen3-4B-Instruct-2507` (verify) | Apache-2.0 (verify) | Fallback student | Fine |
 | bge-m3 | Hugging Face `BAAI/bge-m3` | MIT (verify) | Signature embeddings (mining, router, cache) | Fine |
-| Presidio | https://github.com/microsoft/presidio | MIT | PII detection | Fine |
-| Multilingual PII NER (candidate: a GLiNER PII model) | verify at choice | **verify** (some GLiNER checkpoints are non-commercial) | Hinglish/Devanagari names | Pick a commercial-friendly checkpoint for production |
+| GLiNER multi PII v1 | https://huggingface.co/urchade/gliner_multi_pii-v1 | Apache-2.0 (card read 24 Dec 2026) | Finds names in English, Hinglish and Devanagari; chosen by a comparison of 8 models (`results/2026-12-24-name-models.json`) | Fine |
 | Arch-Router-1.5B | https://huggingface.co/katanemo/Arch-Router-1.5B | **Custom Katanemo licence** ("other"; commercial use outside Katanemo's own Apache-2.0 products appears to need a separate licence: verify the official LICENSE) | Router baseline comparison only | Not shipped in production without a licence |
 | RouteLLM routers | https://github.com/lm-sys/RouteLLM | Apache-2.0 (verify) | Router baselines | Fine |
 | EAGLE-3 draft heads | per base model (e.g. vLLM's `qwen3_eagle3` support: https://docs.vllm.ai/en/latest/api/vllm/model_executor/models/qwen3_eagle3/) | per draft (verify) | Speculative decoding | Train our own drafts if licences unclear |

@@ -1,5 +1,7 @@
 import importlib.util
 import re
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -32,3 +34,15 @@ def test_every_cell_of_every_job_compiles(job):
         head, _, body = part.partition("\n")
         if "[markdown]" not in head:
             compile(body, head.strip() or "cell", "exec")
+
+
+@pytest.mark.parametrize("job", sorted((BACKEND / "learning" / "kaggle").glob("*.py")), ids=lambda p: p.stem)
+def test_every_file_a_job_writes_stands_on_its_own(job, tmp_path):
+    """Such a file runs as its own process, so an import in another cell does not help it."""
+    parts = re.split(r"^# %%", job.read_text(encoding="utf-8"), flags=re.M)[1:]
+    files = [p.partition("\n") for p in parts if p.startswith(" file:")]
+    for i, (_, _, body) in enumerate(files):
+        (tmp_path / f"f{i}.py").write_text(body, encoding="utf-8")
+    command = [sys.executable, "-m", "ruff", "check", "--isolated", "--select", "F821", str(tmp_path)]
+    done = subprocess.run(command, capture_output=True, text=True)
+    assert done.returncode == 0, done.stdout
