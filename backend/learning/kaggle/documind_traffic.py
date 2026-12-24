@@ -293,6 +293,7 @@ with open(out, "w") as f:
 # %% file: /tmp/w/traffic.py
 import json
 import os
+import sqlite3
 import sys
 import time
 from collections import Counter
@@ -307,7 +308,6 @@ wanted, seed, people, minutes = (int(x) for x in sys.argv[1:5])
 docs = json.loads((W / "docs.json").read_text())
 APP = "http://127.0.0.1:8000/api"
 api = httpx.Client(timeout=900)
-owner = {f"p{i}": f"synthetic-{seed}-{i}" for i in range(people)}
 
 
 def complete(prompt):
@@ -321,37 +321,38 @@ t = time.time()
 sources = [Source(d["id"], d["title"], passages(d["text"])) for d in docs]
 sources = [s for s in sources if s.passages]
 print({s.id: len(s.passages) for s in sources})
-talks = write(complete, sources, wanted, seed, {"agent": 4, "auto": 1}, people)
+talks = write(complete, sources, wanted, seed, {"agent": 4, "auto": 1}, people=max(2, wanted // 2))
 with open(OUT / "conversations.jsonl", "w", encoding="utf-8") as f:
     f.writelines(json.dumps(asdict(c), ensure_ascii=False) + "\n" for c in talks)
 print(f"wrote {len(talks)} of {wanted} conversations in {time.time() - t:.0f} s", Counter(c.kind for c in talks))
 for c in talks[:4]:
     print(" ", c.kind, c.language, c.messages)
 
-# every person has their own copy of the documents they ask about, as in the real app
+# one copy of each document, shown to everyone the way DocuMind shows its sample documents
 ids = {}
-for person, source in sorted({(c.person, c.source) for c in talks}):
+for source in sorted({c.source for c in talks}):
     path = W / "docs" / f"{source}.pdf"
     files = {"file": (path.name, path.read_bytes(), "application/pdf")}
-    r = api.post(f"{APP}/documents/upload", files=files, headers={"X-Client-Id": owner[person]})
+    r = api.post(f"{APP}/documents/upload", files=files, headers={"X-Client-Id": "synthetic-library"})
     r.raise_for_status()
-    ids[person, source] = r.json()["id"]
+    ids[source] = r.json()["id"]
 limit = time.time() + 1500
 state = {}
 while time.time() < limit:
-    for who in {p for p, _ in ids}:
-        for d in api.get(f"{APP}/documents/", headers={"X-Client-Id": owner[who]}).json():
-            state[d["id"]] = d["status"]
+    rows = api.get(f"{APP}/documents/", headers={"X-Client-Id": "synthetic-library"}).json()
+    state = {d["id"]: d["status"] for d in rows}
     if all(state.get(i) in ("indexed", "failed") for i in ids.values()):
         break
     time.sleep(3)
 print("documents:", Counter(state.get(i) for i in ids.values()), f"{time.time() - t:.0f} s", flush=True)
-talks = [c for c in talks if state.get(ids[c.person, c.source]) == "indexed"]
+with sqlite3.connect(W / "dm.db", timeout=60) as db:
+    db.execute("UPDATE documents SET client_id = '__demo__' WHERE client_id = 'synthetic-library'")
+talks = [c for c in talks if state.get(ids[c.source]) == "indexed"]
 
 
 def ask(c, message, session):
-    body = {"query": message, "document_id": ids[c.person, c.source], "session_id": session, "mode": c.mode}
-    r = api.post(f"{APP}/chat/", json=body, headers={"X-Client-Id": owner[c.person]})
+    body = {"query": message, "document_id": ids[c.source], "session_id": session, "mode": c.mode}
+    r = api.post(f"{APP}/chat/", json=body, headers={"X-Client-Id": f"synthetic-{seed}-{c.person}"})
     r.raise_for_status()
     text, _, tail = r.text.partition("__SESSION_ID__")
     return text, tail.partition("__SOURCES__")[0] or None
