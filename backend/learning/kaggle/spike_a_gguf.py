@@ -36,7 +36,7 @@ print(subprocess.run("lscpu | head -20; free -g; df -h /tmp", shell=True, captur
 run(f"{sys.executable} -m pip install -q transformers==5.27.1 peft==0.22.0 accelerate==1.16.0 sentencepiece")
 base = "https://github.com/ggml-org/llama.cpp"
 run(f"git clone -q --depth 1 --branch {LLAMA} {base} {TMP}/llama.cpp")
-run(f"{sys.executable} -m pip install -q {TMP}/llama.cpp/gguf-py")
+run(f"{sys.executable} -m pip install -q --no-deps {TMP}/llama.cpp/gguf-py")
 run(
     f"mkdir -p {BIN} && curl -sL {base}/releases/download/{LLAMA}/llama-{LLAMA}-bin-ubuntu-x64.tar.gz "
     f"| tar xz -C {BIN} --strip-components=1 && ls {BIN} | head -50"
