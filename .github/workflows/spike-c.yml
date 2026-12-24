@@ -1,0 +1,42 @@
+name: Spike C
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["backend/tools/spikes/spike_c/**", ".github/workflows/spike-c.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include: # one machine each, so they can't slow each other down
+          - { name: duckdb, run: "bench_store.py duckdb" }
+          - { name: chdb, run: "bench_store.py chdb" }
+          - { name: temporal, run: bench_temporal.py }
+          - { name: gateway, run: bench_gateway.py }
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: backend/uv.lock
+      - if: matrix.name == 'temporal'
+        run: |
+          curl -sL https://github.com/temporalio/cli/releases/download/v1.11.0/temporal_cli_1.11.0_linux_amd64.tar.gz \
+            | sudo tar xz -C /usr/local/bin temporal
+      - run: uv sync --locked && uv pip install chdb==4.6.0 temporalio==1.38.0 psutil
+      - run: nproc && free -m | head -2 && uv run --no-sync python tools/spikes/spike_c/${{ matrix.run }} | tee /tmp/out.txt
+      - run: tail -1 /tmp/out.txt > ${{ matrix.name }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.name }}
+          path: backend/${{ matrix.name }}.json
