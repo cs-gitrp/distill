@@ -5,16 +5,21 @@
 # Its model calls go through [Distill](https://github.com/cs-gitrp/distill)'s gateway to gpt-oss-20b, served here by
 # llama.cpp, so no hosted model's quota or terms are involved. None of the documents is in DocuMind's benchmarks.
 #
+# A second part writes conversations that end in a follow-up question and lets DocuMind's own code rewrite each one into
+# a question that stands alone: training data and goldens for the first small model.
+#
 # Everything recorded is synthetic. Some messages carry invented personal details, planted to test the scrubber.
 # Without a GPU this is a small rehearsal with a tiny model.
 
 # %%
 DISTILL = "main"
 DOCUMIND = "304672c"
-CONVERSATIONS = 260
+CONVERSATIONS = 330
 SEED = 1
 PEOPLE = 8
-MINUTES = 100
+MINUTES = 90
+FOLLOWUPS = 2400
+END = 150
 LLAMA = "b13683"
 
 # %%
@@ -27,7 +32,7 @@ W = Path("/tmp/w")
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 if not GPUS:
-    CONVERSATIONS, PEOPLE, MINUTES = 5, 2, 25
+    CONVERSATIONS, PEOPLE, MINUTES, FOLLOWUPS, END = 2, 2, 25, 6, 45
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf"}
 print("GPUs:", GPUS)
 
@@ -160,9 +165,11 @@ if GPUS:
         copies = list(pool.map(lambda i: model(8101 + i, 4, 10240, str(i), "-ngl 99"), range(GPUS)))
     PORTS = [8101 + i for i, p in enumerate(copies) if p]
     if not PORTS:
-        PORTS = [8103] if model(8103, 8, 10240, "0,1", "-ngl 99") else []
+        copies = [model(8103, 8, 10240, "0,1", "-ngl 99")]
+        PORTS = [8103] if copies[0] else []
 else:
-    PORTS = [8101] if model(8101, 2, 8192, "", "") else []
+    copies = [model(8101, 2, 8192, "", "")]
+    PORTS = [8101] if copies[0] else []
 if not PORTS:
     raise SystemExit("the model did not start")
 print("model copies:", PORTS)
@@ -249,6 +256,7 @@ uv = f"cd {W} && {PY} -m uvicorn --host 127.0.0.1 --log-level warning"
 urls = json.dumps([f"http://127.0.0.1:{p}" for p in PORTS])
 balance = start(f"{uv} --port 8100 balance:app", bal_log, COPIES=urls)
 gateway = start(f"{uv} --port 9000 gateway:app", gw_log, RECORD=str(OUT / "calls.jsonl"))
+gateway2 = start(f"{uv} --port 9001 gateway:app", W / "gateway2.log", RECORD=str(OUT / "rewrites.jsonl"))
 DM = {
     "GROQ_API_KEY": "local",
     "GROQ_MODEL": "openai/gpt-oss-20b" if GPUS else "rehearsal",
@@ -276,6 +284,7 @@ documind = start(
 ok = [
     up("http://127.0.0.1:8100/health", balance, bal_log, 60),
     up("http://127.0.0.1:9000/v1/health", gateway, gw_log, 60),
+    up("http://127.0.0.1:9001/v1/health", gateway2, W / "gateway2.log", 60),
     up("http://127.0.0.1:8000/health", documind, dm_log, 400),
 ]
 if not all(ok):
@@ -397,22 +406,47 @@ DOCS = {
     "radon": ("A Citizen's Guide to Radon (EPA)", f"{EPA}/2016-12/documents/2016_a_citizens_guide_to_radon.pdf"),
     "mold": ("A Brief Guide to Mold, Moisture and Your Home (EPA)", f"{EPA}/2016-10/documents/moldguide12.pdf"),
 }  # fmt: skip
+# Only for the follow-up questions. The last ones here become the goldens: documents the training data never touches.
+# NIST's Cybersecurity Framework and AI RMF are DocuMind's benchmark, so they and papers built on them stay out.
+MORE = {
+    "dependents": ("IRS Publication 501: dependents and standard deduction", f"{IRS}/p501.pdf"),
+    "charity": ("IRS Publication 526: charitable contributions", f"{IRS}/p526.pdf"),
+    "records": ("IRS Publication 583: starting a business and keeping records", f"{IRS}/p583.pdf"),
+    "lead": ("Protect Your Family From Lead in Your Home (EPA)", "https://www.epa.gov/sites/default/files/2020-04/documents/lead-in-your-home-portrait-color-2020-508.pdf"),
+    "mobile": (
+        "Managing the security of mobile devices (NIST SP 800-124)",
+        f"{NIST}/SpecialPublications/NIST.SP.800-124r2.pdf",
+    ),
+    "diet": ("Dietary Guidelines for Americans 2020-2025", "https://www.dietaryguidelines.gov/sites/default/files/2020-12/Dietary_Guidelines_for_Americans_2020-2025.pdf"),
+    "casualty": ("IRS Publication 547: casualties, disasters and thefts", f"{IRS}/p547.pdf"),
+    "home-sale": ("IRS Publication 523: selling your home", f"{IRS}/p523.pdf"),
+    "medicare": ("Medicare and You", "https://www.medicare.gov/Pubs/pdf/10050-Medicare-and-You.pdf"),
+    "activity": ("Physical Activity Guidelines for Americans", "https://health.gov/sites/default/files/2019-09/Physical_Activity_Guidelines_2nd_edition.pdf"),
+    "energy": ("Energy Saver Guide (Department of Energy)", "https://www.energy.gov/sites/default/files/2022-08/energy-saver-guide-2022.pdf"),
+    "ready": ("Are You Ready? Guide to emergencies (FEMA)", "https://www.ready.gov/sites/default/files/2021-11/are-you-ready-guide.pdf"),
+    "learning": (
+        "Building a cybersecurity learning program (NIST SP 800-50)",
+        f"{NIST}/SpecialPublications/NIST.SP.800-50r1.pdf",
+    ),
+    "education": ("IRS Publication 970: tax benefits for education", f"{IRS}/p970.pdf"),
+}  # fmt: skip
 if not GPUS:
-    DOCS = {k: DOCS[k] for k in ("small-business", "mold")}
+    DOCS, MORE = {k: DOCS[k] for k in ("small-business", "mold")}, {k: MORE[k] for k in ("lead",)}
+ALL = DOCS | MORE
 folder = W / "docs"
 folder.mkdir(exist_ok=True)
-for name, (_, url) in DOCS.items():
+for name, (_, url) in ALL.items():
     run(
         f"curl -sSfL -m 120 -A Mozilla/5.0 -o {folder}/{name}.pdf '{url}'",
         fatal=False,
     )
-have = [k for k in DOCS if (folder / f"{k}.pdf").exists() and (folder / f"{k}.pdf").read_bytes()[:4] == b"%PDF"]
-print("missing:", sorted(set(DOCS) - set(have)))
+have = [k for k in ALL if (folder / f"{k}.pdf").exists() and (folder / f"{k}.pdf").read_bytes()[:4] == b"%PDF"]
+print("missing:", sorted(set(ALL) - set(have)))
 run(f"{W}/dm/bin/python {W}/read.py {W}/texts.json " + " ".join(f"{folder}/{k}.pdf" for k in have))
 texts = json.loads((W / "texts.json").read_text())
-(W / "docs.json").write_text(
-    json.dumps([{"id": k, "title": DOCS[k][0], "text": texts[f"{folder}/{k}.pdf"]} for k in have])
-)
+for name, some in {"docs.json": DOCS, "all.json": ALL}.items():
+    rows = [{"id": k, "title": ALL[k][0], "text": texts[f"{folder}/{k}.pdf"]} for k in have if k in some]
+    (W / name).write_text(json.dumps(rows))
 
 # %% [markdown]
 # ## Ask
@@ -424,9 +458,136 @@ r = subprocess.run(
 )  # fmt: skip
 print(r.stdout[-6000:])
 print(urllib.request.urlopen("http://127.0.0.1:9000/v1/health").read().decode())
+print(f"{(time.time() - START) / 60:.0f} minutes so far")
+documind.terminate()
+
+# %% [markdown]
+# ## Follow-up questions
+# Short prompts, so the model is started again with more places for requests at once. How many conversations fit in the
+# time left is worked out from a first few, which are thrown away. DocuMind's own code asks for each rewrite.
+
+# %% file: /tmp/w/dialogues.py
+import json
+import os
+import sys
+import time
+from collections import Counter
+from dataclasses import asdict
+from pathlib import Path
+
+import httpx
+from distill_learning.dialogues import plan, write
+from distill_learning.traffic import Source, passages
+
+W, OUT = Path("/tmp/w"), Path("/kaggle/working")
+most, seed, at_once, seconds = (int(x) for x in sys.argv[1:5])
+sources = [Source(d["id"], d["title"], passages(d["text"])) for d in json.loads((W / "all.json").read_text())]
+sources = [s for s in sources if s.passages]
+api = httpx.Client(timeout=900, limits=httpx.Limits(max_connections=100))
+
+
+def complete(prompt):
+    body = {"model": "writer", "messages": [{"role": "user", "content": prompt}], "temperature": 0.9}
+    r = api.post("http://127.0.0.1:8100/v1/chat/completions", json=body | {"max_tokens": 1000})
+    r.raise_for_status()
+    return r.json()["choices"][0]["message"]["content"]
+
+
+t = time.time()
+tries = min(most, 3 * at_once)
+first = write(complete, plan(sources, tries, seed + 1000), at_once)
+each = (time.time() - t) / tries
+n = max(1, min(most, int(0.65 * (seconds - (time.time() - t)) / each)))
+print(f"{len(first)} of {tries} usable, {each:.2f} s for each: writing {n}", flush=True)
+talks = write(complete, plan(sources, n, seed), at_once)
+if not talks and "CPU" in os.environ:  # the tiny model of the rehearsal may not manage one
+    talks = first
+with open(OUT / "dialogues.jsonl", "w", encoding="utf-8") as f:
+    f.writelines(json.dumps(asdict(d), ensure_ascii=False) + "\n" for d in talks)
+print(f"{len(talks)} of {n} in {time.time() - t:.0f} s", Counter(k for d in talks for k in d.leans), flush=True)
+late = int(0.55 * n)  # from here on only the last question of each conversation: every golden is a separate one
+with open(W / "asks.jsonl", "w", encoding="utf-8") as f:
+    for d in talks:
+        rows = list(enumerate(d.followups(), 1))
+        for i, (before, question, _) in rows if int(d.id.split("-")[1]) < late else rows[-1:]:
+            row = {"run": f"{d.id}-{i}", "talk": d.id, "person": d.person, "source": d.source}
+            f.write(json.dumps(row | {"before": before, "question": question}, ensure_ascii=False) + "\n")
+
+# %% file: /tmp/w/rewrites.py
+import json
+import os
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import replace
+
+sys.path.insert(0, os.getcwd())
+from services import conversation, llm_router
+
+llm_router.PROVIDERS["groq"] = replace(llm_router.PROVIDERS["groq"], base_url="http://127.0.0.1:9001/v1")
+real, now, until = llm_router._create, threading.local(), float(sys.argv[2])
+
+
+def create(role, messages, stream, **kwargs):
+    a = now.ask
+    headers = {
+        "X-Distill-Capture": "content",
+        "X-Distill-Task": role,
+        "X-Distill-Run": a["run"],
+        "X-Distill-User": a["person"],
+        "X-Distill-Conversation": a["talk"],
+        "X-Distill-Sources": a["source"],
+    }
+    return real(role, messages, stream, **kwargs, extra_headers=headers)
+
+
+llm_router._create = create
+
+
+def one(a):
+    if time.time() > until:
+        return "late"
+    now.ask = a
+    turn = conversation._prepare(a["question"], conversation.clean_history(a["before"]))
+    return "same" if turn.question == a["question"] else "rewritten"
+
+
+asks = [json.loads(line) for line in open("/tmp/w/asks.jsonl", encoding="utf-8")]
+t = time.time()
+with ThreadPoolExecutor(int(sys.argv[1])) as pool:
+    done = list(pool.map(one, asks))
+print(len(asks), "asked in", round(time.time() - t), "s:", {k: done.count(k) for k in sorted(set(done))})
+
+# %%
+for p in filter(None, copies):
+    p.terminate()
+    p.wait(60)
+slots = 16 if GPUS else 2
+with ThreadPoolExecutor(2) as pool:
+    if PORTS == [8103]:
+        copies = [model(8103, 2 * slots, 2560, "0,1", "-ngl 99")]
+    else:
+        copies = list(pool.map(lambda q: model(q, slots, 2560, str(q - 8101), "-ngl 99" if GPUS else ""), PORTS))
+print("model copies again:", [bool(p) for p in copies])
+stop = START + END * 60
+at_once = str(slots * max(1, len(PORTS)) if GPUS else 2)
+steps = [
+    ([PY, f"{W}/dialogues.py", str(FOLLOWUPS), str(SEED), at_once, str(int(stop - time.time()))], W, {}),
+    ([f"{W}/dm/bin/python", f"{W}/rewrites.py", at_once, str(stop)], W / "documind", DM),
+]
+for cmd, folder, extra in steps if all(copies) else []:
+    more = extra if GPUS else extra | {"CPU": "1"}
+    r = subprocess.run(
+        cmd, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=ENV | more
+    )  # fmt: skip
+    print(r.stdout[-5000:], f"{(time.time() - START) / 60:.0f} minutes so far", flush=True)
+    if r.returncode:
+        break
 time.sleep(5)
-gateway.terminate()
-gateway.wait(30)
+for g in (gateway, gateway2):
+    g.terminate()
+    g.wait(30)
 
 # %%
 from collections import Counter, defaultdict
@@ -439,6 +600,11 @@ for c in calls:
 print("calls with their text:", sum(bool(c["request_body"] and c["response_body"]) for c in calls))
 print("calls:", len(calls), "without a run:", len(runs.get(None, [])), "status:", Counter(c["status"] for c in calls))
 print("runs:", len([r for r in runs if r]), Counter(tuple(v) for k, v in runs.items() if k).most_common(12))
+path2 = OUT / "rewrites.jsonl"
+again = [json.loads(line) for line in path2.read_text(encoding="utf-8").splitlines()] if path2.exists() else []
+print("rewrites:", len(again), Counter(c["status"] for c in again))
+for c in again[:3] + again[-3:]:
+    print(c["request_body"][-300:], "\n ->", (c["response_body"] or "")[:400])
 info = {
     "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),
     "documind": run(f"git -C {W}/documind rev-parse HEAD").strip(),
@@ -447,6 +613,7 @@ info = {
     "copies": len(PORTS),
     "seed": SEED,
     "calls": len(calls),
+    "rewrites": len(again),
     "minutes": round((time.time() - START) / 60, 1),
 }
 (OUT / "about.json").write_text(json.dumps(info, indent=1))
