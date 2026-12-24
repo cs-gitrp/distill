@@ -1,0 +1,35 @@
+name: Name models
+
+on:
+  workflow_dispatch:
+  push:
+    paths: ["backend/tools/spikes/name_models.py", ".github/workflows/name-models.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: gliner, engine: gliner, model: urchade/gliner_multi_pii-v1 }
+          - { id: privacy-filter, engine: hf, model: openai/privacy-filter }
+          - { id: xlmr, engine: hf, model: Davlan/xlm-roberta-base-ner-hrl }
+          - { id: distilbert, engine: hf, model: Davlan/distilbert-base-multilingual-cased-ner-hrl }
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked && uv pip install --torch-backend cpu torch "transformers<5.28" gliner==0.2.31 sentencepiece
+      - run: uv run --no-sync python tools/spikes/name_models.py ${{ matrix.engine }} ${{ matrix.model }} | tee /tmp/out.txt
+      - run: tail -1 /tmp/out.txt > ${{ matrix.id }}.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.id }}
+          path: backend/${{ matrix.id }}.json
