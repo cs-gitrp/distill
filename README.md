@@ -52,7 +52,7 @@ tau2-bench.
 | [DATA.md](docs/product/DATA.md) | Every dataset, model, teacher, dependency and API with licence and production implications |
 | [DEFENSE.md](docs/product/DEFENSE.md) | 30-second pitch, original vs reused, the 15 hardest questions with answers, numbers to fill, glossary |
 | [DESIGN.md](docs/product/DESIGN.md) | Visual identity (the still house), signature screens, motion, every state |
-| [adr/](adr/) | 0001 tutor ladder · 0002 student choice · 0003 trace store · 0004 gateway language · 0005 human approval · 0006 cheapest first · 0007 prototype host (open) |
+| [adr/](adr/) | 0001 tutor ladder · 0002 student choice · 0003 trace store · 0004 gateway language · 0005 human approval · 0006 cheapest first · 0007 prototype host |
 
 ## Stack at a glance
 

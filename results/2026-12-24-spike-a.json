@@ -1,0 +1,167 @@
+{
+ "eval": "spike-a",
+ "date": "2026-12-24",
+ "rule": "evals/bars/2026-12-24-phase0-spike-a.json",
+ "where": "Kaggle, T4 (training, vLLM) and a 4-thread CPU notebook (GGUF)",
+ "kernels": [
+  "distill-spike-a",
+  "distill-spike-a-gguf",
+  "distill-spike-a-serve (runs 1 and 2)"
+ ],
+ "versions": {
+  "torch": "2.11.0+cu130",
+  "transformers": "5.27.1",
+  "vllm": "0.34.0",
+  "llama_cpp": "b13683"
+ },
+ "decision": {
+  "short_outputs": "Qwen/Qwen3.5-2B",
+  "agent_slices": "Qwen/Qwen3.5-4B",
+  "fallback_used": false
+ },
+ "notes": [
+  "Serving run 1 used gpu_memory_utilization 0.9 and 32 sequences: Qwen3-4B served; both Qwen3.5 stopped because Kaggle's driver library has a name the linker doesn't look for; Gemma had no memory left for its cache.",
+  "Serving run 2, for the three that stopped: library name fixed, whole card, 8 sequences, 2,048-token batches. So speeds of run 1 and run 2 can't be compared.",
+  "The 720 s start of both Qwen3.5 models is mostly one shared, one-time kernel build.",
+  "No speed here was a condition."
+ ],
+ "models": {
+  "Qwen/Qwen3.5-2B": {
+   "passes": true,
+   "conditions": {
+    "loads": true,
+    "200 steps, every loss finite": true,
+    "loss fell": true,
+    "fits one T4": true,
+    "gguf": true,
+    "vllm": true
+   },
+   "training": {
+    "loss_first_20": 1.377,
+    "loss_last_20": 0.836,
+    "weights_gb": 4.43,
+    "lora_layers": 96,
+    "train_s": 547.4,
+    "peak_gb": 4.96,
+    "tokens_per_s": 287.6,
+    "held_out_loss_before": 1.5848034620285034,
+    "held_out_loss_after": 0.8679064512252808
+   },
+   "gguf_q4_cpu": {
+    "q4_gb": 1.29,
+    "prompt_tokens_per_s": 37.2,
+    "answer_tokens_per_s": 11.8
+   },
+   "vllm_t4": {
+    "run": 2,
+    "start_s": 719.7,
+    "answers_changed_of_8": 8,
+    "base_out_tokens_per_s": 270.6,
+    "adapter_out_tokens_per_s": 95.4
+   }
+  },
+  "Qwen/Qwen3-4B-Instruct-2507": {
+   "passes": true,
+   "conditions": {
+    "loads": true,
+    "200 steps, every loss finite": true,
+    "loss fell": true,
+    "fits one T4": true,
+    "gguf": true,
+    "vllm": true
+   },
+   "training": {
+    "loss_first_20": 1.603,
+    "loss_last_20": 0.692,
+    "weights_gb": 8.04,
+    "lora_layers": 252,
+    "train_s": 325.8,
+    "peak_gb": 9.05,
+    "tokens_per_s": 473.7,
+    "held_out_loss_before": 2.888209819793701,
+    "held_out_loss_after": 0.7357788681983948
+   },
+   "gguf_q4_cpu": {
+    "q4_gb": 2.5,
+    "prompt_tokens_per_s": 14.2,
+    "answer_tokens_per_s": 5.9
+   },
+   "vllm_t4": {
+    "run": 1,
+    "start_s": 287.4,
+    "answers_changed_of_8": 8,
+    "base_out_tokens_per_s": 303.6,
+    "adapter_out_tokens_per_s": 121.5
+   }
+  },
+  "Qwen/Qwen3.5-4B": {
+   "passes": true,
+   "conditions": {
+    "loads": true,
+    "200 steps, every loss finite": true,
+    "loss fell": true,
+    "fits one T4": true,
+    "gguf": true,
+    "vllm": true
+   },
+   "training": {
+    "loss_first_20": 1.244,
+    "loss_last_20": 0.664,
+    "weights_gb": 9.08,
+    "lora_layers": 128,
+    "train_s": 846.5,
+    "peak_gb": 10.0,
+    "tokens_per_s": 186.0,
+    "held_out_loss_before": 1.5109920501708984,
+    "held_out_loss_after": 0.715192437171936
+   },
+   "gguf_q4_cpu": {
+    "q4_gb": 2.74,
+    "prompt_tokens_per_s": 13.5,
+    "answer_tokens_per_s": 5.5
+   },
+   "vllm_t4": {
+    "run": 2,
+    "start_s": 719.7,
+    "answers_changed_of_8": 8,
+    "base_out_tokens_per_s": 129.2,
+    "adapter_out_tokens_per_s": 55.4
+   }
+  },
+  "google/gemma-4-E2B-it": {
+   "passes": false,
+   "conditions": {
+    "loads": true,
+    "200 steps, every loss finite": true,
+    "loss fell": true,
+    "fits one T4": true,
+    "gguf": true,
+    "vllm": false
+   },
+   "training": {
+    "loss_first_20": 2.328,
+    "loss_last_20": 0.773,
+    "weights_gb": 10.21,
+    "lora_layers": 205,
+    "train_s": 262.1,
+    "peak_gb": 11.09,
+    "tokens_per_s": 598.4,
+    "held_out_loss_before": 3.940784454345703,
+    "held_out_loss_after": 0.823104202747345
+   },
+   "gguf_q4_cpu": {
+    "q4_gb": 3.42,
+    "prompt_tokens_per_s": 80.4,
+    "answer_tokens_per_s": 9.2
+   },
+   "vllm_t4": {
+    "run": 2,
+    "start_s": null,
+    "answers_changed_of_8": null,
+    "base_out_tokens_per_s": null,
+    "adapter_out_tokens_per_s": null,
+    "why_not": "vLLM's Triton attention kernel needs 98,304 bytes of shared memory; a T4 has 65,536. Its other attention backend was not tried."
+   }
+  }
+ }
+}

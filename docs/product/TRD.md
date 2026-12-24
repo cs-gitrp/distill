@@ -340,7 +340,7 @@ using the same analysis-template idea (§7.18). Argo Rollouts covers new server 
 ### 5.2 Prototype (₹0)
 
 > **Changed 24 Dec 2026:** Hugging Face no longer lets free accounts create Docker Spaces. The table below shows the
-> original plan; the host is an open decision in [ADR-0007](../../adr/0007-prototype-host.md).
+> original plan; the host is decided in [ADR-0007](../../adr/0007-prototype-host.md).
 
 | Part | Where it runs | Notes |
 |---|---|---|

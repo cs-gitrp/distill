@@ -43,5 +43,9 @@ log-probabilities of its own output and of text we supply (`prompt_logprobs`, an
 | OpenRouter free | Nemotron 3.5 Lightning | accepted, nothing returned | accepted, nothing returned |
 | OpenRouter free | Gemma 4 31B | not tested: rate-limited | not tested: rate-limited |
 
-So no free hosted teacher can score a student's tokens today, and the tutor must be a model we host ourselves. Whether a
-9B tutor and a 2B student fit on Kaggle's two T4s is measured in spike A's notebook.
+So no free hosted teacher can score a student's tokens today, and the tutor must be a model we host ourselves.
+
+**It fits.** On Kaggle's two T4s, Qwen3.5-9B in 4 bits (9.0 GB) and Qwen3.5-2B (5.2 GB) ran side by side, share one
+vocabulary and gave finite scores ([results file](../results/2026-12-24-spike-b-tutor-fit.json)). One open point: scoring
+249 tokens took 36 seconds, first-use compilation included. That has to be measured properly before on-policy
+distillation is planned in GPU-hours.
