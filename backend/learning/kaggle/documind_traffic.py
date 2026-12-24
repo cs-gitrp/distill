@@ -200,7 +200,12 @@ class File:
 from distill_core.events import Keep
 
 documind = App(
-    tenant="synthetic", name="documind", base_url="http://127.0.0.1:8100/v1", upstream_key="none", keep=Keep.CONTENT
+    tenant="synthetic",
+    name="documind",
+    base_url="http://127.0.0.1:8100/v1",
+    upstream_key="none",
+    keep=Keep.CONTENT,
+    explicit_content=False,  # nobody's real words are in here, so calls that name no document may be kept too
 )
 settings = Settings({key_digest("local"): documind}, os.urandom(32), read_timeout_s=900.0)
 app = create_app(settings, File(os.environ["RECORD"]))
@@ -431,6 +436,7 @@ calls = [json.loads(line) for line in path.read_text(encoding="utf-8").splitline
 runs = defaultdict(list)
 for c in calls:
     runs[c["run_id"]].append(c["task"])
+print("calls with their text:", sum(bool(c["request_body"] and c["response_body"]) for c in calls))
 print("calls:", len(calls), "without a run:", len(runs.get(None, [])), "status:", Counter(c["status"] for c in calls))
 print("runs:", len([r for r in runs if r]), Counter(tuple(v) for k, v in runs.items() if k).most_common(12))
 info = {
