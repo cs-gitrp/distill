@@ -17,16 +17,22 @@ jobs:
       matrix:
         include:
           - { id: gliner, engine: gliner, model: urchade/gliner_multi_pii-v1 }
+          - { id: gliner-v2.1, engine: gliner, model: urchade/gliner_multi-v2.1 }
+          - { id: gliner-x, engine: gliner, model: knowledgator/gliner-x-base }
+          - { id: gliner2, engine: gliner2, model: fastino/gliner2-multi-v1 }
+          - { id: gliner2-pii, engine: gliner2, model: fastino/gliner2-privacy-filter-PII-multi }
+          - { id: gliner2.5, engine: gliner2, model: fastino/gliner2.5-multi-v1 }
           - { id: privacy-filter, engine: hf, model: openai/privacy-filter }
           - { id: xlmr, engine: hf, model: Davlan/xlm-roberta-base-ner-hrl }
           - { id: distilbert, engine: hf, model: Davlan/distilbert-base-multilingual-cased-ner-hrl }
     defaults:
       run:
         working-directory: backend
+        shell: bash # turns on pipefail, so a crash before `tee` fails the job
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
-      - run: uv sync --locked && uv pip install --torch-backend cpu torch "transformers<5.28" gliner==0.2.31 sentencepiece
+      - run: uv sync --locked && uv pip install --torch-backend cpu torch "transformers<5.28" gliner==0.2.31 "gliner2[local]==2.2.2" sentencepiece tiktoken protobuf
       - run: uv run --no-sync python tools/spikes/name_models.py ${{ matrix.engine }} ${{ matrix.model }} | tee /tmp/out.txt
       - run: tail -1 /tmp/out.txt > ${{ matrix.id }}.json
       - uses: actions/upload-artifact@v4

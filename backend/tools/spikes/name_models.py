@@ -2,7 +2,7 @@
 
 Rule, fixed before the first run: the highest recall wins; within one point, fewer false alarms; then speed.
 
-    python tools/spikes/name_models.py <gliner|hf> <model id>
+    python tools/spikes/name_models.py <gliner|gliner2|hf> <model id>
 """
 
 from __future__ import annotations
@@ -27,6 +27,17 @@ if engine == "gliner":
 
         def spans(text: str, threshold: float = threshold) -> list[tuple[int, int]]:
             return [(e["start"], e["end"]) for e in model.predict_entities(text, ["person"], threshold=threshold)]
+
+        runs[f"threshold {threshold}"] = spans
+elif engine == "gliner2":
+    from gliner2 import AutoExtractor
+
+    extractor = AutoExtractor.from_pretrained(model_id)
+    for threshold in (0.3, 0.5):
+
+        def spans(text: str, threshold: float = threshold) -> list[tuple[int, int]]:
+            found = extractor.extract_entities(text, ["person"], threshold=threshold, include_spans=True)
+            return [(e["start"], e["end"]) for e in found["entities"].get("person", [])]
 
         runs[f"threshold {threshold}"] = spans
 else:
