@@ -2,7 +2,7 @@
 
     python tools/score_stitcher.py <calls.jsonl> <dev|test>
 
-How it counts is fixed in evals/bars/2026-12-24-phase1-c3-method.json. The `test` part is scored once.
+How it counts is fixed in evals/bars/2026-12-24-phase1-c3-method.json and its correction. The `test` part is scored once.
 """
 
 from __future__ import annotations
@@ -18,7 +18,7 @@ from distill_core.events import CaptureEvent, Keep
 from distill_learning.stitch import Stitcher
 
 DEV, TEST = 60, 300
-FIRST_STEP = "plan"
+AGENT_STEP = "plan"
 
 
 def hidden(row: dict[str, Any]) -> CaptureEvent:
@@ -36,7 +36,7 @@ def score(rows: Iterable[dict[str, Any]], part: str) -> dict[str, Any]:
     stitcher = Stitcher(b"score" * 8)
     given: dict[str, set[str]] = defaultdict(set)
     truth: dict[str, list[str]] = defaultdict(list)
-    first_task: dict[str, str] = {}
+    tasks: dict[str, set[str]] = defaultdict(set)
     of: dict[str, str] = {}
     for r in calls:
         group = stitcher.run_for(hidden(r)) or f"none-{r['request_id']}"
@@ -44,9 +44,9 @@ def score(rows: Iterable[dict[str, Any]], part: str) -> dict[str, Any]:
         of[r["request_id"]] = group
         if r["run_id"]:
             truth[r["run_id"]].append(r["request_id"])
-            first_task.setdefault(r["run_id"], r["task"])
-    agent = [run for run in truth if first_task[run] == FIRST_STEP]
-    simple = [run for run in truth if first_task[run] != FIRST_STEP]
+            tasks[r["run_id"]].add(r["task"])
+    agent = [run for run in truth if AGENT_STEP in tasks[run]]
+    simple = [run for run in truth if AGENT_STEP not in tasks[run]]
     runs = agent[:DEV] if part == "dev" else agent[DEV : DEV + TEST]
 
     def groups(run: str) -> set[str]:

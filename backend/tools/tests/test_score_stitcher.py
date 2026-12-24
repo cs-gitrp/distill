@@ -68,3 +68,12 @@ def test_a_missing_or_foreign_call_makes_a_run_wrong():
 def test_failed_calls_are_left_out():
     rows = [*runs(1), call(9, "run0", "answer", "x y z", "w", status=500)]
     assert score(rows, "dev")["calls"] == 3
+
+
+def test_a_follow_up_is_an_agent_run_and_a_plain_answer_is_not():
+    rows = runs(2)
+    rows[0]["task"], rows[1]["task"] = "rewrite", "plan"
+    for r in rows[3:]:
+        r["task"] = "answer"
+    out = score(rows, "dev")
+    assert out["runs"] == 1 and out["simple_mode"]["runs"] == 1

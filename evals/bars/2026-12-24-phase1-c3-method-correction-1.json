@@ -1,0 +1,10 @@
+{
+  "registered": "2026-12-24",
+  "phase": "1",
+  "corrects": "2026-12-24-phase1-c3-method.json",
+  "bar": "C3.stitch",
+  "what": "A run of the research agent is a run with a planning call in it, not only one that starts with it.",
+  "why": "Reading DocuMind's code showed that a follow-up question is first rewritten into one that stands on its own (a `rewrite` call) and planned after that. The first wording would have left out every follow-up, which are the harder runs to put together.",
+  "known_before_this_was_written": "Nothing. No DocuMind run had been recorded or looked at; a CPU rehearsal of the recording job was still running.",
+  "unchanged": "The bar (0.98), the first 60 runs for development, the next 300 scored once, and everything else."
+}
