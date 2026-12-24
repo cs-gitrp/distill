@@ -1,1 +1,2 @@
 date_utc,week,kernel,purpose,accelerator,gpu_hours,status,note
+2026-12-24,2026-W52,distill-spike-a,"spike A, first try",T4 x2,0.12,error,"stopped by us: a cell file had lost an import, results could not be saved"

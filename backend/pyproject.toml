@@ -52,7 +52,7 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 "tools/**" = ["S603", "S607"]
 # notebooks: every cell has its own imports, shell commands and temporary folders
 "tools/spikes/spike_c/**" = ["E501", "S", "B905", "ASYNC"]
-"learning/kaggle/**" = ["E401", "E402", "I001", "S", "B905"]
+"learning/kaggle/**" = ["E401", "E402", "F401", "F811", "I001", "S", "B905"]
 
 [tool.mypy]
 strict = true
