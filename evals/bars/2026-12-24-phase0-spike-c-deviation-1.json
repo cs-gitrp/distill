@@ -1,0 +1,9 @@
+{
+  "registered": "2026-12-24",
+  "phase": "0",
+  "deviates_from": "2026-12-24-phase0-spike-c.json",
+  "what": "The spike runs on a GitHub Actions Linux runner instead of a free Hugging Face CPU Space. Every rule stays the same.",
+  "why": "Hugging Face refused to create the Space: Docker Spaces on free cpu-basic now require a PRO subscription.",
+  "known_before_this_was_written": "No result from the intended hardware. The gateway script had been tried once on the development PC, only to check that it runs.",
+  "consequence": "The numbers describe a GitHub runner. They are measured again on whichever free host is chosen."
+}

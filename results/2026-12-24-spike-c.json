@@ -1,0 +1,151 @@
+{
+  "eval": "spike-c",
+  "date": "2026-12-24",
+  "commit": "measured on branch feat/spike-c",
+  "run": "https://github.com/cs-gitrp/distill/actions/runs/51568715539",
+  "where": "GitHub Actions ubuntu-latest, one machine per part",
+  "rule": "evals/bars/2026-12-24-phase0-spike-c.json",
+  "engines_agree": true,
+  "decision": {
+    "chdb_read_speedup": 1.67,
+    "needed": 2,
+    "chdb_write_ratio": 0.48,
+    "chdb_memory_mb": 568,
+    "store": "duckdb"
+  },
+  "duckdb": {
+    "start_s": 0.19,
+    "write_requests_batch_ms": {
+      "p50": 3.85,
+      "p99": 9.27
+    },
+    "write_requests_s": 4.53,
+    "write_texts_batch_ms": {
+      "p50": 1.95,
+      "p99": 88.6
+    },
+    "write_texts_s": 0.66,
+    "read_ms": [
+      1.35,
+      0.83,
+      30.82,
+      13.74
+    ],
+    "read_median_ms": 7.54,
+    "first_rows": [
+      [
+        "agent",
+        19797,
+        39910892,
+        997.5036135214328
+      ],
+      [
+        "u1",
+        100
+      ],
+      [
+        1102
+      ],
+      [
+        "agent",
+        9846979
+      ]
+    ],
+    "memory_mb": 350,
+    "disk_mb": 18.6
+  },
+  "chdb": {
+    "start_s": 0.26,
+    "write_requests_batch_ms": {
+      "p50": 1.68,
+      "p99": 3.29
+    },
+    "write_requests_s": 1.85,
+    "write_texts_batch_ms": {
+      "p50": 3.07,
+      "p99": 4.49
+    },
+    "write_texts_s": 0.62,
+    "read_ms": [
+      2.66,
+      2.73,
+      27.17,
+      6.3
+    ],
+    "read_median_ms": 4.51,
+    "first_rows": [
+      [
+        "agent",
+        19797,
+        39910892,
+        997.5036135214306
+      ],
+      [
+        "u1",
+        100
+      ],
+      [
+        1102
+      ],
+      [
+        "agent",
+        9846979
+      ]
+    ],
+    "memory_mb": 568,
+    "disk_mb": 148.6
+  },
+  "temporal": {
+    "server_start_s": 0.3,
+    "first_activity_s": 0.19,
+    "server_memory_mb": 144,
+    "result_after_restore": "trained rewrite, approved",
+    "activity_runs": 1,
+    "survived": true
+  },
+  "gateway": {
+    "provider_delay_ms": 20,
+    "1_at_once": {
+      "n": 300,
+      "direct": {
+        "p50": 21.22,
+        "p95": 21.62,
+        "p99": 22.65
+      },
+      "gateway": {
+        "p50": 22.61,
+        "p95": 23.4,
+        "p99": 24.43
+      },
+      "added": {
+        "p50": 1.39,
+        "p95": 1.78,
+        "p99": 1.78
+      }
+    },
+    "10_at_once": {
+      "n": 1500,
+      "direct": {
+        "p50": 22.06,
+        "p95": 24.38,
+        "p99": 26.99
+      },
+      "gateway": {
+        "p50": 23.49,
+        "p95": 27.95,
+        "p99": 34.55
+      },
+      "added": {
+        "p50": 1.43,
+        "p95": 3.57,
+        "p99": 7.56
+      }
+    },
+    "capture": {
+      "waiting": 0,
+      "written": 1800,
+      "dropped": 0,
+      "failed": 0
+    }
+  }
+}

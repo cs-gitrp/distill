@@ -20,3 +20,15 @@ new ADR if triggered.
 ## Consequences
 
 Faster to build and explain; a clear, measured reason to change later instead of a guess now.
+
+## First measurement (spike C, not the gate)
+
+24 Dec 2026, one GitHub Actions runner that also ran the fake provider and the load, capture on,
+[results file](../results/2026-12-24-spike-c.json). Time added by the gateway:
+
+| Requests at once | p50 | p95 | p99 |
+|---|---|---|---|
+| 1 | 1.39 ms | 1.78 ms | 1.78 ms |
+| 10 | 1.43 ms | 3.57 ms | 7.56 ms |
+
+The gate itself (1,000 requests a second, on kind) is still to be run.
