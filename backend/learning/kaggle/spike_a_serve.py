@@ -49,6 +49,30 @@ for cmd in (
     if r.returncode:
         raise SystemExit("the setup failed, so nothing was measured")
 
+# %% [markdown]
+# ## Driver library
+# Qwen3.5 needs a kernel that vLLM compiles at start-up and links with `-lcuda`. Kaggle has the driver only as
+# `libcuda.so.1`, a name the linker does not look for, so we give it the plain name.
+
+# %%
+if GPUS:
+    found = subprocess.run(
+        "ldconfig -p | awk '/libcuda.so.1 /{print $NF}'; "
+        "find / -name 'libcuda.so.1' -not -path '/proc/*' 2>/dev/null",
+        shell=True, capture_output=True, text=True,
+    ).stdout.split()  # fmt: skip
+    print("driver library:", found)
+    lib = Path("/tmp/lib")
+    lib.mkdir(exist_ok=True)
+    (lib / "libcuda.so").unlink(missing_ok=True)
+    (lib / "libcuda.so").symlink_to(found[0])
+    ENV["LIBRARY_PATH"] = f"{lib}:{ENV.get('LIBRARY_PATH', '')}".rstrip(":")
+    link = "echo 'int cuInit(unsigned); int main(){return cuInit(0);}' | c++ -x c - -lcuda -o /tmp/lib/t && /tmp/lib/t"
+    r = subprocess.run(link, shell=True, capture_output=True, text=True, env=ENV)
+    print("links and starts:", r.returncode == 0, r.stderr[-500:])
+    if r.returncode:
+        raise SystemExit("the driver library does not link, so nothing was measured")
+
 # %% file: /tmp/serve/serve_one.py
 import json
 import sys
@@ -76,8 +100,8 @@ if __name__ == "__main__":
             enable_lora=True,
             max_lora_rank=16,
             max_model_len=2048,
-            gpu_memory_utilization=0.9,
-            max_num_seqs=32,
+            max_num_seqs=8,
+            max_num_batched_tokens=2048,
             **extra,
         )
         res["start_s"] = round(time.time() - t, 1)
