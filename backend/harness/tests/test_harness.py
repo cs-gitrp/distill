@@ -69,7 +69,7 @@ def test_the_story_can_be_watched_and_a_broken_watcher_harms_nobody(made, w):
 # ── crashes ──
 
 
-def crash_everywhere(tmp_path, every=1):
+def crash_everywhere(tmp_path, last=10**6):
     """One run without a crash, then one for every transaction in it, cut before and after it is on the disk."""
 
     def run(at=None, after=False):
@@ -92,7 +92,7 @@ def crash_everywhere(tmp_path, every=1):
 
     _, whole, writes = run()
     assert writes > 25
-    for at in range(1, writes + 1, every):
+    for at in range(max(1, writes - last), writes + 1):
         for after in (False, True):
             yield whole, *run(at, after)[:2]
 
@@ -115,12 +115,31 @@ def test_when_nobody_can_tell_it_stops_instead_of_guessing(tmp_path):
     ends = set()
     old, World.find_publish = World.find_publish, broken
     try:
-        for _, w, state in crash_everywhere(tmp_path, every=4):
+        for _, w, state in crash_everywhere(tmp_path, last=9):
             assert [k for k, _ in w.happened].count("publish") <= 1
             ends.add(state.stopped)
     finally:
         World.find_publish = old
     assert ends == {Stop.SUCCESS, Stop.UNSURE}
+
+
+def test_a_line_that_is_down_for_a_while_is_waited_for(made, w):
+    real, down = w.find_publish, iter(range(4))
+
+    def find(a, key):
+        if next(down, None) is not None:
+            raise ConnectionError
+        return real(a, key)
+
+    w.find_publish, publish = find, w.publish
+
+    def does_and_breaks(a, key):
+        publish(a, key)
+        raise ConnectionError
+
+    w.publish = does_and_breaks
+    state = live(made(), w)
+    assert state.stopped is Stop.SUCCESS and [k for k, _ in w.happened] == ["train", "publish"]
 
 
 def test_an_action_that_breaks_after_doing_it_is_found_and_not_repeated(made, w):

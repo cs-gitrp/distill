@@ -17,7 +17,8 @@ A small package of its own, `backend/harness` (`meridian_harness`), that knows n
   planner sees are worked out from the entries, so going on after a crash is reading them again.
 - **Doing things once.** A crash between doing and writing leaves a step that is started and has no outcome. Then the
   action is asked whether it happened (`find`, by the step's key). An action that can't tell must be declared
-  repeatable; if it is neither, the run stops as `unsure` and a person looks. It never guesses.
+  repeatable. If nobody can say, it is asked again for half an hour (the line may be down); then the run stops as
+  `unsure` and a person looks. It never guesses.
 - **Long work is not waited for.** An action may answer `Pending` with a handle. The run is put down and can be picked
   up by any process, hours later. If the run ends first, the action is told to cancel what is still going.
 - **Budgets are reserved, then settled.** An action says the most it can cost. If that doesn't fit in what is left it is

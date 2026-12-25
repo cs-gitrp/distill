@@ -34,6 +34,7 @@ class Step:
     status: str  # proposed, asked, allowed, started, pending, waiting, done, wrong, failed, denied, unusable, aborted
     tries: int = 0
     attempt: int = 1  # goes up only after a try that is known to have failed
+    asked_world: int = 0  # times in a row nobody could say whether this try happened
     result: dict[str, Any] | None = None
     why: str = ""  # written by code, safe to show
     wrong: tuple[str, ...] = ()
@@ -121,7 +122,16 @@ def after(state: State, e: Entry) -> State:
         case "started":  # a try that never said how it ended keeps its reservation as spent
             assert last is not None  # noqa: S101
             to = replace(s, spent=_plus(s.spent, s.held), held=b["most"])
-            return replace(to, steps=(*s.steps[:-1], replace(last, status="started", tries=last.tries + 1)))
+            return replace(
+                to,
+                steps=(
+                    *s.steps[:-1],
+                    replace(last, status="started", tries=last.tries + 1, asked_world=0, look_at=0.0),
+                ),
+            )
+        case "unclear":
+            assert last is not None  # noqa: S101
+            return step(asked_world=last.asked_world + 1, look_at=b["look_at"])
         case "pending":
             return step(status="pending", handle=b["handle"], look_at=b["look_at"])
         case "done":

@@ -29,6 +29,7 @@ from meridian_harness.journal import Hold, Journal
 from meridian_harness.state import State, Step, Stop, _asks, after, dump, fold, view
 
 log = logging.getLogger(__name__)
+ASK_WORLD = 6  # times to ask whether a step happened, over about half an hour, before a person has to
 FINISH, GIVE_UP = "finish", "give_up"  # what a planner may say besides the task's own actions
 
 
@@ -141,10 +142,10 @@ class _Turn:
                 return self._stop(Stop.EXPIRED, f"nobody answered about {step.action}")
             case "allowed":
                 self._start(step)
+            case "started" | "waiting" | "pending" if self._now() < step.look_at:
+                return False
             case "started":  # this process didn't start it, or gave up waiting: did it happen?
                 return self._find(step)
-            case "waiting" | "pending" if self._now() < step.look_at:
-                return False
             case "waiting":
                 self._start(step)
             case "pending":
@@ -303,6 +304,9 @@ class _Turn:
             return True
         found = self._call(action.name, action.find, args, self._key(step), timeout_s=action.timeout_s)
         if not found:
+            if step.asked_world + 1 < ASK_WORLD:  # the line may just be down
+                self._write("unclear", look_at=self._now() + 60 * 2.0**step.asked_world)
+                return True
             return self._stop(Stop.UNSURE, f"{step.action} was started, and whether it happened can't be found out")
         if found[0] is None:
             self._failed(step, "it never happened", again=True, cost={}, unknown=True, wait=False)
