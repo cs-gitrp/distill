@@ -19,6 +19,7 @@ from distill_evals.decide import Decision, Rule
 from distill_evals.ledger import Entry, problems
 
 FAILURES_SHOWN = 20
+OUTCOME = {"promote": "passed", "reject": "missed", "cant_tell": "undecided"}  # what the ledger calls each answer
 
 
 class NotReady(ValueError):
@@ -42,7 +43,8 @@ class Serves:
     tenant: str
     app: str
     task: str
-    opening: str  # how the first message of every such request begins
+    opening: str  # the app's own words before the conversation, whole
+    ending: str  # and after it: a request with other instructions was never in the exam
     reads: Mapping[str, Any]  # what the app takes from a reply (distill_core.replies)
     model: str  # the name the weights are served under; it holds the start of their hash
     asks: Mapping[str, Any]  # what was added to every question in the exam, so it has to be added live
@@ -81,6 +83,9 @@ def make(
         raise NotReady("a number without a source can't be checked")
     if serves.model != model.get("name") or not model.get("weights"):
         raise NotReady("the card doesn't say which weights were measured")
+    for e in ledger:
+        if e.kind == "result" and (e.body.get("weights"), e.body.get("dataset")) == (model["weights"], dataset):
+            raise NotReady(f"these weights have already sat these goldens: entry {e.seq}")
     card: dict[str, Any] = {
         "slice": slice_id,
         "serves": asdict(serves),
@@ -148,6 +153,10 @@ def wrong(card: Mapping[str, Any], ledger: Sequence[Entry], root: Path) -> list[
     result = next((e for e in ledger if e.kind == "result" and e.body["of"] == said["entry"]), None)
     if result is None or result.body.get("card") != card.get("hash"):
         out.append("the ledger has no result with this card")
+    elif result.body["outcome"] != OUTCOME[card["answer"]]:
+        out.append(f"the ledger calls it {result.body['outcome']}, the card says {card['answer']}")
+    if card["answer"] != "promote" and any(e.body.get("approved") == card.get("hash") for e in ledger):
+        out.append(f"the ledger has a yes to it, though its answer is {card['answer']}")
     for file, print_ in card["evidence"].items():
         if not (root / file).is_file():
             out.append(f"{file} is gone")

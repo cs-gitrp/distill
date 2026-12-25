@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from distill_evals.datasets import goldens_needed
-from distill_evals.decide import Also, Measured, Rule, decide, difference
+from distill_evals.decide import Also, Measured, Notices, Rule, decide, difference
 
 
 def pairs(rng, n, discordant, gap):
@@ -140,3 +140,26 @@ def test_a_second_condition_on_too_few_tasks_or_none_settles_nothing():
 )
 def test_an_exam_that_a_wrong_model_nearly_passes_counts_for_nothing(gap, answer):
     assert decide(measured(*SAME, control_gap=gap), Rule(control_gap=0.10)).answer == answer
+
+
+def share(n, good):
+    return [1.0] * good + [0.0] * (n - good)
+
+
+@pytest.mark.parametrize(
+    ("student", "teacher", "never", "n", "ok"),
+    [
+        (72, 76, 24, 80, True),
+        (24, 76, 24, 80, False),  # never sees one: what is left is the app's own list of words
+        (50, 76, 24, 80, False),  # exactly half way
+        (51, 76, 24, 80, True),
+        (76, 30, 24, 80, None),  # the teacher hardly sees them either, so nothing can be told
+        (28, 28, 0, 29, None),  # too few of them
+        (0, 0, 0, 0, None),
+    ],
+)
+def test_a_rare_kind_of_question_is_judged_on_its_own(student, teacher, never, n, ok):
+    x = Notices("sees them", share(n, student), share(n, teacher), share(n, never))
+    out = decide(measured(*SAME, notices=[x]))
+    assert next(g.ok for g in out.gates if g.name == "sees them") is ok
+    assert out.answer == {True: "promote", False: "reject", None: "cant_tell"}[ok]

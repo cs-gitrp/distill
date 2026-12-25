@@ -11,7 +11,9 @@
 # nearly as well as the teacher, the exam can't tell whether a follow-up was understood, and no result counts.
 #
 # `PART` is `dev`, or `golden`: goldens are read once for each candidate, after the plan is in the ledger. All data is
-# synthetic. Runs on a free CPU machine; a card makes the translations quicker.
+# synthetic. Runs on a free CPU machine, where the goldens take hours: with the output of an earlier run attached,
+# what that one already searched is not searched again. Its summary names the answers it scored by their hash, so no
+# model can pass on another's scores.
 
 # %%
 DISTILL = "main"
@@ -20,7 +22,7 @@ PART = "dev"
 LLAMA = "b13683"
 
 # %%
-import json, os, shutil, subprocess, sys, time, urllib.request
+import hashlib, json, os, shutil, subprocess, sys, time, urllib.request
 from collections import Counter, defaultdict
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -31,11 +33,27 @@ W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf"}
 FILES = [p for p in Path("/kaggle/input").rglob("*") if p.is_file()]
-TALKS = next(p for p in FILES if p.name == "dialogues.jsonl")
-ROWS = next(p for p in FILES if p.name == f"{PART}.jsonl")
-MODELS = {p.stem.removeprefix(f"{PART}-"): p for p in FILES if p.name.startswith(f"{PART}-") and p.suffix == ".jsonl"}
-MODELS.pop("scores", None)
+
+
+def sha(path):
+    return "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def only(name):
+    """The one file with this name. Two different ones: nobody knows which was meant."""
+    found = {sha(p): p for p in FILES if p.name == name}
+    if len(found) != 1:
+        raise SystemExit(f"{name}: {len(found)} different ones attached")
+    return next(iter(found.values()))
+
+
+TALKS, ROWS = only("dialogues.jsonl"), only(f"{PART}.jsonl")
+DATASET = json.loads((ROWS.parent / "dataset.json").read_text())["id"]
+answered = {p.name for p in FILES if p.name.startswith(f"{PART}-") and p.suffix == ".jsonl"} - {f"{PART}-scores.jsonl"}
+MODELS = {n.removeprefix(f"{PART}-").removesuffix(".jsonl"): only(n) for n in sorted(answered)}
 print(TALKS, ROWS, MODELS, "| GPUs:", GPUS)
+if any(p.name == "found.jsonl" for p in FILES):
+    shutil.copyfile(only("found.jsonl"), W / "before.jsonl")
 
 
 def run(cmd):
@@ -144,6 +162,7 @@ print(
 """Lets DocuMind take each reply from where the model's answer arrives to the 5 results of its search."""
 
 import functools
+import hashlib
 import json
 import os
 import sys
@@ -179,30 +198,50 @@ def documind():
     return conversation.prepare_turn, retrieve_hybrid, now
 
 
-def one(row):
+def mark(row, reply):
+    """The same reply to the same question, with the same documents and code, always searches the same."""
+    of = [os.environ["SCORED_WITH"], row["source"], row["typed"], row["before"], reply]
+    return hashlib.sha256(json.dumps(of).encode()).hexdigest()
+
+
+def one(job):
+    row, out = job
     prepare_turn, search, now = documind()
-    out, known = {}, {}
+    known = {w["search"]: w["found"] for w in out.values()}
     for who, reply in row["replies"].items():
+        if who in out:
+            continue
         now["reply"], now["failed"] = reply, 0
         turn = prepare_turn(row["typed"], row["before"])
         if turn.search not in known:
             known[turn.search] = [r["chunk"] for r in search(row["source"], turn.search, top_k=5)]
         out[who] = {
-            "search": turn.search, "opinion": turn.reasoning, "found": known[turn.search], "failed": now["failed"],
+            "of": mark(row, reply), "language": turn.language, "search": turn.search, "opinion": turn.reasoning,
+            "found": known[turn.search], "failed": now["failed"],
         }  # fmt: skip
-    return {"id": row["id"], "language": turn.language, "who": out}
+    return {"id": row["id"], "language": next(iter(out.values()))["language"], "who": out}
 
 
 if __name__ == "__main__":
     rows = [json.loads(line) for line in open("/tmp/w/asks.jsonl", encoding="utf-8")]
-    with ProcessPoolExecutor(4) as pool, open("/tmp/w/found.jsonl", "w", encoding="utf-8") as f:
-        for r in pool.map(one, rows, chunksize=4):
+    have = {}
+    if os.path.exists("/tmp/w/before.jsonl"):  # its last line may be half a line
+        for line in open("/tmp/w/before.jsonl", encoding="utf-8").read().split("\n")[:-1]:
+            have |= {w["of"]: w for w in json.loads(line)["who"].values() if not w["failed"]}
+    jobs = [(r, {m: have[k] for m, said in r["replies"].items() if (k := mark(r, said)) in have}) for r in rows]
+    print(
+        sum(len(r["replies"]) for r in rows), "rewrites,", sum(len(out) for _, out in jobs), "already done", flush=True
+    )
+    with ProcessPoolExecutor(4) as pool, open("/kaggle/working/found.jsonl", "w", encoding="utf-8") as f:
+        for r in pool.map(one, jobs, chunksize=4):
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
+            f.flush()
 
 # %%
 ENV |= {"INDEX_DIR": f"{W}/indexes", "UPLOAD_DIR": f"{W}/docs", "DATABASE_URL": f"sqlite:///{W}/dm.db"}
 ENV |= {"GROQ_API_KEY": "local", "LLM_PROVIDERS": "groq", "LLM_TIMEOUT_S": "900", "LIMITS_ENABLED": "0"}
 ENV |= {"GROQ_MODEL": "openai/gpt-oss-20b", "QUOTA_TOKENS_GROQ": "1000000000"}
+ENV |= {"SCORED_WITH": f"{DOCUMIND} {DATASET}"}
 DM = f"cd {W}/documind && {W}/dm/bin/python"
 run(f"{DM} {W}/index.py")
 languages = json.loads(run(f"{DM} {W}/languages.py").split("languages ", 1)[1])
@@ -242,7 +281,7 @@ run(f"{DM} {W}/search.py")
 # ## What the results are worth
 
 # %%
-found = {r["id"]: r for r in map(json.loads, open(W / "found.jsonl", encoding="utf-8"))}
+found = {r["id"]: r for r in map(json.loads, open(OUT / "found.jsonl", encoding="utf-8"))}
 failed = sum(w["failed"] for r in found.values() for w in r["who"].values())
 if failed:
     raise SystemExit(f"{failed} translations failed, so nothing is scored")
@@ -292,7 +331,12 @@ def summary(rows):
 
 groups = {"all": out} | {k: [r for r in out if r["language"] == k] for k in sorted(set(languages))}
 groups["needs_the_chat"] = [r for r in out if (r["left_out"] or 0) >= 0.25]
-total = {"part": PART, "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(), "documind": DOCUMIND}
+total = {"part": PART, "dataset": DATASET, "answers": {m: sha(p) for m, p in MODELS.items()}}
+total |= {
+    "scores": sha(OUT / f"{PART}-scores.jsonl"),
+    "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),
+    "documind": DOCUMIND,
+}
 total |= {name: summary(some) for name, some in groups.items()}
 total["minutes"] = round((time.time() - START) / 60, 1)
 (OUT / f"{PART}-summary.json").write_text(json.dumps(total, indent=1))

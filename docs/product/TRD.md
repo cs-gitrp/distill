@@ -669,9 +669,10 @@ has carried spike A and the first recording, which recorded nothing ([GPU ledger
 ### 7.13 Evaluator (P1-P8)
 
 **Built:** the decision rule (`decide.py`, tested on simulated models), the evidence card and its hash (`card.py`), and
-the rewriter's must-pass cases, scoring job and speed test (total time, not time to first token). No candidate has been
-measured yet. **Planned:** the rest of this
-section.
+the rewriter's must-pass cases, scoring job and speed test (total time, not time to first token). The job that holds the
+goldens opens them only for a model with one open plan in the ledger on GitHub and good enough development scores of its
+own (`exam.py`), and does so before it spends any card time. No candidate has been measured yet. **Planned:** the rest of
+this section.
 
 - Inspect AI as the eval harness (tasks, solvers, scorers, logs), with Distill scorers wrapping the reward library and
   the judge.
@@ -742,7 +743,9 @@ the server runs, or the slice stays in shadow (ADR-0008). Four rules watch the r
 handed back to the original, too slow (slower than the card's limit). Each is a binomial test (p < 0.001) over the last
 50, 200 and 1,000 replies; the limits are in `Limits`. A step is left upwards only when every share so far is also within
 its limit. The must-pass cases (`patrol.py`) are asked of the live model on every step and then every hour: no step is
-left before they pass, and a case that fails twice in a row rolls back. **Not connected yet:** the sampled judge (PLAN
+left before they pass, and a case that fails twice in a row rolls back. Every 30 seconds the patrol also asks the server
+which model it has: other weights, twice in a row, roll back. When nobody could check for 3 hours, people get an alert.
+**Not connected yet:** the sampled judge (PLAN
 day 21), user feedback and tool errors in the table below, and grading of shadow pairs. So an answer that is readable but
 wrong is noticed only when it breaks a must-pass case.
 

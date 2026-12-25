@@ -585,6 +585,26 @@ texts = json.loads((W / "texts.json").read_text())
 for name, some in {"docs.json": DOCS, "all.json": ALL}.items():
     rows = [{"id": k, "title": ALL[k][0], "text": texts[f"{folder}/{k}.pdf"]} for k in have if k in some]
     (W / name).write_text(json.dumps(rows))
+shutil.copytree(folder, OUT / "docs", dirs_exist_ok=True)
+
+
+def about(**more):
+    """Written before the first question too: a recording that was cut off can still say what it is."""
+    info = {
+        "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),
+        "documind": run(f"git -C {W}/documind rev-parse HEAD").strip(),
+        "model": f"{REPO}/{FILE}",
+        "llama_cpp": LLAMA,
+        "part": PART,
+        "copies": len(PORTS),
+        "seed": SEED,
+    } | more
+    info["minutes"] = round((time.time() - START) / 60, 1)
+    (OUT / "about.json").write_text(json.dumps(info, indent=1))
+    return info
+
+
+about(finished=False)
 
 # %% [markdown]
 # ## Ask
@@ -731,26 +751,12 @@ for c in calls:
 print("calls with their text:", sum(bool(c["request_body"] and c["response_body"]) for c in calls))
 print("calls:", len(calls), "without a run:", len(runs.get(None, [])), "status:", Counter(c["status"] for c in calls))
 print("runs:", len([r for r in runs if r]), Counter(tuple(v) for k, v in runs.items() if k).most_common(12))
-shutil.copytree(W / "docs", OUT / "docs", dirs_exist_ok=True)
 path2 = OUT / "rewrites.jsonl"
 again = [json.loads(line) for line in path2.read_text(encoding="utf-8").splitlines()] if path2.exists() else []
 print("rewrites:", len(again), Counter(c["status"] for c in again))
 for c in again[:3] + again[-3:]:
     print(c["request_body"][-300:], "\n ->", (c["response_body"] or "")[:400])
-info = {
-    "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),
-    "documind": run(f"git -C {W}/documind rev-parse HEAD").strip(),
-    "model": f"{REPO}/{FILE}",
-    "llama_cpp": LLAMA,
-    "part": PART,
-    "copies": len(PORTS),
-    "seed": SEED,
-    "calls": len(calls),
-    "rewrites": len(again),
-    "minutes": round((time.time() - START) / 60, 1),
-}
-(OUT / "about.json").write_text(json.dumps(info, indent=1))
-print(info)
+print(about(finished=True, calls=len(calls), rewrites=len(again)))
 subprocess.run("pkill llama-server; pkill -f uvicorn", shell=True)
 if (PART != "followups" and not calls) or (PART != "agent" and not again):
     raise SystemExit("a part of this recording is empty")

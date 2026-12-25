@@ -28,6 +28,7 @@ export const PLAIN: Record<string, string> = {
   quality: "Finds what the giant finds",
   "finds the exact answer": "Finds the exact answer too",
   "knows when an opinion is asked": "Knows when an opinion is asked",
+  "sees the questions that ask for an opinion": "Sees the few that do ask for one",
   "the exam catches a wrong model": "The exam catches a wrong model",
   "must-pass cases": "Gets every must-pass case right",
   "solved in every try": "Solves it on every try",
@@ -36,7 +37,7 @@ export const PLAIN: Record<string, string> = {
   "red team": "Falls for no new attack",
   "judge checked against people": "Is scored by a rule people trust",
 };
-/** What the first student will be judged on, known before anything is announced: evals/bars/2026-12-25-phase1-l4-method.json. */
+/** What the first student will be judged on, known before anything is announced: evals/bars/2026-12-25-phase1-l4-method.json and -added-1.json. */
 export const CONDITIONS = Object.keys(PLAIN).filter((n) => n !== "solved in every try" && n !== "red team");
 export const RULE: Rule = { margin: 0.03, cost: 1 / 3, latency: 1.1, control_gap: 0.1 };
 export const EXTRA_MARGIN = 0.05;
@@ -50,6 +51,7 @@ export function limit(name: string, rule = RULE, extra = EXTRA_MARGIN, must?: nu
       quality: `at most ${points(rule.margin)} behind, 95% sure`,
       "finds the exact answer": `at most ${points(extra)} behind, 95% sure`,
       "knows when an opinion is asked": `at most ${points(extra)} behind, 95% sure`,
+      "sees the questions that ask for an opinion": "nearer to the giant than to a model that never does",
       "the exam catches a wrong model": `one that is wrong on purpose ends ${points(rule.control_gap ?? 0)} behind, or more`,
       "must-pass cases": must ? `all ${must} of them` : "all of them",
       "solved in every try": `at most ${points(rule.margin + 0.02)} behind`,
@@ -82,6 +84,7 @@ export function verdict(c: Card): { word: string; tone: "good" | "bad" | "open";
 export function reading(g: Gate): string {
   if (g.value === null) return g.name === "judge checked against people" && g.ok ? "no judge used" : "not measured";
   if (["quality", "solved in every try", "finds the exact answer", "knows when an opinion is asked"].includes(g.name)) return `${points(g.value)} points at worst`;
+  if (g.name === "sees the questions that ask for an opinion") return `${Math.round(g.value * 100)}% of the giant’s lead`;
   if (g.name === "the exam catches a wrong model") return `${points(-g.value)} points`;
   if (g.name === "must-pass cases") return `${Math.floor(g.value * 1000) / 10}% passed`;
   if (g.name.includes("against the current model")) return `${g.value < 0.1 ? g.value.toFixed(3) : g.value.toFixed(2)} times the giant’s`;
@@ -106,8 +109,8 @@ export function told(answers: Answer[]): string {
 /** Who said yes to this card, and whether that still holds: the last decision about it counts. */
 export function standing(card: Card | null, book: Entry[]): { by: string; at: string; ended: { at: string; why: string } | null } | null {
   const about = book.filter((e) => card && e.kind === "decision" && (e.body.approved === card.hash || e.body.rolled_back === card.hash));
-  const yes = about.findLast((e) => e.body.approved);
+  const yes = about.find((e) => e.body.approved);
   if (!yes) return null;
-  const last = about.at(-1)!;
-  return { by: String(yes.body.by), at: yes.at, ended: last.body.rolled_back ? { at: last.at, why: String(last.body.why) } : null };
+  const end = about.find((e) => e.body.rolled_back); // for good: the server never lets that card in again
+  return { by: String(yes.body.by), at: yes.at, ended: end ? { at: end.at, why: String(end.body.why) } : null };
 }

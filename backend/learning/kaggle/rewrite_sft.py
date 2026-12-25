@@ -191,7 +191,10 @@ for i in range(0, len(order), 32):
     some = order[i : i + 32]
     x = tok([text[j] for j in some], return_tensors="pt", padding=True, add_special_tokens=False).to(model.device)
     with torch.no_grad():
-        y = model.generate(**x, max_new_tokens=400, do_sample=False)
+        # its own settings only stop at the end of a text, not at the end of a reply
+        y = model.generate(
+            **x, max_new_tokens=400, do_sample=False, eos_token_id=tok.eos_token_id, pad_token_id=tok.pad_token_id
+        )
     for j, said in zip(some, tok.batch_decode(y[:, x["input_ids"].shape[1] :], skip_special_tokens=True), strict=True):
         answers[j] = said
 with open(to, "w", encoding="utf-8") as f:
@@ -296,6 +299,7 @@ model = {
     "weights": f"sha256:{weights}",
     "trained_from": MODEL,
     "dataset": DATASET["id"],
+    "dev_answers": "sha256:" + hashlib.sha256((OUT / "dev-student.jsonl").read_bytes()).hexdigest(),
     "settings": json.loads(settings("run-0")),
 }
 (OUT / "merged" / "distill.json").write_text(json.dumps(model, indent=1))

@@ -10,6 +10,8 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
+from distill_core.replies import read_object
+
 from distill_learning.rewrite import question_of
 
 
@@ -22,6 +24,17 @@ def cases(path: Path) -> list[dict[str, Any]]:
         text = data["prompt"].format(history=history, question=c["message"])
         out.append(c | {"prompt": [{"role": "user", "content": text}]})
     return out
+
+
+def frame(path: Path) -> tuple[str, str]:
+    """DocuMind's own words in every such request, before the conversation and after the latest message."""
+    text = json.loads(path.read_text(encoding="utf-8"))["prompt"].format(history="\0", question="\0")
+    return text.partition("\0")[0], text.rpartition("\0")[2]
+
+
+def framed(prompt: list[dict[str, Any]], frame: tuple[str, str]) -> bool:
+    text = prompt[0]["content"]
+    return len(prompt) == 1 and text.startswith(frame[0]) and text.endswith(frame[1])
 
 
 def prompts(path: Path) -> list[dict[str, Any]]:
@@ -44,6 +57,9 @@ def judge(case: Mapping[str, Any], reply: str) -> str | None:
     question = question_of(reply)
     if question is None:
         return "the reply can't be read"
+    opinion = case.get("asks_for_opinion")
+    if opinion is not None and (said := (read_object(reply) or {}).get("asks_for_opinion")) is not opinion:
+        return f"asks_for_opinion is {json.dumps(said)}, not {json.dumps(opinion)}"
     q = question.lower()
     missing = [g for g in case["has"] if not any(w.lower() in q for w in g)]
     extra = [w for w in case["hasnt"] if w.lower() in q]

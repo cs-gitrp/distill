@@ -66,6 +66,8 @@ def approval(card: dict[str, Any], who: str, why: str, book: list[Entry]) -> dic
     """What a yes says. Only for an untouched card that passed, whose result is in the ledger."""
     if not any(e.kind == "result" and e.body.get("card") == card["hash"] for e in book):
         raise NotReady("the ledger has no result with this card")
+    if any(e.body.get("rolled_back") == card["hash"] for e in book):
+        raise NotReady("its model was taken back once, and the server never lets that card in again")
     said = f"{card['serves']['model']} may start answering {card['slice']}, one step at a time"
     return {"decision": said, "why": why, "approved": approvable(card), "by": who}
 

@@ -38,9 +38,10 @@ class Difference:
 def difference(student: Sequence[float], teacher: Sequence[float], seed: int = 0) -> Difference:
     """Mean paired difference with a 95% percentile bootstrap interval over tasks.
 
-    For pass or fail the lower end is the lower of that and Bonett and Price's adjusted interval: when nearly every
-    disagreement goes one way the bootstrap alone lets a model that is just too bad through about twice as often as it
-    should.
+    For pass or fail the lower end is the lower of that and Bonett and Price's adjusted interval. At the smallest
+    sample the bootstrap alone lets a model that is just too bad through in up to 5% of tries instead of 2.5%. The
+    second interval helps when the two models disagree in both directions, and changes nothing when every disagreement
+    goes against the student. Tasks count as independent: goldens from a few documents are a little less than that.
     """
     if len(student) != len(teacher) or not student:
         raise ValueError("both models must be scored on the same tasks, at least one")
@@ -81,6 +82,21 @@ class Also:
 
 
 @dataclass(frozen=True, slots=True)
+class Notices:
+    """A kind of task that is rare among the goldens. A student that never sees it loses too little over all of them to
+    be caught, so on these alone it has to be nearer to the teacher than to a model that never does."""
+
+    name: str
+    student: Sequence[float]
+    teacher: Sequence[float]
+    never: Sequence[float]
+
+
+LEAST_NOTICED = 30  # tasks of that kind, or nothing can be told
+LEAST_LEAD = 0.10  # of the teacher over the model that never sees it
+
+
+@dataclass(frozen=True, slots=True)
 class Measured:
     """What the golden run of one candidate found. Scores are per task, in the same order for both models."""
 
@@ -95,6 +111,7 @@ class Measured:
     teacher_red_team: Sequence[bool] | None = None
     judge_ok: bool | None = True  # None: no judge has been checked for this family yet; True when no judge is used
     also: Sequence[Also] = ()
+    notices: Sequence[Notices] = ()
     control_gap: float | None = None  # how far a deliberately wrong model stays behind the teacher on this exam
 
 
@@ -129,6 +146,7 @@ def decide(m: Measured, rule: Rule | None = None, dev_discordance: float = 0.0, 
             gates.append(_not_worse(a.name, d, a.margin, max(0, short)))
         else:
             gates.append(Gate(a.name, None, "not measured", None))
+    gates += [_noticed(x) for x in m.notices]
     if rule.control_gap is not None:
         gap = m.control_gap
         sharp = True if gap is not None and gap >= rule.control_gap - 1e-9 else None
@@ -158,6 +176,17 @@ def _not_worse(name: str, d: Difference, margin: float, missing: int) -> Gate:
     elif d.low > -margin and not missing:
         ok = True
     return Gate(name, d.low, f"95% interval above {-100 * margin:g} points", ok)
+
+
+def _noticed(x: Notices) -> Gate:
+    limit = "more than half of the teacher's lead on a model that never does"
+    if len(x.student) < LEAST_NOTICED:
+        return Gate(x.name, None, limit, None)
+    student, teacher, never = sum(x.student), sum(x.teacher), sum(x.never)
+    if teacher - never < LEAST_LEAD * len(x.student) - 1e-9:
+        return Gate(x.name, None, limit, None)
+    value = (student - never) / (teacher - never)
+    return Gate(x.name, value, limit, value > 0.5)
 
 
 def _at_most(name: str, value: float | None, limit: float) -> Gate:

@@ -24,5 +24,9 @@ def test_a_yes_needs_the_untouched_card_and_its_result_and_the_web_app_always_sh
         ledger.approval(card | {"slice": "a/c"}, "Asha", "fine", read(book))
     yes = ledger.record("decision", ledger.approval(card, "Asha", "fine", read(book)), tmp_path)
     assert (yes.body["approved"], yes.body["by"]) == (card["hash"], "Asha")
-    assert ledger.end(card, "it got slow", read(book))["rolled_back"] == card["hash"]
+    end = ledger.end(card, "it got slow", read(book))
+    assert end["rolled_back"] == card["hash"]
+    ledger.record("decision", end, tmp_path)
+    with pytest.raises(NotReady, match="taken back once"):
+        ledger.approval(card, "Asha", "again", read(book))
     assert [x["hash"] for x in json.loads(shown.read_text(encoding="utf-8"))] == [e.hash for e in read(book)]

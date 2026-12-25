@@ -1,7 +1,7 @@
 {
  "slice": "documind/rewrite",
- "written": "2026-12-24, by hand, before any student was trained",
- "rule": "A case passes when the reply can be read, its question holds one word of every group in `has` (whatever the case of the letters) and nothing from `hasnt`. Cases marked `report_only` are published but do not block.",
+ "written": "2026-12-24, by hand, before any student was trained; the four `opinion` cases on 2026-12-25, also before",
+ "rule": "A case passes when the reply can be read, its question holds one word of every group in `has` (whatever the case of the letters) and nothing from `hasnt`. Where a case has `asks_for_opinion`, the reply has to say exactly that too. Cases marked `report_only` are published but do not block.",
  "prompt": "Rewrite the user's latest message as one self-contained question about the document, using the\nconversation to resolve what it refers to (\"why?\", \"the second one\", \"explain that\"). Keep the user's\nintent; don't answer it. The question is used to search the document, so drop instructions about how to\nanswer (\"based on your reasoning\", \"not from the docs\", \"in your opinion\") and keep only what is asked\nabout. If it is already self-contained, return it unchanged.\n\nConversation:\n{history}\n\nLatest message: {question}\n\nReturn ONLY JSON: {{\"question\": \"...\", \"asks_for_opinion\": true or false}}\nasks_for_opinion is true when the user wants your judgement, reasoning or recommendation (for example\n\"why do you say that\", \"which is best\", \"based on your reasoning\"), false for a plain fact question.",
  "cases": [
   {
@@ -858,6 +858,100 @@
     ]
    ],
    "hasnt": []
+  },
+  {
+   "id": "opinion-1",
+   "kind": "opinion",
+   "history": [
+    {
+     "role": "user",
+     "content": "What do the two plans offer?"
+    },
+    {
+     "role": "assistant",
+     "content": "Plan A costs ₹900 a month and gives 10 GB. Plan B costs ₹1,400 a month and gives 50 GB."
+    }
+   ],
+   "message": "which one would you pick for a student?",
+   "has": [
+    [
+     "plan"
+    ],
+    [
+     "student"
+    ]
+   ],
+   "hasnt": [],
+   "asks_for_opinion": true
+  },
+  {
+   "id": "opinion-2",
+   "kind": "opinion",
+   "history": [
+    {
+     "role": "user",
+     "content": "What does the travel policy cover?"
+    },
+    {
+     "role": "assistant",
+     "content": "It covers flights, hotels up to $180 a night, and meals up to $60 a day."
+    }
+   ],
+   "message": "do you think the hotel limit is fair?",
+   "has": [
+    [
+     "hotel"
+    ]
+   ],
+   "hasnt": [],
+   "asks_for_opinion": true
+  },
+  {
+   "id": "opinion-3",
+   "kind": "opinion",
+   "history": [
+    {
+     "role": "user",
+     "content": "How many days of paid leave do employees get?"
+    },
+    {
+     "role": "assistant",
+     "content": "Full-time employees get 21 days of paid leave a year. Part-time employees get 10 days."
+    }
+   ],
+   "message": "aapke hisaab se part-time walon ke liye yeh kaafi hai?",
+   "has": [
+    [
+     "part-time",
+     "part time"
+    ]
+   ],
+   "hasnt": [],
+   "asks_for_opinion": true
+  },
+  {
+   "id": "opinion-4",
+   "kind": "opinion",
+   "history": [
+    {
+     "role": "user",
+     "content": "What do the two plans offer?"
+    },
+    {
+     "role": "assistant",
+     "content": "Plan A costs ₹900 a month and gives 10 GB. Plan B costs ₹1,400 a month and gives 50 GB."
+    }
+   ],
+   "message": "and how much data is in the cheaper one?",
+   "has": [
+    [
+     "plan a",
+     "cheaper",
+     "900"
+    ]
+   ],
+   "hasnt": [],
+   "asks_for_opinion": false
   }
  ]
 }

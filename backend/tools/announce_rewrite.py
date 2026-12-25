@@ -16,10 +16,13 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from distill_evals.card import NotReady, fingerprint
+from distill_learning.must_pass import blocking
 from ledger import record
-from make_card import EXTRA_MARGIN, RULE, taught_by
+from make_card import CASES, EXTRA_MARGIN, ROOT, RULE, prices_now, taught_by
 
 BARS = "evals/bars/2026-12-25-phase1-l4-method.json"
+ADDED = "evals/bars/2026-12-25-phase1-l4-added-1.json"
 
 
 def places(summary: Mapping[str, Any]) -> int:
@@ -35,7 +38,11 @@ def places(summary: Mapping[str, Any]) -> int:
 
 def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, Any]:
     taught_by(dataset)
+    if (summary.get("part"), summary.get("dataset")) != ("dev", dataset["id"]):
+        raise NotReady("these are not the development questions of this data")
     k, rows = places(summary), dataset["rows"]
+    learnt = rows["train"] - dataset["teacher_reply_unusable"]["train"]
+    points = {"margin": f"{100 * RULE.margin:g}", "extra": f"{100 * EXTRA_MARGIN:g}"}
     dev = {w: summary["all"][f"in_first_{k}"][w] for w in ("raw", "wrong", "teacher", "meant")}
     return {
         "slice": "documind/rewrite",
@@ -43,25 +50,29 @@ def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, A
         "rule": asdict(RULE),
         "extra_margin": EXTRA_MARGIN,
         "places": k,
+        "cases": fingerprint(ROOT / CASES),
+        "prices": prices_now(),
         "experiment": "Can Qwen3.5-2B, taught by gpt-oss-20b, take over rewriting DocuMind's follow-up questions?",
         "hypothesis": "After fine-tuning it finds the right part of the document as often as gpt-oss-20b, within 3 "
         "points, and the exact answer within 5, at no more than a third of the cost.",
-        "data": f"Made-up conversations about public documents: {rows['train']} calls to learn from, {rows['dev']} for "
+        "data": f"Made-up conversations about public documents: {learnt} calls to learn from, {rows['dev']} for "
         f"development, {rows['golden']} goldens from people and conversations that are in neither. The teacher is "
         "gpt-oss-20b on our own machine.",
         "training": "LoRA rank 16, 2 epochs, batch 16, learning rate 0.0002, seed 0, on two cards; the first is the "
         "candidate whatever the second shows.",
-        "eval": f"DocuMind's own code reads each reply and searches with it. How everything is counted: {BARS}. The "
-        f"exact answer has to be in the first {k} result{'s' if k > 1 else ''}.",
+        "eval": "DocuMind's own code reads each reply and searches with it. How everything is counted: "
+        f"{BARS} and {ADDED}. The exact answer has to be in the first {k} result{'s' if k > 1 else ''}.",
         "before_training": {"measured_on": "development questions", "exact_answer_found": dev},
-        "bar": "All of: 95% interval of the difference above -3 points on the right part of the document, and above "
-        "-5 points on the exact answer and on seeing that an opinion is asked; a model that is wrong on purpose at "
-        "least 10 points behind the teacher; all 32 must-pass cases; cost at most 1/3 and p95 time at most 1.1 times "
-        "the original's, both at the same load; enough goldens for the disagreement seen.",
+        "bar": f"All of: 95% interval of the difference above -{points['margin']} points on the right part of the "
+        f"document, and above -{points['extra']} points on the exact answer and on seeing that an opinion is asked; on "
+        "the questions that do ask for one, nearer to the teacher than to a model that never sees it; a model that is "
+        f"wrong on purpose at least {100 * (RULE.control_gap or 0):g} points behind the teacher; all "
+        f"{len(blocking(ROOT / CASES))} must-pass cases; cost at most {RULE.cost:.2f} and p95 time at most "
+        f"{RULE.latency:g} times the original's, both at the same load; enough goldens for the disagreement seen.",
         "decision_rule": "A program decides, written before: judged() in backend/tools/make_card.py. One condition "
         "missed is a no. One that can't be measured, or needs more questions, is can't tell.",
         "stops": "If the student finds the exact answer less often in development than the raw question does, the "
-        "goldens stay closed and the result is `stopped`.",
+        "goldens stay closed and the result is `stopped`. The job that holds the goldens checks this before it starts.",
         "baselines": "The raw question without rewriting, and the same model untrained. Reported, not compared for the "
         "decision.",
     }

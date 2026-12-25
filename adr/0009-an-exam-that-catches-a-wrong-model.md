@@ -19,6 +19,10 @@ The registered bar stays as it is. Three conditions are added to it (evals/bars/
 3. **A model that is wrong on purpose sits every exam.** It repeats the first question. When it comes within 10 points
    of the teacher, the exam can't tell right from wrong, and the answer is "can't tell" whatever the student scored.
 
+A second review found the same blind spot in the second condition: only about 7% of the goldens ask for an opinion, so a
+student that never notices one could still pass. So on those goldens alone it also has to end nearer to the teacher than
+to a model that never does (evals/bars/2026-12-25-phase1-l4-added-1.json).
+
 The replies are read and searched by DocuMind's own code, pinned to a commit, and not by a copy of it.
 
 ## Alternatives

@@ -3,9 +3,12 @@
 #
 # Serves the trained model and the untrained one with vLLM, one on each T4, the way they would run for real. First its
 # speed on development questions with more and more of them in flight: what a question costs and how long it takes
-# depend on that, so both have to be read at the same load. Then the must-pass cases and the goldens, **once**. The plan
-# and the conditions were in `results/ledger.jsonl` of [cs-gitrp/distill](https://github.com/cs-gitrp/distill) before
-# this ran. All data is synthetic.
+# depend on that, so both have to be read at the same load. Then the must-pass cases and the goldens, **once**.
+#
+# Before any of that it looks for this model's plan in `results/ledger.jsonl` of
+# [cs-gitrp/distill](https://github.com/cs-gitrp/distill), as it is on GitHub, and at how the model did on the
+# development questions. Without the one, or below what the plan asks of the other, the goldens stay closed. All data is
+# synthetic. A `REHEARSAL` skips the plan, says so in what it leaves behind, and can't become a result.
 #
 # Without a GPU this only checks the setup.
 
@@ -15,9 +18,10 @@ MODEL = "Qwen/Qwen3.5-2B"
 VLLM = "0.34.0"
 LOADS = (1, 2, 4, 8, 16, 32)  # questions in flight
 ASKED = 200  # questions at each load, at least
+REHEARSAL = False
 
 # %%
-import json, os, shutil, subprocess, sys, time, urllib.request
+import hashlib, json, os, shutil, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
@@ -43,9 +47,38 @@ def run(cmd):
         raise SystemExit("stopped before anything was measured")
 
 
+run(f"git clone -q https://github.com/cs-gitrp/distill {W}/distill && cd {W}/distill && git checkout -q {DISTILL}")
+sys.path[:0] = [f"{W}/distill/backend/{part}/src" for part in ("learning", "core", "evals")]
+from distill_evals.exam import good_enough, plan_for
+from distill_evals.ledger import read
+from distill_learning.must_pass import frame, framed, prompts
+from distill_learning.rewrite import ASKS
+
+DATASET = json.loads((DATA / "dataset.json").read_text())["id"]
+CASES = W / "distill" / "evals" / "must_pass" / "documind-rewrite.json"
+
+
+def rows_of(name):
+    return [json.loads(line) for line in open(DATA / f"{name}.jsonl", encoding="utf-8")]
+
+
+# %% [markdown]
+# ## May the goldens be opened?
+
+# %%
+PLAN = None
+if MERGED and not REHEARSAL:
+    PLAN = plan_for(read(W / "distill" / "results" / "ledger.jsonl"), DATASET, TRAINED)
+    (dev,) = (json.loads(p.read_text()) for p in IN.rglob("dev-summary.json"))
+    good_enough(PLAN.body, TRAINED, dev)
+    print("plan: entry", PLAN.seq, "of", PLAN.at)
+odd = [r["request_id"] for r in rows_of("golden") if not framed(r["prompt"], frame(CASES))]
+if odd:  # the approval will be for requests in these words, so the exam has to be in them too
+    raise SystemExit(f"{len(odd)} goldens are not in the words of DocuMind's prompt")
+
+# %%
 run(f"{sys.executable} -m pip install -q uv")
 jobs = [
-    f"git clone -q https://github.com/cs-gitrp/distill {W}/distill && cd {W}/distill && git checkout -q {DISTILL}",
     f"uv venv -q -p {sys.executable} /tmp/vllm && uv pip install -q -p {PY} vllm=={VLLM} "
     f"--extra-index-url https://wheels.vllm.ai/{VLLM}/cu130 --torch-backend=cu130 && "
     f"{PY} -c 'import vllm; print(vllm.__version__)'",
@@ -68,10 +101,6 @@ if GPUS:  # Qwen3.5's kernels are linked with -lcuda; Kaggle has the driver unde
 # find them in the cache less often than a test does.
 
 # %%
-sys.path[:0] = [f"{W}/distill/backend/{part}/src" for part in ("learning", "core")]
-from distill_learning.must_pass import prompts
-from distill_learning.rewrite import ASKS
-
 if not GPUS or MERGED is None:
     raise SystemExit("no GPU or no trained model: the setup works, nothing was measured")
 models = {"student": str(MERGED), "untrained": MODEL}
@@ -127,10 +156,6 @@ def ask(card, row):
     }
 
 
-def rows_of(name):
-    return [json.loads(line) for line in open(DATA / f"{name}.jsonl", encoding="utf-8")]
-
-
 def middle(xs, share):
     return round(sorted(xs)[min(len(xs) - 1, int(len(xs) * share))], 4)
 
@@ -156,8 +181,8 @@ def speed(card):
     return {"loads": out, "tokens": {k: round(sum(a[k] for a in said) / len(said), 1) for k in ("in", "out")}}
 
 
-with ThreadPoolExecutor(2) as pool:
-    speeds = dict(zip(models, pool.map(speed, range(len(models))), strict=True))
+# the student alone, while the other server waits: this machine has 2 processor cores, and a server keeps one busy
+speeds = {"student": speed(0)}
 about = {"vllm": VLLM, "card": "Tesla T4", "model": TRAINED}
 (OUT / "speed.json").write_text(json.dumps(speeds | about, indent=1))
 print(json.dumps(speeds, indent=1))
@@ -167,20 +192,26 @@ print(json.dumps(speeds, indent=1))
 
 # %%
 opened = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-cases = prompts(W / "distill" / "evals" / "must_pass" / "documind-rewrite.json")
+cases = prompts(CASES)
+answers = {}
 for part, rows in (("must-pass", cases), ("golden", rows_of("golden"))):
     for card, name in enumerate(models):
         with ThreadPoolExecutor(8) as pool:
             said = list(pool.map(lambda r, c=card: ask(c, r), rows))
         with open(OUT / f"{part}-{name}.jsonl", "w", encoding="utf-8") as f:
             f.writelines(json.dumps(a, ensure_ascii=False) + "\n" for a in said)
+        whole = (OUT / f"{part}-{name}.jsonl").read_bytes()
+        answers[f"{part}-{name}"] = "sha256:" + hashlib.sha256(whole).hexdigest()  # whose they are, for the scores
         print(part, name, len(said), "answers")
 exam = {
     "goldens_opened": opened,
     "goldens": len(rows_of("golden")),
     "model": TRAINED,
+    "answers": answers,
+    "plan": PLAN and PLAN.hash,
+    "rehearsal": REHEARSAL,
     "asks": ASKS,
-    "dataset": json.loads((DATA / "dataset.json").read_text())["id"],
+    "dataset": DATASET,
     "distill": subprocess.run(
         ["git", "-C", f"{W}/distill", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip(),

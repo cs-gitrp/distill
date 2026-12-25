@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from distill_learning.must_pass import blocking, failures, prompts
+from distill_learning.must_pass import blocking, failures, frame, framed, prompts
 from distill_learning.rewrite import is_rewrite, latest_message
 
 CASES = Path(__file__).resolve().parents[3] / "evals" / "must_pass" / "documind-rewrite.json"
@@ -10,7 +10,12 @@ CASES = Path(__file__).resolve().parents[3] / "evals" / "must_pass" / "documind-
 def replies(change=None):
     """A reply for each case that holds the first word of each group."""
     data = json.loads(CASES.read_text(encoding="utf-8"))["cases"]
-    said = {c["id"]: json.dumps({"question": "About " + ", ".join(g[0] for g in c["has"])}) for c in data}
+    said = {
+        c["id"]: json.dumps(
+            {"question": "About " + ", ".join(g[0] for g in c["has"]), "asks_for_opinion": c.get("asks_for_opinion")}
+        )
+        for c in data
+    }
     return said | (change or {})
 
 
@@ -36,3 +41,21 @@ def test_a_wrong_missing_or_unreadable_reply_fails_its_case():
 def test_cases_the_current_model_fails_are_reported_but_do_not_block():
     ids = {r["request_id"] for r in prompts(CASES)}
     assert ids - blocking(CASES) == {"negation-1", "language-3"}
+
+
+def test_never_noticing_that_an_opinion_is_asked_fails():
+    never = {k: json.dumps(json.loads(v) | {"asks_for_opinion": False}) for k, v in replies().items()}
+    assert set(failures(CASES, never)) == {"opinion-1", "opinion-2", "opinion-3"}
+    assert set(failures(CASES, {k: v.replace("true", "null") for k, v in replies().items()})) == set(
+        failures(CASES, never)
+    )
+
+
+def test_every_case_is_in_the_apps_own_words_and_a_changed_prompt_is_not():
+    words = frame(CASES)
+    assert words[0].endswith("Conversation:\n") and words[1].startswith("\n\nReturn ONLY JSON: {")
+    rows = prompts(CASES)
+    assert all(framed(r["prompt"], words) for r in rows)
+    text = rows[0]["prompt"][0]["content"]
+    for changed in (text.replace("Keep the user's", "Change the user's"), text.replace("a plain fact question", "x")):
+        assert not framed([{"role": "user", "content": changed}], words)

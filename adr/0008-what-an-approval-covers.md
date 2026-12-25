@@ -1,6 +1,7 @@
 # ADR-0008: An approval covers one prompt, one model and one exam
 
-**Status:** accepted, 25 Dec 2026
+**Status:** accepted, 25 Dec 2026; made stricter the same day after a second review (the whole prompt instead of its first
+64 letters, weights looked at while live, files tied by hash)
 
 ## Context
 
@@ -14,10 +15,14 @@ A reviewer who inherited the code found that a person could approve one thing an
 
 ## Decision
 
-- **A slice is a prompt.** It is the requests of one app's task whose first message begins with fixed words (`opening`).
-  Anything else under the same name goes to the original model.
+- **A slice is a prompt.** It is the requests of one app's task whose first message begins and ends with the app's own
+  words, all of them. The card carries both ends; the exam only opens for goldens in those words. Anything else under
+  the same name goes to the original model.
 - **A model is named after its weights** (`rewrite-` and the start of their SHA-256). The servers know it only by that
-  name. The card holds the name, and a server set up with another one stays in shadow.
+  name. The card holds the name, and a server set up with another one stays in shadow. Which weights the live server has
+  is looked at every 30 seconds: other ones, twice in a row, end the rollout.
+- **Every file of an exam names what it was made from:** plan → weights → answers → scores → card, by hash. Scores of
+  another model, a rehearsal, must-pass cases changed after the plan, or a second exam of the same weights are refused.
 - **The card brings what was fixed in the exam:** how the app reads a reply, what is added to each request, what counts
   as slow, and the must-pass cases. The server refuses the card when its own settings differ.
 - **The must-pass cases are asked of the live model** on every step and then every hour. No step is left before they
@@ -36,7 +41,8 @@ A reviewer who inherited the code found that a person could approve one thing an
 
 ## Consequences
 
-A change of DocuMind's prompt moves its calls out of the slice: they go to the original, and the saving stops until a
-model has learnt the new one. That is the safe way round. The cases say nothing about questions unlike them, so a wrong
+A change of any word in DocuMind's prompt moves its calls out of the slice: they go to the original, and the saving stops
+until a model has learnt the new one. That is the safe way round. New must-pass cases go in a new file: a card whose
+cases file was edited falls back to shadow. The cases say nothing about questions unlike them, so a wrong
 answer of a new kind can still get through until graded pairs exist. A quantised copy of a model has other weights,
 hence another name, and needs its own card.

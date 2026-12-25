@@ -12,7 +12,7 @@ PLAN |= {"slice": "documind/rewrite", "dataset": "sha256:d", "rule": asdict(RULE
 ANNOUNCED = Entry.after(None, "preregister", PLAN, "2026-12-24T12:00:00Z")
 LATER = "2026-12-25T00:00:00Z"
 READS = {"question": {"text": [3, 400]}}
-SERVES = Serves("documind", "web", "rewrite", "Rewrite the", READS, "rewrite-abc", {}, 1.1, "cases.json")
+SERVES = Serves("documind", "web", "rewrite", "Rewrite the", "Return JSON", READS, "rewrite-abc", {}, 1.1, "cases.json")
 
 
 def measured(n=1000, broken=0, must_pass=(True,) * 5):
@@ -76,7 +76,7 @@ def entry(kind="preregister", **more):
     return Entry.after(None, kind, PLAN | {"lesson": "x"} | more, "2026-12-24T12:00:00Z")
 
 
-RESULT = {"of": 1, "outcome": "missed", "metrics": {"x": 1}, "evidence": "x"}
+RESULT = {"of": 1, "outcome": "passed", "metrics": {"x": 1}, "evidence": "x"}
 
 
 @pytest.mark.parametrize(
@@ -100,6 +100,28 @@ def test_a_card_needs_its_own_plan_before_the_result_and_a_source_for_each_numbe
         card(**more)
 
 
+def test_the_same_weights_never_sit_the_same_goldens_twice():
+    """A second try under a looser rule would be a new plan, and would otherwise look like one."""
+    first = Entry.after(ANNOUNCED, "result", RESULT | {"weights": "sha256:abc", "dataset": "sha256:d"}, LATER)
+    again = Entry.after(first, "preregister", PLAN, LATER)
+    book = {"ledger": [ANNOUNCED, first, again], "entry": 3, "measured_at": "2026-12-26T00:00:00Z"}
+    with pytest.raises(NotReady, match="already sat these goldens: entry 2"):
+        card(**book)
+    assert card(**book, model={"name": "rewrite-abc", "weights": "sha256:next"})["answer"] == "promote"
+
+
+def test_the_ledger_and_the_card_have_to_say_the_same(tmp_path):
+    c = card(measured(broken=200), evidence={"x": "y"}, numbers={})
+    missed = Entry.after(ANNOUNCED, "result", RESULT | {"outcome": "missed", "card": c["hash"]}, LATER)
+    assert wrong(c, [ANNOUNCED, missed], tmp_path) == ["x is gone"]
+    passed = Entry.after(ANNOUNCED, "result", RESULT | {"card": c["hash"]}, LATER)
+    yes = Entry.after(passed, "decision", {"decision": "in", "why": "y", "approved": c["hash"]}, LATER)
+    assert wrong(c, [ANNOUNCED, passed, yes], tmp_path)[:2] == [
+        "the ledger calls it passed, the card says reject",
+        "the ledger has a yes to it, though its answer is reject",
+    ]
+
+
 def test_a_published_card_must_keep_fitting_the_ledger_and_its_files(tmp_path):
     file = tmp_path / "results" / "x.json"
     file.parent.mkdir()
@@ -114,4 +136,4 @@ def test_a_published_card_must_keep_fitting_the_ledger_and_its_files(tmp_path):
     file.write_bytes(b'{"a": 2}\n')
     assert wrong(c, book, tmp_path) == ["results/x.json was changed"]
     file.unlink()
-    assert wrong(c | {"answer": "x"}, book, tmp_path) == ["it was changed after it was made", "results/x.json is gone"]
+    assert wrong(c | {"student": "x"}, book, tmp_path) == ["it was changed after it was made", "results/x.json is gone"]

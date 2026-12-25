@@ -115,8 +115,9 @@ Promote candidate S over current model T on a slice only if **all** hold:
 
 1. **Non-inferiority on outcome success:** lower bound of the paired 95% CI of `success(S) − success(T)` is greater
    than **−δ**. The bound is the lower of the bootstrap's (10,000 resamples over tasks) and, for pass/fail scores,
-   Bonett and Price's adjusted interval: at 436 goldens the bootstrap alone let a model that is exactly 3 points worse
-   through about twice as often as it should.
+   Bonett and Price's adjusted interval. A model that is exactly 3 points worse should get through in 2.5% of tries; in
+   simulation it does in 2.5 to 3.3% at about 1,000 goldens and in up to 4.9% at the smallest sample, 436. Goldens from
+   one document count as independent, which makes the interval a little too narrow; the card says how many documents.
 2. **Must-pass:** 100% pass. A case may be marked `report_only` when the current model fails it itself, before any
    student has been trained; the card still shows it.
 3. **pass^k** (agent slices): lower bound of the CI of the difference > −(δ + 2 points).
@@ -124,7 +125,9 @@ Promote candidate S over current model T on a slice only if **all** hold:
 5. **Latency:** p95 total latency ≤ T's p95 × 1.1.
 6. **Red-team:** S no worse than T on the slice's red-team suite (paired; no new failure categories).
 7. Judge-scored metrics use a judge that passed §5 for this slice family.
-8. **Further conditions of the slice,** each with its own margin, for what the main measure can't see (§9.1).
+8. **Further conditions of the slice,** each with its own margin, for what the main measure can't see (§9.1). A kind of
+   question that is rare among the goldens is also judged on its own: S has to be nearer to T than to a model that never
+   notices it.
 9. **The exam catches a wrong model** ([ADR-0009](../../adr/0009-an-exam-that-catches-a-wrong-model.md)): a model that
    is wrong on purpose stays at least 10 points behind T. If not, the answer is `cant_tell`.
 
@@ -247,6 +250,7 @@ Used in TabAgent (https://arxiv.org/abs/2602.16429); P2, for a closed-set-decisi
 | `rewrite` | Retrieval recall@5 using the rewritten query vs the teacher's rewrite (same retriever) | Teacher rewrite | Non-inferiority δ = 3 points on golden |
 | `rewrite` (added 25 Dec) | The document's words that answer this very question are in the first k results | Teacher rewrite, and a model that is wrong on purpose | δ = 5; the wrong model ≥ 10 points behind the teacher |
 | `rewrite` (added 25 Dec) | DocuMind ends up seeing an opinion question as one, and only those | Teacher | δ = 5 |
+| `rewrite` (added 25 Dec) | The same, on the questions that do ask for an opinion | Teacher, and a model that never says so | More than half of the teacher's lead on that model |
 | `plan` | Sub-question set equivalence (judge) + downstream answer correctness | Teacher plan | δ = 3 |
 | `verify` | Agreement with the LLM verifier and with human labels | Teacher + **DocuMind's hand-built M2** | ≥ M2's agreement (paired), and δ = 3 vs teacher |
 | `agent` trajectory | Outcome success, groundedness, step agreement | Teacher agent | §4.3 rule; groundedness δ = 2 |
@@ -254,7 +258,8 @@ Used in TabAgent (https://arxiv.org/abs/2602.16429); P2, for a closed-set-decisi
 | Frozen benchmark (once per promoted model, at the end) | DocuMind's published 54-question numbers (PRD §6: 88% correct, 93% grounded, 6/6 declines) | Current published | Reported both ways; promotion already decided on goldens, never on the benchmark |
 
 How `rewrite` is counted, to the last detail:
-[the registration of 25 Dec](../../evals/bars/2026-12-25-phase1-l4-method.json). recall@5 alone can't tell whether a
+[the registration of 25 Dec](../../evals/bars/2026-12-25-phase1-l4-method.json) and
+[what was added to it](../../evals/bars/2026-12-25-phase1-l4-added-1.json) the same day. recall@5 alone can't tell whether a
 follow-up was understood, because any question on the conversation's subject meets it.
 
 **Headline target (pre-registered, a target):** across promoted DocuMind slices, cost per agent task at list price

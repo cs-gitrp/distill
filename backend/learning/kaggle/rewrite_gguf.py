@@ -4,15 +4,17 @@
 # Packs the trained model to 4 bits (GGUF, Q4_K_M) and lets it answer the must-pass cases and the goldens with
 # llama.cpp, on this notebook's CPU. The bar (S1, in `evals/bars/2026-12-24-phase1.json` of
 # [cs-gitrp/distill](https://github.com/cs-gitrp/distill)): at most 1 point worse than the full model, or it isn't
-# shipped. Speed is reported. No GPU is used, and all data is synthetic.
+# shipped. Speed is reported. No GPU is used, and all data is synthetic. The packed copy is a candidate of its own: it
+# needs its own plan in `results/ledger.jsonl` before it may see the goldens.
 
 # %%
 DISTILL = "main"
 LLAMA = "b13683"
 MOST = 0  # questions of each part; 0 is all of them
+REHEARSAL = False
 
 # %%
-import json, os, shutil, subprocess, sys, time, urllib.request
+import hashlib, json, os, shutil, subprocess, sys, time, urllib.request
 from pathlib import Path
 
 START = time.time()
@@ -34,11 +36,25 @@ def run(cmd):
     return r.stdout
 
 
+run(f"git clone -q https://github.com/cs-gitrp/distill {W}/distill && cd {W}/distill && git checkout -q {DISTILL}")
+sys.path[:0] = [f"{W}/distill/backend/{part}/src" for part in ("learning", "core", "evals")]
+from distill_evals.exam import PACKED, good_enough, plan_for
+from distill_evals.ledger import read
+from distill_learning.must_pass import prompts
+from distill_learning.rewrite import ASKS
+
+TRAINED = json.loads((MERGED / "distill.json").read_text())
+DATASET = json.loads((DATA / "dataset.json").read_text())["id"]
+PLAN = None
+if not REHEARSAL:
+    PLAN = plan_for(read(W / "distill" / "results" / "ledger.jsonl"), DATASET, TRAINED, PACKED)
+    (dev,) = (json.loads(p.read_text()) for p in IN.rglob("dev-summary.json"))
+    good_enough(PLAN.body, TRAINED, dev)
+
 run(f"{sys.executable} -m pip install -q transformers==5.27.1 sentencepiece")
 base = "https://github.com/ggml-org/llama.cpp"
 run(f"git clone -q --depth 1 --branch {LLAMA} {base} {W}/llama.cpp")
 run(f"{sys.executable} -m pip install -q --no-deps {W}/llama.cpp/gguf-py")
-run(f"git clone -q https://github.com/cs-gitrp/distill {W}/distill && cd {W}/distill && git checkout -q {DISTILL}")
 run(
     f"curl -sL {base}/releases/download/{LLAMA}/llama-{LLAMA}-bin-ubuntu-x64.tar.gz "
     f"| tar xz -C {BIN} --strip-components=1"
@@ -60,10 +76,6 @@ for b in json.loads(run(f"{BIN}/llama-bench -m {q4} -p 512 -n 64 -r 3 -t {os.cpu
 print(speed)
 
 # %%
-sys.path[:0] = [f"{W}/distill/backend/{part}/src" for part in ("learning", "core")]
-from distill_learning.must_pass import prompts
-from distill_learning.rewrite import ASKS
-
 log = open(OUT / "server.log", "w")
 server = subprocess.Popen(
     f"exec {BIN}/llama-server -m {q4} --port 8099 -c 4096 -np 1 --jinja", shell=True, stdout=log, stderr=log
@@ -104,5 +116,11 @@ for part, rows in (("must-pass", cases), ("golden", golden)):
     speed[part] = {"answers": len(times), "p50_s": times[len(times) // 2], "p95_s": times[int(len(times) * 0.95)]}
     print(part, speed[part], f"{(time.time() - START) / 60:.0f} min", flush=True)
 server.kill()
+speed |= {"packed_from": TRAINED, "dataset": DATASET, "plan": PLAN and PLAN.hash, "rehearsal": REHEARSAL}
+speed["weights"] = "sha256:" + run(f"sha256sum {q4}").split()[0]
+speed["answers"] = {
+    p: "sha256:" + hashlib.sha256((OUT / f"{p}.jsonl").read_bytes()).hexdigest()
+    for p in ("must-pass-gguf", "golden-gguf")
+}
 (OUT / "gguf.json").write_text(json.dumps(speed, indent=1))
 shutil.rmtree(W, ignore_errors=True)

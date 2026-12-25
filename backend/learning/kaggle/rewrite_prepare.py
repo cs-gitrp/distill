@@ -11,6 +11,7 @@
 DISTILL = "main"
 GOLDEN = 0.34
 DEV = 0.08
+CUT_OFF = False  # True: a recording that was cut off will do, after somebody has looked at what is missing
 
 # %%
 import json, os, subprocess, sys, time
@@ -31,7 +32,9 @@ for name in ("rewrites.jsonl", "calls.jsonl", "conversations.jsonl"):
         (IN / name).symlink_to(found[0])
 # who answered: a training set taught by a stand-in, in a rehearsal, must never be taken for the real one
 abouts = [json.loads(p.read_text()) for p in Path("/kaggle/input").rglob("about.json")]
-(TEACHER,) = {a["model"].rpartition("/")[2] for a in abouts if a.get("rewrites")}
+if not CUT_OFF and not all(a["finished"] for a in abouts):
+    raise SystemExit("a recording was cut off. The goldens are asked last, so that is what is missing")
+(TEACHER,) = {a["model"].rpartition("/")[2] for a in abouts if a["part"] != "agent"}
 print("teacher:", TEACHER)
 
 
@@ -66,6 +69,7 @@ from pathlib import Path
 from distill_core.store import TraceStore
 from distill_evals.contamination import Guard, Registered
 from distill_evals.datasets import Settings, build
+from distill_learning.must_pass import frame, framed
 from distill_learning.names import NameFinder
 from distill_learning.recorded import events
 from distill_learning.rewrite import example, is_rewrite
@@ -116,10 +120,14 @@ for r in map(json.loads, open(IN / "rewrites.jsonl", encoding="utf-8")):
         sent[r["request_id"]] = json.loads(r["request_body"])["messages"][0]["content"]
 own = [r for r in rows if r["request_id"] in sent and is_rewrite(r["request"])]
 wording = os.path.commonprefix(list(sent.values()))  # noqa: RUF071 (letters, not folders)
-kept = sum(json.loads(r["request"])["messages"][0]["content"].startswith(wording) for r in own)
-print(f"rewrites: {len(sent)} recorded, {len(own)} came through, {kept} with the app's {len(wording)} letters intact")
-if len(wording) < 200 or len(own) < 0.98 * len(sent) or kept < 0.99 * len(own):
+words = frame(REPO / "evals" / "must_pass" / "documind-rewrite.json")
+if not wording.startswith(words[0]) or not all(text.endswith(words[1]) for text in sent.values()):
+    raise SystemExit("DocuMind asks in other words than the must-pass cases do")
+kept = [r for r in own if framed(json.loads(r["request"])["messages"], words)]
+print(f"rewrites: {len(sent)} recorded, {len(own)} came through, {len(kept)} with the app's own words intact")
+if len(own) < 0.98 * len(sent) or len(kept) < 0.99 * len(own):
     raise SystemExit("the scrubber lost calls or changed the app's own words: no training set is made from this")
+own, changed = kept, len(own) - len(kept)
 guard = Guard([Registered.load(p) for p in (REPO / "evals" / "exclusions").glob("*.json")])
 data = build(own, guard, Settings(golden=golden, dev=dev))
 unusable = Counter()
@@ -135,7 +143,7 @@ for part in ("train", "dev", "golden"):
     with open(OUT / f"{part}.jsonl", "w", encoding="utf-8") as f:
         f.writelines(json.dumps(e, ensure_ascii=False) + "\n" for e in made)
     print(part, len(made))
-report = data.report | {"id": data.id, "teacher_reply_unusable": unusable}
+report = data.report | {"id": data.id, "teacher_reply_unusable": unusable, "left_out_changed_words": changed}
 (OUT / "dataset.json").write_text(json.dumps(report, indent=1))
 print(json.dumps(report, indent=1))
 
