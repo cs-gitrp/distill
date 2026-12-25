@@ -4,7 +4,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import pytest
 from distill_control.alerts import Webhook, words
-from distill_control.rollout import Event, Rollout, Seen, Stage
+from distill_control.rollout import Event, Rollout, Stage
 
 
 @pytest.fixture
@@ -32,11 +32,11 @@ def test_a_rollback_is_told_with_its_reason(hook):
     alert = Webhook(url, "documind/rewrite")
     r = Rollout("documind/rewrite", "s", approval="card", tell=lambda e: sent.append(alert(e)))
     r.start(0.0, "card")
-    r.saw(Seen(at=1.0, must_pass_broken=True))
+    r.cases_asked(1.0, {"a": "x"})
     for t in sent:
         t.join(5)
     assert r.stage is Stage.ROLLED_BACK
-    assert any("Rolled back documind/rewrite: a must-pass case was broken" in g["text"] for g in got)
+    assert any("Rolled back documind/rewrite: must-pass case a was broken" in g["text"] for g in got)
 
 
 def test_it_tries_again_and_never_raises_or_logs_the_address(hook, caplog):
@@ -51,6 +51,6 @@ def test_it_tries_again_and_never_raises_or_logs_the_address(hook, caplog):
 
 def test_words():
     assert words("a/b", Event(0, Stage.CANARY, 0.05, "approved")) == (
-        "a/b: the small model now answers 5% of the calls (approved)."
+        "a/b: the small model now answers 5% of the calls that aren't streamed (approved)."
     )
     assert "live" in words("a/b", Event(0, Stage.PRODUCTION, 1.0, "step held"))

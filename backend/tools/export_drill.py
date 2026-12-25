@@ -3,9 +3,10 @@
     python tools/export_drill.py
 
 The rollout code is the real one; the student's replies are drawn at random with a planted share the app can't read.
-Each drill first lets 60 good replies through at the 5% step, then breaks the student. Saved: one drill to replay for
-each share (the first seed, whatever it looks like) and how long 1,000 of them took. Also saved: how often a model that
-fails exactly as often as allowed is stopped by mistake.
+Each drill first lets 60 good replies through at the 5% step, then breaks the student. Saved: how long 1,000 of them
+took for each share, and for the larger ones a drill to replay (the first seed, whatever it looks like). The small
+shares are the hard part: 1% is only twice what is allowed. Also saved: how often a model that fails exactly as often as
+allowed is stopped by mistake.
 """
 
 from __future__ import annotations
@@ -19,7 +20,8 @@ from distill_control.rollout import Limits, Rollout, Seen, Stage
 
 OUT = Path(__file__).resolve().parents[2] / "frontend" / "web" / "data" / "drill.json"
 GOOD, MOST, DRILLS = 60, 5_000, 1_000
-SHARES = (0.05, 0.10, 0.20)
+REPLAYED = (0.05, 0.10, 0.20)
+WEAK = (0.01, 0.015, 0.02)
 
 
 def drill(broken: float, seed: int) -> dict[str, Any]:
@@ -49,29 +51,38 @@ def stopped_by_mistake(failing: float, replies: int) -> int:
     return stopped
 
 
-if __name__ == "__main__":
-    out = []
-    for share in SHARES:
-        took = sorted(d["after"] or MOST for d in (drill(share, s) for s in range(DRILLS)))
-        first = drill(share, 0)
-        out.append(
-            {
-                "broken": share,
-                "caught": sum(t < MOST for t in took),
-                "drills": DRILLS,
-                "median": took[DRILLS // 2],
-                "nine_in_ten_within": took[int(DRILLS * 0.9)],
-                **first,
-            }
-        )
-        print({k: v for k, v in out[-1].items() if k != "replies"})
-    limits = Limits()
-    mistakes = {
-        "failing": limits.schema_failures,
-        "replies": 1_000,
-        "stopped": stopped_by_mistake(limits.schema_failures, 1_000),
+def many(share: float) -> dict[str, Any]:
+    took = sorted(d["after"] or MOST for d in (drill(share, s) for s in range(DRILLS)))
+
+    def within(part: float) -> int | None:
+        return t if (t := took[int(DRILLS * part)]) < MOST else None  # None: not within the replies it was given
+
+    caught = sum(t < MOST for t in took)
+    return {
+        "broken": share,
+        "caught": caught,
         "drills": DRILLS,
+        "median": within(0.5),
+        "nine_in_ten_within": within(0.9),
     }
-    print(mistakes)
-    made = {"good_first": GOOD, "allowed": limits.schema_failures, "step": 0.05, "drills": out, "mistakes": mistakes}
-    OUT.write_text(json.dumps(made, separators=(",", ":")) + "\n", encoding="utf-8")
+
+
+if __name__ == "__main__":
+    limits = Limits()
+    failing = limits.schema_failures
+    made: dict[str, Any] = {
+        "good_first": GOOD,
+        "allowed": failing,
+        "step": 0.05,
+        "drills": [many(s) | drill(s, 0) for s in REPLAYED],
+        "weak": {"replies": MOST, "drills": [many(s) for s in WEAK]},
+        "mistakes": {
+            "failing": failing,
+            "replies": 1_000,
+            "stopped": stopped_by_mistake(failing, 1_000),
+            "drills": DRILLS,
+        },
+    }
+    for d in (*made["drills"], *made["weak"]["drills"], made["mistakes"]):
+        print({k: v for k, v in d.items() if k != "replies"})
+    OUT.write_text(json.dumps(made, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")

@@ -68,8 +68,45 @@ def test_the_other_rules_also_fire(what):
 
 def test_one_broken_must_pass_case_is_enough():
     r = started()
-    r.saw(Seen(1.0, must_pass_broken=True))
+    r.cases_asked(1.0, {"pets-1": "lacks pets"})
     assert r.stage is Stage.ROLLED_BACK and not any(r.takes(str(i)) for i in range(1000))
+    assert r.history[-1].why == "must-pass case pets-1 was broken"
+
+
+def test_no_step_is_left_before_the_live_model_answered_the_cases():
+    r = started()
+    r.has_cases = True
+    feed(r, 400)
+    assert r.share == STEPS[0] and r.waits_for(2_000.0) == ["the must-pass cases"]
+    r.cases_asked(2_000.0, {})
+    feed(r, 1, start=2_001.0)
+    assert r.share == STEPS[1] and r.checked is None  # and again on the next step
+    feed(r, 400, start=2_010.0)
+    assert r.share == STEPS[1]
+
+
+@pytest.mark.parametrize("what", ["unreadable", "error", "slow"])
+def test_a_model_that_is_somewhat_too_bad_does_not_climb(what):
+    # three times as often as allowed: hard to be certain of within the first steps
+    allowed = {"unreadable": 0.005, "error": 0.01, "slow": 0.05}[what]
+    climbed = 0
+    for seed in range(40):
+        r = started()
+        feed(r, 2_500, seed=seed, **{what: 3 * allowed})
+        climbed += r.stage is Stage.PRODUCTION
+    assert climbed <= 1
+
+
+def test_what_went_wrong_on_one_step_is_still_known_on_the_next():
+    r = started(windows=(50, 200))
+    feed(r, 199)
+    r.saw(Seen(1_000.0, readable=False))  # 1 in 200 is allowed, and the step held
+    assert r.share == STEPS[1]
+    r.saw(Seen(1_001.0, readable=False))
+    r.saw(Seen(1_002.0, readable=False))
+    assert r.stage is Stage.CANARY
+    r.saw(Seen(1_003.0, readable=False))
+    assert r.stage is Stage.ROLLED_BACK and "4 of the last 50" in r.history[-1].why
 
 
 def test_a_regression_in_production_is_caught_despite_a_good_past():
@@ -112,7 +149,8 @@ def test_someone_is_told_about_every_move():
     told = []
     r = Rollout("rewrite", "student-1", CARD, tell=told.append)
     r.start(0.0, CARD)
-    r.saw(Seen(1.0, must_pass_broken=True))
+    r.cases_asked(1.0, {"a": "x", "b": "y"})
+    assert "case a was broken, and 1 more" in told[-1].why
     assert [e.stage for e in told] == [Stage.CANARY, Stage.ROLLED_BACK] and told[-1].share == 0
 
 

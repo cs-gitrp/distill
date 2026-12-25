@@ -18,10 +18,11 @@ TRIES, TIMEOUT_S = 3, 5.0
 
 def words(slice_id: str, e: Event) -> str:
     if e.stage is Stage.ROLLED_BACK:
-        return f"Rolled back {slice_id}: {e.why}. Every call goes to the original model again."
+        return f"Rolled back {slice_id}: {e.why}. The original model answers every call again."
     if e.stage is Stage.PRODUCTION:
-        return f"{slice_id} is live: the small model answers every call."
-    return f"{slice_id}: the small model now answers {e.share:.0%} of the calls ({e.why})."
+        return f"{slice_id} is live: the small model answers every call that isn't streamed."
+    share = f"{e.share:.0%} of the calls that aren't streamed"
+    return f"{slice_id}: the small model now answers {share} ({e.why})."
 
 
 class Webhook:
