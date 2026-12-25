@@ -158,7 +158,8 @@ if adapter != "-":
         model.save_pretrained(merged)
         have = {p.name for p in Path(merged).iterdir()}
         for p in Path(snapshot_download(model_id, local_files_only=True)).iterdir():
-            if p.name not in have and p.suffix in (".json", ".jinja", ".txt"):
+            # not the list of weight files: it names the original's, and the servers would look for those
+            if p.name not in have and p.suffix in (".json", ".jinja", ".txt") and not p.name.endswith(".index.json"):
                 (Path(merged) / p.name).write_bytes(p.read_bytes())
 model = model.to("cuda" if gpu else "cpu").eval()
 rows = [json.loads(line) for line in open(questions, encoding="utf-8")][: int(most) or None]
