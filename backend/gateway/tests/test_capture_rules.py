@@ -9,6 +9,8 @@ from distill_core.codes import Coder
 from distill_core.events import Keep
 from distill_gateway.capture import Capture, keep_for, links_for
 from distill_gateway.config import App, from_env
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
 
 FULL = {
     "x-distill-capture": "content",
@@ -91,6 +93,35 @@ def test_raw_text_and_ids_reach_the_sink_only_for_content(recorded, upstream, ma
     assert (kept.request_body, kept.response_body) == (body, recorded[0]["reply"]["body"].encode())
     assert (metadata.keep, metadata.request_body, metadata.response_body) == (Keep.METADATA, None, None)
     assert "asha" not in repr(kept.links)
+
+
+@pytest.mark.parametrize(
+    ("last", "said"),
+    [(b'"content":"Yes"', True), (b'"tool_calls":[{"arguments":"{"}]', True), (b'"content":null', False)],
+)
+def test_the_first_word_is_neither_a_sign_of_life_nor_a_thought(make_gateway, last, said):
+    api = FastAPI()
+    before = b': ping\n\ndata: {"delta":{"role":"assistant","content":""}}\n\ndata: {"delta":{"reasoning":"Hm"}}\n\n'
+
+    @api.post("/v1/chat/completions")
+    async def reply():
+        async def chunks():
+            yield before
+            await asyncio.sleep(0.2)
+            yield b'data: {"delta":{' + last[:12]  # cut in the middle of the name
+            await asyncio.sleep(0.05)
+            yield last[12:] + b"}}\n\ndata: [DONE]\n\n"
+
+        return StreamingResponse(chunks(), headers={"content-type": "text/event-stream"})
+
+    sink = MemorySink()
+    with serve(api) as provider, serve(make_gateway(sink, base_url=f"{provider}/v1", keep=Keep.METADATA)) as url:
+        got = httpx.post(f"{url}/v1/chat/completions", json={}, headers={"Authorization": f"Bearer {KEY}"})
+    assert got.content.startswith(before)
+    (event,) = sink.events
+    assert (event.first_word_ms is not None) is said
+    if said:
+        assert event.first_byte_ms + 200 < event.first_word_ms <= event.total_ms
 
 
 def test_settings_name_keys_and_never_show_them():

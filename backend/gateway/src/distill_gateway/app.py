@@ -9,6 +9,7 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable
@@ -32,6 +33,8 @@ ENDPOINTS = ("chat/completions", "responses", "embeddings")
 REPLY_HEADERS = ("content-type", "retry-after", "x-request-id", "x-should-retry")
 REPLY_PREFIXES = ("x-ratelimit-", "openai-")
 USAGE_TAIL = 8_192
+# the first word of a streamed answer or tool call. Keep-alive lines, an empty first chunk and thinking come before it
+WORD = re.compile(rb'"(?:content|arguments)"\s*:\s*"[^"]')
 
 Forget = Callable[[str, str, str], int]  # tenant, kind, code -> how many records went
 FORGETTABLE = ("user", "conversation", "source")
@@ -205,6 +208,8 @@ def create_app(
 
         async def relay() -> AsyncIterator[bytes]:
             first: float | None = None
+            word: float | None = None
+            seen = b""
             whole: bytearray | None = bytearray() if content else None
             tail = b""
             completed = False
@@ -212,6 +217,10 @@ def create_app(
                 async for chunk in upstream.aiter_raw():
                     if first is None:
                         first = (time.perf_counter() - started) * 1000
+                    if streamed and word is None:
+                        seen = seen[-32:] + chunk  # a word may be cut in two by the network
+                        if WORD.search(seen):
+                            word = (time.perf_counter() - started) * 1000
                     if keep is not Keep.OFF or failed:
                         tail = (tail + chunk)[-USAGE_TAIL:]
                         if whole is not None:
@@ -240,6 +249,7 @@ def create_app(
                         upstream_ms=upstream_ms,
                         overhead_ms=overhead_ms,
                         first_byte_ms=first,
+                        first_word_ms=word,
                         keep=keep if fits or not content else Keep.METADATA,
                         run_id=_short(request.headers.get("x-distill-run")),
                         task=task,

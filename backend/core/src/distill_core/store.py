@@ -38,8 +38,9 @@ CREATE TABLE IF NOT EXISTS requests (
     run_id VARCHAR, task VARCHAR, endpoint VARCHAR, model VARCHAR, route VARCHAR, status INTEGER, streamed BOOLEAN,
     completed BOOLEAN, total_ms DOUBLE, upstream_ms DOUBLE, overhead_ms DOUBLE, first_byte_ms DOUBLE,
     input_tokens INTEGER, output_tokens INTEGER, source VARCHAR NOT NULL,
-    user_code VARCHAR, conversation_code VARCHAR, shadow_of VARCHAR);
+    user_code VARCHAR, conversation_code VARCHAR, shadow_of VARCHAR, first_word_ms DOUBLE);
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS shadow_of VARCHAR;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS first_word_ms DOUBLE;
 CREATE TABLE IF NOT EXISTS sources (tenant VARCHAR NOT NULL, request_id VARCHAR NOT NULL, source_code VARCHAR NOT NULL);
 CREATE TABLE IF NOT EXISTS texts (
     tenant VARCHAR NOT NULL, request_id VARCHAR NOT NULL, side VARCHAR NOT NULL,
@@ -137,7 +138,7 @@ class TraceStore:
         row = [
             e.request_id, e.tenant, e.app, e.at, e.run_id, e.task, e.endpoint, e.model, e.route, e.status, e.streamed,
             e.completed, e.total_ms, e.upstream_ms, e.overhead_ms, e.first_byte_ms, used_in, used_out, self._source,
-            e.links.user, e.links.conversation, e.shadow_of,
+            e.links.user, e.links.conversation, e.shadow_of, e.first_word_ms,
         ]  # fmt: skip
         self._db.execute(f"INSERT INTO requests VALUES ({', '.join('?' * len(row))})", row)  # noqa: S608
         for code in e.links.sources:
