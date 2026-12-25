@@ -139,19 +139,27 @@ print(json.dumps({k: v for k, v in report.items() if k != "loss"}, indent=1))
 import json
 import sys
 import time
+from pathlib import Path
 
 import torch
 import transformers
+from huggingface_hub import snapshot_download
 from peft import PeftModel
 from transformers import AutoConfig, AutoTokenizer
 
-model_id, adapter, questions, to, most = sys.argv[1:6]
+model_id, adapter, questions, to, most, merged = sys.argv[1:7]
 gpu = torch.cuda.is_available()
 arch = AutoConfig.from_pretrained(model_id).architectures[0]
 tok = AutoTokenizer.from_pretrained(model_id, padding_side="left")
 model = getattr(transformers, arch).from_pretrained(model_id, dtype=torch.float16 if gpu else torch.float32)
 if adapter != "-":
     model = PeftModel.from_pretrained(model, adapter).merge_and_unload()
+    if merged != "-":  # one plain model, for the servers that come after this
+        model.save_pretrained(merged)
+        have = {p.name for p in Path(merged).iterdir()}
+        for p in Path(snapshot_download(model_id, local_files_only=True)).iterdir():
+            if p.name not in have and p.suffix in (".json", ".jinja", ".txt"):
+                (Path(merged) / p.name).write_bytes(p.read_bytes())
 model = model.to("cuda" if gpu else "cpu").eval()
 rows = [json.loads(line) for line in open(questions, encoding="utf-8")][: int(most) or None]
 text = [
@@ -226,9 +234,17 @@ for i in cards:
 few = "0" if GPUS else "4"
 dev = str(IN / "dev.jsonl")
 todo = [(f"run-{i}", str(OUT / f"run-{i}" / "adapter")) for i in cards] + [("untrained", "-")]
+
+
+def keep(name):
+    return [str(OUT / "merged") if name == "run-0" else "-"]
+
+
 while todo:
     now = [
-        start(i, "answer", MODEL, todo[i][1], dev, f"{OUT}/dev-{todo[i][0]}.jsonl", few) for i in cards if i < len(todo)
+        start(i, "answer", MODEL, todo[i][1], dev, f"{OUT}/dev-{todo[i][0]}.jsonl", few, *keep(todo[i][0]))
+        for i in cards
+        if i < len(todo)
     ]
     print([t[0] for t in todo[: len(now)]], "exit:", [p.wait() for p in now])
     todo = todo[len(now) :]
