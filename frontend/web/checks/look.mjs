@@ -27,6 +27,14 @@ const one = async (width, theme) => {
   await page.evaluateOnNewDocument((t) => localStorage.setItem("theme", t), theme);
   await page.goto(base + path, { waitUntil: "load", timeout: 90000 });
   await new Promise((r) => setTimeout(r, wait));
+  await page.evaluate(async () => { // read down the page once, so everything that waits to be seen has been
+    for (let y = 0; y < document.body.scrollHeight; y += 500) {
+      scrollTo(0, y);
+      await new Promise((r) => setTimeout(r, 90));
+    }
+    await new Promise((r) => setTimeout(r, 1500));
+    scrollTo(0, 0);
+  });
   const side = await page.evaluate(() => {
     const w = document.documentElement.clientWidth;
     const out = [...document.querySelectorAll("body *")].filter((e) => {
