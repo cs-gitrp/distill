@@ -1,0 +1,37 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import data from "../data/runs.json" with { type: "json" };
+import { clock, given, length, said, spent, stage, type Run, type Step } from "../lib/replay.ts";
+
+const step = (more: Partial<Step>): Step => ({ cut: "answer", name: "x", at: 10, first: 2, took: 6, in: 1, out: 1, usd: 0.5, pages: [], passages: 0, query: null, said: "", cut_short: false, ...more });
+
+test("a step waits, works, speaks and is done, in that order", () => {
+  const s = step({});
+  assert.deepEqual([9, 11, 14, 16].map((t) => stage(s, t).is), ["waiting", "working", "saying", "done"]);
+  assert.equal(stage(s, 14).share, 0.5);
+  assert.equal(stage(step({ first: 6 }), 15.9).is, "working"); // not streamed: it all comes at the end
+});
+
+test("every recorded run ends finished, with all its money counted", () => {
+  for (const r of data.runs as Run[]) {
+    const end = length(r);
+    assert.ok(r.steps.every((s) => stage(s, end).is === "done"), r.id);
+    assert.ok(Math.abs(spent(r, end) - r.steps.reduce((a, s) => a + s.usd, 0)) < 1e-12);
+    assert.equal(spent(r, 0), 0);
+    for (const s of r.steps) assert.ok(said(s) && given(s));
+  }
+});
+
+test("replies are read like the app reads them, odd ones stay as they are", () => {
+  assert.deepEqual(said(step({ said: '{"sub_questions": ["a", "b"]}' })), { kind: "searches", list: ["a", "b"] });
+  assert.equal(said(step({ said: '{"results": [{"supported": "no"}]}' })).kind, "checks");
+  assert.deepEqual(said(step({ said: '{"broken' })), { kind: "text", text: '{"broken' });
+  assert.deepEqual(said(step({ said: "" })), { kind: "nothing" });
+});
+
+test("small words", () => {
+  assert.equal(given(step({ passages: 7, pages: [1, 4, 5] })), "7 passages from pages 1, 4 and 5");
+  assert.equal(given(step({ passages: 1, pages: [3] })), "1 passage from page 3");
+  assert.equal(clock(3.14), "3.1 s");
+  assert.equal(clock(125), "2 min 05 s");
+});

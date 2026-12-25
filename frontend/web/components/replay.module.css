@@ -1,0 +1,106 @@
+.room { padding-top: clamp(28px, 4.5vw, 64px); }
+.intro { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr); gap: 24px 56px; align-items: end; }
+.desk { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 48px; align-items: start; margin-top: clamp(40px, 5vw, 68px); }
+
+/* the questions, on slips of paper */
+.slips { border: 0; margin: 0; padding: 0; min-width: 0; position: sticky; top: 96px; }
+.slips legend { padding: 0; font-weight: 560; margin-bottom: 14px; }
+.slips > div { display: grid; gap: 10px; }
+.slips label { position: relative; display: block; cursor: pointer; }
+.slips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.slips label > span { display: grid; gap: 6px; padding: 13px 16px 12px; line-height: 1.35; background: var(--bench); border: 1px solid var(--edge); border-left: 5px solid var(--edge); border-radius: 3px 10px 10px 3px; transition: transform 0.5s var(--spring), background 0.25s, border-color 0.25s; }
+.slips small { font-size: 0.86rem; color: var(--soft); }
+.slips label:hover > span { transform: translateX(5px); }
+.slips input:checked + span { background: var(--paper); border-left-color: var(--copper); box-shadow: var(--lift); transform: translateX(12px); }
+.slips input:focus-visible + span { outline: 2.5px solid var(--copper); outline-offset: 3px; }
+.slips > p { margin-top: 18px; }
+.slips b { font-weight: 560; color: var(--ink); }
+
+.run { background: var(--paper); border: 1px solid var(--edge); border-radius: 10px; box-shadow: var(--lift-high); }
+.run > h2 { font-size: clamp(1.5rem, 2.6vw, 2.15rem); line-height: 1.14; padding: 36px clamp(18px, 3.6vw, 48px) 24px; overflow-wrap: anywhere; }
+.steps { padding: 0 clamp(18px, 3.6vw, 48px) 26px; min-height: 420px; }
+.steps > li { display: grid; grid-template-columns: 44px minmax(0, 1fr) 150px; gap: 0 18px; }
+.valve { position: relative; }
+.valve::before { content: ""; position: absolute; left: 14px; top: 0; bottom: 0; width: 14px; background: linear-gradient(90deg, var(--copper-deep) 0 1.5px, var(--copper) 1.5px 4px, var(--copper-lit) 4px 6px, var(--copper) 6px 12.5px, var(--copper-deep) 12.5px); transition: opacity 0.5s; }
+.steps > li:first-child .valve::before { top: 22px; border-radius: 7px 7px 0 0; }
+.steps > li:last-child .valve::before { border-radius: 0 0 7px 7px; }
+.valve i { position: absolute; left: 7px; top: 17px; width: 28px; height: 28px; border-radius: 50%; background: var(--paper); border: 4px solid var(--brass); box-shadow: inset 0 0 0 5px var(--paper); transition: background 0.4s; }
+.steps > li[data-is="waiting"] .valve::before { opacity: 0.22; }
+.steps > li[data-is="waiting"] .valve i { border-color: var(--edge); }
+.steps > li[data-is="working"] .valve i, .steps > li[data-is="saying"] .valve i { background: var(--copper); animation: beat 1s ease-in-out infinite alternate; }
+.steps > li[data-is="done"] .valve i { background: var(--brass); }
+@keyframes beat { to { transform: scale(1.18); } }
+
+.what { padding: 18px 0 20px; min-width: 0; }
+.steps > li + li > .what, .steps > li + li > .cost { border-top: 1px solid var(--edge); }
+.what h3 { font-size: 1.32rem; }
+.what > p { overflow-wrap: anywhere; margin-top: 3px; }
+.steps > li[data-is="waiting"] h3 { color: var(--soft); }
+.said { margin-top: 13px; padding: 13px 17px; background: var(--ground); border-radius: 3px 10px 10px 10px; animation: come 0.45s var(--out); overflow-wrap: anywhere; }
+@keyframes come { from { transform: translateY(12px); } }
+.text { white-space: pre-line; }
+.nothing { color: var(--soft); }
+.dots { color: var(--soft); }
+.dots i { display: inline-block; width: 5px; height: 5px; margin-left: 5px; border-radius: 50%; background: var(--copper); animation: hop 0.9s infinite alternate; }
+.dots i:nth-child(2) { animation-delay: 0.2s; }
+.dots i:nth-child(3) { animation-delay: 0.4s; }
+@keyframes hop { from { transform: none; opacity: 0.4; } to { transform: translateY(-5px); } }
+.searches, .checks { display: grid; gap: 9px; }
+.searches li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 10px; }
+.searches svg { width: 20px; height: 20px; margin-top: 3px; fill: none; stroke: var(--copper); stroke-width: 2.2; stroke-linecap: round; }
+.checks li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 2px 12px; }
+.checks b { font-weight: 600; color: var(--brass-ink); }
+.checks li[data-is="yes"] b { color: var(--verdigris); }
+.checks li[data-is="no"] b { color: var(--oxide); }
+.cost { padding: 21px 0; display: grid; align-content: start; justify-items: end; text-align: right; }
+.cost b { font-weight: 600; }
+
+/* the player stays in reach while the page grows */
+.deck { position: sticky; bottom: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 26px; align-items: center; padding: 14px clamp(18px, 3.6vw, 48px) 16px; background: var(--bench); border-top: 1px solid var(--edge); border-radius: 0 0 10px 10px; }
+.track { grid-column: 1 / -1; position: relative; }
+.marks { position: relative; height: 16px; }
+.marks i { position: absolute; bottom: 0; height: 10px; min-width: 3px; border-radius: 3px; background: var(--edge); border-right: 2px solid var(--bench); }
+.marks i[data-is="working"], .marks i[data-is="saying"] { background: var(--copper); height: 16px; }
+.marks i[data-is="done"] { background: var(--brass); }
+.track input { appearance: none; display: block; width: 100%; height: 30px; margin: 0; background: none; cursor: grab; }
+.track input:active { cursor: grabbing; }
+.track input::-webkit-slider-runnable-track { height: 6px; border-radius: 6px; background: linear-gradient(to right, var(--copper) calc(var(--p) * 100%), var(--edge) 0); }
+.track input::-moz-range-track { height: 6px; border-radius: 6px; background: linear-gradient(to right, var(--copper) calc(var(--p) * 100%), var(--edge) 0); }
+.track input::-webkit-slider-thumb { appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: var(--brass); border: 3px solid var(--paper); box-shadow: 0 0 0 1.5px var(--brass-deep), var(--lift); }
+.track input::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--brass); border: 3px solid var(--paper); box-shadow: 0 0 0 1.5px var(--brass-deep); }
+.buttons { display: flex; align-items: center; gap: 6px; }
+.buttons button { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; transition: transform 0.4s var(--spring), background 0.2s; }
+.buttons button:hover { background: var(--paper); }
+.buttons button:active { transform: scale(0.9); }
+.buttons svg { width: 17px; height: 17px; }
+.buttons .play, .buttons .play:hover { background: var(--ink); color: var(--ground); }
+.meter { display: flex; flex-wrap: wrap; gap: 0 22px; align-items: baseline; justify-content: flex-end; }
+.meter b { font-size: 1.2rem; font-weight: 600; min-width: 5.4em; text-align: right; }
+
+.other { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; margin-top: 44px; color: var(--soft); }
+.other > span { width: 46px; height: 14px; border-radius: 7px; border: 2px dashed var(--verdigris); }
+.other a { color: var(--ink); }
+
+@media (max-width: 1000px) {
+  .intro, .desk { grid-template-columns: minmax(0, 1fr); }
+  .slips { position: static; }
+  .slips > div { grid-auto-flow: column; grid-auto-columns: min(78%, 320px); overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 calc(-1 * clamp(16px, 3.5vw, 56px)); padding: 6px clamp(16px, 3.5vw, 56px) 14px; scroll-padding-inline: clamp(16px, 3.5vw, 56px); scrollbar-width: thin; }
+  .slips label { scroll-snap-align: start; }
+  .slips label > span { height: 100%; align-content: space-between; }
+  .slips label:hover > span, .slips input:checked + span { transform: none; }
+}
+@media (max-width: 640px) {
+  .run { margin-inline: -4px; }
+  .steps > li { grid-template-columns: 36px minmax(0, 1fr); gap: 0 10px; }
+  .valve { grid-row: 1 / 3; }
+  .valve::before { left: 9px; }
+  .valve i { left: 2px; }
+  .what { padding-bottom: 8px; }
+  .steps > li + li > .cost { border-top: 0; }
+  .cost { grid-column: 2; padding: 0 0 18px; display: flex; flex-wrap: wrap; gap: 0 14px; align-items: baseline; justify-content: flex-start; min-height: 24px; }
+  .checks li { grid-template-columns: minmax(0, 1fr); }
+  .deck { grid-template-columns: minmax(0, 1fr); justify-items: center; }
+  .track { width: 100%; }
+  .meter { justify-content: center; }
+  .meter b { min-width: 0; }
+}
