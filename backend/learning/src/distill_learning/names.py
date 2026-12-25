@@ -15,6 +15,25 @@ MODEL = "urchade/gliner_multi_pii-v1"
 THRESHOLD = 0.5
 WINDOW, OVERLAP = 600, 100  # characters; the model reads a limited number of words at once
 REMEMBERED = 4096
+# The model calls every word for a person a name: "you", "user", "staff". Replacing those garbles an app's instructions
+# and hides nobody, so a finding made only of these is dropped. Nothing that is also somebody's name belongs here.
+ROLES = frozenset(
+    """
+    i me my mine myself we us our ours ourselves you your yours yourself yourselves he him his himself she her hers
+    herself they them their theirs themselves who whom whose someone somebody anyone anybody everyone everybody nobody
+    user users assistant assistants system human humans person persons people individual individuals customer customers
+    client clients employee employees staff worker workers member members owner owners author authors reader readers
+    applicant applicants candidate candidates tenant tenants landlord patient patients doctor doctors nurse nurses
+    teacher teachers student students parent parents child children kid kids baby babies infant infants adult adults
+    man men woman women boy boys girl girls mother father brother sister son daughter wife husband spouse family
+    manager managers admin admins administrator administrators operator operators vendor vendors supplier suppliers
+    contractor contractors professional professionals expert experts agent agents officer officers citizen citizens
+    aap tum tumhara aapka mera meri mujhe hum hamara unka uska iska
+    मैं मेरा मेरी मुझे हम हमारा आप आपका आपकी तुम वह वे उनका उसका लोग व्यक्ति ग्राहक मरीज़ डॉक्टर बच्चे बच्चा
+    a an the and or of for with this that these those any all each every other new
+    """.split()
+)
+SPLIT = re.compile(r"[\s.,;:!?()\[\]{}\"“”/|*_#-]+")
 
 
 def windows(text: str, size: int = WINDOW, overlap: int = OVERLAP) -> list[tuple[int, str]]:
@@ -29,6 +48,12 @@ def windows(text: str, size: int = WINDOW, overlap: int = OVERLAP) -> list[tuple
             return out
         back = text.find(" ", end - overlap, end)
         at = back + 1 if back != -1 else end - overlap
+
+
+def is_role(text: str) -> bool:
+    """Whether this is a word for people in general, not a name."""
+    words = [w for part in SPLIT.split(text.casefold()) if (w := re.sub(r"['’](?:s|re|ll|ve|d|m)?$", "", part))]
+    return bool(words) and all(w in ROLES for w in words)
 
 
 class NameFinder:
@@ -51,6 +76,7 @@ class NameFinder:
             (at + e["start"], at + e["end"])
             for at, piece in windows(text)
             for e in self._model.predict_entities(piece, ["person"], threshold=THRESHOLD)
+            if not is_role(piece[e["start"] : e["end"]])
         }
         self._seen[key] = sorted(spans)
         if len(self._seen) > REMEMBERED:

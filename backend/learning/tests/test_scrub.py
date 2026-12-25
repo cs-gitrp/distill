@@ -6,7 +6,7 @@ import re
 import pytest
 from distill_core.events import CaptureEvent, Keep
 from distill_core.store import TraceStore
-from distill_learning.names import NameFinder, windows
+from distill_learning.names import ROLES, NameFinder, is_role, windows
 from distill_learning.pii_rules import find
 from distill_learning.scrub import Scrubber
 from distill_learning.stand_ins import StandIns
@@ -204,3 +204,36 @@ def test_no_planted_detail_reaches_the_disk(tmp_path):
     disk = b"".join(f.read_bytes() for f in tmp_path.iterdir())
     for c in canaries:
         assert c.encode() not in disk and json.dumps(c).strip('"').encode() not in disk
+
+
+class Eager:
+    """A name model that, like the real one, takes every word for a person as a name."""
+
+    def predict_entities(self, text, labels, threshold):
+        found = re.finditer(r"\b(?:[Yy]ou|users?|[Aa]ssistant|staff|Asha Kulkarni)\b", text)
+        return [{"start": m.start(), "end": m.end()} for m in found]
+
+
+def test_an_apps_own_words_survive_while_the_name_in_them_does_not():
+    said = "You answer the user's questions. Assistant: ask the staff.\nuser: I'm Asha Kulkarni"
+    asked, _ = Scrubber(NameFinder(Eager()), KEY)("r", request(user(said)), reply())
+    assert content(asked).startswith("You answer the user's questions. Assistant: ask the staff.\nuser: I'm ")
+    assert "Asha" not in everything((asked,)) and asked.tags == ("PERSON",)
+
+
+@pytest.mark.parametrize("text", ["You", "user's", "the users", "Customers and staff", "आप", "you’re"])
+def test_words_for_people_in_general(text):
+    assert is_role(text)
+
+
+@pytest.mark.parametrize("text", ["Asha", "user Asha", "Dr. Rao", "manager ravi", "the Khans", "आशा", "", "42"])
+def test_anything_with_more_in_it_is_still_a_name(text):
+    assert not is_role(text)
+
+
+def test_no_name_we_know_of_is_on_the_list():
+    from distill_evals.pii_set import FIRST, LAST, NAGARI
+
+    names = {w.casefold() for lists in (FIRST, LAST) for half in lists.values() for w in half}
+    names |= {w for half in NAGARI.values() for full in half for w in full.split()}
+    assert not names & ROLES

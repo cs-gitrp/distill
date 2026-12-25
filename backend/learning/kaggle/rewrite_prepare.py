@@ -94,6 +94,17 @@ canary = {
 print("canary:", canary)
 
 own = [r for r in rows if str(r["run_id"]).startswith("d") and is_rewrite(r["request"])]
+
+# the app's own words must come through the scrubber untouched, and no call may go missing on the way
+sent = {}
+for r in map(json.loads, open(IN / "rewrites.jsonl", encoding="utf-8")):
+    if r["status"] == 200 and r["completed"] and r["request_body"]:
+        sent[r["request_id"]] = json.loads(r["request_body"])["messages"][0]["content"]
+wording = os.path.commonprefix(list(sent.values()))  # noqa: RUF071 (letters, not folders)
+kept = sum(json.loads(r["request"])["messages"][0]["content"].startswith(wording) for r in own)
+print(f"rewrites: {len(sent)} recorded, {len(own)} came through, {kept} with the app's {len(wording)} letters intact")
+if len(wording) < 200 or len(own) < 0.98 * len(sent) or kept < 0.99 * len(own):
+    raise SystemExit("the scrubber lost calls or changed the app's own words: no training set is made from this")
 guard = Guard([Registered.load(p) for p in (REPO / "evals" / "exclusions").glob("*.json")])
 data = build(own, guard, Settings(golden=golden))
 unusable = Counter()
