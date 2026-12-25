@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import logging
 import threading
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
+from distill_core import clock
 from distill_core.replies import fits
 from distill_gateway.students import ORIGINAL, Ask, Plan, Result, Student
 
@@ -93,7 +93,7 @@ class Routes:
             self._routes[key].rollout.cases_asked(at, wrong)
 
     def look(self, tenant: str, app: str) -> list[dict[str, Any]]:
-        now = time.time()
+        now = clock.now()
         with self._lock:
             return [
                 {

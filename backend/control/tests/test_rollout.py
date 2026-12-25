@@ -1,7 +1,7 @@
 import random
 
 import pytest
-from distill_control.rollout import STEPS, Limits, Rollout, Seen, Stage, at_least
+from distill_control.rollout import STEPS, Limits, Rollout, Seen, Stage, WrongCard, at_least
 
 CARD = "sha256:card"
 
@@ -131,7 +131,7 @@ def test_after_a_rollback_nothing_brings_it_back():
 def test_only_the_approved_card_starts_it():
     for approval, card in ((None, CARD), (CARD, "sha256:other"), ("", "")):
         r = Rollout("rewrite", "student-1", approval)
-        with pytest.raises(PermissionError):
+        with pytest.raises(WrongCard):
             r.start(0.0, card)
         assert r.share == 0
 

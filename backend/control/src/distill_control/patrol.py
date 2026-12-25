@@ -13,11 +13,11 @@ from __future__ import annotations
 
 import logging
 import threading
-import time
 from collections.abc import Callable
 from typing import Any
 
 import httpx
+from distill_core import clock
 from distill_gateway.students import Student
 from distill_learning.must_pass import judge
 
@@ -44,7 +44,7 @@ class Patrol:
         self._others: set[Key] = set()  # had other weights at the last look
         self._told: set[Key] = set()  # people know that it can't be checked
 
-    def round(self, now: Callable[[], float] = time.time) -> None:
+    def round(self, now: Callable[[], float] = clock.now) -> None:
         for key, route in self._routes.live().items():
             try:
                 self._is_there(route.student)
@@ -59,6 +59,9 @@ class Patrol:
                 self._others ^= {key}
             except (NoAnswer, httpx.HTTPError, httpx.InvalidURL) as e:
                 log.warning("%s: the must-pass cases could not be asked (%s)", "/".join(key), type(e).__name__)
+                self._too_long(key, route, now())
+            except Exception as e:  # whatever one server says, the others are looked at too
+                log.error("%s: a look failed (%s)", "/".join(key), type(e).__name__)
                 self._too_long(key, route, now())
 
     def _too_long(self, key: Key, route: Route, at: float) -> None:

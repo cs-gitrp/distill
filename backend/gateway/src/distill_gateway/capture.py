@@ -6,7 +6,7 @@ import asyncio
 import contextlib
 import logging
 from collections import deque
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from typing import Protocol
 from urllib.parse import unquote
 
@@ -33,6 +33,7 @@ class Capture:
         self._size = size
         self._wake = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
+        self._writing: asyncio.Future[None] | None = None
         self.written = self.dropped = self.failed = 0
 
     def put(self, event: CaptureEvent) -> None:
@@ -52,6 +53,8 @@ class Capture:
             self._task.cancel()
             with contextlib.suppress(asyncio.CancelledError):
                 await self._task
+        if self._writing:  # the batch it was writing when it was told to stop
+            await self._writing
         while self._buffer:
             await self._flush()
 
@@ -60,8 +63,8 @@ class Capture:
             await self._wake.wait()
             self._wake.clear()
             while self._buffer:
-                # shielded, so stopping mid-write finishes the batch instead of losing it
-                await asyncio.shield(asyncio.ensure_future(self._flush()))
+                self._writing = asyncio.ensure_future(self._flush())
+                await asyncio.shield(self._writing)  # `stop` ends the waiting, not the writing
 
     async def _flush(self) -> None:
         assert self._sink is not None  # noqa: S101 - put() keeps the buffer empty without a sink
@@ -98,6 +101,23 @@ class Capture:
             "dropped": self.dropped,
             "failed": self.failed,
         }
+
+
+class Unclear(ValueError):
+    """A header that says two things."""
+
+
+def told(headers: Iterable[tuple[str, str]]) -> dict[str, str]:
+    """What the request tells Distill. HTTP lets a header come as several lines: a list goes on in the next one, and
+    anything else must say the same each time."""
+    out: dict[str, str] = {}
+    for name, value in headers:
+        if not (name := name.lower()).startswith("x-distill-"):
+            continue
+        if name in out and name != "x-distill-sources" and out[name] != value:
+            raise Unclear(name)
+        out[name] = f"{out[name]},{value}" if name in out and name == "x-distill-sources" else value
+    return out
 
 
 def plain_id(raw: str) -> str:

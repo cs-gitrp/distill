@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+from distill_core import clock
 
 from .config import App
 
@@ -102,7 +103,7 @@ async def ask_student(
     http: httpx.AsyncClient, student: Student, plan: Plan, body: dict[str, Any], shadow: bool = False
 ) -> Answer:
     """Never raises for anything the student does."""
-    at, started = time.time(), time.perf_counter()
+    at, started = clock.now(), time.perf_counter()
     # plain ASCII: a half letter, which JSON allows and UTF-8 doesn't, goes through as it came
     request, reply, status = json.dumps(student.asked(body)).encode(), b"", 0
     readable = cut = False

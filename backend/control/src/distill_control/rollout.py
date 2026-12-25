@@ -65,6 +65,10 @@ class Event:
     why: str
 
 
+class WrongCard(Exception):
+    """Not an OSError: a start may also fail because the disk refuses it, and that is something else."""
+
+
 Rule = tuple[str, Callable[[Seen], bool], float]
 
 
@@ -98,8 +102,11 @@ class Rollout:
         if self.stage is not Stage.SHADOW:
             raise ValueError(f"a rollout that is {self.stage} can't be started again")
         if not self.approval or self.approval != card:
-            raise PermissionError("nobody approved this evidence card")
-        self._move(Stage.CANARY, 0, at, "approved")
+            raise WrongCard("nobody approved this evidence card")
+        first = Event(at, Stage.CANARY, self.steps[0], "approved")
+        if self.tell:
+            self.tell(first)  # before it happens: a start that can't be written down raises here, and isn't made
+        self._go(first, 0)
 
     def resume(self, moves: Sequence[Event], at: float) -> None:
         """Go on where a server that stopped had got to. The step it was on starts over: its counts are gone."""
@@ -189,16 +196,21 @@ class Rollout:
         return None
 
     def _move(self, stage: Stage, step: int, at: float, why: str) -> None:
-        self.stage, self._step, self._since, self._count = stage, step, at, 0
-        if stage not in LIVE:  # between steps the newest results stay: a leak must not start from nothing each time
+        share = {Stage.CANARY: self.steps[step], Stage.PRODUCTION: 1.0}.get(stage, 0.0)
+        self._go(move := Event(at, stage, share, why), step)
+        if self.tell:  # after it happened: nothing may stand in the way of a rollback
+            self.tell(move)
+
+    def _go(self, move: Event, step: int) -> None:
+        self.stage, self._step, self._since, self._count = move.stage, step, move.at, 0
+        if (
+            move.stage not in LIVE
+        ):  # between steps the newest results stay: a leak must not start from nothing each time
             self._recent.clear()
             self._bad = [0, 0, 0, 0]
-        if stage is Stage.CANARY:
+        if move.stage is Stage.CANARY:
             self.checked = None
-        event = Event(at, stage, self.share, why)
-        self.history.append(event)
-        if self.tell:
-            self.tell(event)
+        self.history.append(move)
 
 
 def at_least(k: int, n: int, p: float) -> float:

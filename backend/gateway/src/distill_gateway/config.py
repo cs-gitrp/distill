@@ -37,7 +37,9 @@ class Settings:
     connect_timeout_s: float = 5.0
     read_timeout_s: float = 120.0
     max_body_bytes: int = 20_000_000
-    max_captured_bytes: int = 2_000_000
+    # of a request, and of its reply. A longer text keeps its counts only: scrubbing it takes too long, and no small
+    # model learns from it. 2,000 of them waiting stay under 400 MB.
+    max_captured_bytes: int = 100_000
     buffer_events: int = 2_000
 
     def app_for(self, authorization: str | None) -> App | None:

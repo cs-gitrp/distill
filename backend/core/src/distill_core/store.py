@@ -18,7 +18,6 @@ import json
 import logging
 import re
 import threading
-import time
 from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -26,6 +25,7 @@ from typing import Any
 
 import duckdb
 
+from .clock import now
 from .events import CaptureEvent, Keep
 
 log = logging.getLogger(__name__)
@@ -77,7 +77,7 @@ class TraceStore:
         path: Path | str,
         scrub: Scrubber | None = None,
         retention_days: float = MAX_RETENTION_DAYS,
-        clock: Callable[[], float] = time.time,
+        clock: Callable[[], float] = now,
         source: str = "real",
     ) -> None:
         if not 0 < retention_days <= MAX_RETENTION_DAYS:
@@ -92,6 +92,7 @@ class TraceStore:
         self._clock = clock
         self._source = source
         self._lock = threading.Lock()
+        self._over = False
         try:
             self._clean()
         except (duckdb.Error, OSError) as e:  # recording goes on; the regular purge tries again
@@ -99,7 +100,21 @@ class TraceStore:
 
     def close(self) -> None:
         with self._lock:  # not in the middle of a deletion
+            self._over = True
             self._db.close()
+
+    @contextlib.contextmanager
+    def _held(self) -> Iterator[None]:
+        """The store, for one caller at a time. If another program had the file when it was swapped (see `_compact`),
+        the connection is closed since, and is opened again here."""
+        with self._lock:
+            try:
+                self._db.execute("SELECT 1")
+            except duckdb.ConnectionException:
+                if self._over:
+                    raise
+                self._reopen()
+            yield
 
     # writing
 
@@ -107,7 +122,7 @@ class TraceStore:
         """All or none. Scrubbing is the slow part and happens before the store is locked, so a deletion never waits
         for it; one that arrives in between is still seen, because blocks are looked up after."""
         ready = [(e, self._sides(e)) for e in events if e.keep is not Keep.OFF]
-        with self._lock, self._together():
+        with self._held(), self._together():
             for e, sides in ready:
                 self._write_one(e, sides)
 
@@ -165,13 +180,13 @@ class TraceStore:
     def delete(self, tenant: str, kind: str, code: str) -> int:
         """Remove every record of a user, conversation, source or run, and block it. Returns how many went."""
         where = FIND[kind]
-        with self._lock:
+        with self._held():
             self._db.execute("INSERT INTO blocked VALUES (?, ?, ?, ?)", [tenant, kind, code, self._clock()])
             return self._remove(f"tenant = ? AND {where}", [tenant, code])
 
     def purge(self) -> int:
         """Remove everything past its keeping time."""
-        with self._lock:
+        with self._held():
             return self._remove("started_at < ?", [self._clock() - self._keep_s])
 
     def gone(self, tenant: str, request_ids: Iterable[str]) -> set[str]:
@@ -179,7 +194,7 @@ class TraceStore:
         copy (a training set) has to ask right before using it."""
         asked = set(request_ids)
         sql = "SELECT request_id FROM requests WHERE tenant = ? AND started_at >= ?"
-        with self._lock:
+        with self._held():
             kept = self._db.execute(sql, [tenant, self._clock() - self._keep_s]).fetchall()
         return asked - {r[0] for r in kept}
 
@@ -252,12 +267,12 @@ class TraceStore:
             "request_id", "run_id", "task", "at", "model", "source", "user_code", "conversation_code", "request",
             "reply",
         )  # fmt: skip
-        with self._lock:
+        with self._held():
             rows = self._db.execute(sql, [tenant, self._clock() - self._keep_s, task, task]).fetchall()
         return [dict(zip(names, r, strict=True)) for r in rows]
 
     def count(self, tenant: str) -> int:
-        with self._lock:
+        with self._held():
             row = self._db.execute("SELECT count(*) FROM requests WHERE tenant = ?", [tenant]).fetchone()
         return int(row[0]) if row else 0
 

@@ -7,22 +7,25 @@ Distill's own steps (routing, capture) are wrapped: if one fails, the request st
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import re
 import time
 import uuid
 from collections.abc import AsyncIterator, Callable
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from typing import Any
 
 import httpx
+from distill_core import clock
 from distill_core.codes import Coder
 from distill_core.events import CaptureEvent, Keep, Links
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from .capture import Capture, Sink, keep_for, links_for, plain_id
+from .capture import Capture, Sink, keep_for, links_for, plain_id, told
 from .config import Settings
 from .students import ORIGINAL, Answer, Ask, Plan, Result, Router, Shadows, Student, ask_student, note
 
@@ -30,9 +33,10 @@ log = logging.getLogger(__name__)
 
 ENDPOINTS = ("chat/completions", "responses", "embeddings")
 # what the caller needs from the upstream's reply; everything else is about the hop, not the answer
-REPLY_HEADERS = ("content-type", "retry-after", "x-request-id", "x-should-retry")
+REPLY_HEADERS = ("content-type", "content-encoding", "retry-after", "x-request-id", "x-should-retry")
 REPLY_PREFIXES = ("x-ratelimit-", "openai-")
 USAGE_TAIL = 8_192
+SMALL = 10_000  # bytes: more than any order to the gateway itself needs
 # the first word of a streamed answer or tool call. Keep-alive lines, an empty first chunk and thinking come before it
 WORD = re.compile(rb'"(?:content|arguments)"\s*:\s*"[^"]')
 
@@ -60,6 +64,9 @@ def create_app(
     capture = Capture(sink, settings.buffer_events)
     coder = Coder(settings.code_key)
     shadows = Shadows()
+    # Deletions queue in a thread of their own. In the shared ones many of them would keep every app from a new
+    # connection to its provider, and the store takes one at a time anyway.
+    deleting = ThreadPoolExecutor(1, "forget")
 
     @asynccontextmanager
     async def lifespan(api: FastAPI) -> AsyncIterator[None]:
@@ -70,6 +77,7 @@ def create_app(
         yield
         await shadows.stop()
         await capture.stop()  # what is still waiting is written first
+        await asyncio.to_thread(deleting.shutdown)
         if on_stop:
             await asyncio.to_thread(on_stop)
         if client is None:
@@ -80,7 +88,8 @@ def create_app(
 
     @api.get("/v1/health")
     async def health() -> dict[str, Any]:
-        return {"ok": True, "capture": capture.stats(), "shadows_skipped": shadows.skipped}
+        about = {"ok": True, "store": forget is not None, "capture": capture.stats()}
+        return about | {"shadows_skipped": shadows.skipped}
 
     @api.post("/v1/forget", response_model=None)
     async def forget_records(request: Request) -> Response:
@@ -91,52 +100,52 @@ def create_app(
         app = settings.app_for(request.headers.get("authorization"))
         if app is None:
             return error(401, "Unknown Distill key.", "invalid_api_key")
-        asked = _object(await request.body())
+        asked = _object(await read_within(request, SMALL) or b"")
         kind, raw = asked.get("kind"), asked.get("id")
         if kind not in FORGETTABLE or not isinstance(raw, str) or not plain_id(raw):
             return error(400, f"Send a kind ({', '.join(FORGETTABLE)}) and an id.", "invalid_request")
         if forget is None:
             return error(503, "This gateway has no store to delete from.", "store_unavailable")
         try:
-            removed = await asyncio.to_thread(forget, app.tenant, kind, coder.code(kind, app.tenant, plain_id(raw)))
+            code = coder.code(kind, app.tenant, plain_id(raw))
+            removed = await asyncio.get_running_loop().run_in_executor(deleting, forget, app.tenant, kind, code)
         except Exception as e:
             log.error("gateway: a deletion failed (%s)", type(e).__name__)
             return error(503, "The deletion did not go through. Send it again.", "store_unavailable")
         return JSONResponse({"removed": removed})
 
     async def forward(request: Request, endpoint: str) -> Response:
-        started, now = time.perf_counter(), time.time()
+        started, now = time.perf_counter(), clock.now()
         app = settings.app_for(request.headers.get("authorization"))
         if app is None:
             return error(401, "Unknown Distill key.", "invalid_api_key")
-        body = b""
-        async for chunk in request.stream():
-            body += chunk
-            if len(body) > settings.max_body_bytes:
-                return error(413, "The request is too large.", "request_too_large")
+        body = await read_within(request, settings.max_body_bytes)
+        if body is None:
+            return error(413, "The request is too large.", "request_too_large")
 
         parsed = _object(body)
         named = parsed.get("model")
         model = named if isinstance(named, str) else None
         request_id = uuid.uuid4().hex
         try:
-            keep, links = keep_for(app, request.headers), links_for(app, request.headers, coder)
-        except Exception as e:
+            said = told(request.headers.items())
+            keep, links = keep_for(app, said), links_for(app, said, coder)
+        except Exception as e:  # nothing is kept, and the caller's own model answers
             log.warning("gateway: preparing capture failed (%s)", type(e).__name__)
-            keep, links = Keep.OFF, Links()
-        task = _short(request.headers.get("x-distill-task"))
+            said, keep, links = {"x-distill-route": "original"}, Keep.OFF, Links()
+        task, run_id = _short(said.get("x-distill-task")), _short(said.get("x-distill-run"))
         plan, route = ORIGINAL, "original"
-        if endpoint == "chat/completions" and request.headers.get("x-distill-route") != "original":
+        if endpoint == "chat/completions" and said.get("x-distill-route") != "original":
             try:
                 plan = router(Ask(app, task, links.conversation or request_id, parsed))
             except Exception as e:  # fail open: the caller's own model answers
                 log.warning("gateway: routing failed (%s)", type(e).__name__)
 
         http: httpx.AsyncClient = request.app.state.client
-        headers = {"Authorization": f"Bearer {app.upstream_key}", "Accept-Encoding": "identity"}
+        headers = [(b"Authorization", f"Bearer {app.upstream_key}".encode()), (b"Accept-Encoding", b"identity")]
         for name in ("content-type", "accept"):
             if value := request.headers.get(name):
-                headers[name] = value
+                headers.append((name.encode(), value.encode("latin-1")))  # as it came, whatever letters are in it
         content = keep is Keep.CONTENT
 
         def tried(a: Answer, route: str, shadow_of: str | None = None) -> CaptureEvent:
@@ -158,7 +167,7 @@ def create_app(
                 overhead_ms=0.0,
                 first_byte_ms=None,
                 keep=keep if fits or not content else Keep.METADATA,
-                run_id=_short(request.headers.get("x-distill-run")),
+                run_id=run_id,
                 task=task,
                 links=links,
                 request_body=a.request if content and fits else None,
@@ -181,7 +190,7 @@ def create_app(
                 failed = answer.result
             except Exception as e:  # fail open, whatever is wrong with this step
                 log.error("gateway: asking a student failed (%s)", type(e).__name__)
-                failed = Result(plan.student.name, time.time(), 0.0, readable=False, error=True, shadow=False)
+                failed = Result(plan.student.name, clock.now(), 0.0, readable=False, error=True, shadow=False)
 
         def judge(status: int, reply_end: bytes) -> None:
             if failed and not failed.excused(status, reply_end):
@@ -251,7 +260,7 @@ def create_app(
                         first_byte_ms=first,
                         first_word_ms=word,
                         keep=keep if fits or not content else Keep.METADATA,
-                        run_id=_short(request.headers.get("x-distill-run")),
+                        run_id=run_id,
                         task=task,
                         links=links,
                         request_body=body if fits else None,
@@ -263,7 +272,7 @@ def create_app(
                 if plan.shadow and content and completed and upstream.status_code == 200:
                     shadows.run(copy_to(plan.shadow))
 
-        back = {k: v for k, v in upstream.headers.items() if _passes(k.lower())}
+        back = {k: v for k, v in upstream.headers.items() if _passes(k.lower(), v)}
         back["X-Distill-Route"] = route
         return StreamingResponse(relay(), upstream.status_code, back)
 
@@ -290,8 +299,22 @@ def _object(body: bytes) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {}
 
 
-def _passes(header: str) -> bool:
-    return header in REPLY_HEADERS or header.startswith(REPLY_PREFIXES)
+async def read_within(request: Request, most: int) -> bytes | None:
+    """The body, or None as soon as it is larger than that."""
+    body = bytearray()
+    async for chunk in request.stream():
+        body += chunk
+        if len(body) > most:
+            return None
+    return bytes(body)
+
+
+def _passes(header: str, value: str) -> bool:
+    """Whether the caller gets this header. One that can't be sent on is left out: the answer matters more."""
+    with contextlib.suppress(UnicodeError):
+        value.encode("latin-1")
+        return header in REPLY_HEADERS or header.startswith(REPLY_PREFIXES)
+    return False
 
 
 def _short(value: str | None) -> str | None:

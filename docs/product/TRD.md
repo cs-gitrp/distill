@@ -43,8 +43,8 @@ else is asynchronous and can fail without affecting a request.
 
 **Built:**
 
-- One server process (`distill_control.server`): gateway, capture buffer in memory, stitcher, scrubber, DuckDB store, a
-  route for each slice (one prompt of a named task) with shadow, canary and rollback, must-pass cases asked of the live
+- One server (`distill_control.server`): gateway, capture buffer in memory, DuckDB store, the stitcher and scrubber in a
+  process of their own (`apart.py`), a route for each slice (one prompt of a named task) with shadow, canary and rollback, must-pass cases asked of the live
   model, and a webhook.
 - Run by hand: miner, dataset builder, contamination guard, decision rule, evidence card, ledger, and the Kaggle jobs
   that record, train, serve and score the first slice. The recording job has run once for real and recorded nothing
@@ -200,7 +200,10 @@ Rules on the hot path:
 **Built:** the original or a student answers; there is no cache, cheaper model or risk score yet. A slice is one prompt of
 an app: the task name it sends (`X-Distill-Task`) and the words its first message begins with
 ([ADR-0008](../../adr/0008-what-an-approval-covers.md)). Capture goes from the buffer in memory to the store; when the buffer is full its
-oldest event goes, and is counted. The original answers after all when the student is late, fails or gives a reply the
+oldest event goes, and is counted. Finding names and runs is heavy, and Python computes in one thread at a time, so it is
+done in a second process: with 95 KB prompts being scrubbed, the longest wait of any other request fell from 433-903 ms
+to 24 ms (this PC, 25 Dec 2026, name finder left out). Deletions queue in a thread of their own. A store that can't be
+opened at the start stops the recording, not the requests, and `/v1/health` says so. The original answers after all when the student is late, fails or gives a reply the
 app can't read. That counts against the student unless the original can do no better with the same request (both refuse
 it, or both run out of the words it allows). A streamed request always goes to the original, because a stream can't be
 checked before it is shown.
@@ -452,6 +455,8 @@ Each component: responsibility, interfaces, prototype vs production.
   deletion can find it again. Otherwise only counts, timings and codes are kept, and with `off` nothing. **An app set up
   with `"explicit_content": false` skips both checks:** the text of every call that doesn't ask for less is kept, even
   of one that names no user, conversation or document, so a deletion may not find it.
+- **What is not kept as text:** a request or reply over 100 KB (its counts are), and any call with an `X-Distill-` header
+  that says two things (nothing is). A list of sources may go on in a second header.
 - **Response headers:** `X-Distill-Route` (`original`, `student:<name>`, or `escalated:<name>` when the original
   answered in the student's place) and `X-Distill-Error` when Distill itself refused the call. Planned:
   `X-Distill-Cost`, and the routes `cache` and `cheaper:<model>`.
@@ -767,7 +772,8 @@ wrong is noticed only when it breaks a must-pass case.
 - **Rollback:** route policy restored in Postgres, pushed to gateways via Redis pub/sub; gateways also poll every 5 s.
   Target: < 30 s from breach to 0% student traffic. Ledger entry and Slack alert with the breaching rule and examples.
   **Built:** one process. The next request already goes to the original, and the move is written to `DISTILL_ROLLOUTS`
-  (to the disk itself; tried again while it can't be written). A start that can't be written down doesn't happen. A
+  (to the disk itself; tried again while it can't be written). A start that can't be written down doesn't happen.
+  Until a rollback is written, `/v1/slices` names it under `not_written_yet`, and an orderly stop tries once more. A
   restart keeps the rollback if that file is on a disk that lasts (ADR-0005). The free Space has none: a restart
   there puts every rollout back to shadow, where the original answers everyone.
 - **Sabotage drill (S8):** a registered "broken" adapter (trained to answer in the wrong schema 20% of the time, or a
@@ -1103,7 +1109,7 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | GET | `/v1/slices` | the app's own slices: prompt, student, stage, share, what the step still waits for, history |
 | POST | `/v1/slices/start` | the approver's key and `{tenant, app, task, card}`, where `card` is the card's hash |
 | POST | `/v1/slices/rollback` | the app's own key; `{"task": "..."}`, or `{"all": true}` for every task. Anything else is refused, and a slice in shadow stays as it is |
-| GET | `/v1/health` | liveness and capture counters |
+| GET | `/v1/health` | liveness, whether there is a store, and capture counters |
 
 Planned:
 
@@ -1233,7 +1239,7 @@ Distill's own cost next to the customer's savings (honest margin).
 
 ## 14. Observability
 
-**Planned.** **Built:** the capture counters in `/v1/health`.
+**Planned.** **Built:** the capture counters in `/v1/health`, and whether there is a store.
 
 ### 14.1 Metrics and SLOs
 

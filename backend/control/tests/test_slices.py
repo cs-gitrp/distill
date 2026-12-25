@@ -1,8 +1,12 @@
 """Only the approver starts it, only for the very model that was examined; anyone in the app stops it; and a restart
 never undoes a stop."""
 
+import contextlib
+import errno
 import hashlib
+import io
 import json
+from pathlib import Path
 
 import httpx
 import pytest
@@ -125,7 +129,7 @@ def test_anyone_in_the_app_can_stop_it_and_nobody_else(env):
         start(c)
         assert look(c, OTHER) == []
         assert stop(c, OTHER, task="rewrite").status_code == 404
-        assert stop(c, OTHER).json() == {"rolled_back": [], "slices": []}
+        assert stop(c, OTHER).json() == {"rolled_back": [], "slices": [], "not_written_yet": []}
         assert stop(c, BOSS).status_code == 401
         assert look(c)[0]["stage"] == "canary"
         done = stop(c).json()
@@ -196,6 +200,55 @@ def test_a_record_with_a_step_that_no_longer_exists_means_shadow(env, tmp_path):
 def test_nothing_starts_when_it_cannot_be_written_down(env, tmp_path):
     with TestClient(from_environment(env(DISTILL_ROLLOUTS=str(tmp_path)))) as c:  # a folder, not a file
         assert start(c).status_code == 503 and look(c)[0]["stage"] == "shadow"
+
+
+def test_nothing_starts_on_a_full_disk_and_it_can_be_tried_again(env, tmp_path, full_disk):
+    with TestClient(from_environment(env())) as c:
+        with full_disk():
+            assert start(c).status_code == 503 and look(c)[0]["stage"] == "shadow"
+        assert (tmp_path / "rollouts.jsonl").read_bytes() == b""  # not half a line either
+        assert start(c).status_code == 200 and look(c)[0]["stage"] == "canary"
+    assert len((tmp_path / "rollouts.jsonl").read_text().splitlines()) == 1
+
+
+def test_a_rollback_on_a_full_disk_says_so_and_is_written_when_the_server_stops(env, tmp_path, full_disk):
+    with TestClient(from_environment(env())) as c:
+        start(c)
+        with full_disk():
+            said = stop(c, task="rewrite").json()
+            assert said["rolled_back"] == ["rewrite"] and said["not_written_yet"] == ["rewrite"]
+        assert c.get("/v1/slices", headers=APP).json()["not_written_yet"] == ["rewrite"]
+        assert c.get("/v1/slices", headers=OTHER).json()["not_written_yet"] == []
+    with TestClient(from_environment(env())) as c:
+        assert look(c)[0]["stage"] == "rolled_back"
+
+
+@pytest.fixture
+def full_disk(monkeypatch):
+    """Opening works, and so does cutting short. Half of what is written still fits."""
+
+    class Full(io.FileIO):
+        def write(self, data):
+            super().write(data[: len(data) // 2])
+            raise OSError(errno.ENOSPC, "no space left")
+
+    @contextlib.contextmanager
+    def full():
+        with monkeypatch.context() as m:
+            m.setattr(Path, "open", lambda self, mode, buffering: Full(self, mode.replace("b", "")))
+            yield
+
+    return full
+
+
+@pytest.mark.parametrize(
+    "body", [b"[" * 200_000, b'{"all": true, "x": "' + b"x" * 20_000 + b'"}'], ids=["deep", "long"]
+)
+def test_an_order_nobody_would_send_is_refused(env, body):
+    with TestClient(from_environment(env())) as c:
+        start(c)
+        assert c.post("/v1/slices/rollback", headers=APP, content=body).status_code == 400
+        assert look(c)[0]["stage"] == "canary"
 
 
 def test_a_rollback_that_cannot_be_written_happens_and_is_written_later(env, tmp_path, caplog):

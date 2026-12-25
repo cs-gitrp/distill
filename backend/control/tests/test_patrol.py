@@ -97,6 +97,19 @@ def test_other_weights_end_the_rollout_at_the_second_look():
     assert w.asked == ["pets", "rent", "keys"]
 
 
+def test_a_server_that_answers_nonsense_does_not_keep_the_others_from_being_looked_at():
+    first, second = World(), World()
+    second.answer = lambda k: httpx.Response(200, json=said("What about it?"))
+    odd = httpx.Response(200, content=b"[" * 200_000)
+    route = next(iter(first.routes.live().values()))
+    both = Routes({("t", "a", "odd"): route, KEY: next(iter(second.routes.live().values()))})
+    asked = iter([odd])
+    http = httpx.Client(transport=httpx.MockTransport(lambda r: next(asked, None) or second.reply(r)))
+    Patrol(both, http).round(lambda: 1000.0)
+    assert first.rollout.stage is Stage.CANARY and first.rollout.checked is None
+    assert second.rollout.stage is Stage.ROLLED_BACK
+
+
 def test_one_look_at_a_server_that_is_changing_over_ends_nothing():
     w = World()
     for served in (["rewrite-old"], ["rewrite-abc"], ["rewrite-old"], ["rewrite-abc"]):

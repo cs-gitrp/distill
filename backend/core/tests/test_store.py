@@ -181,6 +181,27 @@ def test_a_deletion_that_could_not_rewrite_the_file_is_finished_by_the_next_try(
     assert b"left-behind" not in on_disk(tmp_path)
 
 
+def test_another_program_in_the_gap_of_the_swap_costs_one_try(make, monkeypatch):
+    store, connect, tries = make(), duckdb.connect, []
+    store.write([event(1), event(2)])
+
+    def taken_once(path):
+        tries.append(path)
+        if len(tries) == 1:
+            raise duckdb.IOException("in use")
+        return connect(path)
+
+    monkeypatch.setattr(duckdb, "connect", taken_once)
+    with pytest.raises(duckdb.IOException):
+        store.delete("documind", "conversation", "c1")
+    assert store.count("documind") == 1  # it was deleted, and the store is back
+    store.write([event(3)])
+    assert store.count("documind") == 2
+    store.close()
+    with pytest.raises(duckdb.ConnectionException):  # closed on purpose stays closed
+        store.purge()
+
+
 def test_a_crash_before_the_file_was_rewritten_is_made_good_at_the_next_start(make, tmp_path, monkeypatch):
     store = make(lambda *_: (Scrubbed("x", "left-behind", ()),) * 2)
     store.write([event(n) for n in range(50)])

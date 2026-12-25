@@ -13,5 +13,8 @@ The Proof page shows only cards made from these files. Home and Replay also show
 since, and its test half can't be scored again: today's version has no score until it has been through a second, blind
 test set.
 
+`2026-12-25-s6-shadow-isolation.json`: whether a shadow copy makes anyone wait. The widths of its intervals say how small
+a delay it could have seen.
+
 `gpu-ledger.csv` has one row per Kaggle run, failed runs included. `gpu_hours` is the session's wall time with the
 accelerator attached (Kaggle bills the session, not the number of cards).

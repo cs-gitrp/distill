@@ -9,6 +9,7 @@ import time
 from contextlib import contextmanager
 
 import duckdb
+import helper_jobs
 import httpx
 import pytest
 import uvicorn
@@ -98,7 +99,7 @@ def until(done, seconds=20):
 
 def test_the_whole_story(env, models, tmp_path, monkeypatch):
     world, _ = models
-    monkeypatch.setattr(server, "NameFinder", lambda: lambda text: [])
+    monkeypatch.setattr(server, "recorder", helper_jobs.recorder)
     monkeypatch.setattr(patrol, "LOOK_EVERY_S", 0.05)
     http = httpx.Client(headers={"Authorization": "Bearer dk"}, timeout=20)
 

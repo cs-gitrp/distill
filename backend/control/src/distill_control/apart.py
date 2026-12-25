@@ -1,0 +1,123 @@
+"""Does the recorder's thinking (which run a call belongs to, whose details are in it) in a process of its own.
+
+Python computes in one thread at a time, so next to the gateway a long prompt would hold up everybody's requests. The
+helper only gets texts and gives texts back. When it dies, hangs or fails, that call's text isn't kept, and the next one
+gets a new helper.
+"""
+
+from __future__ import annotations
+
+import logging
+import multiprocessing
+import signal
+import threading
+from collections.abc import Callable, Mapping
+from multiprocessing.context import SpawnProcess
+from typing import Any, Protocol
+
+from distill_core.events import CaptureEvent
+from distill_core.store import Scrubbed
+
+log = logging.getLogger(__name__)
+Jobs = Mapping[str, Callable[..., Any]]
+
+
+class Pipe(Protocol):
+    def send(self, thing: Any, /) -> None: ...
+    def recv(self) -> Any: ...
+    def poll(self, timeout: float, /) -> bool: ...
+    def close(self) -> None: ...
+
+
+class Apart:
+    """`make` is called in the helper and gives it its jobs, `scrub` and `run_for`. Raises when that fails."""
+
+    def __init__(self, make: Callable[[], Jobs], limit_s: float = 180.0, start_s: float = 900.0) -> None:
+        self._make, self._limit_s, self._start_s = make, limit_s, start_s
+        self._lock = threading.Lock()
+        self._over = False
+        self._helper, self._pipe = self._new()
+
+    def scrub(self, run: str, request: bytes, reply: bytes) -> tuple[Scrubbed, Scrubbed] | None:
+        sides: tuple[Scrubbed, Scrubbed] | None = self._ask("scrub", run, request, reply)
+        return sides
+
+    def run_for(self, e: CaptureEvent) -> str | None:
+        run: str | None = self._ask("run_for", e)
+        return run
+
+    def close(self) -> None:
+        with self._lock:
+            self._over = True
+            self._end()
+
+    def _ask(self, job: str, *args: Any) -> Any:
+        with self._lock:
+            try:
+                if self._over:
+                    raise RuntimeError("closed")
+                if not self._helper.is_alive():
+                    self._end()
+                    self._helper, self._pipe = self._new()
+                self._pipe.send((job, args))
+                return _answer(self._pipe, self._limit_s)
+            except Failed as e:  # it said so itself, and goes on
+                log.warning("not kept: %s failed (%s)", job, e)
+            except (OSError, EOFError, RuntimeError) as e:
+                log.error("not kept: the helper that scrubs was lost during %s (%s)", job, type(e).__name__)
+                self._end()
+            return None
+
+    def _new(self) -> tuple[SpawnProcess, Pipe]:
+        ours, theirs = multiprocessing.Pipe()
+        # started afresh, not copied: a copy of a process with threads can hang
+        helper = multiprocessing.get_context("spawn").Process(
+            target=_work, args=(theirs, self._make), name="scrubber", daemon=True
+        )
+        helper.start()
+        theirs.close()
+        try:
+            _answer(ours, self._start_s)
+        except (OSError, EOFError, RuntimeError) as e:
+            helper.kill()
+            ours.close()
+            raise RuntimeError(f"the scrubber could not be started: {e or type(e).__name__}") from e
+        return helper, ours
+
+    def _end(self) -> None:
+        self._pipe.close()
+        self._helper.kill()  # it holds nothing that has to be put away
+        self._helper.join(5)
+
+
+class Failed(RuntimeError):
+    """The helper is well, and could not do this."""
+
+
+def _answer(pipe: Pipe, limit_s: float) -> Any:
+    if not pipe.poll(limit_s):
+        raise TimeoutError(f"no answer in {limit_s:.0f} s")
+    went_well, value = pipe.recv()
+    if not went_well:
+        raise Failed(value)
+    return value
+
+
+def _work(pipe: Pipe, make: Callable[[], Jobs]) -> None:
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl+C is for the server, which still has records to write
+    try:
+        jobs = make()
+    except Exception as e:
+        pipe.send((False, f"{type(e).__name__}: {e}"))
+        return
+    pipe.send((True, None))
+    while True:
+        try:
+            job, args = pipe.recv()
+        except (EOFError, OSError):  # the server is gone
+            return
+        try:
+            said = True, jobs[job](*args)
+        except Exception as e:
+            said = False, type(e).__name__  # the message could quote the text
+        pipe.send(said)

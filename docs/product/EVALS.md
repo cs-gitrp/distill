@@ -298,7 +298,7 @@ are wrong are caught only when they break a must-pass case, which the live model
 | Semantic cache false hits | Paraphrase / near-miss set (500 pairs, numbers and entities changed) | < 1% |
 | Canary detection | Planted regressions (sabotage adapters at 5%, 10%, 20% failure) | Detected and rolled back every time; detection time reported |
 | Rollback time | Drill in kind (CI) and live demo | < 30 s from breach to 0% student traffic |
-| Shadow isolation | Latency of user responses with shadow on vs off | No measurable difference (p95 within noise, paired) |
+| Shadow isolation | Latency of user responses with shadow on vs off | No measurable difference (p95 within noise, paired). **25 Dec 2026:** [met](../../results/2026-12-25-s6-shadow-isolation.json): p95 differs by 0.2 ms, 95% interval −7.3 to +3.0 ms, over 2,000 pairs with stand-in models |
 | Speculative decoding | Tokens/s with and without, same outputs | Kept only where speed-up ≥ 1.2x |
 | Multi-LoRA serving | Kaggle T4 benchmark: 1, 4, 16 adapters | Throughput and latency published; no bar |
 

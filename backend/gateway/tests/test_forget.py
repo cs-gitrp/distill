@@ -1,4 +1,7 @@
 import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 from distill_core.store import Scrubbed, TraceStore
@@ -98,3 +101,48 @@ def test_a_deletion_that_did_not_happen_is_never_reported_as_done(make_gateway):
     for forgetter in (None, down):
         with TestClient(make_gateway(forget=forgetter)) as c:
             assert forget(c, kind="user", id="u1").status_code == 503
+
+
+def test_a_list_may_go_on_in_a_second_header(client, store):
+    lines = [("X-Distill-User", "u1"), ("X-Distill-Conversation", "c1")]
+    lines += [("X-Distill-Sources", "d1"), ("X-Distill-Sources", "d2")]
+    ask_with(client, lines)
+    assert store.count("documind") == 1 and forget(client, kind="source", id="d2").json() == {"removed": 1}
+
+
+@pytest.mark.parametrize(
+    "twice", [("X-Distill-Capture", "off"), ("X-Distill-User", "u2"), ("X-Distill-Conversation", "c2")]
+)
+def test_a_header_that_says_two_things_keeps_nothing(client, store, twice):
+    lines = [("X-Distill-User", "u1"), ("X-Distill-Conversation", "c1"), ("X-Distill-Sources", "d1"), twice]
+    ask_with(client, lines)
+    ask(client, user="someone else", conversation="another")  # whatever was sent before is written by now
+    assert store.count("documind") == 1
+
+
+def ask_with(client, lines):
+    headers = [*AUTH.items(), *KEEP.items(), *lines]
+    assert client.post("/v1/chat/completions", json={"messages": []}, headers=headers).status_code == 200
+    while client.capture.stats()["waiting"]:
+        pass
+
+
+def test_deletions_wait_for_each_other_and_for_nobody_else(make_gateway):
+    seen, at_once = [], []
+
+    def slow(tenant, kind, code):
+        seen.append(threading.current_thread().name)
+        at_once.append(1)
+        assert len(at_once) == 1
+        time.sleep(0.01)
+        at_once.pop()
+        return 1
+
+    with TestClient(make_gateway(forget=slow)) as c, ThreadPoolExecutor(20) as many:
+        replies = list(many.map(lambda n: forget(c, kind="user", id=str(n)).status_code, range(40)))
+    assert replies == [200] * 40 and set(seen) == {"forget_0"}
+
+
+def test_an_order_to_delete_is_short(client):
+    body = json.dumps({"kind": "user", "id": "u1", "more": "x" * 20_000})
+    assert client.post("/v1/forget", content=body, headers=AUTH).status_code == 400

@@ -1,0 +1,50 @@
+{
+  "eval": "S6.shadow_isolation",
+  "date": "2026-12-25",
+  "commit": "fd0a869dadb58ada7a7cb01bbc1134dfc771175a",
+  "where": "Kaggle CPU session, 4 processors, free",
+  "rule": "evals/bars/2026-12-24-phase1.json",
+  "by": "backend/tools/measure_shadow.py",
+  "about": "The prototype server between a stand-in provider and a stand-in student, both with fixed delays. Every request was a rewrite of about the size DocuMind sends, kept as text and scrubbed with the real name finder. At this commit the scrubber still ran inside the server's process; since then it has one of its own.",
+  "measured": "2026-12-25T15:39:16Z",
+  "requests_a_second": 2.0,
+  "scrubbing_names": true,
+  "processors": 4,
+  "requests": 4000,
+  "with_a_copy": 2000,
+  "copies_made": 2000,
+  "capture": {
+    "waiting": 0,
+    "written": 6040,
+    "dropped": 0,
+    "failed": 0
+  },
+  "p95": {
+    "with_copies_ms": 733.42,
+    "without_ms": 733.22,
+    "difference_ms": 0.21,
+    "ci95_ms": [
+      -7.29,
+      3.04
+    ]
+  },
+  "median": {
+    "with_copies_ms": 374.98,
+    "without_ms": 375.37,
+    "difference_ms": -0.4,
+    "ci95_ms": [
+      -1.01,
+      0.83
+    ]
+  },
+  "p95_of_what_is_added": {
+    "with_copies_ms": 9.41,
+    "without_ms": 8.39,
+    "difference_ms": 1.02,
+    "ci95_ms": [
+      0.4,
+      2.48
+    ]
+  },
+  "passed": true
+}

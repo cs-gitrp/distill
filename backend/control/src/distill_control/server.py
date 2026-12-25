@@ -4,8 +4,9 @@ uvicorn --factory distill_control.server:from_environment
 
 DISTILL_APPS, DISTILL_CODE_KEY   who may call, and the key codes are made with (see distill_gateway.config)
 DISTILL_DB                       the trace store's file; without it requests pass through and nothing is recorded
-DISTILL_KEEP_TEXT=1              also keep scrubbed text. Loads the name finder (torch and gliner) and refuses to
-                                 start without it. Otherwise only counts, timings and codes are stored.
+DISTILL_KEEP_TEXT=1              also keep scrubbed text. Starts a second process with the name finder (torch and
+                                 gliner), and refuses to start without it. Otherwise only counts, timings and codes are
+                                 stored.
 DISTILL_SLICES                   tasks that have a small model (see distill_control.slices)
 DISTILL_ROOT                     the folder their evidence cards' paths count from; without it, where the server starts
 DISTILL_ROLLOUTS                 the file every move of a rollout is written to; without it a restart means shadow
@@ -18,10 +19,14 @@ from __future__ import annotations
 import logging
 import os
 import threading
+import time
 from collections.abc import Callable, Mapping
+from functools import partial
 from pathlib import Path
 
+import duckdb
 import httpx
+from distill_core.store import Scrubber as Scrub
 from distill_core.store import TraceStore
 from distill_gateway.app import create_app
 from distill_gateway.config import Settings, from_env
@@ -31,12 +36,14 @@ from distill_learning.stitch import Stitcher, Stitching
 from fastapi import FastAPI
 
 from distill_control import slices
+from distill_control.apart import Apart, Jobs
 from distill_control.patrol import Patrol
 from distill_control.routing import Routes
 from distill_control.slices import Diary, add_controls, routes_for
 
 log = logging.getLogger(__name__)
 PURGE_EVERY_S = 6 * 3600.0
+WAIT_FOR_STORE_S = 30.0  # a server that is being replaced may still be writing what it had
 
 
 def build(
@@ -48,29 +55,53 @@ def build(
     routes: Routes | None = None,
     approver_key: str | None = None,
     diary: Diary | None = None,
+    helper: Apart | None = None,
+    wait_for_store_s: float = WAIT_FOR_STORE_S,
 ) -> FastAPI:
+    """`helper` scrubs in a process of its own; `names` alone does it in this one, for tests."""
     routes = routes or Routes({})
     if approver_key and settings.app_for(f"Bearer {approver_key}"):
         raise ValueError("an app holds the approver's key, so it could approve itself")
-    api = _gateway(settings, db, names, client, purge_every_s, routes)
+    scrub = helper.scrub if helper else Scrubber(names, settings.code_key) if names else None
+    store = open_store(db, scrub, wait_for_store_s) if db else None
+    last = [diary.catch_up if diary else None, store.close if store else None, helper.close if helper else None]
+    stop = partial(put_away, [job for job in last if job])
+    if store:
+        keep_purging(store.purge, purge_every_s)
+        sink = Stitching(store, helper.run_for if helper else Stitcher(settings.code_key).run_for)
+        api = create_app(settings, sink, client, routes, store.delete, stop)
+    else:
+        api = create_app(settings, client=client, router=routes, on_stop=stop)
     add_controls(api, settings, routes, approver_key, diary)
     return api
 
 
-def _gateway(
-    settings: Settings,
-    db: str | None,
-    names: Names | None,
-    client: httpx.AsyncClient | None,
-    purge_every_s: float,
-    routes: Routes,
-) -> FastAPI:
-    if not db:
-        return create_app(settings, client=client, router=routes)
-    store = TraceStore(db, Scrubber(names, settings.code_key) if names else None)
-    keep_purging(store.purge, purge_every_s)
-    sink = Stitching(store, Stitcher(settings.code_key).run_for)
-    return create_app(settings, sink, client, routes, store.delete, store.close)
+def open_store(db: str, scrub: Scrub | None, wait_s: float) -> TraceStore | None:
+    """None when the file is damaged or stays in use. Requests pass all the same, deletions are answered with "send it
+    again", and `/v1/health` says that there is no store. A new file never takes its place: what was deleted is written
+    in the old one."""
+    end = time.monotonic() + wait_s
+    while True:
+        try:
+            return TraceStore(db, scrub)
+        except (duckdb.Error, OSError) as e:
+            if time.monotonic() >= end:
+                log.error("the trace store can't be opened (%s): nothing is recorded until a restart", type(e).__name__)
+                return None
+        time.sleep(min(1.0, wait_s))
+
+
+def put_away(jobs: list[Callable[[], None]]) -> None:
+    for job in jobs:
+        try:
+            job()
+        except Exception as e:  # the others still have to be done
+            log.error("while stopping: %s failed (%s)", getattr(job, "__qualname__", job), type(e).__name__)
+
+
+def recorder(key: bytes) -> Jobs:
+    """What the helper process does."""
+    return {"scrub": Scrubber(NameFinder(), key), "run_for": Stitcher(key).run_for}
 
 
 def keep_purging(purge: Callable[[], int], every_s: float) -> threading.Thread:
@@ -98,14 +129,15 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
     routes = routes_for(slices.from_env(env), diary, webhook)
     if routes.keys():
         Patrol(routes).keep_going(diary.catch_up)
-    keep_text = env.get("DISTILL_KEEP_TEXT", "").strip() == "1"
+    settings, db = from_env(env), _set(env, "DISTILL_DB")
+    keep_text = db and env.get("DISTILL_KEEP_TEXT", "").strip() == "1"
     return build(
-        from_env(env),
-        _set(env, "DISTILL_DB"),
-        NameFinder() if keep_text else None,
+        settings,
+        db,
         routes=routes,
         approver_key=_set(env, "DISTILL_APPROVER_KEY"),
         diary=diary,
+        helper=Apart(partial(recorder, settings.code_key)) if keep_text else None,
     )
 
 

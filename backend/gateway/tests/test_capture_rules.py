@@ -1,6 +1,8 @@
 """What may be kept. These rules carry DocuMind's privacy promises, so the default is always to keep less."""
 
 import asyncio
+import time
+from types import SimpleNamespace
 
 import httpx
 import pytest
@@ -11,6 +13,7 @@ from distill_gateway.capture import Capture, keep_for, links_for
 from distill_gateway.config import App, from_env
 from fastapi import FastAPI
 from fastapi.responses import StreamingResponse
+from fastapi.testclient import TestClient
 
 FULL = {
     "x-distill-capture": "content",
@@ -79,6 +82,46 @@ def test_an_event_the_store_can_not_take_costs_only_itself():
         asyncio.run(capture._flush())
         assert (len(sink.kept), sink.calls) == (kept, calls)
         assert (capture.written, capture.failed) == (kept, 10 - kept)
+
+
+def test_stopping_waits_for_the_batch_that_is_being_written():
+    class Slow:
+        kept, at_once = 0, 0
+
+        def write(self, events):
+            self.at_once += 1
+            assert self.at_once == 1
+            time.sleep(0.2)
+            self.kept += len(events)
+            self.at_once -= 1
+
+    async def day(sink):
+        capture = Capture(sink, 1000)
+        await capture.start()
+        capture.put(event := SimpleNamespace(keep=Keep.CONTENT))
+        await asyncio.sleep(0.05)
+        for _ in range(150):
+            capture.put(event)
+        await capture.stop()
+        return capture
+
+    sink = Slow()
+    capture = asyncio.run(day(sink))
+    assert (sink.kept, capture.written, capture.failed) == (151, 151, 0)
+
+
+def test_a_long_text_keeps_its_counts_only(recorded, upstream, make_gateway):
+    upstream.state.playing = next(r for r in recorded if r["id"] == "openai/gpt-oss-20b:plain")
+    sink = MemorySink()
+    headers = {"Authorization": f"Bearer {KEY}", "X-Distill-Capture": "content", "X-Distill-User": "u"}
+    headers |= {"X-Distill-Conversation": "c", "X-Distill-Sources": "none"}
+    with TestClient(make_gateway(sink)) as c:
+        for size in (1_000, 100_000):
+            body = {"messages": [{"role": "user", "content": "x" * size}]}
+            assert c.post("/v1/chat/completions", json=body, headers=headers).status_code == 200
+    short, long = sink.events
+    assert short.keep is Keep.CONTENT and short.request_body and short.response_body
+    assert long.keep is Keep.METADATA and long.request_body is None and long.response_body is None and long.usage_tail
 
 
 def test_raw_text_and_ids_reach_the_sink_only_for_content(recorded, upstream, make_gateway):

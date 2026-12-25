@@ -35,7 +35,8 @@ written and off by default. CardioSense and a public result on tau2-bench come l
 - **The exam.** A decision rule that answers yes, no or "can't tell yet", an evidence card, a guard that keeps test
   questions out of training, and a hash-chained [logbook](results/ledger.jsonl).
 - **The hand-over.** Shadow copies, then 1% → 5% → 25% → 50% → 100%, with automatic rollback. It watches whether the app
-  can read an answer, errors, hand-backs and speed. It does **not** notice yet when a readable answer is wrong.
+  can read an answer, errors, hand-backs and speed, and asks the live model some thirty questions it must get right, on
+  every step and then every hour. An answer somebody got that reads well and is wrong goes **unnoticed** for now.
 - **The web app**, where you play the small model. It has no public address yet: `cd frontend/web`, `npm install`,
   `npm run dev`.
 

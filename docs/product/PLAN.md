@@ -114,10 +114,12 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] P7 evidence card JSON: built; no card made yet
 - [ ] S1 GGUF export + CPU serving: the packing job is rehearsed
 - [ ] S4 static route policy + escalation: built; no student to send anything to yet
-- [ ] S6 shadow: copies are made and stored; pairs aren't graded and the delay isn't measured
+- [ ] S6 shadow: copies are made and stored, and [nobody waits for them](../../results/2026-12-25-s6-shadow-isolation.json);
+      pairs aren't graded
 - [x] S7 canary + rollback: approval, manual stop and state that survives a restart (`/v1/slices`) on a disk that lasts;
       on the free Space a restart puts every rollout back to shadow. It watches whether the app can read an answer,
-      errors, hand-backs and speed, not whether the answer is right (day 21)
+      errors, hand-backs and speed, and asks the must-pass cases every hour; it doesn't judge people's own answers
+      (day 21)
 - [ ] S8 sabotage drill + Slack alert (both work on simulated bad replies; a really sabotaged model is still to come)
 - [ ] U1 cost meter: Replay shows the original's bill; the small model's needs a trained model
 - [ ] U4 evidence card + approval + promotion moment: the Proof page is built, without a card; approval is an API call

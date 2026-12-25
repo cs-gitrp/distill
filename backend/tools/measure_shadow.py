@@ -23,15 +23,17 @@ import sys
 import tempfile
 import time
 from datetime import UTC, datetime
+from functools import partial
 from pathlib import Path
 from typing import Any
 
 import httpx
 import numpy as np
 import uvicorn
+from distill_control.apart import Apart
 from distill_control.rollout import Rollout
 from distill_control.routing import Route, Routes
-from distill_control.server import build
+from distill_control.server import build, recorder
 from distill_core.events import Keep
 from distill_gateway.config import App, Settings, key_digest
 from distill_gateway.students import Student
@@ -94,16 +96,15 @@ def stand_ins() -> FastAPI:
 
 
 def server(folder: str, with_names: bool) -> FastAPI:
-    from distill_learning.names import NameFinder
-
     here = f"http://127.0.0.1:{STAND_INS}"
     app = App("documind", "web", f"{here}/provider", "k", Keep.CONTENT)
     route = Route(
         Rollout("shadowed", "stand-in", approval=None), Student("stand-in", f"{here}/student", "s"), OPENING, READS
     )
     settings = Settings(apps={key_digest(KEY): app}, code_key=b"k" * 32)
-    names = NameFinder() if with_names else None
-    return build(settings, f"{folder}/traces.duckdb", names, routes=Routes({("documind", "web", "shadowed"): route}))
+    routes = Routes({("documind", "web", "shadowed"): route})
+    helper = Apart(partial(recorder, settings.code_key)) if with_names else None  # as the real server does it
+    return build(settings, f"{folder}/traces.duckdb", routes=routes, helper=helper)
 
 
 async def turn(http: httpx.AsyncClient, task: str, first: int, requests: int, rate: float) -> list[tuple[float, float]]:

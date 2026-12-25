@@ -11,26 +11,28 @@ start of the weights' hash), these requests and this way of reading a reply; it 
 the must-pass cases and what counts as slow. Leaving shadow takes the approver's key and the hash of a card whose answer
 is `promote`. An app's own key can look and can roll back, nothing more.
 
-Every move is written down before the next request is judged, and a start that can't be written down doesn't happen.
+Every move is written down before the next request is judged, and a start that can't be written down doesn't happen. A
+rollback happens either way; until it is on the disk, `/v1/slices` names it under `not_written_yet`.
 After a restart a rollout goes on where it was; one that was ever rolled back with this card stays that way, and one
 whose record is missing or damaged is back in shadow, where it answers nobody.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import os
 import threading
-import time
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
+from distill_core import clock
 from distill_core.replies import check_reads
 from distill_evals.card import NotReady, approvable, fingerprint
-from distill_gateway.app import error
+from distill_gateway.app import SMALL, error, read_within
 from distill_gateway.config import App, Settings, key_digest, need
 from distill_gateway.students import Student
 from distill_learning.must_pass import cases, has_to_pass
@@ -38,7 +40,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 
 from distill_control.alerts import Webhook
-from distill_control.rollout import Event, Limits, Rollout, Stage
+from distill_control.rollout import Event, Limits, Rollout, Stage, WrongCard
 from distill_control.routing import Key, Route, Routes
 
 log = logging.getLogger(__name__)
@@ -125,31 +127,51 @@ class Diary:
 
     def __init__(self, path: Path | None) -> None:
         self._path = path
-        self._owed: list[str] = []
+        self._owed: list[tuple[str, str]] = []  # slice, line
         self._lock = threading.Lock()
 
-    def add(self, s: Slice, e: Event) -> None:
-        """Raises OSError when it can't be written now; `catch_up` tries again."""
+    def add(self, s: Slice, e: Event, now_or_never: bool = False) -> None:
+        """Raises OSError when it can't be written now. `catch_up` tries again, unless it was now or never."""
         if not self._path:
             return
         row = {"slice": s.name, "student": s.student.model, "card": s.card, "at": e.at, "stage": e.stage}
         with self._lock:
-            self._owed.append(json.dumps(row | {"share": e.share, "why": e.why}, ensure_ascii=False))
-        self.catch_up()
+            self._owed.append((s.name, json.dumps(row | {"share": e.share, "why": e.why})))
+            try:
+                self._write(self._path)
+            except OSError:
+                if now_or_never:
+                    self._owed.pop()
+                raise
 
     def catch_up(self) -> None:
-        """Writes what is owed, oldest first. With nothing owed it only checks that writing would work."""
-        if not self._path:
-            return
-        with self._lock, self._path.open("ab+") as f:
-            if f.tell():
+        """Writes what is owed, oldest first."""
+        with self._lock:
+            if self._path and self._owed:
+                self._write(self._path)
+
+    def owes(self) -> set[str]:
+        """Slices with a move that isn't on the disk yet: a restart now would undo it."""
+        with self._lock:
+            return {name for name, _ in self._owed}
+
+    def _write(self, path: Path) -> None:
+        with path.open("ab+", buffering=0) as f:  # unbuffered, so nothing is written after this has failed
+            size = f.seek(0, os.SEEK_END)
+            text = "".join(line + "\n" for _, line in self._owed).encode()
+            if size:
                 f.seek(-1, os.SEEK_END)
                 if f.read(1) != b"\n":  # the server stopped in the middle of a line
-                    f.write(b"\n")
-            f.write("".join(line + "\n" for line in self._owed).encode())
-            f.flush()
-            os.fsync(f.fileno())
-            self._owed.clear()
+                    text = b"\n" + text
+            try:
+                if f.write(text) != len(text):
+                    raise OSError("only a part could be written")
+                os.fsync(f.fileno())
+            except OSError:
+                with contextlib.suppress(OSError):  # this works on a full disk too
+                    f.truncate(size)
+                raise
+        self._owed.clear()
 
     def moves(self, s: Slice) -> list[Event]:
         """The moves of this model with this card since the last line that can't be read: that one may have been a
@@ -184,21 +206,25 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
         limits = Limits(slow_s=s.slow_s) if s.slow_s else Limits()
         rollout = Rollout(s.name, s.student.model, s.card, limits, has_cases=bool(s.cases))
         try:
-            rollout.resume(diary.moves(s) if s.card else [], time.time())
+            rollout.resume(diary.moves(s) if s.card else [], clock.now())
         except ValueError as e:
             log.error("%s: its record doesn't fit (%s), so it is back in shadow", s.name, e)
         hook = Webhook(webhook, s.name) if webhook else None
-        rollout.tell = _teller(s, diary, hook)
+        rollout.tell = _teller(s, rollout, diary, hook)
         alert = hook.say if hook else None
         routes[s.key] = Route(rollout, s.student, s.opening, s.reads, list(s.cases), s.ending, alert)
     return Routes(routes)
 
 
-def _teller(s: Slice, diary: Diary, webhook: Webhook | None) -> Callable[[Event], None]:
+def _teller(s: Slice, rollout: Rollout, diary: Diary, webhook: Webhook | None) -> Callable[[Event], None]:
     def tell(e: Event) -> None:
+        starting = rollout.stage is Stage.SHADOW  # a start is told before it is made
         try:
-            diary.add(s, e)
-        except OSError as x:  # the move itself stands, people still hear of it, and the patrol writes it later
+            diary.add(s, e, now_or_never=starting)
+        except OSError as x:
+            if starting:
+                raise
+            # the move itself stands, people still hear of it, and the patrol writes it later
             log.error("%s: a move to %s could not be written down yet (%s)", s.name, e.stage, type(x).__name__)
         if webhook:
             webhook(e)
@@ -211,12 +237,16 @@ def add_controls(
 ) -> None:
     approvers = Settings({key_digest(approver_key): App("", "", "", "")}, b"") if approver_key else None
 
+    def seen(tenant: str, app: str) -> dict[str, Any]:
+        rows, owed = routes.look(tenant, app), diary.owes() if diary else set()
+        return {"slices": rows, "not_written_yet": [r["task"] for r in rows if f"{tenant}/{app}/{r['task']}" in owed]}
+
     @api.get("/v1/slices", response_model=None)
     async def look(request: Request) -> Response:
         app = settings.app_for(request.headers.get("authorization"))
         if app is None:
             return error(401, "Unknown Distill key.", "invalid_api_key")
-        return JSONResponse({"slices": routes.look(app.tenant, app.name)})
+        return JSONResponse(seen(app.tenant, app.name))
 
     @api.post("/v1/slices/rollback", response_model=None)
     async def roll_back(request: Request) -> Response:
@@ -225,15 +255,15 @@ def add_controls(
         app = settings.app_for(request.headers.get("authorization"))
         if app is None:
             return error(401, "Unknown Distill key.", "invalid_api_key")
-        asked = _object(await request.body())
+        asked = _object(await read_within(request, SMALL))
         task = asked.get("task") if asked else None
         if asked != {"all": True} and not (isinstance(task, str) and asked == {"task": task}):
             return error(400, 'Send {"task": "..."} for one task, or {"all": true} for all of them.', "invalid_request")
         keys = [k for k in routes.keys() if k[:2] == (app.tenant, app.name) and task in (None, k[2])]
         if task is not None and not keys:
             return error(404, "This app has no small model for that task.", "unknown_task")
-        back = [k[2] for k in keys if routes.roll_back(k, time.time(), "asked for by hand")]
-        return JSONResponse({"rolled_back": back, "slices": routes.look(app.tenant, app.name)})
+        back = [k[2] for k in keys if routes.roll_back(k, clock.now(), "asked for by hand")]
+        return JSONResponse({"rolled_back": back} | seen(app.tenant, app.name))
 
     @api.post("/v1/slices/start", response_model=None)
     async def start(request: Request) -> Response:
@@ -242,29 +272,28 @@ def add_controls(
             return error(503, "No approver is set up on this server.", "no_approver")
         if approvers.app_for(request.headers.get("authorization")) is None:
             return error(401, "Only the approver's key can start a rollout.", "invalid_approver_key")
-        asked = _object(await request.body()) or {}
+        asked = _object(await read_within(request, SMALL)) or {}
         key = (str(asked.get("tenant")), str(asked.get("app")), str(asked.get("task")))
         if key not in routes.keys():
             return error(404, "There is no small model for that task.", "unknown_task")
         try:
-            if diary:
-                diary.catch_up()
+            routes.start(key, clock.now(), str(asked.get("card")))
         except OSError:  # a start nobody can find after a crash is worse than none
             return error(503, "The rollout's record can't be written, so it was not started.", "record_unavailable")
-        try:
-            routes.start(key, time.time(), str(asked.get("card")))
-        except PermissionError:
+        except WrongCard:
             return error(409, "That is not this task's evidence card, or it has none to approve.", "card_mismatch")
         except ValueError as e:
             return error(409, f"{str(e).capitalize()}.", "wrong_stage")
-        return JSONResponse({"slices": routes.look(*key[:2])})
+        return JSONResponse(seen(*key[:2]))
 
 
-def _object(raw: bytes) -> dict[str, Any] | None:
+def _object(raw: bytes | None) -> dict[str, Any] | None:
+    if raw is None:
+        return None
     if not raw.strip():
         return {}
     try:
         asked = json.loads(raw)
-    except ValueError:
+    except (ValueError, RecursionError):
         return None
     return asked if isinstance(asked, dict) else None
