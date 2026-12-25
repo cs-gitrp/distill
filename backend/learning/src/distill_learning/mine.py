@@ -17,7 +17,7 @@ from dataclasses import dataclass
 from typing import Any
 
 SHINGLE = 4  # words
-REPEATED = 3  # wording is the app's own once it is in this many calls from different people or runs
+REPEATED = 3  # wording is the app's own once this many different people sent it; a person nobody named is their run
 ALIKE = 0.5  # share of wording two calls of one task have in common, at least
 LEAST = 3  # calls; a smaller group isn't a slice yet
 FEW = 5  # pieces of wording; less than this in a message is a common phrase, not an instruction
@@ -32,6 +32,12 @@ class Call:
     id: str
     run: str
     request: dict[str, Any]
+    person: str | None = None
+
+    @property
+    def whose(self) -> str:
+        """One person asking about one document again and again must not turn it into the app's own words."""
+        return f"person {self.person}" if self.person else f"run {self.run}"
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,12 +59,12 @@ class Mined:
 
 def mine(calls: Sequence[Call]) -> Mined:
     texts = [_shingles(c.request) for c in calls]
-    runs: defaultdict[Piece, set[str]] = defaultdict(set)
+    people: defaultdict[Piece, set[str]] = defaultdict(set)
     for c, t in zip(calls, texts, strict=True):
         for piece in t:
-            if len(runs[piece]) < REPEATED:
-                runs[piece].add(c.run)
-    own = [frozenset(p for p in t if len(runs[p]) >= REPEATED) for t in texts]
+            if len(people[piece]) < REPEATED:
+                people[piece].add(c.whose)
+    own = [frozenset(p for p in t if len(people[p]) >= REPEATED) for t in texts]
 
     groups: list[tuple[str, Counter[Piece], list[int]]] = []  # shape, wording counts, members
     alone: list[int] = []
@@ -138,5 +144,5 @@ def _shingles(request: dict[str, Any]) -> Wording:
     return frozenset(out)
 
 
-def read(request_id: str, run: str, request: str) -> Call:
-    return Call(request_id, run, json.loads(request))
+def read(request_id: str, run: str, request: str, person: str | None = None) -> Call:
+    return Call(request_id, run, json.loads(request), person)

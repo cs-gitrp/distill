@@ -8,18 +8,22 @@
 # A second part writes conversations that end in a follow-up question and lets DocuMind's own code rewrite each one into
 # a question that stands alone: training data and goldens for the first small model.
 #
+# The two parts are separate jobs (`PART`), so one that fails can't cost the other its time.
+#
 # Everything recorded is synthetic. Some messages carry invented personal details, planted to test the scrubber.
-# Without a GPU this is a small rehearsal with a tiny model.
+# Without a GPU this is a small rehearsal with a tiny model. With one, the job stops within minutes when the model is
+# not really running on it.
 
 # %%
+PART = "both"  # "agent", "followups" or "both"
 DISTILL = "main"
 DOCUMIND = "304672c"
 CONVERSATIONS = 330
 SEED = 1
 PEOPLE = 8
-MINUTES = 90
+MINUTES = 90  # the agent's questions stop here, counted from the start
 FOLLOWUPS = 2400
-END = 150
+WRITING = 75  # minutes at most for writing the conversations with follow-ups
 LLAMA = "b13683"
 
 # %%
@@ -32,9 +36,9 @@ W = Path("/tmp/w")
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 if not GPUS:
-    CONVERSATIONS, PEOPLE, MINUTES, FOLLOWUPS, END = 2, 2, 25, 6, 45
-ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf"}
-print("GPUs:", GPUS)
+    CONVERSATIONS, PEOPLE, MINUTES, FOLLOWUPS, WRITING = 2, 2, 25, 6, 20
+ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf", "PYTHONUNBUFFERED": "1"}
+print("GPUs:", GPUS, "| part:", PART)
 
 
 def run(cmd, fatal=True):
@@ -46,6 +50,16 @@ def run(cmd, fatal=True):
         if fatal:
             raise SystemExit("the setup failed, so nothing was recorded")
     return r.stdout
+
+
+def follow(cmd, cwd=W, **env):
+    """Runs a step and prints what it says as it says it: a job that is cut off has still told us how far it got."""
+    p = subprocess.Popen(cmd, cwd=cwd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=ENV | env)
+    for line in p.stdout:
+        print(line, end="", flush=True)
+    code = p.wait()
+    print(f"  exit {code}, {(time.time() - START) / 60:.0f} minutes so far", flush=True)
+    return code == 0
 
 
 def up(url, process, log, seconds=600):
@@ -94,7 +108,15 @@ with ThreadPoolExecutor(4) as pool:
     list(pool.map(run, jobs))
 SERVER = run(f"find {W}/llama -name llama-server -type f | head -1").strip()
 LIBS = ":".join(sorted({str(p.parent) for p in Path(f"{W}/llama").rglob("*.so*")}))
+# Kaggle keeps the driver in a folder of its own and names it in this variable. Without that folder llama.cpp finds no
+# card, says nothing and answers from the processor, sixty times slower: that cost us 2.75 GPU hours on 25 December.
+LIBS = ":".join(filter(None, [LIBS, os.environ.get("LD_LIBRARY_PATH"), "/usr/local/nvidia/lib64"]))
 print(SERVER, LIBS)
+if GPUS:
+    seen = run(f"LD_LIBRARY_PATH={LIBS} {SERVER} --list-devices 2>&1")
+    print(seen)
+    if seen.count("CUDA") < GPUS:
+        raise SystemExit("llama.cpp does not see the cards, so nothing was recorded")
 
 # %% [markdown]
 # ## The model
@@ -160,20 +182,50 @@ def model(port, slots, context, cards, extra=""):
     return p if up(f"http://127.0.0.1:{port}/health", p, log) else None
 
 
-if GPUS:
+def speed(port):
+    """Tokens a second for one short answer."""
+    body = {"messages": [{"role": "user", "content": "Count from 1 to 60 in words."}], "max_tokens": 120}
+    url = f"http://127.0.0.1:{port}/v1/chat/completions"
+    req = urllib.request.Request(url, json.dumps(body).encode(), {"content-type": "application/json"})
+    t = time.time()
+    with urllib.request.urlopen(req, timeout=60) as r:
+        return json.load(r)["usage"]["completion_tokens"] / (time.time() - t)
+
+
+def on_the_cards(ports):
+    used = run("nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits").split()
+    try:
+        rates = [round(speed(p), 1) for p in ports]
+    except OSError as e:
+        rates = [0.0, str(e)]
+    print("card memory in MB:", used, "| tokens a second for one answer:", rates, flush=True)
+    return sum(map(int, used)) > 10_000 and all(isinstance(r, float) and r > 15 for r in rates)
+
+
+def serve(slots, context):
+    """One copy for each card, or one over both when a card is too small. Returns the processes and their ports."""
+    if not GPUS:
+        p = model(8101, 2, context, "", "")
+        return ([p], [8101]) if p else ([], [])
     with ThreadPoolExecutor(2) as pool:
-        copies = list(pool.map(lambda i: model(8101 + i, 4, 10240, str(i), "-ngl 99"), range(GPUS)))
-    PORTS = [8101 + i for i, p in enumerate(copies) if p]
-    if not PORTS:
-        copies = [model(8103, 8, 10240, "0,1", "-ngl 99")]
-        PORTS = [8103] if copies[0] else []
-else:
-    copies = [model(8101, 2, 8192, "", "")]
-    PORTS = [8101] if copies[0] else []
+        some = list(pool.map(lambda i: model(8101 + i, slots, context, str(i), "-ngl 99"), range(GPUS)))
+    if all(some):
+        return some, [8101 + i for i in range(GPUS)]
+    for p in filter(None, some):
+        p.terminate()
+        p.wait(60)
+    p = model(8103, 2 * slots, context, "0,1", "-ngl 99")
+    return ([p], [8103]) if p else ([], [])
+
+
+# the agent's prompts are long; the follow-up questions are short, so more of them fit at once
+AGENT, SHORT = (4, 10240), (12, 3072)
+copies, PORTS = serve(*(SHORT if PART == "followups" else AGENT))
 if not PORTS:
     raise SystemExit("the model did not start")
 print("model copies:", PORTS)
-print(subprocess.run("nvidia-smi", shell=True, capture_output=True, text=True).stdout if GPUS else "")
+if GPUS and not on_the_cards(PORTS):
+    raise SystemExit("the model is not running on the cards, so nothing was recorded")
 
 # %% [markdown]
 # ## The gateway and DocuMind
@@ -335,7 +387,8 @@ t = time.time()
 sources = [Source(d["id"], d["title"], passages(d["text"])) for d in docs]
 sources = [s for s in sources if s.passages]
 print({s.id: len(s.passages) for s in sources})
-talks = write(complete, sources, wanted, seed, {"agent": 4, "auto": 1}, people=max(2, wanted // 2))
+until = time.monotonic() + max(0, minutes * 60 - (time.time() - float(os.environ["STARTED"])))
+talks = write(complete, sources, wanted, seed, {"agent": 4, "auto": 1}, people=max(2, wanted // 2), until=until - 1800)
 with open(OUT / "conversations.jsonl", "w", encoding="utf-8") as f:
     f.writelines(json.dumps(asdict(c), ensure_ascii=False) + "\n" for c in talks)
 print(f"wrote {len(talks)} of {wanted} conversations in {time.time() - t:.0f} s", Counter(c.kind for c in talks))
@@ -381,7 +434,6 @@ def note(d):
 
 
 t = time.time()
-until = time.monotonic() + max(0, minutes * 60 - (time.time() - float(os.environ["STARTED"])))
 done = drive(talks, ask, people, until, note)
 print(f"{len(done)} questions in {(time.time() - t) / 60:.1f} min, failed: {[d.error for d in done if d.error][:5]}")
 
@@ -452,19 +504,16 @@ for name, some in {"docs.json": DOCS, "all.json": ALL}.items():
 # ## Ask
 
 # %%
-r = subprocess.run(
-    [PY, f"{W}/traffic.py", *map(str, (CONVERSATIONS, SEED, PEOPLE, MINUTES))],
-    stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=ENV | {"STARTED": str(START)},
-)  # fmt: skip
-print(r.stdout[-6000:])
-print(urllib.request.urlopen("http://127.0.0.1:9000/v1/health").read().decode())
-print(f"{(time.time() - START) / 60:.0f} minutes so far")
+if PART != "followups":
+    follow([PY, f"{W}/traffic.py", *map(str, (CONVERSATIONS, SEED, PEOPLE, MINUTES))], STARTED=str(START))
+    print(urllib.request.urlopen("http://127.0.0.1:9000/v1/health").read().decode())
 documind.terminate()
 
 # %% [markdown]
 # ## Follow-up questions
-# Short prompts, so the model is started again with more places for requests at once. How many conversations fit in the
-# time left is worked out from a first few, which are thrown away. DocuMind's own code asks for each rewrite.
+# Short prompts, so more of them fit on a card at once. How many conversations fit in the time is worked out from a
+# first few, which are thrown away. For the conversations models will be judged on, a second call then notes what the
+# last message means and which words of the document answer it. DocuMind's own code asks for each rewrite.
 
 # %% file: /tmp/w/dialogues.py
 import json
@@ -476,12 +525,13 @@ from dataclasses import asdict
 from pathlib import Path
 
 import httpx
-from distill_learning.dialogues import plan, write
+from distill_learning.dialogues import annotate, left_out, plan, write
 from distill_learning.traffic import Source, passages
 
 W, OUT = Path("/tmp/w"), Path("/kaggle/working")
 most, seed, at_once, seconds = (int(x) for x in sys.argv[1:5])
-sources = [Source(d["id"], d["title"], passages(d["text"])) for d in json.loads((W / "all.json").read_text())]
+# longer pieces than the agent's: about three of DocuMind's own, so a wrong question can find the wrong one
+sources = [Source(d["id"], d["title"], passages(d["text"], 2600)) for d in json.loads((W / "all.json").read_text())]
 sources = [s for s in sources if s.passages]
 api = httpx.Client(timeout=900, limits=httpx.Limits(max_connections=100))
 
@@ -494,18 +544,28 @@ def complete(prompt):
 
 
 t = time.time()
+until = time.monotonic() + seconds
 tries = min(most, 3 * at_once)
 first = write(complete, plan(sources, tries, seed + 1000), at_once)
 each = (time.time() - t) / tries
-n = max(1, min(most, int(0.65 * (seconds - (time.time() - t)) / each)))
+n = max(1, min(most, int(0.85 * (seconds - (time.time() - t)) / each)))
 print(f"{len(first)} of {tries} usable, {each:.2f} s for each: writing {n}", flush=True)
-talks = write(complete, plan(sources, n, seed), at_once)
+talks = write(complete, plan(sources, n, seed), at_once, until)
 if not talks and "CPU" in os.environ:  # the tiny model of the rehearsal may not manage one
     talks = first
+print(f"{len(talks)} of {n} in {time.time() - t:.0f} s", Counter(k for d in talks for k in d.leans), flush=True)
+late = int(0.38 * n)  # from here on only the last question of each conversation: every golden is a separate one
+judged = [d for d in talks if int(d.id.split("-")[1]) >= late]
+notes = {d.id: d for d in annotate(complete, judged, at_once)}
+talks = [notes.get(d.id, d) for d in talks]
+lean = sorted(left_out(d) for d in notes.values())
+print(len(notes), "to be judged,", sum(bool(d.answer) for d in notes.values()), "with an answer in the document;")
+print(
+    "  share of the question left to the chat, by tenths:",
+    [round(lean[len(lean) * k // 10], 2) for k in range(10)] if lean else lean,
+)
 with open(OUT / "dialogues.jsonl", "w", encoding="utf-8") as f:
     f.writelines(json.dumps(asdict(d), ensure_ascii=False) + "\n" for d in talks)
-print(f"{len(talks)} of {n} in {time.time() - t:.0f} s", Counter(k for d in talks for k in d.leans), flush=True)
-late = int(0.55 * n)  # from here on only the last question of each conversation: every golden is a separate one
 with open(W / "asks.jsonl", "w", encoding="utf-8") as f:
     for d in talks:
         rows = list(enumerate(d.followups(), 1))
@@ -526,7 +586,7 @@ sys.path.insert(0, os.getcwd())
 from services import conversation, llm_router
 
 llm_router.PROVIDERS["groq"] = replace(llm_router.PROVIDERS["groq"], base_url="http://127.0.0.1:9001/v1")
-real, now, until = llm_router._create, threading.local(), float(sys.argv[2])
+real, now = llm_router._create, threading.local()
 
 
 def create(role, messages, stream, **kwargs):
@@ -546,8 +606,6 @@ llm_router._create = create
 
 
 def one(a):
-    if time.time() > until:
-        return "late"
     now.ask = a
     turn = conversation._prepare(a["question"], conversation.clean_history(a["before"]))
     return "same" if turn.question == a["question"] else "rewritten"
@@ -560,30 +618,17 @@ with ThreadPoolExecutor(int(sys.argv[1])) as pool:
 print(len(asks), "asked in", round(time.time() - t), "s:", {k: done.count(k) for k in sorted(set(done))})
 
 # %%
-for p in filter(None, copies):
-    p.terminate()
-    p.wait(60)
-slots = 16 if GPUS else 2
-with ThreadPoolExecutor(2) as pool:
-    if PORTS == [8103]:
-        copies = [model(8103, 2 * slots, 2560, "0,1", "-ngl 99")]
-    else:
-        copies = list(pool.map(lambda q: model(q, slots, 2560, str(q - 8101), "-ngl 99" if GPUS else ""), PORTS))
-print("model copies again:", [bool(p) for p in copies])
-stop = START + END * 60
-at_once = str(slots * max(1, len(PORTS)) if GPUS else 2)
-steps = [
-    ([PY, f"{W}/dialogues.py", str(FOLLOWUPS), str(SEED), at_once, str(int(stop - time.time()))], W, {}),
-    ([f"{W}/dm/bin/python", f"{W}/rewrites.py", at_once, str(stop)], W / "documind", DM),
-]
-for cmd, folder, extra in steps if all(copies) else []:
-    more = extra if GPUS else extra | {"CPU": "1"}
-    r = subprocess.run(
-        cmd, cwd=folder, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=ENV | more
-    )  # fmt: skip
-    print(r.stdout[-5000:], f"{(time.time() - START) / 60:.0f} minutes so far", flush=True)
-    if r.returncode:
-        break
+if PART == "both":
+    for p in copies:
+        p.terminate()
+        p.wait(60)
+    copies, PORTS = serve(*SHORT)
+    print("model copies again:", PORTS)
+if PART != "agent" and PORTS:
+    at_once = str(SHORT[0] * 2 if GPUS else 2)
+    more = {} if GPUS else {"CPU": "1"}
+    if follow([PY, f"{W}/dialogues.py", str(FOLLOWUPS), str(SEED), at_once, str(WRITING * 60)], **more):
+        follow([f"{W}/dm/bin/python", f"{W}/rewrites.py", at_once], W / "documind", **DM)
 time.sleep(5)
 for g in (gateway, gateway2):
     g.terminate()
@@ -611,6 +656,7 @@ info = {
     "documind": run(f"git -C {W}/documind rev-parse HEAD").strip(),
     "model": f"{REPO}/{FILE}",
     "llama_cpp": LLAMA,
+    "part": PART,
     "copies": len(PORTS),
     "seed": SEED,
     "calls": len(calls),

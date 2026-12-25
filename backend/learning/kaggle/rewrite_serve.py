@@ -2,9 +2,10 @@
 # # The rewriter, served: speed, cost and the goldens
 #
 # Serves the trained model and the untrained one with vLLM, one on each T4, the way they would run for real. First its
-# speed on development questions, which cost and latency come from. Then the must-pass cases and the goldens, **once**.
-# The plan and the conditions were in `results/ledger.jsonl` of [cs-gitrp/distill](https://github.com/cs-gitrp/distill)
-# before this ran. All data is synthetic.
+# speed on development questions with more and more of them in flight: what a question costs and how long it takes
+# depend on that, so both have to be read at the same load. Then the must-pass cases and the goldens, **once**. The plan
+# and the conditions were in `results/ledger.jsonl` of [cs-gitrp/distill](https://github.com/cs-gitrp/distill) before
+# this ran. All data is synthetic.
 #
 # Without a GPU this only checks the setup.
 
@@ -12,12 +13,13 @@
 DISTILL = "main"
 MODEL = "Qwen/Qwen3.5-2B"
 VLLM = "0.34.0"
-ALONE = 200  # questions asked one at a time, for latency
-TOGETHER = 32  # questions in flight, for what a full card can do
+LOADS = (1, 2, 4, 8, 16, 32)  # questions in flight
+ASKED = 200  # questions at each load, at least
 
 # %%
 import json, os, shutil, subprocess, sys, time, urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime
 from pathlib import Path
 
 START = time.time()
@@ -28,7 +30,8 @@ ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "
 IN = Path("/kaggle/input")
 DATA = next(p.parent for p in IN.rglob("golden.jsonl"))
 MERGED = next((p for p in IN.rglob("merged") if (p / "config.json").exists()), None)
-print("GPUs:", GPUS, "|", DATA, "|", MERGED)
+TRAINED = json.loads((MERGED / "distill.json").read_text()) if MERGED else {}
+print("GPUs:", GPUS, "|", DATA, "|", MERGED, TRAINED)
 PY = "/tmp/vllm/bin/python"
 
 
@@ -65,18 +68,21 @@ if GPUS:  # Qwen3.5's kernels are linked with -lcuda; Kaggle has the driver unde
 # find them in the cache less often than a test does.
 
 # %%
-sys.path.insert(0, f"{W}/distill/backend/learning/src")
+sys.path[:0] = [f"{W}/distill/backend/{part}/src" for part in ("learning", "core")]
 from distill_learning.must_pass import prompts
+from distill_learning.rewrite import ASKS
 
 if not GPUS or MERGED is None:
     raise SystemExit("no GPU or no trained model: the setup works, nothing was measured")
 models = {"student": str(MERGED), "untrained": MODEL}
+NAMES = {"student": TRAINED["name"], "untrained": "untrained"}  # a server answers only to the name of its weights
 servers = {}
 for card, (name, path) in enumerate(models.items()):
     log = open(OUT / f"serve-{name}.log", "w")
     cmd = [
-        PY, "-m", "vllm.entrypoints.cli.main", "serve", path, "--served-model-name", "m", "--port", str(8100 + card),
-        "--dtype", "float16", "--max-model-len", "2048", "--max-num-seqs", str(TOGETHER),
+        PY, "-m", "vllm.entrypoints.cli.main", "serve", path, "--port", str(8100 + card),
+        "--served-model-name", NAMES[name],
+        "--dtype", "float16", "--max-model-len", "2048", "--max-num-seqs", str(max(LOADS)),
         "--max-num-batched-tokens", "4096", "--limit-mm-per-prompt", '{"image": 0, "video": 0}',
         "--no-enable-prefix-caching", "--generation-config", "vllm",
     ]  # fmt: skip
@@ -104,9 +110,8 @@ print(f"both serve after {time.time() - waiting:.0f} s")
 # %%
 def ask(card, row):
     body = {
-        "model": "m", "messages": row["prompt"], "temperature": 0, "max_tokens": 400,
-        "chat_template_kwargs": {"enable_thinking": False},
-    }  # fmt: skip
+        "model": list(NAMES.values())[card], "messages": row["prompt"], "temperature": 0, "max_tokens": 400,
+    } | ASKS  # fmt: skip
     url = f"http://127.0.0.1:{8100 + card}/v1/chat/completions"
     req = urllib.request.Request(url, json.dumps(body).encode(), {"content-type": "application/json"})
     t = time.perf_counter()
@@ -131,32 +136,37 @@ def middle(xs, share):
 
 
 def speed(card):
+    """The same questions at every load; each number comes with the load it was measured at."""
     dev = rows_of("dev")
-    dev = (dev * (1 + 600 // len(dev)))[:600]
-    with ThreadPoolExecutor(TOGETHER) as pool:
-        list(pool.map(lambda r: ask(card, r), dev[:64]))  # warm up
-        alone = [ask(card, r) for r in dev[:ALONE]]
-        t = time.perf_counter()
-        full = list(pool.map(lambda r: ask(card, r), dev))
-        took = time.perf_counter() - t
-    return {
-        "alone": {"questions": len(alone), "p50_s": middle([a["seconds"] for a in alone], 0.5),
-                  "p95_s": middle([a["seconds"] for a in alone], 0.95)},
-        "together": {"in_flight": TOGETHER, "questions": len(full), "questions_per_s": round(len(full) / took, 3),
-                     "p95_s": middle([a["seconds"] for a in full], 0.95)},
-        "tokens": {k: round(sum(a[k] for a in alone) / len(alone), 1) for k in ("in", "out")},
-    }  # fmt: skip
+    out = []
+    with ThreadPoolExecutor(max(LOADS)) as pool:
+        list(pool.map(lambda r: ask(card, r), (dev * 64)[:64]))  # warm up
+    for load in LOADS:
+        many = max(ASKED, 20 * load)
+        rows = (dev * (1 + many // len(dev)))[:many]
+        with ThreadPoolExecutor(load) as pool:
+            t = time.perf_counter()
+            said = list(pool.map(lambda r: ask(card, r), rows))
+            took = time.perf_counter() - t
+        out.append({
+            "in_flight": load, "questions": many, "questions_per_s": round(many / took, 3),
+            "p50_s": middle([a["seconds"] for a in said], 0.5), "p95_s": middle([a["seconds"] for a in said], 0.95),
+        })  # fmt: skip
+        print(list(models)[card], out[-1], flush=True)
+    return {"loads": out, "tokens": {k: round(sum(a[k] for a in said) / len(said), 1) for k in ("in", "out")}}
 
 
 with ThreadPoolExecutor(2) as pool:
     speeds = dict(zip(models, pool.map(speed, range(len(models))), strict=True))
-(OUT / "speed.json").write_text(json.dumps(speeds | {"vllm": VLLM, "card": "Tesla T4"}, indent=1))
+about = {"vllm": VLLM, "card": "Tesla T4", "model": TRAINED}
+(OUT / "speed.json").write_text(json.dumps(speeds | about, indent=1))
 print(json.dumps(speeds, indent=1))
 
 # %% [markdown]
 # ## Must-pass cases, then the goldens, once
 
 # %%
+opened = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 cases = prompts(W / "distill" / "evals" / "must_pass" / "documind-rewrite.json")
 for part, rows in (("must-pass", cases), ("golden", rows_of("golden"))):
     for card, name in enumerate(models):
@@ -165,6 +175,17 @@ for part, rows in (("must-pass", cases), ("golden", rows_of("golden"))):
         with open(OUT / f"{part}-{name}.jsonl", "w", encoding="utf-8") as f:
             f.writelines(json.dumps(a, ensure_ascii=False) + "\n" for a in said)
         print(part, name, len(said), "answers")
+exam = {
+    "goldens_opened": opened,
+    "goldens": len(rows_of("golden")),
+    "model": TRAINED,
+    "asks": ASKS,
+    "dataset": json.loads((DATA / "dataset.json").read_text())["id"],
+    "distill": subprocess.run(
+        ["git", "-C", f"{W}/distill", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+    ).stdout.strip(),
+}
+(OUT / "exam.json").write_text(json.dumps(exam, indent=1))  # last: without it the exam did not finish
 for p in servers.values():
     p.terminate()
 shutil.rmtree(W / "distill", ignore_errors=True)

@@ -1,7 +1,10 @@
 """DocuMind's `rewrite` step as a slice: which calls belong to it, what a usable reply is, and how a rewrite is scored.
 
-A rewrite is good when searching with it finds the part of the document the conversation was about. `Judge` says so
-without a model: a search result counts when at least half of it comes from that part.
+A rewrite is judged by what DocuMind's own search finds with it, without another model's opinion:
+
+- `about`: one of the results comes from the part of the document the conversation was about. This is the registered
+  recall@5. Every question on the right subject meets it, so it can't tell whether the follow-up was understood.
+- `answer`: a result holds the very words that answer *this* question. Repeating an earlier question misses it.
 """
 
 from __future__ import annotations
@@ -11,7 +14,14 @@ import re
 from collections.abc import Iterable, Sequence
 from typing import Any
 
+from distill_core.replies import read_object
+
+from distill_learning.dialogues import quotes
+
+# DocuMind files ten kinds of calls under the name `rewrite`; the slice is the one that begins with these words
 OPENING = "Rewrite the user's latest message as one self-contained question"
+READS = {"question": {"text": [3, 400]}, "asks_for_opinion": "yes_or_no"}  # what DocuMind takes from a reply
+ASKS = {"chat_template_kwargs": {"enable_thinking": False}}  # how the small model is asked, in exams and live alike
 SHINGLE = 5  # words
 HALF = 0.5
 
@@ -22,13 +32,8 @@ def is_rewrite(request: str) -> bool:
 
 
 def question_of(reply: str) -> str | None:
-    """The question in a model's reply, read the way DocuMind reads it; None sends DocuMind back to the raw message."""
-    found = re.search(r"\{.*\}", reply, re.S)
-    try:
-        data: Any = json.loads(found[0]) if found else None
-    except ValueError:
-        return None
-    q = data.get("question") if isinstance(data, dict) else None
+    """The question in a model's reply, or None when DocuMind would go on with the raw message."""
+    q = (read_object(reply) or {}).get("question")
     return q.strip() if isinstance(q, str) and 3 <= len(q.strip()) <= 400 else None
 
 
@@ -61,8 +66,11 @@ def shingles(text: str) -> set[tuple[str, ...]]:
 
 
 class Judge:
-    def __init__(self, passage: str) -> None:
+    """What a list of search results, best first, is worth for one question."""
+
+    def __init__(self, passage: str, answer: str = "") -> None:
         self._passage = shingles(passage)
+        self._answer = answer
 
     def right(self, chunk: str) -> bool:
         own = shingles(chunk)
@@ -74,3 +82,11 @@ class Judge:
 
     def hit(self, found: Sequence[str]) -> bool:
         return any(self.right(c) for c in found)
+
+    def answerable(self, chunks: Iterable[str]) -> bool:
+        """Whether the words that answer the question are whole in some piece of the document."""
+        return bool(self._answer) and any(quotes(c, self._answer) for c in chunks)
+
+    def rank(self, found: Sequence[str]) -> int | None:
+        """The place of the first result that holds the answer, from 1; None when none does."""
+        return next((i for i, c in enumerate(found, 1) if quotes(c, self._answer)), None)

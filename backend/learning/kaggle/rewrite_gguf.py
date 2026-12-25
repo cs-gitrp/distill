@@ -60,8 +60,9 @@ for b in json.loads(run(f"{BIN}/llama-bench -m {q4} -p 512 -n 64 -r 3 -t {os.cpu
 print(speed)
 
 # %%
-sys.path.insert(0, f"{W}/distill/backend/learning/src")
+sys.path[:0] = [f"{W}/distill/backend/{part}/src" for part in ("learning", "core")]
 from distill_learning.must_pass import prompts
+from distill_learning.rewrite import ASKS
 
 log = open(OUT / "server.log", "w")
 server = subprocess.Popen(
@@ -78,8 +79,7 @@ for _ in range(180):
 def ask(row):
     body = {
         "messages": row["prompt"], "temperature": 0, "max_tokens": 400,
-        "chat_template_kwargs": {"enable_thinking": False},
-    }  # fmt: skip
+    } | ASKS  # fmt: skip
     req = urllib.request.Request(
         "http://127.0.0.1:8099/v1/chat/completions", json.dumps(body).encode(), {"content-type": "application/json"}
     )

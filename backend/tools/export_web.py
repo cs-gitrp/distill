@@ -52,7 +52,11 @@ def still(rows: Iterable[dict[str, Any]], label: str, prices: dict[str, Any], mo
     if any(r["tenant"] != "synthetic" for r in calls):
         raise SystemExit("this recording isn't synthetic, so nothing of it may be shown")
     price = next(p for p in prices["models"] if p["model"] == model)
-    mined = mine([read(r["request_id"], r["run_id"] or r["request_id"], r["request_body"]) for r in calls]).slice_of()
+    own = [
+        read(r["request_id"], r["run_id"] or r["request_id"], r["request_body"], (r.get("links") or {}).get("user"))
+        for r in calls
+    ]
+    mined = mine(own).slice_of()
     names: dict[int, Counter[tuple[str, str, str]]] = {}
     for r in calls:
         if (n := mined.get(r["request_id"])) is not None:

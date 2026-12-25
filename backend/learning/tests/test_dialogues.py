@@ -1,10 +1,13 @@
 import json
 
 import pytest
-from distill_learning.dialogues import LEANS, Dialogue, plan, read, write
+from distill_learning.dialogues import LEANS, Dialogue, annotate, left_out, plan, quotes, read, write
 from distill_learning.traffic import Source
 
 SOURCES = [Source(f"s{i}", f"Title {i}", (f"text {i}a", f"text {i}b")) for i in range(5)]
+
+
+PASSAGE = " ".join(f"Rule {i} says that a tenant pays {i} hundred rupees by day {i} of the month." for i in range(4))
 
 
 def chat(n: int, answered: bool = False) -> str:
@@ -83,3 +86,71 @@ def test_failed_and_bad_replies_cost_one_conversation_each():
 
     done = write(complete, plans, workers=3)
     assert [d.id for d in done] == [p.id for i, p in enumerate(plans) if i not in (2, 5)]
+
+
+def talk(last: str = "and by when?", **more: str) -> Dialogue:
+    turns = (("user", "What does a tenant pay under rule 2?"), ("assistant", "Two hundred rupees."), ("user", last))
+    return Dialogue("d0-1", "lease", PASSAGE, "p", "English", ("short",), turns, **more)
+
+
+def test_the_last_question_gets_its_meaning_and_the_words_that_answer_it():
+    asked = []
+
+    def complete(prompt: str) -> str:
+        asked.append(prompt)
+        return json.dumps(
+            {"means": "By when does a tenant pay under rule 2?", "found_in": "pays 2 hundred rupees by day 2"}
+        )
+
+    (d,) = annotate(complete, [talk()])
+    assert (d.meant, d.answer) == ("By when does a tenant pay under rule 2?", "pays 2 hundred rupees by day 2")
+    assert "The last message: and by when?" in asked[0] and "person: What does a tenant pay under rule 2?" in asked[0]
+
+
+@pytest.mark.parametrize(
+    "reply", ["no idea", "[1]", '{"means": 3}', '{"found_in": "the landlord mends the roof in ten days"}']
+)
+def test_words_the_document_does_not_hold_are_not_kept_as_an_answer(reply):
+    (d,) = annotate(lambda _: reply, [talk()])
+    assert d.answer == "" and d.turns == talk().turns
+
+
+def test_a_failed_call_costs_the_notes_and_not_the_conversation():
+    def complete(_: str) -> str:
+        raise TimeoutError
+
+    assert annotate(complete, [talk()]) == [talk()]
+
+
+def test_how_much_a_question_leaves_to_the_chat():
+    means = "By when does a tenant pay under rule 2?"
+    assert left_out(talk(meant=means)) == 1
+    assert left_out(talk("what does he pay by then?", meant=means)) == 0.8
+    assert left_out(talk("By when does a tenant pay under rule 2?", meant=means)) == 0
+    assert left_out(talk()) == 0
+
+
+def test_a_slip_in_copying_still_counts_and_a_few_common_words_do_not():
+    words = "a tenant pays 2 hundred rupees by day 2 of the month"
+    assert quotes(PASSAGE, words) and quotes(PASSAGE, words.replace("the month", "that month"))
+    assert not quotes(PASSAGE, "a tenant pays nothing at all by law in this month")
+    assert not quotes(PASSAGE, "of the month") and not quotes(PASSAGE, "")
+
+
+def test_when_time_runs_out_no_document_is_left_without_conversations():
+    plans = plan(SOURCES, 100, seed=0)
+    n = {p.prompt(): len(p.leans) + 1 for p in plans}
+    calls = []
+
+    def complete(prompt: str) -> str:
+        calls.append(prompt)
+        if len(calls) == 40:
+            clock[0] = 10.0
+        return chat(n[prompt])
+
+    clock = [0.0]
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr("distill_learning.traffic.time.monotonic", lambda: clock[0])
+        done = write(complete, plans, workers=1, until=5.0)
+    assert len(done) == 40 and {d.source for d in done} == {s.id for s in SOURCES}
+    assert [d.id for d in done] == sorted((d.id for d in done), key=lambda i: int(i.split("-")[1]))

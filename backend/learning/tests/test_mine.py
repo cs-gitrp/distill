@@ -71,6 +71,19 @@ def test_a_long_run_repeating_itself_does_not_make_wording():
     assert mine([Call(f"x{n}", "run1", same) for n in range(10)]).slices == ()
 
 
+def test_one_persons_document_is_not_the_apps_wording():
+    papers = {"asha": some(60), "ben": some(60)}
+    calls = [call(n, "answer") for n in range(3)]
+    for person, paper in papers.items():
+        for n in range(4):
+            text = ASKS["answer"].format(a=paper, b=some(12))
+            asked = {"messages": [{"role": "user", "content": text}]}
+            calls.append(Call(f"{person}-{n}", f"{person}{n}", asked, person))
+    (found,) = mine(calls).slices  # one task, not one for each document
+    assert len(found.calls) == 11
+    assert not any(w in paper for w in found.wording for paper in papers.values())
+
+
 def test_purity_counts_missing_calls_as_wrong():
     truth = {"a": "x", "b": "x", "c": "y", "d": "y"}
     assert purity({"a": 0, "b": 0, "c": 0}, truth) == 0.5

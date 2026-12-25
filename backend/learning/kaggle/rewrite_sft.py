@@ -10,7 +10,6 @@
 
 # %%
 MODEL = "Qwen/Qwen3.5-2B"
-SOURCE = "distill-rewrite-data"
 EPOCHS = 2
 BATCH = 16
 RATE = 2e-4
@@ -26,7 +25,11 @@ OUT, W = Path("/kaggle/working"), Path("/tmp/w")
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 IN = next(p.parent for p in Path("/kaggle/input").rglob("train.jsonl"))
-print("GPUs:", GPUS, "|", IN, (IN / "dataset.json").read_text())
+DATASET = json.loads((IN / "dataset.json").read_text())
+print("GPUs:", GPUS, "|", IN, json.dumps(DATASET, indent=1))
+if {s for part in DATASET["by_source"].values() for s in part} != {"synthetic"}:
+    # a deletion can come in after a set was exported; asking the store again right before training isn't built yet
+    raise SystemExit("this job trains on made-up conversations only")
 if not GPUS:  # a rehearsal of the steps, not of the result
     MODEL, EPOCHS, BATCH = "Qwen/Qwen3.5-0.8B", 1, 2
 
@@ -62,6 +65,8 @@ a = json.loads(sys.argv[1])
 out = Path(a["out"])
 out.mkdir(parents=True, exist_ok=True)
 gpu = torch.cuda.is_available()
+if a["cards"] and not gpu:
+    raise SystemExit("there is a card, and PyTorch can't use it")
 arch = AutoConfig.from_pretrained(a["model"]).architectures[0]
 tok = AutoTokenizer.from_pretrained(a["model"])
 load = getattr(transformers, arch).from_pretrained
@@ -109,6 +114,18 @@ lora = LoraConfig(
 trainer = SFTTrainer(
     model=model, args=config, train_dataset=train, eval_dataset=dev, processing_class=tok, peft_config=lora
 )
+# what the model learns from has to look exactly like what it will be asked, and only the reply may be learnt
+batch = trainer.data_collator([trainer.train_dataset[0]])
+ids, labels = batch["input_ids"][0].tolist(), batch["labels"][0].tolist()
+learnt = tok.decode([i for i, x in zip(ids, labels, strict=True) if x != -100])
+asked = tok.apply_chat_template(train[0]["prompt"], tokenize=False, add_generation_prompt=True, enable_thinking=False)
+whole, reply = tok.decode(ids), train[0]["completion"][0]["content"]
+print("ASKED", repr(asked[-300:]), "\nLEARNT", repr(learnt), flush=True)
+if not whole.startswith(asked) or not learnt.startswith(reply) or len(learnt) > len(reply) + 40:
+    raise SystemExit("the training text is not what the servers will send, or more than the reply is learnt")
+longest = max(len(r["input_ids"]) for r in trainer.train_dataset)
+if longest >= config.max_length:
+    raise SystemExit(f"a row has {longest} tokens and would be cut, reply first")
 t = time.time()
 trainer.train()
 seconds = time.time() - t
@@ -117,6 +134,7 @@ report = {
     "settings": a,
     "architecture": arch,
     "rows": len(train),
+    "longest_row": longest,
     "steps": steps,
     "seconds": round(seconds, 1),
     "seconds_per_step": round(seconds / steps, 2),
@@ -203,7 +221,7 @@ def start(card, script, *args, quick=False):
 
 def settings(name, **more):
     base = {"model": MODEL, "data": str(IN), "out": str(OUT / name), "epochs": EPOCHS, "batch": BATCH, "rate": RATE}
-    return json.dumps(base | {"rank": RANK, "seed": SEED, "steps": 0, "rows": 0 if GPUS else 8} | more)
+    return json.dumps(base | {"rank": RANK, "seed": SEED, "steps": 0, "rows": 0 if GPUS else 8, "cards": GPUS} | more)
 
 
 from huggingface_hub import snapshot_download
@@ -251,4 +269,35 @@ while todo:
     todo = todo[len(now) :]
 for i in cards:
     print((OUT / f"answer-{i}.log").read_text()[-1500:])
+
+# %% [markdown]
+# ## Which model is this?
+# Its name is made from its weights. The evidence card, the server and the rollout all use that name, so a model nobody
+# examined can't run under the card of another.
+
+# %%
+import hashlib
+
+
+def name_of(folder):
+    whole = hashlib.sha256()
+    for p in sorted(Path(folder).glob("*.safetensors")):
+        whole.update(p.name.encode())
+        with open(p, "rb") as f:
+            while part := f.read(1 << 22):
+                whole.update(part)
+    return whole.hexdigest()
+
+
+weights = name_of(OUT / "merged")
+model = {
+    "name": f"rewrite-{weights[:12]}",
+    "weights": f"sha256:{weights}",
+    "trained_from": MODEL,
+    "dataset": DATASET["id"],
+    "settings": json.loads(settings("run-0")),
+}
+(OUT / "merged" / "distill.json").write_text(json.dumps(model, indent=1))
+(OUT / "model.json").write_text(json.dumps(model, indent=1))
+print(json.dumps(model, indent=1))
 print(f"{(time.time() - START) / 60:.1f} min")

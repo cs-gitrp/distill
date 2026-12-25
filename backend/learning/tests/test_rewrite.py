@@ -28,6 +28,7 @@ def test_the_message_comes_back_out_of_the_prompt():
     [
         ('{"question": " Why is the limit 5? ", "asks_for_opinion": false}', "Why is the limit 5?"),
         ('```json\n{"question": "Why so?"}\n```', "Why so?"),
+        ('{"question": "Why so?"}}', "Why so?"),
         ('{"question": "no"}', None),
         ('{"question": 5}', None),
         ('["question"]', None),
@@ -54,6 +55,16 @@ def test_a_result_counts_when_half_of_it_is_from_the_right_part():
     assert judge.right(inside) and not judge.right(across) and not judge.right(outside) and not judge.right("two words")
     assert judge.hit([outside, inside]) and not judge.hit([outside]) and not judge.hit([])
     assert not judge.possible([outside, across])
+
+
+def test_only_the_words_that_answer_this_question_count_as_its_answer():
+    words = [f"w{i}" for i in range(200)]
+    judge = Judge(" ".join(words[:100]), answer=" ".join(words[60:72]))
+    same_subject, answers = " ".join(words[:40]), " ".join(words[50:90])
+    assert judge.hit([same_subject]) and judge.rank([same_subject]) is None
+    assert judge.rank([same_subject, answers]) == 2
+    assert judge.answerable([same_subject, answers]) and not judge.answerable([same_subject])
+    assert not Judge("text").answerable(["text"]) and Judge("text").rank(["text"]) is None
 
 
 def test_a_recorded_call_is_read_back_whole():
