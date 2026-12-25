@@ -499,16 +499,20 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
 
 - **Details with a fixed shape** (`pii_rules.py` is the full list): Aadhaar numbers, cards and IBANs, confirmed by their
   check digits; PAN, UPI ids, IFSC, GSTIN, Indian vehicle numbers and driving licences, US social security numbers,
-  phone numbers and emails, by pattern. Passports, voter ids, bank accounts and looser forms of the others are found
-  only next to a word that says what they are.
+  phone numbers and emails, by pattern. Passports, voter ids, bank accounts, UAN, ABHA and ration cards, and the named
+  ids of six other countries (listed in the file) are found only next to a word that says what they are, or under such a
+  heading in a table, a CSV or the rows of a tool result.
 - **Names** in English, Hinglish and Devanagari: GLiNER multi PII, chosen by a comparison
   ([results](../../results/2026-12-24-name-models.json)).
-- **Not found yet:** postal addresses and birth dates in running text (only fields that name them), and an account, ID
-  or phone number that has none of these shapes and no word next to it that says what it is.
+- **Not found yet:** postal addresses and birth dates in running text (only fields that name them); an account, ID or
+  phone number that has none of these shapes and no word next to it that says what it is; and the ids of any country not
+  listed in the file, not even when a word names them.
 - **Secrets** (API keys, tokens, private keys, passwords, one-time codes) are dropped, not replaced.
 - **Two outputs:** (a) *display* text with tags (`<PERSON_7f3a>`); (b) *training* text with realistic **stand-ins** from
   our own lists of Indian names, so the student learns on natural text and is not trained to emit tags. Tag and stand-in
-  come from a secret key and the run, so they stay the same within a run without storing who was replaced by what. Where
+  come from a secret key and the run, so they stay the same within a run without storing who was replaced by what. So
+  that a surname alone in a later step is still the same person, keyed hashes of the names of the last 1,000 runs are
+  kept in memory; after a restart such a surname can get another stand-in. Where
   a kind of number has a rule, its stand-in breaks it, so it can't be anyone's (a phone starting with 1, an Aadhaar
   starting with 1, a card that fails its check digit). Bank accounts, voter ids and other countries' licences and
   passports have no such rule that we know of: there it is only made up. Planned: an encrypted mapping a tenant can

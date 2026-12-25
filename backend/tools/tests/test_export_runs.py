@@ -51,7 +51,8 @@ def test_the_page_is_told_who_really_answered_and_what_the_person_really_typed()
 
 
 def test_runs_that_failed_or_said_nothing_are_left_out_and_real_people_are_refused():
-    rows = story("a", answer="") + story("b", status=500) + story("c")
+    broken = story("d", response_body='{"choices": [{"finish_reason": "stop"}]}')
+    rows = story("a", answer="") + story("b", status=500) + broken + story("c")
     assert [r["id"] for r in made(rows)["runs"]] == ["c"]
     with pytest.raises(SystemExit, match="no whole run"):
         made(story("a", answer=""))

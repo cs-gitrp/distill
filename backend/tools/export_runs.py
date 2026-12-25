@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from distill_core.store import token_counts
-from distill_learning.exchange import read_reply
+from distill_learning.exchange import Unreadable, read_reply
 from distill_learning.rewrite import is_rewrite, latest_message
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -85,6 +85,13 @@ def question(calls: Iterable[dict[str, Any]]) -> str | None:
     return None
 
 
+def went_well(r: dict[str, Any]) -> bool:
+    try:
+        return r["status"] == 200 and r["completed"] and bool(read_reply((r["response_body"] or "").encode()))
+    except Unreadable:  # a tool call nobody could carry out, for one: its run isn't one to show
+        return False
+
+
 def runs(rows: Iterable[dict[str, Any]], price: dict[str, Any]) -> list[dict[str, Any]]:
     by_run: dict[str, list[dict[str, Any]]] = defaultdict(list)
     for r in rows:
@@ -95,7 +102,7 @@ def runs(rows: Iterable[dict[str, Any]], price: dict[str, Any]) -> list[dict[str
     out = []
     for run, calls in sorted(by_run.items(), key=lambda kv: min(r["at"] for r in kv[1])):
         calls.sort(key=lambda r: r["at"])
-        whole = all(r["status"] == 200 and r["completed"] for r in calls)
+        whole = all(map(went_well, calls))
         start = calls[0]["at"]
         steps = [step(r, start, price) for r in calls] if whole and len(calls) >= LEAST else []
         if any(s["kind"] in ("answer", "quick") and s["said"] for s in steps) and (asked := question(calls)):
