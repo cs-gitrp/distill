@@ -36,7 +36,7 @@ W = Path("/tmp/w")
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 if not GPUS:
-    CONVERSATIONS, PEOPLE, MINUTES, FOLLOWUPS, WRITING = 2, 2, 25, 6, 20
+    CONVERSATIONS, PEOPLE, MINUTES, FOLLOWUPS, WRITING = 4, 2, 45, 6, 20
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf", "PYTHONUNBUFFERED": "1"}
 print("GPUs:", GPUS, "| part:", PART)
 
@@ -387,8 +387,10 @@ t = time.time()
 sources = [Source(d["id"], d["title"], passages(d["text"])) for d in docs]
 sources = [s for s in sources if s.passages]
 print({s.id: len(s.passages) for s in sources})
-until = time.monotonic() + max(0, minutes * 60 - (time.time() - float(os.environ["STARTED"])))
-talks = write(complete, sources, wanted, seed, {"agent": 4, "auto": 1}, people=max(2, wanted // 2), until=until - 1800)
+left = max(0, minutes * 60 - (time.time() - float(os.environ["STARTED"])))
+until = time.monotonic() + left
+half = until - left / 2  # the other half is for asking them
+talks = write(complete, sources, wanted, seed, {"agent": 4, "auto": 1}, people=max(2, wanted // 2), until=half)
 with open(OUT / "conversations.jsonl", "w", encoding="utf-8") as f:
     f.writelines(json.dumps(asdict(c), ensure_ascii=False) + "\n" for c in talks)
 print(f"wrote {len(talks)} of {wanted} conversations in {time.time() - t:.0f} s", Counter(c.kind for c in talks))
@@ -666,3 +668,5 @@ info = {
 (OUT / "about.json").write_text(json.dumps(info, indent=1))
 print(info)
 subprocess.run("pkill llama-server; pkill -f uvicorn", shell=True)
+if (PART != "followups" and not calls) or (PART != "agent" and not again):
+    raise SystemExit("a part of this recording is empty")
