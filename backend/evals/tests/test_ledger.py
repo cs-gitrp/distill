@@ -35,9 +35,24 @@ def test_changing_any_entry_shows(book, line):
     rows = book.read_text(encoding="utf-8").splitlines()
     row = json.loads(rows[line])
     row["body"]["note"] = "a little better"
-    rows[line] = json.dumps(row)
+    rows[line] = json.dumps(row, ensure_ascii=False)
     book.write_text("\n".join(rows) + "\n", encoding="utf-8")
     assert any("was changed" in p for p in problems(read(book)))
+
+
+@pytest.mark.parametrize("line", ['{"seq": 1, "seq": 1}', "[]", "not json", '{"seq":1}'])
+def test_a_line_that_is_no_entry_is_refused(book, line):
+    book.write_text(line + "\n", encoding="utf-8")
+    with pytest.raises(Refused, match="line 1"):
+        read(book)
+
+
+def test_a_line_that_says_two_things_is_refused(book):
+    text = book.read_text(encoding="utf-8")
+    twice = text.replace('"outcome": "missed"', '"outcome": "passed", "outcome": "missed"')
+    book.write_text(twice, encoding="utf-8")
+    with pytest.raises(Refused, match="line 2"):
+        read(book)
 
 
 def test_removing_or_swapping_entries_shows(book):

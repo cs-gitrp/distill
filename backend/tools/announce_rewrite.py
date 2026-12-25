@@ -1,0 +1,73 @@
+"""Announces the training of DocuMind's rewriter in the ledger, before it starts.
+
+    python tools/announce_rewrite.py <dataset.json> <dev-summary.json> [--write]
+
+`dev-summary.json` is rewrite_score.py on the development questions with no student there yet. It fixes how many of the
+first results may hold the answer, by the rule in evals/bars/2026-12-25-phase1-l4-method.json, and refuses when the exam
+can't tell the teacher from a model that is wrong on purpose. Without --write it only shows the entry.
+"""
+
+from __future__ import annotations
+
+import json
+import sys
+from collections.abc import Mapping
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from distill_evals.ledger import append
+from make_card import EXTRA_MARGIN, ROOT, RULE
+
+BARS = "evals/bars/2026-12-25-phase1-l4-method.json"
+
+
+def places(summary: Mapping[str, Any]) -> int:
+    """The smallest number of first results at which the exam tells a good rewrite from a wrong one."""
+    if set(summary["all"]["about_the_subject"]) != {"raw", "wrong", "meant", "teacher"}:
+        raise SystemExit("a student has already sat these questions: too late to choose how they are counted")
+    for k in (1, 3, 5):
+        by = summary["all"][f"in_first_{k}"]
+        if by["teacher"] - by["wrong"] >= (RULE.control_gap or 0):
+            return k
+    raise SystemExit("the exam can't tell the teacher from a model that is wrong on purpose: nothing is trained yet")
+
+
+def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, Any]:
+    k, rows = places(summary), dataset["rows"]
+    dev = {w: summary["all"][f"in_first_{k}"][w] for w in ("raw", "wrong", "teacher", "meant")}
+    return {
+        "slice": "documind/rewrite",
+        "dataset": dataset["id"],
+        "rule": asdict(RULE),
+        "extra_margin": EXTRA_MARGIN,
+        "places": k,
+        "experiment": "Can Qwen3.5-2B, taught by gpt-oss-20b, take over rewriting DocuMind's follow-up questions?",
+        "hypothesis": "After fine-tuning it finds the right part of the document as often as gpt-oss-20b, within 3 "
+        "points, and the exact answer within 5, at no more than a third of the cost.",
+        "data": f"Made-up conversations about public documents: {rows['train']} calls to learn from, {rows['dev']} for "
+        f"development, {rows['golden']} goldens from people and conversations that are in neither. The teacher is "
+        "gpt-oss-20b on our own machine.",
+        "training": "LoRA rank 16, 2 epochs, batch 16, learning rate 0.0002, seed 0, on two cards; the first is the "
+        "candidate whatever the second shows.",
+        "eval": f"DocuMind's own code reads each reply and searches with it. How everything is counted: {BARS}. The "
+        f"exact answer has to be in the first {k} result{'s' if k > 1 else ''}.",
+        "before_training": {"measured_on": "development questions", "exact_answer_found": dev},
+        "bar": "All of: 95% interval of the difference above -3 points on the right part of the document, and above "
+        "-5 points on the exact answer and on seeing that an opinion is asked; a model that is wrong on purpose at "
+        "least 10 points behind the teacher; all 32 must-pass cases; cost at most 1/3 and p95 time at most 1.1 times "
+        "the original's, both at the same load; enough goldens for the disagreement seen.",
+        "decision_rule": "judged() in backend/tools/make_card.py, which is decide() in distill_evals.",
+        "stops": "If the student finds the exact answer less often in development than the raw question does, the "
+        "goldens stay closed and the result is `stopped`.",
+        "baselines": "The raw question without rewriting, and the same model untrained. Reported, not compared for the "
+        "decision.",
+    }
+
+
+if __name__ == "__main__":
+    dataset, summary = (json.loads(Path(p).read_text(encoding="utf-8")) for p in sys.argv[1:3])
+    body = entry(dataset, summary)
+    print(json.dumps(body, indent=1, ensure_ascii=False))
+    if "--write" in sys.argv[3:]:
+        print(append(ROOT / "results" / "ledger.jsonl", "preregister", body).line())

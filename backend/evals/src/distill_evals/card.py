@@ -1,8 +1,9 @@
 """The evidence card (P7): everything a person needs to say yes or no to one candidate, on one page.
 
-A card can't be made without an experiment announced in the ledger before its result, and each number names the file it
-came from. Its hash covers all of it. A person approves that hash, so changing one number afterwards undoes the
-approval.
+A card can't be made without an experiment announced in the ledger before its result, for this slice, this data and this
+rule, and each number names the file it came from. The card says which weights it is about and which requests they may
+answer; the server refuses it for anything else. Its hash covers all of it. A person approves that hash, so changing one
+number afterwards undoes the approval.
 """
 
 from __future__ import annotations
@@ -11,10 +12,11 @@ import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
+from pathlib import Path
 from typing import Any
 
 from distill_evals.decide import Decision, Rule
-from distill_evals.ledger import Entry
+from distill_evals.ledger import Entry, problems
 
 FAILURES_SHOWN = 20
 
@@ -33,33 +35,60 @@ class Number:
     source: str  # a file in the repo or a Kaggle run
 
 
+@dataclass(frozen=True, slots=True)
+class Serves:
+    """What an approval of the card allows: these weights, for these requests, within these limits."""
+
+    tenant: str
+    app: str
+    task: str
+    opening: str  # how the first message of every such request begins
+    reads: Mapping[str, Any]  # what the app takes from a reply (distill_core.replies)
+    model: str  # the name the weights are served under; it holds the start of their hash
+    asks: Mapping[str, Any]  # what was added to every question in the exam, so it has to be added live
+    slow_s: float  # a reply that takes longer is slow
+    cases: str  # the must-pass cases, asked again of the live model
+
+
 def make(
     *,
-    slice_id: str,
+    serves: Serves,
     student: str,
     original: str,
-    announced: Entry,
+    model: Mapping[str, Any],
+    dataset: str,
+    ledger: Sequence[Entry],
+    entry: int,
     measured_at: str,
     rule: Rule,
     decision: Decision,
     numbers: Mapping[str, Number],
-    evidence: Sequence[str],
+    must_pass: Mapping[str, Any],
+    evidence: Mapping[str, str],
     failures: Sequence[Mapping[str, Any]],
     caveats: Sequence[str],
 ) -> dict[str, Any]:
-    """`measured_at` is when the goldens were run (UTC, as the ledger writes it). `failures` are the goldens where the
-    student did worse, all of them; the card shows the first ones and says how many there are."""
-    if announced.kind != "preregister":
-        raise NotReady(f"entry {announced.seq} of the ledger announces nothing")
-    if announced.at >= measured_at:
-        raise NotReady("the experiment was announced after it was measured")
-    if not evidence or any(not n.source for n in numbers.values()):
+    """`measured_at` is when the goldens were opened (UTC, as the ledger writes it). `evidence` is each file with its
+    `fingerprint`. `failures` are the goldens where the student did worse, all of them; the card shows the first ones
+    and says how many there are."""
+    slice_id = f"{serves.tenant}/{serves.task}"
+    announced = _announced(ledger, entry, measured_at)
+    fits = {"slice": slice_id, "dataset": dataset, "rule": json.loads(json.dumps(asdict(rule)))}
+    for what, now in fits.items():
+        if announced.body.get(what) != now:
+            raise NotReady(f"entry {entry} announced another {what}: {announced.body.get(what)!r}, not {now!r}")
+    if not evidence or any(n.source not in evidence for n in numbers.values()):
         raise NotReady("a number without a source can't be checked")
+    if serves.model != model.get("name") or not model.get("weights"):
+        raise NotReady("the card doesn't say which weights were measured")
     card: dict[str, Any] = {
         "slice": slice_id,
+        "serves": asdict(serves),
         "student": student,
         "original": original,
-        "announced": {"entry": announced.seq, "at": announced.at, "hash": announced.hash, **announced.body},
+        "model": dict(model),
+        "dataset": dataset,
+        "announced": {"entry": announced.seq, "at": announced.at, "hash": announced.hash, "plan": announced.body},
         "measured_at": measured_at,
         "rule": asdict(rule),
         "answer": decision.answer,
@@ -67,12 +96,31 @@ def make(
         "gates": [asdict(g) for g in decision.gates],
         "more_goldens": decision.more_goldens,
         "numbers": {k: asdict(n) for k, n in numbers.items()},
-        "evidence": list(evidence),
+        "must_pass": dict(must_pass),
+        "evidence": dict(evidence),
         "failures": {"count": len(failures), "shown": [dict(f) for f in failures[:FAILURES_SHOWN]]},
         "caveats": list(caveats),
     }
     kept: dict[str, Any] = json.loads(json.dumps(card, allow_nan=False))  # as it will be read back
     return kept | {"hash": digest(kept)}
+
+
+def _announced(ledger: Sequence[Entry], number: int, measured_at: str) -> Entry:
+    if found := problems(list(ledger)):
+        raise NotReady(f"the ledger is broken: {found[0]}")
+    entry = next((e for e in ledger if e.seq == number), None)
+    if entry is None or entry.kind != "preregister":
+        raise NotReady(f"entry {number} of the ledger announces nothing")
+    if entry.at >= measured_at:
+        raise NotReady("the experiment was announced after it was measured")
+    if any(e.kind == "result" and e.body["of"] == number for e in ledger):
+        raise NotReady(f"entry {number} already has its result: a second try is a new experiment")
+    return entry
+
+
+def fingerprint(path: Path) -> str:
+    """The same on every machine, whatever git did to the line ends."""
+    return "sha256:" + hashlib.sha256(path.read_bytes().replace(b"\r\n", b"\n")).hexdigest()
 
 
 def digest(card: Mapping[str, Any]) -> str:
@@ -88,3 +136,21 @@ def approvable(card: Mapping[str, Any]) -> str:
     if card["answer"] != "promote" or not card["gates"] or any(g["ok"] is not True for g in card["gates"]):
         raise NotReady(f"the answer is {card['answer']}, so there is nothing to approve")
     return str(card["hash"])
+
+
+def wrong(card: Mapping[str, Any], ledger: Sequence[Entry], root: Path) -> list[str]:
+    """What no longer fits between a published card, the ledger and the files its numbers came from."""
+    out = [] if card.get("hash") == digest(card) else ["it was changed after it was made"]
+    said = card["announced"]
+    plan = next((e for e in ledger if e.seq == said["entry"]), None)
+    if plan is None or (plan.hash, plan.body) != (said["hash"], said["plan"]):
+        out.append(f"entry {said['entry']} of the ledger says something else")
+    result = next((e for e in ledger if e.kind == "result" and e.body["of"] == said["entry"]), None)
+    if result is None or result.body.get("card") != card.get("hash"):
+        out.append("the ledger has no result with this card")
+    for file, print_ in card["evidence"].items():
+        if not (root / file).is_file():
+            out.append(f"{file} is gone")
+        elif fingerprint(root / file) != print_:
+            out.append(f"{file} was changed")
+    return out

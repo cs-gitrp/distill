@@ -6,7 +6,8 @@
   {"model": "qwen/qwen3.8-27b", "provider": "Groq", "in": 0.8, "out": 4.0, "seen": "2026-12-25", "source": "https://console.groq.com/docs/models"}
  ],
  "machines": [
-  {"machine": "NVIDIA T4, the card only", "provider": "Google Cloud, on demand", "usd_per_hour": 0.35, "seen": "2026-12-25", "source": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"}
+  {"used_for": "student", "machine": "NVIDIA T4 with 4 processors and 15 GB of memory", "provider": "Hugging Face, Spaces T4 small", "usd_per_hour": 0.40, "seen": "2026-12-25", "source": "https://huggingface.co/pricing"},
+  {"used_for": "comparison", "machine": "NVIDIA T4, the card only", "provider": "Google Cloud, on demand", "usd_per_hour": 0.35, "seen": "2026-12-25", "source": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"}
  ],
  "currencies": [
   {"from": "USD", "to": "INR", "rate": 92.89, "seen": "2026-12-24", "source": "European Central Bank reference rate, by frankfurter.dev"}

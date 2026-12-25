@@ -20,8 +20,14 @@ WHERE = "results/ledger.jsonl"
 
 
 def published() -> str | None:
-    """The ledger on main, or None when there is none (or no main to look at)."""
-    r = subprocess.run(["git", "show", f"origin/main:{WHERE}"], cwd=ROOT, capture_output=True, check=False)
+    """The ledger on main, or None when main has none yet."""
+
+    def git(*args: str) -> subprocess.CompletedProcess[bytes]:
+        return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, check=False)
+
+    if git("rev-parse", "--verify", "origin/main").returncode:
+        raise SystemExit("there is no origin/main to compare the ledger with: git fetch origin main")
+    r = git("show", f"origin/main:{WHERE}")
     return r.stdout.decode("utf-8") if r.returncode == 0 else None
 
 

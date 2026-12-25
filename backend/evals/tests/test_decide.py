@@ -1,7 +1,7 @@
 import numpy as np
 import pytest
 from distill_evals.datasets import goldens_needed
-from distill_evals.decide import Measured, Rule, decide, difference
+from distill_evals.decide import Also, Measured, Rule, decide, difference
 
 
 def pairs(rng, n, discordant, gap):
@@ -63,7 +63,11 @@ def test_a_good_candidate_passes_every_gate():
 
 def test_perfect_agreement_on_few_tasks_proves_nothing():
     out = decide(measured([1.0] * 30, [1.0] * 30))
-    assert out.quality.low == 0 and out.answer == "cant_tell" and out.more_goldens == goldens_needed(0.05, 0.03) - 30
+    assert (
+        out.quality.mean == 0 > out.quality.low
+        and out.answer == "cant_tell"
+        and out.more_goldens == goldens_needed(0.05, 0.03) - 30
+    )
 
 
 def test_disagreement_seen_on_dev_raises_the_number_needed():
@@ -105,3 +109,34 @@ def test_agent_slices_also_need_every_try():
 def test_both_models_need_the_same_tasks():
     with pytest.raises(ValueError):
         difference([1.0], [1.0, 0.0])
+
+
+def test_a_model_that_only_ever_loses_is_not_let_through_more_often():
+    rng = np.random.default_rng(11)
+    wins = 0
+    for i in range(1000):
+        student = (rng.random(440) >= 0.035).astype(float)
+        teacher = (rng.random(440) >= 0.005).astype(float)
+        teacher[student == 0] = 1.0
+        wins += decide(measured(student.tolist(), teacher.tolist()), seed=i).answer == "promote"
+    assert wins / 1000 <= 0.045
+
+
+def test_a_second_condition_can_stop_a_model_that_finds_the_right_subject():
+    student, teacher = pairs(np.random.default_rng(2), 600, 0.12, -0.12)
+    out = decide(measured(*SAME, also=[Also("answers this question", student, teacher, 0.05)]))
+    assert out.answer == "reject" and out.quality.low > -0.03
+    assert next(g for g in out.gates if g.name == "answers this question").ok is False
+
+
+def test_a_second_condition_on_too_few_tasks_or_none_settles_nothing():
+    few = Also("answers this question", [1.0] * 40, [1.0] * 40, 0.05)
+    for a in (few, Also("answers this question", [], [], 0.05)):
+        assert decide(measured(*SAME, also=[a])).answer == "cant_tell"
+
+
+@pytest.mark.parametrize(
+    ("gap", "answer"), [(0.25, "promote"), (0.10, "promote"), (0.04, "cant_tell"), (None, "cant_tell")]
+)
+def test_an_exam_that_a_wrong_model_nearly_passes_counts_for_nothing(gap, answer):
+    assert decide(measured(*SAME, control_gap=gap), Rule(control_gap=0.10)).answer == answer

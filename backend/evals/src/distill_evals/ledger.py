@@ -65,7 +65,18 @@ def _text(seq: int, at: str, kind: str, body: dict[str, Any], prev: str) -> str:
 def read(path: Path) -> list[Entry]:
     if not path.exists():
         return []
-    return [Entry(**json.loads(line)) for line in path.read_text(encoding="utf-8").splitlines()]
+    out = []
+    for n, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
+        if not line:
+            continue
+        try:
+            entry = Entry(**json.loads(line))
+        except (ValueError, TypeError) as e:
+            raise Refused(f"line {n} of the ledger is not an entry") from e
+        if entry.line() != line.rstrip("\r"):  # a key written twice shows people one thing and the hash another
+            raise Refused(f"line {n} of the ledger does not read back as it is written")
+        out.append(entry)
+    return out
 
 
 def problems(entries: list[Entry]) -> list[str]:

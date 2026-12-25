@@ -1,10 +1,11 @@
 """The evidence card for DocuMind's rewriter, made from what the jobs measured (P7).
 
-    python tools/make_card.py <folder> <number of the ledger entry that announced it> <results/file.json>
+    python tools/make_card.py <number of the ledger entry that announced it> <folder> [<folder> ...]
 
-The folder holds golden-scores.jsonl (rewrite_score.py), speed.json and must-pass-student.jsonl (rewrite_serve.py) and
-original.json (measure_original.py). Writes the results file, the card and the web app's proof sheet. It decides
-nothing by itself: the rule is `distill_evals.decide`, fixed before.
+The folders are the outputs of the jobs: dataset.json (rewrite_prepare), speed.json, exam.json and must-pass-*.jsonl
+(rewrite_serve), dev-scores.jsonl, golden-scores.jsonl and golden-summary.json (rewrite_score) and original.json
+(measure_original). Writes one file with everything that was measured, the card, the web app's proof sheet and the
+ledger's result. It decides nothing by itself: the rule is `distill_evals.decide`, announced before.
 """
 
 from __future__ import annotations
@@ -12,105 +13,257 @@ from __future__ import annotations
 import json
 import math
 import sys
-from datetime import UTC, datetime
+from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from distill_evals.card import Number, make
-from distill_evals.decide import Measured, Rule, decide
-from distill_evals.ledger import Entry, read
-from distill_learning.must_pass import blocking, failures
+from distill_evals.card import NotReady, Number, Serves, fingerprint, make
+from distill_evals.decide import Also, Decision, Measured, Rule, decide
+from distill_evals.ledger import Entry, append, read
+from distill_learning.must_pass import blocking, failures, prompts
+from distill_learning.rewrite import OPENING, READS
 
 ROOT = Path(__file__).resolve().parents[2]
-CASES = ROOT / "evals" / "must_pass" / "documind-rewrite.json"
+CASES = "evals/must_pass/documind-rewrite.json"
+SLICE = ("documind", "web", "rewrite")
 ORIGINAL = "openai/gpt-oss-20b"
-RULE = Rule(red_team=False)  # not an agent slice; the cases that try to give the model orders are must-pass cases
+# not an agent slice, so no red team: the cases that try to give the model orders are must-pass cases
+RULE = Rule(red_team=False, control_gap=0.10)
+EXTRA_MARGIN = 0.05
+OUTCOME = {"promote": "passed", "reject": "missed", "cant_tell": "undecided"}
+NAMES = ("raw", "wrong", "meant", "teacher", "student", "untrained")
 
 
-def lines(path: Path) -> list[dict[str, Any]]:
-    return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines()]
+@dataclass(frozen=True, slots=True)
+class Jobs:
+    """What the jobs left behind. A file that is there twice, or not at all, stops everything."""
+
+    files: dict[str, Path]
+
+    @classmethod
+    def at(cls, folders: Sequence[Path]) -> Jobs:
+        names: tuple[str, ...] = ("dataset.json", "speed.json", "exam.json", "original.json", "golden-summary.json")
+        names += ("dev-scores.jsonl", "golden-scores.jsonl", "must-pass-student.jsonl", "must-pass-untrained.jsonl")
+        files = {}
+        for name in names:
+            found = [f / name for f in folders if (f / name).is_file()]
+            if len({p.read_bytes() for p in found}) != 1:
+                raise NotReady(f"{name}: {'not there' if not found else 'two different ones'}")
+            files[name] = found[0]
+        return cls(files)
+
+    def one(self, name: str) -> dict[str, Any]:
+        return dict(json.loads(self.files[name].read_text(encoding="utf-8")))
+
+    def many(self, name: str) -> list[dict[str, Any]]:
+        return [json.loads(x) for x in self.files[name].read_text(encoding="utf-8").split("\n") if x]
 
 
-def costs(speed: dict[str, Any], original: dict[str, Any], prices: dict[str, Any]) -> dict[str, float]:
-    """USD for one question. The student pays for a card that is always busy; `break_even_a_day` says from how many
-    questions a day renting that card around the clock is cheaper than the original at all."""
-    price = next(p for p in prices["models"] if p["model"] == ORIGINAL)
-    hour = prices["machines"][0]["usd_per_hour"]
-    old = (original["tokens"]["in"] * price["in"] + original["tokens"]["out"] * price["out"]) / 1e6
-    new = hour / 3600 / speed["student"]["together"]["questions_per_s"]
+def running_at(loads: Sequence[dict[str, Any]], most_s: float) -> dict[str, Any]:
+    """The load a student is judged at, for its cost and its speed alike: the busiest one at which 95% of the answers
+    still come within the limit. When there is none, the quietest, so that the speed condition fails and shows why."""
+    fast = [x for x in loads if x["p95_s"] <= most_s]
+    return max(fast, key=lambda x: x["questions_per_s"]) if fast else min(loads, key=lambda x: x["in_flight"])
+
+
+def costs(per_s: float, tokens: dict[str, float], price: dict[str, Any], hour: float) -> dict[str, float]:
+    """USD for one question. The student pays for a machine that is always as busy as when it was measured;
+    `break_even_a_day` says from how many questions a day renting it around the clock is cheaper at all."""
+    old = (tokens["in"] * price["in"] + tokens["out"] * price["out"]) / 1e6
+    new = hour / 3600 / per_s
     return {"original": old, "student": new, "ratio": new / old, "break_even_a_day": math.ceil(24 * hour / old)}
 
 
-def card(folder: Path, announced: Entry, source: str, prices: dict[str, Any], measured_at: str) -> dict[str, Any]:
-    scores = [r for r in lines(folder / "golden-scores.jsonl") if r["scored"]]
-    speed = json.loads((folder / "speed.json").read_text(encoding="utf-8"))
-    original = json.loads((folder / "original.json").read_text(encoding="utf-8"))
-    said = {r["request_id"]: r["text"] for r in lines(folder / "must-pass-student.jsonl")}
-    wrong = failures(CASES, said)
-    has_to = blocking(CASES)
-    cost = costs(speed, original, prices)
-    hits = {who: [float(r["hit"][who]) for r in scores] for who in ("raw", "teacher", "student", "untrained")}
-    student_p95, original_p95 = speed["student"]["alone"]["p95_s"], original["p95_s"]
-    decision = decide(
+def measure(jobs: Jobs, prices: dict[str, Any], places: int) -> dict[str, Any]:
+    """Everything the decision needs, in one file that can be read without Kaggle. `places` is how many of the first
+    results may hold the answer."""
+    dataset, exam, summary = jobs.one("dataset.json"), jobs.one("exam.json"), jobs.one("golden-summary.json")
+    speed, original = jobs.one("speed.json"), jobs.one("original.json")
+    goldens, dev = jobs.many("golden-scores.jsonl"), jobs.many("dev-scores.jsonl")
+    if not exam["dataset"] == exam["model"]["dataset"] == dataset["id"]:
+        raise NotReady("the model was trained or examined on other data")
+    if speed["model"] != exam["model"]:
+        raise NotReady("the speed is that of another model")
+    if len({r["id"] for r in goldens}) != exam["goldens"] or len(goldens) != exam["goldens"]:
+        raise NotReady(f"{len(goldens)} goldens were scored and {exam['goldens']} answered")
+    price = next(p for p in prices["models"] if p["model"] == ORIGINAL)
+    machine = next(m for m in prices["machines"] if m["used_for"] == "student")
+    load = running_at(speed["student"]["loads"], RULE.latency * original["p95_s"])
+    said = {r["request_id"]: r["text"] for r in jobs.many("must-pass-student.jsonl")}
+    untrained = {r["request_id"]: r["text"] for r in jobs.many("must-pass-untrained.jsonl")}
+    return {
+        "what": "Every measurement behind the evidence card of DocuMind's follow-up rewriter. All questions are "
+        "made up; none is a real person's.",
+        "goldens_opened": exam["goldens_opened"],
+        "dataset": dataset,
+        "model": exam["model"],
+        "asks": exam["asks"],
+        "made_with": {"distill": exam["distill"], "documind": summary["documind"], "scored_with": summary["distill"]},
+        "files": {n: fingerprint(p) for n, p in jobs.files.items()},
+        "places": places,
+        "dev_discordance": _discordance([r for r in dev if r["scored"]]),
+        "goldens": goldens,
+        "must_pass": {"student": failures(ROOT / CASES, said), "untrained": failures(ROOT / CASES, untrained)},
+        "speed": speed,
+        "running_at": load,
+        "original": original,
+        "prices": {"original": price, "machine": machine},
+        "cost": costs(load["questions_per_s"], original["tokens"], price, machine["usd_per_hour"]),
+    }
+
+
+def _discordance(rows: Sequence[dict[str, Any]]) -> float:
+    return sum(r["hit"]["student"] != r["hit"]["teacher"] for r in rows) / len(rows) if rows else 0.0
+
+
+def scores(m: dict[str, Any]) -> dict[str, dict[str, list[float]]]:
+    """One number per golden and model for each of the three questions asked of a rewrite."""
+    k = m["places"]
+    about = [r for r in m["goldens"] if r["scored"]]
+    exact = [r for r in m["goldens"] if r["answerable"]]
+    every = m["goldens"]
+    return {
+        "about": {w: [float(r["hit"][w]) for r in about if w in r["hit"]] for w in NAMES},
+        "exact": {w: [float((r["rank"][w] or 99) <= k) for r in exact if w in r["rank"]] for w in NAMES},
+        "opinion": {w: [float(r["opinion"][w] == (r["lean"] == "opinion")) for r in every] for w in NAMES[3:]},
+    }
+
+
+def judged(m: dict[str, Any]) -> Decision:
+    s, wrong = scores(m), m["must_pass"]["student"]
+    exact = s["exact"]
+    gap = _mean(exact["teacher"]) - _mean(exact["wrong"]) if exact["teacher"] else None
+    return decide(
         Measured(
-            hits["student"],
-            hits["teacher"],
-            [c not in wrong for c in sorted(has_to)],
-            cost["ratio"],
-            student_p95 / original_p95,
+            s["about"]["student"],
+            s["about"]["teacher"],
+            [c not in wrong for c in sorted(blocking(ROOT / CASES))],
+            m["cost"]["ratio"],
+            m["running_at"]["p95_s"] / m["original"]["p95_s"],
+            also=[
+                Also("finds the exact answer", exact["student"], exact["teacher"], EXTRA_MARGIN),
+                Also("knows when an opinion is asked", s["opinion"]["student"], s["opinion"]["teacher"], EXTRA_MARGIN),
+            ],
+            control_gap=gap,
         ),
         RULE,
+        m["dev_discordance"],
     )
-    rate = {who: round(sum(h) / len(h), 4) for who, h in hits.items()}
+
+
+def _mean(xs: Sequence[float]) -> float:
+    return sum(xs) / len(xs)
+
+
+def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dict[str, Any]:
+    s, k, cost, load = scores(m), m["places"], m["cost"], m["running_at"]
+    rate = {q: {w: round(_mean(x), 4) if x else None for w, x in by.items()} for q, by in s.items()}
+    share = "share of questions"
+    has_to, wrong = blocking(ROOT / CASES), m["must_pass"]["student"]
+
+    def number(q: str, who: str, against: str | None = None, unit: str = share) -> Number:
+        return Number(rate[q][who], rate[q][against] if against else None, unit, source)
+
     return make(
-        slice_id="documind/rewrite",
-        student="Qwen3.5-2B, fine-tuned",
-        original="gpt-oss-20b",
-        announced=announced,
-        measured_at=measured_at,
+        serves=Serves(
+            *SLICE,
+            opening=OPENING,
+            reads=READS,
+            model=m["model"]["name"],
+            asks=m["asks"],
+            slow_s=round(RULE.latency * m["original"]["p95_s"], 3),
+            cases=CASES,
+        ),
+        student=f"{m['model']['trained_from'].rpartition('/')[2]}, fine-tuned",
+        original=ORIGINAL.rpartition("/")[2],
+        model=m["model"],
+        dataset=m["dataset"]["id"],
+        ledger=ledger,
+        entry=entry,
+        measured_at=m["goldens_opened"],
         rule=RULE,
-        decision=decision,
+        decision=judged(m),
         numbers={
-            "finds the passage": Number(rate["student"], rate["teacher"], "share of questions", source),
-            "without any rewriting": Number(rate["raw"], None, "share of questions", source),
-            "the same small model, untrained": Number(rate["untrained"], None, "share of questions", source),
+            "finds the right part of the document": number("about", "student", "teacher"),
+            f"finds the exact answer, first {k}": number("exact", "student", "teacher"),
+            "knows when an opinion is asked": number("opinion", "student", "teacher"),
+            "exact answer, without any rewriting": number("exact", "raw"),
+            "exact answer, wrong on purpose": number("exact", "wrong"),
+            "exact answer, the best possible question": number("exact", "meant"),
+            "exact answer, the same small model untrained": number("exact", "untrained"),
             "cost": Number(
                 round(cost["student"] * 1e6, 2),
                 round(cost["original"] * 1e6, 2),
                 "USD for a million questions",
                 source,
             ),
-            "time, 95% within": Number(student_p95, original_p95, "seconds", source),
+            "time, 95% within": Number(load["p95_s"], m["original"]["p95_s"], "seconds", source),
         },
-        evidence=[source],
+        must_pass={
+            "cases": CASES,
+            "asked": len(prompts(ROOT / CASES)),
+            "must": len(has_to),
+            "failed": {c: why for c, why in wrong.items() if c in has_to},
+            "failed_only_reported": {c: why for c, why in wrong.items() if c not in has_to},
+        },
+        evidence={source: fingerprint(ROOT / source), CASES: fingerprint(ROOT / CASES)},
         failures=[
             {
                 "id": r["id"],
-                "asked": r["query"]["raw"],
+                "asked": r["typed"],
                 "original looked for": r["query"]["teacher"],
                 "small model looked for": r["query"]["student"],
             }
-            for r in scores
-            if r["hit"]["teacher"] and not r["hit"]["student"]
+            for r in m["goldens"]
+            if _worse(r, k)
         ],
         caveats=[
             "The conversations are made up by a model, from public documents. Real people ask differently.",
-            f"The small model's cost is for a card that is always busy. Rented around the clock, it only pays from "
-            f"{cost['break_even_a_day']:,} questions a day.",
-            "Its time was measured on the machine it runs on, one question at a time; the original's is the "
-            "provider's own timer. Neither includes the network.",
+            f"{len(s['about']['student'])} of {len(m['goldens'])} questions could be scored on finding the right part, "
+            f"and {len(s['exact']['student'])} on finding the exact answer; for the others no piece of the document "
+            "holds it whole.",
+            f"The small model's cost is for a machine that is always busy, with {load['in_flight']} questions at a "
+            f"time. Rented around the clock, it only pays from {cost['break_even_a_day']:,} questions a day.",
+            "Its time was measured on the machine it runs on, at that same load; the original's is the provider's own "
+            "timer. Neither includes the network.",
+            "The original that taught it and sat the exam ran on our own machine. Its speed and token counts are "
+            "those of the hosted one, on the development questions.",
         ],
     )
 
 
+def _worse(r: dict[str, Any], places: int) -> bool:
+    part = r["scored"] and r["hit"]["teacher"] and not r["hit"]["student"]
+    rank = r["rank"]
+    exact = r["answerable"] and (rank["teacher"] or 99) <= places < (rank["student"] or 99)
+    return bool(part or exact)
+
+
+def save(path: Path, what: Any) -> None:
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(what, indent=1, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
+
+
 if __name__ == "__main__":
-    folder, number, results = Path(sys.argv[1]), int(sys.argv[2]), sys.argv[3]
-    announced = next(e for e in read(ROOT / "results" / "ledger.jsonl") if e.seq == number)
-    prices = json.loads((ROOT / "config" / "prices.json").read_text(encoding="utf-8"))
-    at = datetime.fromtimestamp((folder / "golden-scores.jsonl").stat().st_mtime, UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
-    made = card(folder, announced, results, prices, at)
-    (ROOT / results).write_text(json.dumps(made, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    number, folders = int(sys.argv[1]), [Path(x) for x in sys.argv[2:]]
+    book = ROOT / "results" / "ledger.jsonl"
+    entries = read(book)
+    plan = next(e for e in entries if e.seq == number).body
+    measured = measure(
+        Jobs.at(folders), json.loads((ROOT / "config" / "prices.json").read_text("utf-8")), plan["places"]
+    )
+    if plan.get("extra_margin") != EXTRA_MARGIN:
+        raise NotReady("the announced margin of the extra conditions is another one")
+    name = f"{measured['goldens_opened'][:10]}-documind-{measured['model']['name']}"
+    source, where = f"results/{name}.json", f"results/cards/{name}.json"
+    save(ROOT / source, measured)
+    made = card(measured, source, entries, number)
+    save(ROOT / where, made)
     proof = ROOT / "frontend" / "web" / "data" / "proof.json"
-    cards = [c for c in json.loads(proof.read_text(encoding="utf-8"))["cards"] if c["hash"] != made["hash"]]
-    proof.write_text(json.dumps({"cards": [*cards, made]}, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
+    shown = [c for c in json.loads(proof.read_text(encoding="utf-8"))["cards"] if c["hash"] != made["hash"]]
+    save(proof, {"cards": [*shown, made]})
+    metrics = {"answer": made["answer"], "quality": made["quality"], "gates": made["gates"]}
+    result = {"of": number, "outcome": OUTCOME[made["answer"]], "metrics": metrics, "evidence": [source, where]}
+    append(book, "result", result | {"card": made["hash"]})
     print(made["answer"], made["quality"], *made["gates"], sep="\n")

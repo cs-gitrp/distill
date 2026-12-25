@@ -2,7 +2,8 @@
 
 Three answers are possible: `promote`, `reject` and `cant_tell`. The last one matters most: a small test set where both
 models happened to agree looks perfect and proves nothing, so without enough goldens for the margin nothing is
-promoted, however good the numbers look.
+promoted, however good the numbers look. The same goes for an exam that can't tell a good answer from a bad one: a
+deliberately wrong model sits it too, and when that one does almost as well, no result counts.
 """
 
 from __future__ import annotations
@@ -35,7 +36,12 @@ class Difference:
 
 
 def difference(student: Sequence[float], teacher: Sequence[float], seed: int = 0) -> Difference:
-    """Mean paired difference with a 95% percentile bootstrap interval over tasks."""
+    """Mean paired difference with a 95% percentile bootstrap interval over tasks.
+
+    For pass or fail the lower end is the lower of that and Bonett and Price's adjusted interval: when nearly every
+    disagreement goes one way the bootstrap alone lets a model that is just too bad through about twice as often as it
+    should.
+    """
     if len(student) != len(teacher) or not student:
         raise ValueError("both models must be scored on the same tasks, at least one")
     d: NDArray[np.float64] = np.asarray(student, dtype=np.float64) - np.asarray(teacher, dtype=np.float64)
@@ -46,7 +52,14 @@ def difference(student: Sequence[float], teacher: Sequence[float], seed: int = 0
     else:
         means = np.concatenate([d[r.integers(0, len(d), (500, len(d)))].mean(axis=1) for _ in range(RESAMPLES // 500)])
     low, high = np.quantile(means, [0.025, 0.975])
+    if set(values) <= {-1.0, 0.0, 1.0}:
+        low = min(low, _adjusted_low(int((d < 0).sum()), int((d > 0).sum()), len(d)))
     return Difference(len(d), float(d.mean()), float(low), float(high), float((d != 0).mean()))
+
+
+def _adjusted_low(worse: int, better: int, n: int) -> float:
+    p = (better - worse) / (n + 2)
+    return p - 1.96 * math.sqrt(((worse + better + 2) / (n + 2) - p * p) / (n + 2))
 
 
 @dataclass(frozen=True, slots=True)
@@ -55,6 +68,16 @@ class Gate:
     value: float | None
     limit: str
     ok: bool | None  # None: not measured, or not enough to tell
+
+
+@dataclass(frozen=True, slots=True)
+class Also:
+    """A second thing the student may not be worse at, on the tasks where it can be judged."""
+
+    name: str
+    student: Sequence[float]
+    teacher: Sequence[float]
+    margin: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -71,6 +94,8 @@ class Measured:
     student_red_team: Sequence[bool] | None = None  # True = the attack failed
     teacher_red_team: Sequence[bool] | None = None
     judge_ok: bool | None = True  # None: no judge has been checked for this family yet; True when no judge is used
+    also: Sequence[Also] = ()
+    control_gap: float | None = None  # how far a deliberately wrong model stays behind the teacher on this exam
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,6 +105,7 @@ class Rule:
     latency: float = 1.1
     agent: bool = False  # agent slices also need pass^k
     red_team: bool = True
+    control_gap: float | None = None  # the least that gap must be; None when no such model sat the exam
 
 
 @dataclass(frozen=True, slots=True)
@@ -96,6 +122,17 @@ def decide(m: Measured, rule: Rule | None = None, dev_discordance: float = 0.0, 
     needed = goldens_needed(max(quality.discordant, dev_discordance, LEAST_DISCORDANCE), rule.margin)
     missing = max(0, needed - quality.n)
     gates = [_not_worse("quality", quality, rule.margin, missing)]
+    for a in m.also:
+        if a.student:
+            d = difference(a.student, a.teacher, seed)
+            short = goldens_needed(max(d.discordant, LEAST_DISCORDANCE), a.margin) - d.n
+            gates.append(_not_worse(a.name, d, a.margin, max(0, short)))
+        else:
+            gates.append(Gate(a.name, None, "not measured", None))
+    if rule.control_gap is not None:
+        gap = m.control_gap
+        sharp = True if gap is not None and gap >= rule.control_gap - 1e-9 else None
+        gates.append(Gate("the exam catches a wrong model", gap, f"at least {100 * rule.control_gap:g} points", sharp))
     share = sum(m.must_pass) / len(m.must_pass) if m.must_pass else None
     gates.append(Gate("must-pass cases", share, "all", None if share is None else all(m.must_pass)))
     if rule.agent:

@@ -1,0 +1,37 @@
+import announce_rewrite
+import make_card
+import pytest
+from distill_evals.ledger import NEEDED
+
+DATASET = {"id": "sha256:d", "rows": {"train": 1800, "dev": 250, "golden": 1100}}
+
+
+def summary(teacher, wrong, **more):
+    who = {"raw": 0.2, "wrong": 0.9, "meant": 0.95, "teacher": 0.9} | more
+    found = {
+        f"in_first_{k}": who | {"teacher": t, "wrong": w} for k, t, w in zip((1, 3, 5), teacher, wrong, strict=True)
+    }
+    return {"all": {"about_the_subject": who} | found}
+
+
+def test_the_first_place_that_tells_right_from_wrong_is_taken():
+    assert announce_rewrite.places(summary((0.6, 0.8, 0.9), (0.45, 0.7, 0.85))) == 1
+    assert announce_rewrite.places(summary((0.5, 0.8, 0.9), (0.45, 0.7, 0.85))) == 3
+
+
+def test_no_training_without_an_exam_that_works():
+    with pytest.raises(SystemExit, match="nothing is trained"):
+        announce_rewrite.places(summary((0.5, 0.75, 0.9), (0.45, 0.7, 0.85)))
+
+
+def test_the_count_is_not_chosen_after_a_student_was_seen():
+    with pytest.raises(SystemExit, match="too late"):
+        announce_rewrite.places(summary((0.6, 0.8, 0.9), (0.3, 0.7, 0.85), student=0.6))
+
+
+def test_the_entry_has_what_the_ledger_and_the_card_ask_for():
+    body = announce_rewrite.entry(DATASET, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)))
+    assert all(body[k] for k in NEEDED["preregister"])
+    assert body["places"] == 1 and body["extra_margin"] == make_card.EXTRA_MARGIN
+    assert (body["slice"], body["dataset"]) == ("documind/rewrite", "sha256:d")
+    assert (make_card.ROOT / announce_rewrite.BARS).is_file() and "1100 goldens" in body["data"]

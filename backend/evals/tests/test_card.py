@@ -1,34 +1,39 @@
 import json
-from datetime import UTC, datetime
+from dataclasses import asdict
 
 import pytest
-from distill_evals.card import NotReady, Number, approvable, digest, make
+from distill_evals.card import NotReady, Number, Serves, approvable, digest, fingerprint, make, wrong
 from distill_evals.decide import Measured, Rule, decide
 from distill_evals.ledger import Entry
 
-PLAN = {"experiment": "x", "hypothesis": "h", "data": "d", "eval": "e", "bar": "b", "decision_rule": "r"}
+RULE = Rule(red_team=False)
+PLAN = {k: "x" for k in ("experiment", "hypothesis", "data", "eval", "bar", "decision_rule")}
+PLAN |= {"slice": "documind/rewrite", "dataset": "sha256:d", "rule": asdict(RULE)}
 ANNOUNCED = Entry.after(None, "preregister", PLAN, "2026-12-24T12:00:00Z")
-LATER = datetime(2026, 12, 25, tzinfo=UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+LATER = "2026-12-25T00:00:00Z"
+READS = {"question": {"text": [3, 400]}}
+SERVES = Serves("documind", "web", "rewrite", "Rewrite the", READS, "rewrite-abc", {}, 1.1, "cases.json")
 
 
 def measured(n=1000, broken=0, must_pass=(True,) * 5):
-    teacher = [1.0] * n
-    student = [0.0] * broken + [1.0] * (n - broken)
-    return Measured(student, teacher, must_pass, 0.2, 0.9)
+    return Measured([0.0] * broken + [1.0] * (n - broken), [1.0] * n, must_pass, 0.2, 0.9)
 
 
 def card(m=None, **more):
-    rule = Rule(red_team=False)
     given = {
-        "slice_id": "documind/rewrite",
-        "student": "Qwen3.5-2B + adapter",
+        "serves": SERVES,
+        "student": "Qwen3.5-2B, fine-tuned",
         "original": "gpt-oss-20b",
-        "announced": ANNOUNCED,
+        "model": {"name": "rewrite-abc", "weights": "sha256:abc"},
+        "dataset": "sha256:d",
+        "ledger": [ANNOUNCED],
+        "entry": 1,
         "measured_at": LATER,
-        "rule": rule,
-        "decision": decide(m or measured(), rule),
+        "rule": RULE,
+        "decision": decide(m or measured(), RULE),
         "numbers": {"cost per task": Number(0.1, 0.5, "USD per 1,000", "results/x.json")},
-        "evidence": ["results/x.json"],
+        "must_pass": {"asked": 5, "failed": {}},
+        "evidence": {"results/x.json": "sha256:1"},
         "failures": [{"id": i} for i in range(30)],
         "caveats": ["synthetic questions"],
     }
@@ -39,7 +44,7 @@ def test_a_passed_card_can_be_approved_and_survives_a_round_trip():
     c = json.loads(json.dumps(card()))
     assert c["answer"] == "promote" and approvable(c) == c["hash"] == digest(c)
     assert c["failures"]["count"] == 30 and len(c["failures"]["shown"]) == 20
-    assert c["announced"]["at"] < c["measured_at"]
+    assert c["announced"]["at"] < c["measured_at"] and c["announced"]["plan"] == PLAN
 
 
 def test_changing_a_number_undoes_the_approval():
@@ -67,15 +72,46 @@ def test_an_answer_that_contradicts_its_gates_is_refused():
         approvable(c)
 
 
+def entry(kind="preregister", **more):
+    return Entry.after(None, kind, PLAN | {"lesson": "x"} | more, "2026-12-24T12:00:00Z")
+
+
+RESULT = {"of": 1, "outcome": "missed", "metrics": {"x": 1}, "evidence": "x"}
+
+
 @pytest.mark.parametrize(
-    "more",
+    ("more", "why"),
     [
-        {"measured_at": "2026-12-24T11:59:59Z"},
-        {"announced": Entry.after(None, "lesson", {"lesson": "x"}, "2026-12-24T12:00:00Z")},
-        {"evidence": []},
-        {"numbers": {"cost": Number(1, 2, "USD", "")}},
+        ({"measured_at": "2026-12-24T11:59:59Z"}, "after it was measured"),
+        ({"ledger": [entry("lesson")]}, "announces nothing"),
+        ({"entry": 7}, "announces nothing"),
+        ({"ledger": [entry(slice="documind/verify")]}, "another slice"),
+        ({"dataset": "sha256:other"}, "another dataset"),
+        ({"rule": Rule(margin=0.05, red_team=False)}, "another rule"),
+        ({"ledger": [ANNOUNCED, Entry.after(ANNOUNCED, "result", RESULT, LATER)]}, "already has its result"),
+        ({"ledger": [ANNOUNCED, ANNOUNCED]}, "the ledger is broken"),
+        ({"evidence": {}}, "without a source"),
+        ({"numbers": {"cost": Number(1, 2, "USD", "results/other.json")}}, "without a source"),
+        ({"model": {"name": "rewrite-other", "weights": "sha256:o"}}, "which weights"),
     ],
 )
-def test_a_card_needs_a_plan_before_the_result_and_a_source_for_each_number(more):
-    with pytest.raises(NotReady):
+def test_a_card_needs_its_own_plan_before_the_result_and_a_source_for_each_number(more, why):
+    with pytest.raises(NotReady, match=why):
         card(**more)
+
+
+def test_a_published_card_must_keep_fitting_the_ledger_and_its_files(tmp_path):
+    file = tmp_path / "results" / "x.json"
+    file.parent.mkdir()
+    file.write_bytes(b'{"a": 1}\n')
+    c = card(evidence={"results/x.json": fingerprint(file)})
+    book = [ANNOUNCED, Entry.after(ANNOUNCED, "result", RESULT | {"card": c["hash"]}, LATER)]
+    assert wrong(c, book, tmp_path) == []
+    file.write_bytes(b'{"a": 1}\r\n')  # git on Windows
+    assert wrong(c, book, tmp_path) == []
+    assert "no result" in wrong(c, [ANNOUNCED], tmp_path)[0]
+    assert "says something else" in wrong(c, [entry(data="y"), book[1]], tmp_path)[0]
+    file.write_bytes(b'{"a": 2}\n')
+    assert wrong(c, book, tmp_path) == ["results/x.json was changed"]
+    file.unlink()
+    assert wrong(c | {"answer": "x"}, book, tmp_path) == ["it was changed after it was made", "results/x.json is gone"]
