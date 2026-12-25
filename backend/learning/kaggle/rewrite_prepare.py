@@ -38,7 +38,7 @@ run(f"{sys.executable} -m pip install -q uv")
 run(
     f"git clone -q https://github.com/cs-gitrp/distill {W}/distill && cd {W}/distill && git checkout -q {DISTILL} && "
     "cd backend && uv sync -q --frozen --python 3.12 && "
-    "uv pip install -q --torch-backend cpu torch gliner==0.2.31 tiktoken protobuf"
+    "uv pip install -q -p .venv/bin/python --torch-backend cpu torch gliner==0.2.31 tiktoken protobuf"
 )
 PY = f"{W}/distill/backend/.venv/bin/python"
 
