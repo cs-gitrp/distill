@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import math
 import sys
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -61,7 +61,7 @@ class Jobs:
         return [json.loads(x) for x in self.files[name].read_text(encoding="utf-8").split("\n") if x]
 
 
-def taught_by(dataset: dict[str, Any]) -> None:
+def taught_by(dataset: Mapping[str, Any]) -> None:
     """Rehearsals leave the same files behind, with a stand-in for the teacher."""
     if not str(dataset.get("teacher")).startswith(ORIGINAL.rpartition("/")[2]):
         raise NotReady(f"a rehearsal: the teacher was {dataset.get('teacher')}")
