@@ -1,7 +1,9 @@
 """Asking a student model, in place of the original or next to it.
 
 The student is never the last word: a reply that is late, broken or not in the shape the app reads is thrown away and
-the original model answers, as if the student had not been asked. The shadow copy runs after the reply has gone out.
+the original model answers, as if the student had not been asked. Whether that counts against the student is known only
+once the original has answered: a request that both refuse, or that asks for fewer words than any answer needs, is not
+the student's fault. The shadow copy runs after the reply has gone out.
 """
 
 from __future__ import annotations
@@ -9,9 +11,10 @@ from __future__ import annotations
 import asyncio
 import json
 import logging
+import re
 import time
-from collections.abc import Callable, Coroutine
-from dataclasses import dataclass
+from collections.abc import Callable, Coroutine, Mapping
+from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
@@ -20,6 +23,7 @@ from .config import App
 
 log = logging.getLogger(__name__)
 MAX_SHADOWS = 8  # at the same time; more are skipped, not queued
+CUT = re.compile(rb'"finish_reason"\s*:\s*"length"')
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,9 +31,15 @@ class Student:
     name: str
     base_url: str
     model: str
-    key: str = "none"
+    key: str = field(default="none", repr=False)
     timeout_s: float = 5.0
     drop: tuple[str, ...] = ("reasoning_effort",)  # settings only the original understands
+    add: Mapping[str, Any] = field(default_factory=dict)  # what it was asked with in its exam
+
+    def asked(self, body: Mapping[str, Any]) -> dict[str, Any]:
+        """The app's request as this model gets it."""
+        kept = {k: v for k, v in body.items() if k not in (*self.drop, "stream_options")}
+        return kept | dict(self.add) | {"model": self.model, "stream": False}
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,10 +62,20 @@ class Result:
     readable: bool
     error: bool
     shadow: bool
+    refused: bool = False  # the server called the request itself wrong (4xx)
+    cut: bool = False  # it ran out of the words the request allows
 
     @property
     def used(self) -> bool:
         return self.readable and not self.error
+
+    def excused(self, status: int, reply_end: bytes) -> bool:
+        """Whether the original did no better with the same request."""
+        return (self.refused and refuses(status)) or (self.cut and bool(CUT.search(reply_end)))
+
+
+def refuses(status: int) -> bool:
+    return status in (400, 413, 422)
 
 
 @dataclass(frozen=True, slots=True)
@@ -83,10 +103,9 @@ async def ask_student(
 ) -> Answer:
     """Never raises for anything the student does."""
     at, started = time.time(), time.perf_counter()
-    sent = {k: v for k, v in body.items() if k not in student.drop} | {"model": student.model, "stream": False}
-    sent.pop("stream_options", None)
-    request, reply, status = json.dumps(sent, ensure_ascii=False).encode(), b"", 0
-    readable = False
+    # plain ASCII: a half letter, which JSON allows and UTF-8 doesn't, goes through as it came
+    request, reply, status = json.dumps(student.asked(body)).encode(), b"", 0
+    readable = cut = False
     try:
         async with asyncio.timeout(student.timeout_s):
             r = await http.post(
@@ -96,16 +115,22 @@ async def ask_student(
             )
         reply, status = r.content, r.status_code
         if status == 200:
-            readable = _readable(plan, reply)
-    except (httpx.HTTPError, TimeoutError) as e:
+            readable, cut = _readable(plan, reply), bool(CUT.search(reply))
+    except (httpx.HTTPError, httpx.InvalidURL, TimeoutError) as e:
         log.warning("student %s did not answer (%s)", student.name, type(e).__name__)
-    result = Result(student.name, at, time.perf_counter() - started, readable, status != 200, shadow)
+    took = time.perf_counter() - started
+    return Answer(
+        Result(student.name, at, took, readable, status != 200, shadow, refuses(status), cut), request, reply, status
+    )
+
+
+def note(plan: Plan, result: Result) -> None:
+    """Tell the rollout how it went. Keeping count must not cost anyone their answer."""
     if plan.seen:
         try:
             plan.seen(result)
-        except Exception as e:  # keeping count must not cost anyone their answer
-            log.error("student %s: could not note a result (%s)", student.name, type(e).__name__)
-    return Answer(result, request, reply, status)
+        except Exception as e:
+            log.error("student %s: could not note a result (%s)", result.student, type(e).__name__)
 
 
 def _readable(plan: Plan, reply: bytes) -> bool:

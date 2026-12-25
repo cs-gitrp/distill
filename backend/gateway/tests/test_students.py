@@ -28,6 +28,7 @@ class Models:
 
     def __init__(self):
         self.student = lambda: httpx.Response(200, json=said('{"question": "what does the student say?"}'))
+        self.original = 200, said('{"question": "the original?"}')
         self.asked = {"up": [], "student": []}
 
     async def __call__(self, request):
@@ -35,12 +36,12 @@ class Models:
         if request.url.host == "student":
             r = self.student()
             return await r if hasattr(r, "__await__") else r
-        body = json.dumps(said('{"question": "the original?"}')).encode()
+        status, answer = self.original
 
         async def chunks():
-            yield body
+            yield json.dumps(answer).encode()
 
-        return httpx.Response(200, headers={"content-type": "application/json"}, content=chunks())
+        return httpx.Response(status, headers={"content-type": "application/json"}, content=chunks())
 
 
 class Sink:
@@ -123,6 +124,47 @@ def test_whatever_the_student_does_wrong_the_original_answers(world, bad):
     assert not world.results[0].used and world.sink.events[-1].route == "escalated:rewrite-1"
 
 
+def test_a_broken_student_step_costs_nobody_an_answer(world, monkeypatch):
+    async def broken(*args, **more):
+        raise RuntimeError("a mistake in our own code")
+
+    monkeypatch.setattr("distill_gateway.app.ask_student", broken)
+    with world(student=STUDENT) as c:
+        r = post(c)
+    assert "the original?" in r.text and [x.error for x in world.results] == [True]
+
+
+CUT = said('{"question": "cut of', finish="length")
+
+
+@pytest.mark.parametrize(
+    ("student", "original", "counted"),
+    [
+        ((400, {}), (400, {}), 0),  # nobody can answer that request
+        ((400, {}), (200, said("fine")), 1),
+        ((500, {}), (400, {}), 1),
+        ((200, CUT), (200, CUT), 0),  # the request leaves room for hardly a word
+        ((200, CUT), (200, said("fine")), 1),
+        ((200, said("not json")), (500, {}), 1),
+    ],
+)
+@pytest.mark.parametrize("keep", [Keep.CONTENT, Keep.OFF])
+def test_what_the_original_can_not_do_either_is_not_held_against_the_student(world, student, original, counted, keep):
+    world.models.student = lambda: httpx.Response(student[0], json=student[1])
+    world.models.original = original
+    with world(keep=keep, student=STUDENT) as c:
+        assert post(c).status_code == original[0]
+    assert len(world.results) == counted
+
+
+def test_half_a_letter_goes_through(world):
+    with world(student=STUDENT) as c:
+        body = b'{"model": "big", "messages": [{"role": "user", "content": "a \\ud83d b"}]}'
+        r = c.post("/v1/chat/completions", headers=HEADERS, content=body)
+    assert r.headers["X-Distill-Route"] == "student:rewrite-1"
+    assert world.models.asked["student"][0]["messages"][0]["content"] == "a \ud83d b"
+
+
 def test_a_streamed_request_and_an_opt_out_go_to_the_original(world):
     with world(student=STUDENT) as c:
         assert post(c, stream=True).headers["X-Distill-Route"] == "original"
@@ -155,6 +197,7 @@ def test_a_shadow_copy_changes_nothing_for_the_caller(world):
         held.set()
         until(lambda: len(world.sink.events) == 2)
     first, copy = world.sink.events
+    assert copy.at == first.at  # so a deletion that came in between covers both
     assert copy.shadow_of == first.request_id and copy.route == "shadow:rewrite-1" and copy.links == first.links
     assert world.results[0].shadow and b"copy" in copy.response_body
 

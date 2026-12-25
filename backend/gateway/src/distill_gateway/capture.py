@@ -8,6 +8,7 @@ import logging
 from collections import deque
 from collections.abc import Mapping
 from typing import Protocol
+from urllib.parse import unquote
 
 from distill_core.codes import Coder
 from distill_core.events import CaptureEvent, Keep, Links
@@ -16,6 +17,7 @@ from .config import App
 
 log = logging.getLogger(__name__)
 BATCH = 100
+GIVE_UP = 3  # single events that fail one after another: then it is the store, not the events
 
 
 class Sink(Protocol):
@@ -64,13 +66,30 @@ class Capture:
     async def _flush(self) -> None:
         assert self._sink is not None  # noqa: S101 - put() keeps the buffer empty without a sink
         batch = [self._buffer.popleft() for _ in range(min(BATCH, len(self._buffer)))]
+        if await self._write(batch):
+            return
+        lost = failures = 0
+        for i, event in enumerate(batch):  # one event the store can't take must not cost the others
+            if failures == GIVE_UP:
+                lost += len(batch) - i
+                break
+            stored = len(batch) > 1 and await self._write([event])
+            failures = 0 if stored else failures + 1
+            lost += not stored
+        self.failed += lost
+        if lost:
+            log.error("capture: could not store %d of %d events", lost, len(batch))
+
+    async def _write(self, events: list[CaptureEvent]) -> bool:
+        assert self._sink is not None  # noqa: S101
         try:
-            await asyncio.to_thread(self._sink.write, batch)
-            self.written += len(batch)
-        except Exception:
-            # losing capture is allowed, failing a request is not. No traceback text: it could quote a request.
-            self.failed += len(batch)
-            log.error("capture: could not store %d events", len(batch))
+            await asyncio.to_thread(self._sink.write, events)
+        except Exception as e:
+            # losing capture is allowed, failing a request is not. Only the kind: the text could quote a request.
+            log.warning("capture: a write failed (%s)", type(e).__name__)
+            return False
+        self.written += len(events)
+        return True
 
     def stats(self) -> dict[str, int]:
         return {
@@ -81,15 +100,31 @@ class Capture:
         }
 
 
-def links_for(app: App, headers: Mapping[str, str], coder: Coder) -> Links:
-    def code(kind: str, raw: str | None) -> str | None:
-        return coder.code(kind, app.tenant, raw.strip()) if raw and raw.strip() else None
+def plain_id(raw: str) -> str:
+    """An id as its records are filed. Headers only carry ASCII safely, so an app sends other letters percent-encoded;
+    a deletion may name the same id either way, and must find the same records."""
+    return unquote(raw).strip()
 
-    sources = [s for s in (headers.get("x-distill-sources") or "").split(",") if s.strip() and s.strip() != "none"]
+
+def _header_id(raw: str | None) -> str:
+    with contextlib.suppress(UnicodeError):  # sent as bare UTF-8 after all: the server read it as Latin-1
+        raw = (raw or "").encode("latin-1").decode("utf-8")
+    return plain_id(raw or "")
+
+
+def _sources(headers: Mapping[str, str]) -> list[str]:
+    ids = [_header_id(s) for s in (headers.get("x-distill-sources") or "").split(",")]
+    return [s for s in ids if s and s != "none"]
+
+
+def links_for(app: App, headers: Mapping[str, str], coder: Coder) -> Links:
+    def code(kind: str, name: str) -> str | None:
+        return coder.code(kind, app.tenant, found) if (found := _header_id(headers.get(name))) else None
+
     return Links(
-        user=code("user", headers.get("x-distill-user")),
-        conversation=code("conversation", headers.get("x-distill-conversation")),
-        sources=tuple(sorted({c for s in sources if (c := code("source", s))})),
+        user=code("user", "x-distill-user"),
+        conversation=code("conversation", "x-distill-conversation"),
+        sources=tuple(sorted({coder.code("source", app.tenant, s) for s in _sources(headers)})),
     )
 
 
@@ -105,7 +140,8 @@ def keep_for(app: App, headers: Mapping[str, str]) -> Keep:
         wanted = Keep(asked.strip().lower())
     keep = min(app.keep, wanted, key=order.index)
     if keep is Keep.CONTENT and app.explicit_content:
-        needed = ("x-distill-user", "x-distill-conversation", "x-distill-sources")
-        if not all((headers.get(h) or "").strip() for h in needed):
+        named = all(_header_id(headers.get(h)) for h in ("x-distill-user", "x-distill-conversation"))
+        no_documents = (headers.get("x-distill-sources") or "").strip() == "none"
+        if not named or not (_sources(headers) or no_documents):
             return Keep.METADATA  # a record nobody could find again to delete is not kept
     return keep

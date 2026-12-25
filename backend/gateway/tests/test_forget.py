@@ -57,6 +57,21 @@ def test_one_of_several_sources_is_enough(client, store):
     assert store.training_rows("documind") == []
 
 
+@pytest.mark.parametrize(
+    "sent",
+    ["Räume und हिन्दी.pdf".encode(), b"R%C3%A4ume%20und%20%E0%A4%B9%E0%A4%BF%E0%A4%A8%E0%A5%8D%E0%A4%A6%E0%A5%80.pdf"],
+)
+def test_an_id_in_any_alphabet_is_found_again(client, store, sent):
+    ask(client, sources=sent)
+    assert len(store.training_rows("documind")) == 1
+    assert forget(client, kind="source", id="Räume und हिन्दी.pdf").json() == {"removed": 1}
+
+
+def test_an_id_with_a_percent_sign_is_found_again(client, store):
+    ask(client, user="50%25 off", conversation="100%")
+    assert forget(client, kind="user", id="50%25 off").json() == {"removed": 1}
+
+
 def test_a_deleted_conversation_stays_out(client, store):
     assert forget(client, kind="conversation", id="c1").json() == {"removed": 0}
     ask(client)

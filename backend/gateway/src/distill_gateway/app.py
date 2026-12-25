@@ -21,9 +21,9 @@ from distill_core.events import CaptureEvent, Keep, Links
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
-from .capture import Capture, Sink, keep_for, links_for
+from .capture import Capture, Sink, keep_for, links_for, plain_id
 from .config import Settings
-from .students import ORIGINAL, Answer, Ask, Plan, Router, Shadows, Student, ask_student
+from .students import ORIGINAL, Answer, Ask, Plan, Result, Router, Shadows, Student, ask_student, note
 
 log = logging.getLogger(__name__)
 
@@ -52,6 +52,7 @@ def create_app(
     client: httpx.AsyncClient | None = None,
     router: Router = always_original,
     forget: Forget | None = None,
+    on_stop: Callable[[], None] | None = None,
 ) -> FastAPI:
     capture = Capture(sink, settings.buffer_events)
     coder = Coder(settings.code_key)
@@ -65,7 +66,9 @@ def create_app(
         await capture.start()
         yield
         await shadows.stop()
-        await capture.stop()
+        await capture.stop()  # what is still waiting is written first
+        if on_stop:
+            await asyncio.to_thread(on_stop)
         if client is None:
             await api.state.client.aclose()
 
@@ -87,12 +90,12 @@ def create_app(
             return error(401, "Unknown Distill key.", "invalid_api_key")
         asked = _object(await request.body())
         kind, raw = asked.get("kind"), asked.get("id")
-        if kind not in FORGETTABLE or not isinstance(raw, str) or not raw.strip():
+        if kind not in FORGETTABLE or not isinstance(raw, str) or not plain_id(raw):
             return error(400, f"Send a kind ({', '.join(FORGETTABLE)}) and an id.", "invalid_request")
         if forget is None:
             return error(503, "This gateway has no store to delete from.", "store_unavailable")
         try:
-            removed = await asyncio.to_thread(forget, app.tenant, kind, coder.code(kind, app.tenant, raw.strip()))
+            removed = await asyncio.to_thread(forget, app.tenant, kind, coder.code(kind, app.tenant, plain_id(raw)))
         except Exception as e:
             log.error("gateway: a deletion failed (%s)", type(e).__name__)
             return error(503, "The deletion did not go through. Send it again.", "store_unavailable")
@@ -140,7 +143,7 @@ def create_app(
                 request_id=uuid.uuid4().hex if shadow_of else request_id,
                 tenant=app.tenant,
                 app=app.name,
-                at=a.result.at if shadow_of else now,
+                at=now,  # a copy counts from the request it is a copy of: a deletion after that request covers both
                 endpoint=endpoint,
                 model=model,
                 route=route,
@@ -161,17 +164,29 @@ def create_app(
                 shadow_of=shadow_of,
             )
 
+        failed: Result | None = None  # of a student whose answer was thrown away
         # a streamed answer can't be checked before it is shown, so only the original streams
         if plan.student and not parsed.get("stream"):
-            answer = await ask_student(http, plan.student, plan, parsed)
-            if answer.result.used:
-                route = f"student:{plan.student.name}"
-                capture.put(tried(answer, route))
-                return Response(answer.reply, 200, {"Content-Type": "application/json", "X-Distill-Route": route})
             route = f"escalated:{plan.student.name}"
+            try:
+                answer = await ask_student(http, plan.student, plan, parsed)
+                if answer.result.used:
+                    note(plan, answer.result)
+                    by = f"student:{plan.student.name}"
+                    capture.put(tried(answer, by))
+                    return Response(answer.reply, 200, {"Content-Type": "application/json", "X-Distill-Route": by})
+                failed = answer.result
+            except Exception as e:  # fail open, whatever is wrong with this step
+                log.error("gateway: asking a student failed (%s)", type(e).__name__)
+                failed = Result(plan.student.name, time.time(), 0.0, readable=False, error=True, shadow=False)
+
+        def judge(status: int, reply_end: bytes) -> None:
+            if failed and not failed.excused(status, reply_end):
+                note(plan, failed)
 
         async def copy_to(shadow: Student) -> None:
             answer = await ask_student(http, shadow, plan, parsed, shadow=True)
+            note(plan, answer.result)
             capture.put(tried(answer, f"shadow:{shadow.name}", request_id))
 
         sending = time.perf_counter()
@@ -180,8 +195,10 @@ def create_app(
             outgoing = http.build_request(request.method, f"{app.base_url}/{endpoint}", content=body, headers=headers)
             upstream = await http.send(outgoing, stream=True)
         except httpx.TimeoutException:
+            judge(504, b"")
             return error(504, "The model provider did not answer in time.", "upstream_timeout")
         except httpx.HTTPError:
+            judge(502, b"")
             return error(502, "The model provider could not be reached.", "upstream_unreachable")
         upstream_ms = (time.perf_counter() - sending) * 1000
         streamed = "text/event-stream" in upstream.headers.get("content-type", "")
@@ -195,7 +212,7 @@ def create_app(
                 async for chunk in upstream.aiter_raw():
                     if first is None:
                         first = (time.perf_counter() - started) * 1000
-                    if keep is not Keep.OFF:
+                    if keep is not Keep.OFF or failed:
                         tail = (tail + chunk)[-USAGE_TAIL:]
                         if whole is not None:
                             whole += chunk
@@ -205,6 +222,7 @@ def create_app(
                 completed = True
             finally:
                 await upstream.aclose()
+                judge(upstream.status_code, tail)
                 fits = whole is not None and len(body) <= settings.max_captured_bytes
                 capture.put(
                     CaptureEvent(
@@ -257,7 +275,7 @@ def _object(body: bytes) -> dict[str, Any]:
     """The request as an object, or empty when it isn't one: refusing it is the provider's job."""
     try:
         parsed = json.loads(body)
-    except ValueError:
+    except (ValueError, RecursionError):
         return {}
     return parsed if isinstance(parsed, dict) else {}
 

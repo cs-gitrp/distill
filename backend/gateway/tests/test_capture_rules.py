@@ -1,11 +1,13 @@
 """What may be kept. These rules carry DocuMind's privacy promises, so the default is always to keep less."""
 
+import asyncio
+
 import httpx
 import pytest
 from conftest import KEY, MemorySink, serve
 from distill_core.codes import Coder
 from distill_core.events import Keep
-from distill_gateway.capture import keep_for, links_for
+from distill_gateway.capture import Capture, keep_for, links_for
 from distill_gateway.config import App, from_env
 
 FULL = {
@@ -30,6 +32,8 @@ def app(keep=Keep.CONTENT, explicit=True):
         ({"x-distill-user": None}, Keep.METADATA),  # a deletion could not find it
         ({"x-distill-conversation": " "}, Keep.METADATA),
         ({"x-distill-sources": None}, Keep.METADATA),
+        ({"x-distill-sources": " , "}, Keep.METADATA),  # says nothing either
+        ({"x-distill-sources": "none,"}, Keep.METADATA),
         ({"x-distill-sources": "none"}, Keep.CONTENT),  # said out loud: no document was used
     ],
 )
@@ -53,6 +57,26 @@ def test_ids_become_codes_that_differ_by_kind_tenant_and_key():
     assert len({coder.code("user", "t", "1"), coder.code("source", "t", "1"), coder.code("user", "u", "1")}) == 3
     with pytest.raises(ValueError, match="32 bytes"):
         Coder(b"short")
+
+
+def test_an_event_the_store_can_not_take_costs_only_itself():
+    class Picky:
+        def __init__(self, bad):
+            self.kept, self.bad, self.calls = [], bad, 0
+
+        def write(self, events):
+            self.calls += 1
+            if any(e in self.bad for e in events):
+                raise ValueError("this one")
+            self.kept += events
+
+    for bad, kept, calls in (({"3"}, 9, 11), (set("0123456789"), 0, 4)):  # the second store is simply down
+        sink = Picky(bad)
+        capture = Capture(sink, 100)
+        capture._buffer.extend("0123456789")
+        asyncio.run(capture._flush())
+        assert (len(sink.kept), sink.calls) == (kept, calls)
+        assert (capture.written, capture.failed) == (kept, 10 - kept)
 
 
 def test_raw_text_and_ids_reach_the_sink_only_for_content(recorded, upstream, make_gateway):
