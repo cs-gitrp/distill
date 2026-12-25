@@ -31,6 +31,24 @@ jobs:
       - run: uv sync --locked
       - run: bash tools/check.sh
 
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: frontend/web
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/web/package-lock.json
+      - run: npm ci
+      - run: npm test
+      - run: npm run build # also writes the types tsc needs
+      - run: npm run types
+
   secrets:
     runs-on: ubuntu-latest
     timeout-minutes: 5
