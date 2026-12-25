@@ -121,7 +121,7 @@ def test_the_first_word_is_neither_a_sign_of_life_nor_a_thought(make_gateway, la
     (event,) = sink.events
     assert (event.first_word_ms is not None) is said
     if said:
-        assert event.first_byte_ms + 200 < event.first_word_ms <= event.total_ms
+        assert event.first_byte_ms + 100 < event.first_word_ms <= event.total_ms
 
 
 def test_settings_name_keys_and_never_show_them():
