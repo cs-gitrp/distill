@@ -1,0 +1,6 @@
+.gauge { display: grid; justify-items: center; gap: 2px; min-width: 0; }
+.gauge svg { width: 100%; max-width: 236px; filter: drop-shadow(0 10px 12px rgb(60 40 15 / 0.22)); }
+.scale { font: 560 13px var(--sans); letter-spacing: -0.02em; fill: var(--soft); }
+.reading { display: grid; justify-items: center; gap: 1px; text-align: center; }
+.reading b { font-size: clamp(1.15rem, 1.7vw, 1.5rem); font-weight: 600; letter-spacing: -0.03em; }
+.reading > span { font-size: 0.95rem; color: var(--soft); }
