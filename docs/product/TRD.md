@@ -952,7 +952,11 @@ to the Kaggle output and resumes.
 
 ## 9. GenAI and agent design (the Distill Engineer)
 
-**Planned** (PLAN phase 6), all of it.
+**Built:** the harness (`backend/harness`, [ADR-0010](../../adr/0010-the-agent-harness.md)): typed actions, reserved
+budgets, a person's approval bound to one exact action, a reason for every stop, going on after a crash without doing
+anything twice, and no way for text from outside to reach the planner unmarked. **Planned** (PLAN phase 6): everything
+in this section that is Distill's own (the actions, the planner, its state, OPA, memory, the quarantined model), and the
+hooks named in §9.3; the harness has rules before an action, a check after it, and a watcher.
 
 ### 9.1 Harness
 

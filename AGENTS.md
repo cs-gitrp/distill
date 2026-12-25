@@ -7,6 +7,7 @@
   `frontend/web`, run `npm test`, `npm run build` and `npm run types` there. CI also scans for secrets.
 - **Packages:** one per folder in `backend/` (`core/`, `gateway/`, `control/`, `learning/`, `serving/`, `sdk-py/`, `mcp/`,
   `evals/`), each `src/distill_<name>`. `core` imports nothing else from this repo; everything may import `core`.
+  `harness/` is `src/meridian_harness`: it will be shared with other projects, so it never imports anything of Distill's.
 - **Pass bars** live in `evals/bars/`. A committed bar file never changes: a deviation is a new dated file. CI compares
   each one with its first commit.
 - **Numbers** in docs come from a file in `results/`. A target is always called a target, and what isn't built is called

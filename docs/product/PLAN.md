@@ -26,7 +26,7 @@ requests) have no date yet.
 ## Branching and release flow
 
 - Monorepo `distill` (public) in two halves (Chandan, 24 Dec 2026): `backend/` (`core/`, `gateway/`, `control/`,
-  `learning/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `tools/`) and `frontend/` (`web/`, `sdk-ts/`). Shared at the top:
+  `learning/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `harness/`, `tools/`) and `frontend/` (`web/`, `sdk-ts/`). Shared at the top:
   `evals/bars/` (pre-registered pass bars), `results/`, `deploy/` (the Space; Helm, kind and Terraform in phase 7),
   `docs/`, `adr/`.
 - One short-lived branch per feature (`feat/gateway`, `feat/ladder-sft` ...), daily commits; a PR per feature titled with
@@ -234,8 +234,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 55 | **A7** A2A card; **A8** AG-UI stream; **U6** Engineer timeline UI | Timeline updates < 1 s after a step |
 | 56 | Autonomous run on a new DocuMind slice (human only at approval) | **Milestone M5:** ledger shows the whole ladder run by the Engineer |
 
-- [ ] A1 harness + action set
-- [ ] A3/A4 policies, budgets, approvals
+- [ ] A1 harness + action set: the harness is built and tested (`backend/harness`, ADR-0010), moved forward while the GPU
+      hours were used up; no action set, planner or `SliceState` yet
+- [ ] A3/A4 policies, budgets, approvals: budgets and approvals are in the harness; no policies yet
 - [ ] A5 memory + quarantine + injection tests
 - [ ] A2 lifecycle workflow + resume test
 - [ ] A6 MCP server + MCP App
