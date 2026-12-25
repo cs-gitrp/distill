@@ -78,7 +78,7 @@ async function visit(size, theme) {
   await sleep(2600);
   await look("you");
   await go("watch");
-  await sleep(still ? 0 : 4600);
+  await sleep(still ? 0 : 6000);
   await look("watch");
   await go("copy");
   await look("copy");

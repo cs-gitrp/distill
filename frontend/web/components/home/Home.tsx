@@ -8,51 +8,30 @@ import recorded from "@/data/runs.json";
 import { changed, questions, tiny } from "@/lib/home";
 import { needed, type Case } from "@/lib/lesson";
 import type { Run } from "@/lib/replay";
-import { count } from "@/lib/still";
+import { count } from "@/lib/format";
 import css from "./home.module.css";
-import { brow, Stage, upright, type Chapter, type Scene } from "./stage";
+import { upright, type Stage } from "../stage";
+import { calm, useStage, World } from "../useStage";
+import { brow, GROUND, pose, type Chapter } from "./poses";
 import { Task } from "./Task";
 
 const runs = recorded.runs as unknown as Run[];
-type On = { stage: RefObject<Stage | null>; active: boolean };
-const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+type On = { stage: RefObject<Stage<Chapter> | null>; active: boolean };
 
 export function Home() {
-  const root = useRef<HTMLDivElement>(null);
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const air = useRef<HTMLDivElement>(null);
-  const stage = useRef<Stage | null>(null);
-  const [chapter, setChapter] = useState<Chapter>("you");
-  const [scene, setScene] = useState<Scene | null>(null);
-
+  const { root, stage, chapter, scene, world } = useStage<Chapter>({ pose, ground: GROUND }, "you", true);
   useEffect(() => {
-    const onChapter = (c: Chapter) => {
-      document.documentElement.dataset.chapter = c;
-      setChapter(c);
-    };
-    onChapter("you");
     const fit = () => document.documentElement.style.setProperty("--brow", `${Math.round(brow(innerWidth, innerHeight))}px`);
     fit();
     addEventListener("resize", fit);
-    stage.current = new Stage(canvas.current!, air.current!, root.current!, { still: calm(), film: !location.hash, onChapter, onScene: setScene });
-    return () => {
-      removeEventListener("resize", fit);
-      stage.current?.close();
-      stage.current = null;
-      delete document.documentElement.dataset.chapter;
-    };
+    return () => removeEventListener("resize", fit);
   }, []);
-  useEffect(() => {
-    if (scene) document.documentElement.dataset.scene = scene;
-    return () => void delete document.documentElement.dataset.scene;
-  }, [scene]);
 
   const on = (c: Chapter): On => ({ stage, active: chapter === c && scene === "ready" });
   return (
     <div className={css.home} ref={root}>
       <noscript><style>{`html .${css.you} :is(h1, .${css.intro}) { visibility: visible !important; }`}</style></noscript>
-      <canvas ref={canvas} className={css.world} aria-hidden="true" />
-      <div ref={air} className={css.air} aria-hidden="true" />
+      <World {...world} />
       <div className={css.titles} aria-hidden="true" data-scene={scene ?? undefined}>
         <p data-for="bead">This is one million numbers.</p>
         <p data-for="you">This is 2,274 million. It’s you.</p>

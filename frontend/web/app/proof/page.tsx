@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import { existsSync, readFileSync } from "node:fs";
-import { Proof } from "@/components/Proof";
+import { Proof } from "@/components/proof/Proof";
 import book from "@/data/ledger.json";
 import data from "@/data/proof.json";
 import { read } from "@/lib/ledger";
 import type { Card } from "@/lib/proof";
-import { day } from "@/lib/still";
+import { day } from "@/lib/format";
 
 export const metadata: Metadata = {
-  title: "Proof sheet",
+  title: "Proof",
   description: "The evidence for one switch: what was announced before the test, what came out, and who approved it.",
 };
 

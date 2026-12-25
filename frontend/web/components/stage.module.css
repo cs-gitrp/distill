@@ -1,0 +1,13 @@
+/* behind every page: the two creatures, and what falls on them */
+.world { position: fixed; inset: 0; width: 100%; height: 100%; }
+.air { position: fixed; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+/* the falling questions pass behind the words */
+:global(html:is([data-chapter="hundred"], [data-chapter="broken"])) .air { z-index: 0; }
+.air > span {
+  position: absolute; left: 0; top: 0; max-width: 78vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0.5em 1em 0.55em;
+  border-radius: 99px; background: #fff; color: #0d1440; font: 650 1rem/1.2 var(--sans); transform: translateY(-300px); will-change: transform;
+}
+.air > span[data-pill="first"] { font-size: clamp(1.1rem, 2.2vw, 2rem); }
+.air > span[data-pill="small"] { background: #ff5a1f; color: #180700; }
+.air > span[data-pill="dot"] { width: 1.9rem; height: 1.9rem; padding: 0; display: grid; place-items: center; }
+.air > span[data-pill="bad"] { background: #ffffff; color: #c22a00; }

@@ -32,9 +32,10 @@ export function Header() {
           ))}
         </nav>
         <div className="tools">
-          <button className="tool" onClick={flip} aria-label={`Show money in ${currency === "INR" ? "dollars" : "rupees"}`}>
+          {/* only where there is money on the page */}
+          {at.startsWith("/replay") && <button className="tool" onClick={flip} aria-label={`Show money in ${currency === "INR" ? "dollars" : "rupees"}`}>
             <span>{currency === "INR" ? "₹" : "$"}</span>
-          </button>
+          </button>}
           <button className="tool" onClick={turn} aria-label="Change between the light and dark theme">
             <svg viewBox="0 0 21 21" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
               <circle cx="10.500" cy="10.500" r="8" />

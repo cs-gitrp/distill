@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Logbook } from "@/components/Logbook";
+import { Logbook } from "@/components/logbook/Logbook";
 
 export const metadata: Metadata = {
   title: "Logbook",

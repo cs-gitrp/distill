@@ -10,15 +10,15 @@
   color-scheme: light;
 }
 [data-theme="dark"] { --ground: #0a2a20; --ink: #dcf7e6; --focus: #a9b7ff; color-scheme: dark; }
-/* the ground of each chapter on the home page: the same colours as in components/home/stage.ts */
-html[data-chapter="watch"], html[data-chapter="end"] { --ground: #ffc6d6; }
-html[data-chapter="hundred"] { --ground: #bfe0ff; }
-html[data-chapter="exam"] { --ground: #ffe08a; }
-html[data-chapter="broken"] { --ground: #0d1440; --ink: #ffffff; --focus: #a9b7ff; }
-html[data-theme="dark"][data-chapter="watch"], html[data-theme="dark"][data-chapter="end"] { --ground: #3a1424; --ink: #ffe1ea; }
-html[data-theme="dark"][data-chapter="hundred"] { --ground: #0c2438; --ink: #dcefff; }
-html[data-theme="dark"][data-chapter="exam"] { --ground: #33280a; --ink: #fff0c4; }
-html[data-theme="dark"][data-chapter="broken"] { --ground: #04061a; --ink: #ffffff; }
+/* the ground of each chapter: the same colours as in the pages' own poses. The first lines are for before the page has started. */
+html:is([data-chapter="watch"], [data-chapter="end"], [data-chapter="meals"]), html:not([data-chapter]):has([data-chapter="meals"]) { --ground: #ffc6d6; }
+html:is([data-chapter="hundred"], [data-chapter="string"], [data-chapter="beads"]), html:not([data-chapter]):has([data-chapter="string"]) { --ground: #bfe0ff; }
+html:is([data-chapter="exam"], [data-chapter="jump"]), html:not([data-chapter]):has([data-chapter="jump"]) { --ground: #ffe08a; }
+html:is([data-chapter="broken"], [data-chapter="key"]) { --ground: #0d1440; --ink: #ffffff; --focus: #a9b7ff; }
+html[data-theme="dark"]:is([data-chapter="watch"], [data-chapter="end"], [data-chapter="meals"]), html[data-theme="dark"]:not([data-chapter]):has([data-chapter="meals"]) { --ground: #3a1424; --ink: #ffe1ea; }
+html[data-theme="dark"]:is([data-chapter="hundred"], [data-chapter="string"], [data-chapter="beads"]), html[data-theme="dark"]:not([data-chapter]):has([data-chapter="string"]) { --ground: #0c2438; --ink: #dcefff; }
+html[data-theme="dark"]:is([data-chapter="exam"], [data-chapter="jump"]), html[data-theme="dark"]:not([data-chapter]):has([data-chapter="jump"]) { --ground: #33280a; --ink: #fff0c4; }
+html[data-theme="dark"]:is([data-chapter="broken"], [data-chapter="key"]) { --ground: #04061a; --ink: #ffffff; }
 
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
@@ -52,6 +52,8 @@ button, input { font: inherit; color: inherit; }
 /* while the big one hangs over the page, the menu lies on its forehead */
 html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .head { --ink: #ffffff; --ground: #101a8f; color: #ffffff; }
 .head { transition: color 0.35s; }
+/* pages that scroll like paper pass under it */
+html:is([data-chapter="receipt"], [data-chapter="sheet"], [data-chapter="beads"]) .head { background: var(--ground); }
 .head .wrap { transition: padding 0.7s var(--spring); }
 .head .wrap { display: flex; align-items: center; gap: 1rem; padding: 0.9rem var(--side); }
 html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .head .wrap { padding-inline: max(var(--side), 50vw - var(--brow, 50vw)); }

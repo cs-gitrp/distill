@@ -57,3 +57,7 @@ export function given(s: Step): string {
 const list = (n: number[]) => (n.length < 2 ? String(n[0]) : `${n.slice(0, -1).join(", ")} and ${n.at(-1)}`);
 
 export const clock = (s: number) => (s < 60 ? `${s.toFixed(1)} s` : `${Math.floor(s / 60)} min ${String(Math.floor(s % 60)).padStart(2, "0")} s`);
+
+const NUMBERS = ["No", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve"];
+/** Small numbers as words, to start a sentence with. */
+export const number = (n: number) => NUMBERS[n] ?? String(n);

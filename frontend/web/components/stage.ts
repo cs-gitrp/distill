@@ -1,5 +1,5 @@
-/** Moves the two creatures through the chapters of the home page. Scrolling sets where they should be; springs, blinks
- *  and falling questions are added on top. */
+/** Moves the two creatures through the chapters of a page. Scrolling sets where they should be; springs, blinks and
+ *  falling questions are added on top. */
 import { ball, Creature, painter, rgb, type Draw, type Pointer, type Rgb } from "@/lib/beads";
 
 /** Millions of parameters: openai/gpt-oss-20b and Qwen/Qwen3.5-2B, from their files on Hugging Face. */
@@ -9,67 +9,17 @@ export const SMALL = 2_274;
 export const SCALE = Math.sqrt(BIG / SMALL);
 
 /** Where somebody is and how they look. `up` is where the eyes sit: 1 is the top of the head, -1 the chin. */
-type Who = { x: number; y: number; r: number; lid: number; tilt: number; pitch: number; up: number; eye: number; gap: number; roll: number };
-type Pose = { big: Who; small: Who };
-export const CHAPTERS = ["you", "watch", "copy", "exam", "hundred", "broken", "end"] as const;
-export type Chapter = (typeof CHAPTERS)[number];
+export type Who = { x: number; y: number; r: number; lid: number; tilt: number; pitch: number; up: number; eye: number; gap: number; roll: number };
+export type Pose = { big: Who; small: Who };
+/** Fills in what a pose leaves out: how each of the two looks when nothing is said about it. */
+export const big = (x: number, y: number, r: number, more: Partial<Who> = {}): Who => ({ x, y, r, lid: 0.25, tilt: -0.1, pitch: 0, up: 0.62, eye: 0.13, gap: 0.2, roll: 0, ...more });
+export const small = (x: number, y: number, r: number, more: Partial<Who> = {}): Who => ({ x, y, r, lid: 0.02, tilt: 0.05, pitch: 0, up: 0.34, eye: 0.21, gap: 0.27, roll: 0, ...more });
 
-const GROUND: Record<"light" | "dark", Record<Chapter, string>> = {
-  light: { you: "#b9e4c9", watch: "#ffc6d6", copy: "#b9e4c9", exam: "#ffe08a", hundred: "#bfe0ff", broken: "#0d1440", end: "#ffc6d6" },
-  dark: { you: "#0a2a20", watch: "#3a1424", copy: "#0a2a20", exam: "#33280a", hundred: "#0c2438", broken: "#04061a", end: "#3a1424" },
-};
-
-/** Phones, and tablets held upright: the same rule as in home.module.css. */
+/** Phones, and tablets held upright: the same rule as in the style sheets. */
 export const upright = (W: number, H: number) => W < 820 || H > W;
 
-/** Where both stand in each chapter, for a screen of this size. The small one's radius is always `big.r / SCALE`. */
-export function pose(chapter: Chapter, W: number, H: number): Pose {
-  const tall = upright(W, H);
-  const big = (x: number, y: number, r: number, more: Partial<Who> = {}): Who => ({ x, y, r, lid: 0.25, tilt: -0.1, pitch: 0, up: 0.62, eye: 0.13, gap: 0.2, roll: 0, ...more });
-  const small = (x: number, y: number, r: number, more: Partial<Who> = {}): Who => ({ x, y, r, lid: 0.02, tilt: 0.05, pitch: 0, up: 0.34, eye: 0.21, gap: 0.27, roll: 0, ...more });
-  const floor = (r: number) => H - r * 0.86;
-
-  // bent over you: only its face hangs into the picture, and you look up from the bottom edge
-  const over = (more: Partial<Who> = {}, mine: Partial<Who> = {}): Pose => {
-    const chin = H * (tall ? 0.235 : 0.265);
-    const r = tall ? W * 0.95 : Math.max(H * 0.95, W * 0.5);
-    const eye = chin * 0.27;
-    const you = r / SCALE;
-    return {
-      big: big(W / 2, chin - r, r, { up: (chin * 0.47) / r - 1, eye: eye / r, gap: (eye * 1.45) / r, lid: 0.16, tilt: -0.06, pitch: 0.6, ...more }),
-      small: small(W / 2, H + you * (tall ? (H > 740 ? -0.25 : 0.25) : 0.28), you, { up: 0.6, ...mine }),
-    };
-  };
-  switch (chapter) {
-    case "you": {
-      const r = tall ? W * 0.78 : Math.max(W * 0.4, H * 0.62);
-      return tall
-        ? { big: big(W * 0.29, H * 0.67 + r, r, { lid: 0.3, gap: 0.165 }), small: small(W * 0.82, floor(r / SCALE), r / SCALE) }
-        : { big: big(W * 0.56, H * 0.47 + r, r, { lid: 0.3, tilt: -0.12 }), small: small(W - (r / SCALE) * 1.16, floor(r / SCALE), r / SCALE) };
-    }
-    case "watch":
-      return over({ lid: 0.34, tilt: -0.12 }, { lid: 0 });
-    case "copy":
-      return over();
-    case "exam":
-      return over({ lid: 0.05, tilt: -0.18 }, { tilt: 0.2 });
-    case "hundred":
-    case "broken": {
-      const r = tall ? W * 0.56 : Math.min(H * 0.6, W * 0.4);
-      return { big: big(W * (tall ? 0.86 : 0.84), H * (tall ? 0.74 : 0.5) + r, r, { lid: 0.2 }), small: small(W * (tall ? 0.24 : chapter === "hundred" ? 0.3 : 0.52), floor(r / SCALE), r / SCALE) };
-    }
-    case "end": {
-      const r = Math.min(W * (tall ? 0.62 : 0.4), H * 0.62);
-      return { big: big(W * (tall ? 0.38 : 0.42), H * (tall ? 0.74 : 0.62) + r, r, { lid: 1, tilt: 0 }), small: small(W * (tall ? 0.85 : 0.74), floor(r / SCALE), r / SCALE, { lid: 1 }) };
-    }
-  }
-}
-
-/** Half the width of the forehead that hangs over the page, at the height of the menu: the menu has to fit on it. */
-export function brow(W: number, H: number) {
-  const { y, r } = pose("copy", W, H).big;
-  return Math.sqrt(Math.max(0, r * r - (52 - y) ** 2)) - 18;
-}
+/** What a page brings: where the two stand in each of its chapters, and the colour of the ground there. */
+export type Play<C extends string> = { pose: (chapter: C, W: number, H: number) => Pose; ground: Record<"light" | "dark", Record<C, string>> };
 
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => t * t * (3 - 2 * t);
@@ -77,7 +27,7 @@ const blend = (a: Who, b: Who, t: number): Who =>
   Object.fromEntries((Object.keys(a) as (keyof Who)[]).map((k) => [k, mix(a[k], b[k], t)])) as Who;
 
 /** A spring that is pushed and comes back: how flat a body is, how far it is off the floor. */
-class Spring {
+export class Spring {
   at = 0;
   speed = 0;
   constructor(private stiff: number, private damp: number) {}
@@ -87,7 +37,7 @@ class Spring {
   }
 }
 
-class Actor {
+export class Actor {
   squash = new Spring(260, 13);
   hop = 0;
   rise = 0;
@@ -149,7 +99,7 @@ type Falling = { el: HTMLElement; to: Actor; x: number; y: number; vx: number; v
 
 /** The steps of the opening film; "ready" is when the page takes over. */
 export type Scene = "bead" | "you" | "teacher" | "ready";
-export type StageOptions = { still: boolean; film: boolean; onChapter: (c: Chapter) => void; onScene: (s: Scene) => void };
+export type StageOptions<C extends string> = Play<C> & { still: boolean; film?: boolean; onChapter?: (c: C) => void; onScene?: (s: Scene) => void };
 
 /** Length of the opening film in seconds. */
 const FILM = 7;
@@ -167,15 +117,17 @@ const FRONT = (() => {
   return { x, y };
 })();
 
-export class Stage {
+export class Stage<C extends string = string> {
   readonly big = new Actor(new Creature(BIG, ["#101a8f", "#2f45ff", "#8fa2ff", "#ffffff"].map(rgb), { size: 0.13, gap: 0.2, up: 0.62 }));
   readonly small = new Actor(new Creature(SMALL, ["#c22a00", "#ff5a1f", "#ffb48a", "#fff2c9"].map(rgb), { size: 0.21, gap: 0.27, up: 0.34 }));
-  chapter: Chapter = "you";
+  chapter: C;
   scene: Scene | null = null;
   /** Called on every frame while its chapter is on screen. */
-  acts: Partial<Record<Chapter, (dt: number, time: number) => void>> = {};
+  acts: Partial<Record<C, (dt: number, time: number) => void>> = {};
+  /** Called on every frame. */
+  always?: (dt: number) => void;
   private draw: Draw;
-  private sections: { name: Chapter; el: HTMLElement }[];
+  private sections: { name: C; el: HTMLElement }[];
   private pointer: Pointer & { seen: number } = { x: 0, y: 0, on: 0, seen: -99 };
   private look: { x: number; y: number; until: number } | null = null;
   private falling = new Set<Falling>();
@@ -188,10 +140,12 @@ export class Stage {
   private film = 0;
   private stop = new AbortController();
 
-  constructor(private canvas: HTMLCanvasElement, private air: HTMLElement, root: HTMLElement, private options: StageOptions) {
+  constructor(private canvas: HTMLCanvasElement, private air: HTMLElement, root: HTMLElement, private options: StageOptions<C>) {
     this.draw = painter(canvas);
-    this.sections = [...root.querySelectorAll<HTMLElement>("[data-chapter]")].map((el) => ({ name: el.dataset.chapter as Chapter, el }));
-    this.ground = rgb(this.groundOf("you"));
+    this.sections = [...root.querySelectorAll<HTMLElement>("[data-chapter]")].map((el) => ({ name: el.dataset.chapter as C, el }));
+    this.chapter = this.sections[0]!.name;
+    options.onChapter?.(this.chapter);
+    this.ground = rgb(this.groundOf(this.chapter));
     const on = { signal: this.stop.signal, passive: true } as const;
     addEventListener("pointermove", (e) => Object.assign(this.pointer, { x: e.clientX, y: e.clientY, seen: this.time }), on);
     addEventListener("pointerdown", (e) => this.touch(e), on);
@@ -220,7 +174,7 @@ export class Stage {
   }
 
   private show(s: Scene) {
-    if (this.scene !== s) this.options.onScene((this.scene = s));
+    if (this.scene !== s) this.options.onScene?.((this.scene = s));
   }
   skip() {
     this.reel = Math.max(this.reel, FILM);
@@ -276,8 +230,8 @@ export class Stage {
     };
   }
 
-  private groundOf(c: Chapter) {
-    return GROUND[document.documentElement.dataset.theme === "dark" ? "dark" : "light"][c];
+  private groundOf(c: C) {
+    return this.options.ground[document.documentElement.dataset.theme === "dark" ? "dark" : "light"][c];
   }
   private touch(e: PointerEvent) {
     if ((e.target as Element).closest?.("a,button,input,label,[role=button]")) return;
@@ -300,16 +254,16 @@ export class Stage {
     let i = at.findIndex((s) => s.box.bottom > mid);
     if (i < 0) i = at.length - 1;
     const now = at[i]!;
-    if (now.name !== this.chapter) this.options.onChapter((this.chapter = now.name));
+    if (now.name !== this.chapter) this.options.onChapter?.((this.chapter = now.name));
     // hold the pose while a chapter is read, move during the last and first 45% of a screen
     const room = H * 0.45;
     const after = now.box.bottom - mid;
     const before = mid - now.box.top;
-    const here = pose(now.name, W, H);
+    const here = this.options.pose(now.name, W, H);
     const other = after < room ? at[i + 1] : before < room ? at[i - 1] : undefined;
     if (!other) return here;
     const t = ease(0.5 - 0.5 * (Math.min(after, before) / room));
-    const there = pose(other.name, W, H);
+    const there = this.options.pose(other.name, W, H);
     return { big: blend(here.big, there.big, t), small: blend(here.small, there.small, t) };
   }
 
@@ -327,6 +281,7 @@ export class Stage {
       a.body.gaze = a === this.big ? [0.5, 0.3] : [-0.6, -0.4];
     }
     this.draw(0, [this.big.body, this.small.body], { x: 0, y: 0, on: 0 }, rgb(this.groundOf(this.chapter)));
+    this.always?.(0);
   }
 
   private tick = (now: number) => {
@@ -341,6 +296,7 @@ export class Stage {
     this.fall(dt);
     this.gaze(dt);
     this.acts[this.chapter]?.(dt, this.time);
+    this.always?.(dt);
     const to = rgb(this.groundOf(this.chapter));
     const k = 1 - Math.exp(-dt * 9);
     this.ground = this.ground.map((v, i) => mix(v, to[i]!, k)) as Rgb;

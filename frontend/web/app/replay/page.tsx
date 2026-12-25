@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Replay } from "@/components/Replay";
+import { Replay } from "@/components/replay/Replay";
 
 export const metadata: Metadata = {
   title: "Replay",

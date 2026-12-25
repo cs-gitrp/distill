@@ -1,7 +1,7 @@
 "use client";
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import data from "@/data/still.json";
-import { money, type Currency } from "@/lib/still";
+import { money, type Currency } from "@/lib/format";
 
 const Context = createContext<{ currency: Currency; flip: () => void }>({ currency: "INR", flip: () => {} });
 
