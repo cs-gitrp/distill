@@ -47,7 +47,10 @@ def judge(case: Mapping[str, Any], reply: str) -> str | None:
     q = question.lower()
     missing = [g for g in case["has"] if not any(w.lower() in q for w in g)]
     extra = [w for w in case["hasnt"] if w.lower() in q]
-    return f"{question!r} lacks {missing} and has {extra}" if missing or extra else None
+    if not missing and not extra:
+        return None
+    lacks = [f"no word for {' or '.join(f'“{w}”' for w in g[:3])}" for g in missing]
+    return f"it asked “{question}”: " + ", ".join(lacks + [f"“{w}” should not be in it" for w in extra])
 
 
 def failures(path: Path, replies: Mapping[str, str]) -> dict[str, str]:

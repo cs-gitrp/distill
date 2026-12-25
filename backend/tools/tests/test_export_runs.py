@@ -1,0 +1,59 @@
+import json
+
+import pytest
+from distill_learning.rewrite import OPENING
+from export_runs import export
+
+PRICES = {
+    "models": [{"model": "openai/gpt-oss-20b", "provider": "Groq", "in": 1, "out": 2}],
+    "currencies": [{"rate": 90}],
+}
+REWRITE = OPENING + ". Rules.\n\nLatest message: and for pets?\n\nReturn ONLY JSON: {}"
+PLAN = "You prepare searches over ONE document to answer.\n\nQuestion: What does a pet cost?\n\nReturn"
+ANSWER = "Answer the question using ONLY the numbered\n<<<PASSAGE [1] page 4\nQuestion: What does a pet cost?\nAnswer:"
+
+
+def call(run, at, prompt, said, **more):
+    usage = {"prompt_tokens": 10, "completion_tokens": 5}
+    said = {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": said}}
+    reply = {"choices": [said], "usage": usage}
+    return {
+        "tenant": "synthetic", "run_id": run, "at": at, "status": 200, "completed": True, "streamed": False,
+        "total_ms": 900.0, "usage_tail": "", "response_body": json.dumps(reply),
+        "request_body": json.dumps({"messages": [{"role": "user", "content": prompt}]}),
+    } | more  # fmt: skip
+
+
+def story(run="r", at=1_800_000_000.0, answer="20 euros [1]", **more):
+    return [
+        call(run, at, REWRITE, '{"question": "What does a pet cost?"}'),
+        call(run, at + 1, PLAN, "{}"),
+        call(run, at + 2, ANSWER, answer, **more),
+    ]
+
+
+def made(rows, model="ggml-org/gpt-oss-20b-GGUF/gpt-oss-20b-MXFP4.gguf"):
+    return export(rows, {"model": model}, "label", PRICES)
+
+
+def test_the_page_is_told_who_really_answered_and_what_the_person_really_typed():
+    out = made(story(first_word_ms=300.0, streamed=True))
+    assert (out["model"], out["giant"], out["recorded"]) == ("gpt-oss-20b", True, "2027-01-15")
+    (run,) = out["runs"]
+    assert run["question"] == "and for pets?"  # not the rewritten one
+    assert [s["kind"] for s in run["steps"]] == ["rewrite", "plan", "answer"]
+    assert run["steps"][0]["query"] == "and for pets?"
+    assert run["steps"][0]["said"] == '{"question": "What does a pet cost?"}'  # word for word
+    assert [s["first"] for s in run["steps"]] == [0.9, 0.9, 0.3]
+    assert run["steps"][2]["pages"] == [4]
+    stand_in = made(story(), "Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf")
+    assert (stand_in["model"], stand_in["giant"]) == ("Qwen3-0.6B", False)
+
+
+def test_runs_that_failed_or_said_nothing_are_left_out_and_real_people_are_refused():
+    rows = story("a", answer="") + story("b", status=500) + story("c")
+    assert [r["id"] for r in made(rows)["runs"]] == ["c"]
+    with pytest.raises(SystemExit, match="no whole run"):
+        made(story("a", answer=""))
+    with pytest.raises(SystemExit, match="synthetic"):
+        made([r | {"tenant": "documind"} for r in story()])

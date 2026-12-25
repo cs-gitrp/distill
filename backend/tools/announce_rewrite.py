@@ -16,8 +16,8 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from distill_evals.ledger import append
-from make_card import EXTRA_MARGIN, ROOT, RULE
+from ledger import record
+from make_card import EXTRA_MARGIN, RULE
 
 BARS = "evals/bars/2026-12-25-phase1-l4-method.json"
 
@@ -57,7 +57,8 @@ def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, A
         "-5 points on the exact answer and on seeing that an opinion is asked; a model that is wrong on purpose at "
         "least 10 points behind the teacher; all 32 must-pass cases; cost at most 1/3 and p95 time at most 1.1 times "
         "the original's, both at the same load; enough goldens for the disagreement seen.",
-        "decision_rule": "judged() in backend/tools/make_card.py, which is decide() in distill_evals.",
+        "decision_rule": "A program decides, written before: judged() in backend/tools/make_card.py. One condition "
+        "missed is a no. One that can't be measured, or needs more questions, is can't tell.",
         "stops": "If the student finds the exact answer less often in development than the raw question does, the "
         "goldens stay closed and the result is `stopped`.",
         "baselines": "The raw question without rewriting, and the same model untrained. Reported, not compared for the "
@@ -70,4 +71,4 @@ if __name__ == "__main__":
     body = entry(dataset, summary)
     print(json.dumps(body, indent=1, ensure_ascii=False))
     if "--write" in sys.argv[3:]:
-        print(append(ROOT / "results" / "ledger.jsonl", "preregister", body).line())
+        print(record("preregister", body).line())

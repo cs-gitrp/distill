@@ -4,7 +4,7 @@
 
 The folders are the outputs of the jobs: dataset.json (rewrite_prepare), speed.json, exam.json and must-pass-*.jsonl
 (rewrite_serve), dev-scores.jsonl, golden-scores.jsonl and golden-summary.json (rewrite_score) and original.json
-(measure_original). Writes one file with everything that was measured, the card, the web app's proof sheet and the
+(measure_original). Writes one file with everything that was measured, the card, the web app's Proof page and the
 ledger's result. It decides nothing by itself: the rule is `distill_evals.decide`, announced before.
 """
 
@@ -20,9 +20,10 @@ from typing import Any
 
 from distill_evals.card import NotReady, Number, Serves, fingerprint, make
 from distill_evals.decide import Also, Decision, Measured, Rule, decide
-from distill_evals.ledger import Entry, append, read
+from distill_evals.ledger import Entry, read
 from distill_learning.must_pass import blocking, failures, prompts
 from distill_learning.rewrite import OPENING, READS
+from ledger import record
 
 ROOT = Path(__file__).resolve().parents[2]
 CASES = "evals/must_pass/documind-rewrite.json"
@@ -265,5 +266,5 @@ if __name__ == "__main__":
     save(proof, {"cards": [*shown, made]})
     metrics = {"answer": made["answer"], "quality": made["quality"], "gates": made["gates"]}
     result = {"of": number, "outcome": OUTCOME[made["answer"]], "metrics": metrics, "evidence": [source, where]}
-    append(book, "result", result | {"card": made["hash"]})
+    record("result", result | {"card": made["hash"]})
     print(made["answer"], made["quality"], *made["gates"], sep="\n")
