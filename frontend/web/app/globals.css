@@ -93,7 +93,7 @@ code, .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
 .skip:focus { top: 12px; }
 
 /* header */
-.head { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--ground) 92%, transparent); border-bottom: 1px solid var(--edge); }
+.head { position: sticky; top: 0; z-index: 20; background: var(--ground); border-bottom: 1px solid var(--edge); }
 .head > div { display: flex; align-items: center; gap: 28px; min-height: 68px; }
 .mark { display: flex; align-items: center; gap: 10px; font: 600 1.45rem/1 var(--serif); letter-spacing: -0.03em; text-decoration: none; min-height: 44px; }
 .mark svg { width: 26px; height: 30px; overflow: visible; }
