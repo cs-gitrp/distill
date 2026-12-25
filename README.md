@@ -21,12 +21,12 @@ tau2-bench.
 
 | Time | What you see |
 |---|---|
-| 0-10 s | The still room: DocuMind's live traffic flows through copper pipes; two brass gauges show "would have cost" and "did cost". |
-| 10-20 s | The cuts: "rewrite a follow-up question" is a big share of calls; its vial is nearly full (likely distillable), with the ₹/month it could save. |
+| 0-10 s | A film from one bead (a million parameters) to a giant of 20,915 beads, the original model. You are the small one, with 2,274. |
+| 10-20 s | The cuts: "rewrite a follow-up question" is a big share of calls; it is likely distillable, and this is the ₹/month it could save. |
 | 20-32 s | The Engineer's logbook types itself: cheaper model tried (failed bar), prompt optimisation tried (failed), SFT run on Kaggle (passed). Each entry stamped PRE-REGISTERED before RESULT. |
-| 32-42 s | Side-by-side replay: the same question through the original and the distilled agent; same steps, same answer, the distilled lane finishes first and its meter stops far lower. |
-| 42-50 s | The proof sheet: δ line first, then the interval settles above it; must-pass cases tick; the approver turns the key; shadow → 1% → 5%. |
-| 50-60 s | Pull the sabotage lever: a broken model goes in at 5%; the valve turns red, swings back by itself within seconds; Slack pings; the gauges dip and recover. |
+| 32-42 s | The replay: every token the original reads rains on its head and the bill grows on its belly; then the small model answers the same question, with its own bill beside it. |
+| 42-50 s | The proof: the bar hangs first and can't be pulled down, then the small model jumps; must-pass cases tick; a person says yes; shadow → 1% → 5%. |
+| 50-60 s | Break it: a broken model goes in at 5%; within seconds it is caught and sent off, its colour drains away, the giant takes over; Slack pings. |
 
 ## Why it matters
 
