@@ -3,6 +3,7 @@ import { Anybody, Rethink_Sans } from "next/font/google";
 import type { ReactNode } from "react";
 import { Header } from "@/components/Header";
 import { CurrencyProvider } from "@/components/Currency";
+import { inr } from "@/data/runs.json";
 import "./globals.css";
 
 const loud = Anybody({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable: "--font-anybody" });
@@ -31,7 +32,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       </head>
       <body>
         <a className="skip" href="#main">Skip to the page</a>
-        <CurrencyProvider>
+        <CurrencyProvider inr={inr.rate}>
           <Header />
           <main id="main">{children}</main>
         </CurrencyProvider>

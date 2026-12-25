@@ -1,5 +1,5 @@
 export type Step = {
-  cut: string;
+  kind: string;
   name: string;
   at: number;
   first: number;
@@ -14,6 +14,17 @@ export type Step = {
   cut_short: boolean;
 };
 export type Run = { id: string; question: string; steps: Step[] };
+export type Recording = {
+  label: string;
+  recorded: string;
+  /** Who really answered. In a rehearsal that is a far smaller model, and `giant` is false. */
+  model: string;
+  giant: boolean;
+  price: { model: string; provider: string; seen: string };
+  inr: { rate: number; seen: string };
+  least: number;
+  runs: Run[];
+};
 
 export const length = (r: Run) => Math.max(...r.steps.map((s) => s.at + s.took));
 
@@ -38,7 +49,8 @@ export type Said =
 export function said(s: Step): Said {
   if (!s.said) return { kind: "nothing" };
   try {
-    const data = JSON.parse(s.said) as { sub_questions?: unknown; results?: unknown };
+    const data = JSON.parse(s.said) as { question?: unknown; sub_questions?: unknown; results?: unknown };
+    if (typeof data.question === "string") return { kind: "text", text: data.question };
     if (Array.isArray(data.sub_questions)) return { kind: "searches", list: data.sub_questions.map(String) };
     if (Array.isArray(data.results))
       return { kind: "checks", list: data.results.map((r: Record<string, unknown>) => ({ supported: String(r.supported ?? "?"), evidence: String(r.evidence ?? "") })) };
@@ -50,6 +62,7 @@ export function said(s: Step): Said {
 
 /** What the model was handed, in one line. */
 export function given(s: Step): string {
+  if (s.kind === "rewrite") return `the conversation so far, and “${s.query}”`;
   if (s.query) return `“${s.query}”`;
   if (s.passages) return `${s.passages} ${s.passages === 1 ? "passage" : "passages"}${s.pages.length ? ` from page${s.pages.length > 1 ? "s" : ""} ${list(s.pages)}` : ""}`;
   return "the question";

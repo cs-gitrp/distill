@@ -35,7 +35,7 @@
 .beat .held { display: flex; flex-direction: column; align-items: center; padding: 29svh var(--side) 27svh; text-align: center; }
 .giant { font-size: clamp(1.9rem, 5.1vw, 5.6rem); font-stretch: 150%; letter-spacing: -0.055em; line-height: 0.88; min-height: 1em; max-width: 92vw; }
 .plain { font-size: clamp(1.05rem, 1.4vw, 1.4rem); line-height: 1.36; max-width: 38em; }
-.beat .actions { justify-content: center; }
+:is(.beat, .end) .actions { justify-content: center; }
 .after { display: grid; justify-items: center; margin-top: 1.5rem; }
 
 .task { margin-top: clamp(0.8rem, 2.4svh, 1.6rem); width: 100%; }

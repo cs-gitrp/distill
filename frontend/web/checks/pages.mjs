@@ -34,7 +34,9 @@ const PAGES = {
     await look("end");
   },
   async proof({ page, look, press, text, must, scroll }) {
-    await sleep(400);
+    // with a result it jumps three times first, and takes the bar along each time
+    await page.waitForFunction(() => document.querySelector("section[data-chapter=jump] h2").innerText !== "Watch.", { timeout: 20_000 });
+    await sleep(1500);
     await look("bar");
     const { x, y } = await page.evaluate(() => {
       const r = document.querySelector("#tape").getBoundingClientRect();

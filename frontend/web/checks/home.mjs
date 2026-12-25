@@ -93,11 +93,21 @@ async function visit(size, theme) {
   await look("bar");
   await press("Start the exam");
   await sleep(300);
-  for (const c of lesson.exam) {
-    await look("exam");
-    await press(c.right);
-    await sleep(c.teacher_fails ? 3000 : 1800);
-  }
+  const sit = async (missing, name, ends) => {
+    for (const c of lesson.exam) {
+      if (name) await look(name);
+      const wrong = c.answer.find((p) => p.startsWith("{") && p !== `{${c.right}}`)?.slice(1, -1);
+      await press(c.id === missing ? wrong : c.right);
+      await sleep(c.teacher_fails ? 3000 : 1800);
+    }
+    const says = await page.$eval("#exam h2", (e) => e.innerText);
+    if (!says.includes(ends)) faults.add(`the exam ends with "${says}", not "${ends}"`);
+  };
+  await sit(lesson.exam.find((c) => !c.teacher_fails && c.answer.filter((p) => p.startsWith("{")).length > 1).id, "exam", "a no");
+  await look("no");
+  await press("Sit it again");
+  await sleep(300);
+  await sit(lesson.exam.find((c) => c.teacher_fails).id, "", "can’t tell");
   await look("cant-tell");
   await go("hundred");
   await sleep(still ? 0 : 3000);

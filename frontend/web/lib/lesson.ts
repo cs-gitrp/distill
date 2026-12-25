@@ -1,4 +1,4 @@
-/** One question from the must-pass set, cut up so it can be answered by pointing. */
+/** One question from the must-pass set, taken apart so it can be answered by pointing. */
 export type Case = {
   id: string;
   asked: string;

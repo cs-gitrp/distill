@@ -15,11 +15,18 @@ const NAMES: Record<string, string> = {
   eval: "Measured by",
   bar: "Has to reach",
   decision_rule: "How it is decided",
-  slice: "Cut",
+  slice: "The job",
+  dataset: "Fingerprint of the data",
+  rule: "The limits",
+  places: "Results that count",
   metrics: "Measured",
   evidence: "Where to look",
   why: "Why",
   of: "Answers entry",
+  corrects: "Corrects entry",
+  card: "Fingerprint of the proof",
+  approved: "Yes to the proof",
+  rolled_back: "Ends the yes to",
 };
 
 export function headline(e: Entry): string {
@@ -27,16 +34,18 @@ export function headline(e: Entry): string {
   return e.kind === "result" ? { passed: "It passed", missed: "It missed the bar", undecided: "Can't tell yet", stopped: "It was stopped" }[said] ?? said : said;
 }
 
-/** Everything else the entry says, as plain name and text. */
-export function rest(e: Entry): [string, string][] {
+/** Everything else the entry says, as plain name and text, `without` some of its fields. */
+export function rest(e: Entry, without: string[] = []): [string, string][] {
   return Object.entries(e.body)
-    .filter(([k]) => k !== HEADLINE[e.kind])
+    .filter(([k]) => k !== HEADLINE[e.kind] && !without.includes(k))
     .map(([k, v]) => [NAMES[k] ?? tidy(k), say(v)]);
 }
 
 const tidy = (key: string) => (key.charAt(0).toUpperCase() + key.slice(1)).replaceAll("_", " ");
 function say(v: unknown): string {
   if (Array.isArray(v)) return v.map(say).join("; ");
+  if (typeof v === "number") return String(Math.round(v * 1e4) / 1e4);
+  if (typeof v === "boolean" || v === null) return v ? "yes" : v === null ? "none" : "no";
   if (v && typeof v === "object") return Object.entries(v).map(([k, x]) => `${k.replaceAll("_", " ")}: ${say(x)}`).join("; ");
   return String(v);
 }

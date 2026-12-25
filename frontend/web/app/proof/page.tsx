@@ -4,8 +4,7 @@ import { Proof } from "@/components/proof/Proof";
 import book from "@/data/ledger.json";
 import data from "@/data/proof.json";
 import { read } from "@/lib/ledger";
-import type { Card } from "@/lib/proof";
-import { day } from "@/lib/format";
+import { standing, type Card } from "@/lib/proof";
 
 export const metadata: Metadata = {
   title: "Proof",
@@ -13,18 +12,14 @@ export const metadata: Metadata = {
 };
 
 const SLICE = "documind/rewrite";
-const SAMPLE = ".next/sample-card.json"; // to try the page with made-up cards on the development server, never in a build
+const SAMPLE = ".next/sample-proof.json"; // { cards, ledger }: made up, to try the page on the development server, never in a build
 
 export default function Page() {
   let cards = data.cards as unknown as Card[];
   let ledger = book.map(read);
-  if (process.env.NODE_ENV === "development" && existsSync(SAMPLE)) {
-    const sample = JSON.parse(readFileSync(SAMPLE, "utf-8"));
-    cards = sample.card ? [sample.card] : [];
-    ledger = sample.plan ? [...ledger, sample.plan] : ledger;
-  }
+  if (process.env.NODE_ENV === "development" && existsSync(SAMPLE)) ({ cards, ledger } = JSON.parse(readFileSync(SAMPLE, "utf-8")));
   const plan = ledger.findLast((e) => e.kind === "preregister" && e.body.slice === SLICE) ?? null;
-  const card = cards.findLast((c) => c.slice === SLICE && c.announced.entry === plan?.seq) ?? null;
-  const yes = card && ledger.findLast((e) => e.kind === "decision" && e.body.approved === card.hash);
-  return <Proof name="Rewrite a follow-up question" plan={plan} card={card} approved={yes ? `By ${String(yes.body.by)} on ${day(yes.at.slice(0, 10))}.` : null} />;
+  const mine = cards.filter((c) => c.slice === SLICE);
+  const card = mine.findLast((c) => c.announced.entry === plan?.seq) ?? null;
+  return <Proof name="Rewrite a follow-up question" plan={plan} card={card} earlier={mine.filter((c) => c !== card)} yes={standing(card, ledger)} />;
 }

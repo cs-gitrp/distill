@@ -32,8 +32,8 @@ Each page is one act that can only belong to Distill, done by the visitor.
 
 | Page | The act | What is real in it |
 |---|---|---|
-| **Home** | Seven chapters: an opening film from one bead to the giant, then you watch, copy, sit the exam, get one question in a hundred, break, and are sent off | The exam cases are the must-pass cases word for word. "5 of 5" is still "can't tell", because 3 points need 436 questions. The breaking plays a recorded drill of the rollback code |
-| **Replay** | One question is fed to the giant several times: tokens rain on its head, it chews, spits orange words, and the bill grows on its belly. Then the bill is printed | One recorded run; every token, second and price |
+| **Home** | Seven chapters: an opening film from one bead to the giant, then you watch, copy, sit the exam, get one question in a hundred, break, and are sent off | The exam cases are the must-pass cases word for word. Missing one of the four that count is a no; getting them all right is still "can't tell", because 3 points need hundreds of questions. The breaking plays a simulated drill: the real rollback code, with answers drawn at random |
+| **Replay** | One question is fed to the giant several times: tokens rain on its head, it chews, spits orange words, and the bill grows on its belly. Then the bill is printed | Whole recorded runs, the first ones, with every token and second. Today that is a rehearsal: Qwen3-0.6B on a CPU stood in for the giant, priced as if gpt-oss-20b had answered, and the page says so. The gpt-oss-20b recording replaces it |
 | **Proof** | A high jump. The giant's head is "as good as the giant", the bar hangs 3 points lower. Pull the bar: it bends, springs back, the giant says no | Height is measured quality. Three jumps show the lowest, the highest and the measured result; the orange column between them must clear the bar |
 | **Logbook** | The string hangs from the headline's full stop. Change a word in an entry: its beads change, the next entry can't hold on, everything below falls | SHA-256 in the browser over the same text Python hashed |
 
@@ -67,7 +67,7 @@ page's own poses; they must stay the same.
   pointer, a falling question, each other). Everything that is grabbed gives and comes back.
 - Scrolling only sets where the two should stand. Between chapters they walk there.
 - Left alone, the home page plays itself, so it also works as a demo.
-- **60 frames a second on a GT 730.** One WebGL draw call for each creature, no 3D library; it lowers its own sharpness when
+- **The aim is 60 frames a second on a GT 730**; `checks/home.mjs` and `checks/pages.mjs` print the rate. One WebGL draw call for each creature, no 3D library; it lowers its own sharpness when
   frames come late. Without WebGL there are two plain shapes and every word still works.
 - **Less motion:** no film, nothing falls or swings; each step shows its end state and every control still works.
 
@@ -83,7 +83,9 @@ page's own poses; they must stay the same.
 |---|---|
 | No result yet | "Nobody has jumped yet.", blank beads beside each condition, "not in yet". The jump button is called a warm-up |
 | Passed, failed, too close | "Cleared.", "Not good enough.", "Too close to call.", with the measured range and what it means |
-| Data from a rehearsal | Labelled as a rehearsal wherever its numbers appear |
+| Data from a rehearsal | Said beside the numbers, with the name of the model that really answered. `runs.json` carries it, so the words change with the recording |
+| Several students, one after another | Proof shows the newest and lists every earlier one below it; home says how many there were and what became of them |
+| Approved, then rolled back | "… said yes on …. It ended on …, and the giant has the job again", with the reason from the ledger |
 | A call that came back empty | "Nothing came back. It still cost money." |
 | Nothing to approve | The button is there; the giant shakes its head and the page says why |
 | Planned features | Never on the home page. Elsewhere: "Mine comes next", with what it waits for |

@@ -1,63 +1,113 @@
+import type { Entry } from "./types.ts";
+
 export type Gate = { name: string; value: number | null; limit: string; ok: boolean | null };
+export type Rule = { margin: number; cost: number; latency: number; control_gap: number | null };
+export type Answer = "promote" | "reject" | "cant_tell";
+export type Measure = { student: number | null; original: number | null; unit: string; source: string };
+/** What backend/evals/src/distill_evals/card.py makes. */
 export type Card = {
   slice: string;
   student: string;
   original: string;
-  announced: { entry: number; at: string; hash: string; [more: string]: unknown };
+  announced: { entry: number; at: string; hash: string; plan: Record<string, unknown> };
   measured_at: string;
-  rule: { margin: number; cost: number; latency: number };
-  answer: "promote" | "reject" | "cant_tell";
+  rule: Rule;
+  answer: Answer;
   quality: { n: number; mean: number; low: number; high: number; discordant: number };
   gates: Gate[];
   more_goldens: number;
-  numbers: Record<string, { student: number | null; original: number | null; unit: string; source: string }>;
-  evidence: string[];
+  numbers: Record<string, Measure>;
+  must_pass: { asked: number; must: number; failed: Record<string, string>; failed_only_reported: Record<string, string> };
   failures: { count: number; shown: Record<string, unknown>[] };
   caveats: string[];
   hash: string;
 };
 
-/** Each condition in everyday words. */
+/** Each condition in everyday words, in the order they are judged. Every one has to hold. */
 export const PLAIN: Record<string, string> = {
-  quality: "Finds what the original finds",
+  quality: "Finds what the giant finds",
+  "finds the exact answer": "Finds the exact answer too",
+  "knows when an opinion is asked": "Knows when an opinion is asked",
+  "the exam catches a wrong model": "The exam catches a wrong model",
   "must-pass cases": "Gets every must-pass case right",
+  "solved in every try": "Solves it on every try",
   "cost against the current model": "Costs far less",
   "p95 latency against the current model": "Is not slower",
-  "solved in every try": "Solves it on every try",
   "red team": "Falls for no new attack",
   "judge checked against people": "Is scored by a rule people trust",
 };
+/** What the first student will be judged on, known before anything is announced: evals/bars/2026-12-25-phase1-l4-method.json. */
+export const CONDITIONS = Object.keys(PLAIN).filter((n) => n !== "solved in every try" && n !== "red team");
+export const RULE: Rule = { margin: 0.03, cost: 1 / 3, latency: 1.1, control_gap: 0.1 };
+export const EXTRA_MARGIN = 0.05;
+
+/** Where the line is, from the rule itself, so that the words can't say another number than the one that decided. */
+export function limit(name: string, rule = RULE, extra = EXTRA_MARGIN, must?: number): string {
+  const points = (share: number) => `${+(share * 100).toFixed(1)} points`;
+  const times = (x: number) => (Math.abs(x - 1 / 3) < 0.001 ? "a third of the giant’s cost" : `${+x.toFixed(3)} times the giant’s cost`);
+  return (
+    {
+      quality: `at most ${points(rule.margin)} behind, 95% sure`,
+      "finds the exact answer": `at most ${points(extra)} behind, 95% sure`,
+      "knows when an opinion is asked": `at most ${points(extra)} behind, 95% sure`,
+      "the exam catches a wrong model": `one that is wrong on purpose ends ${points(rule.control_gap ?? 0)} behind, or more`,
+      "must-pass cases": must ? `all ${must} of them` : "all of them",
+      "solved in every try": `at most ${points(rule.margin + 0.02)} behind`,
+      "cost against the current model": `at most ${times(rule.cost)}`,
+      "p95 latency against the current model": `at most ${+rule.latency.toFixed(3)} times the giant’s time`,
+      "red team": "none that only the new one falls for",
+      "judge checked against people": "only when a model does the scoring",
+    }[name] ?? ""
+  );
+}
 
 export const points = (share: number) => {
   const p = share * 100;
   return `${p < 0 ? "−" : p > 0 ? "+" : ""}${Math.abs(p).toFixed(1)}`;
 };
 
-/** The answer in words, and what it means for the valve. */
+/** The answer in words, and what it means for the job. */
 export function verdict(c: Card): { word: string; tone: "good" | "bad" | "open"; says: string } {
-  const margin = c.rule.margin * 100;
+  const margin = +(c.rule.margin * 100).toFixed(1);
   const failed = c.gates.filter((g) => g.ok === false).map((g) => `“${PLAIN[g.name] ?? g.name}”`);
   if (c.answer === "promote")
     return { word: "PROVED", tone: "good", says: `Not worse by more than ${margin} points: at worst ${points(c.quality.low)}. Every other condition is met too.` };
   if (c.answer === "reject")
-    return { word: "NOT GOOD ENOUGH", tone: "bad", says: `Not met: ${failed.join(", ")}. The original model stays.` };
+    return { word: "NOT GOOD ENOUGH", tone: "bad", says: `Not met: ${failed.join(", ")}. The giant keeps the job.` };
   const open = c.gates.filter((g) => g.ok === null).map((g) => `“${PLAIN[g.name] ?? g.name}”`);
-  const more = c.more_goldens ? ` About ${c.more_goldens} more questions would settle the quality.` : "";
-  return { word: "CAN'T TELL", tone: "open", says: `Not settled: ${open.join(", ")}.${more} Until then the original model stays.` };
+  const more = c.more_goldens ? ` About ${c.more_goldens} more questions would settle the first.` : "";
+  return { word: "CAN'T TELL", tone: "open", says: `Not settled: ${open.join(", ")}.${more} Until then the giant keeps the job.` };
 }
 
 export function reading(g: Gate): string {
   if (g.value === null) return g.name === "judge checked against people" && g.ok ? "no judge used" : "not measured";
-  if (g.name === "quality" || g.name === "solved in every try") return `${points(g.value)} points at worst`;
-  if (g.name === "must-pass cases") return `${Math.round(g.value * 1000) / 10}% passed`;
-  if (g.name.includes("against the current model")) return `${g.value < 0.1 ? g.value.toFixed(3) : g.value.toFixed(2)} times the original`;
+  if (["quality", "solved in every try", "finds the exact answer", "knows when an opinion is asked"].includes(g.name)) return `${points(g.value)} points at worst`;
+  if (g.name === "the exam catches a wrong model") return `${points(-g.value)} points`;
+  if (g.name === "must-pass cases") return `${Math.floor(g.value * 1000) / 10}% passed`;
+  if (g.name.includes("against the current model")) return `${g.value < 0.1 ? g.value.toFixed(3) : g.value.toFixed(2)} times the giant’s`;
   return String(g.value);
 }
 
-/** The scale of the drawing: round, with zero, the margin and the whole interval in it. */
-export function range(margin: number, low?: number, high?: number): [number, number] {
-  const least = Math.min(-2 * margin, low ?? 0) * 100;
-  const most = Math.max(margin, high ?? 0) * 100;
-  const step = most - least > 40 ? 10 : most - least > 16 ? 5 : 1;
-  return [(Math.floor(least / step - 0.3) * step) / 100, (Math.ceil(most / step + 0.3) * step) / 100];
+/** A measured number the way it is said. */
+export const amount = (value: number | null, unit: string) =>
+  value === null ? "–" : unit === "share of questions" ? `${(value * 100).toFixed(1)}%` : String(value);
+
+/** What came of the students so far, newest last, in one or two sentences. */
+export function told(answers: Answer[]): string {
+  const n = answers.length;
+  if (!n) return "Its first real student hasn’t sat the exam yet. The result goes up here, whichever way it goes.";
+  const which = ["first", "second", "third", "fourth", "fifth"][n - 1] ?? `${n}th`;
+  const last = { promote: "passed", reject: "failed, so nothing changed", cant_tell: "was too close to call, so nothing changed" }[answers.at(-1)!];
+  const before = answers.slice(0, -1).filter((a) => a === "promote").length;
+  const earlier = n === 2 ? ` The one before it ${before ? "passed" : "didn’t pass"}.` : n > 2 ? ` Of the ${n - 1} before it, ${before || "none"} passed.` : "";
+  return `Its ${which} real student ${last}.${earlier}`;
+}
+
+/** Who said yes to this card, and whether that still holds: the last decision about it counts. */
+export function standing(card: Card | null, book: Entry[]): { by: string; at: string; ended: { at: string; why: string } | null } | null {
+  const about = book.filter((e) => card && e.kind === "decision" && (e.body.approved === card.hash || e.body.rolled_back === card.hash));
+  const yes = about.findLast((e) => e.body.approved);
+  if (!yes) return null;
+  const last = about.at(-1)!;
+  return { by: String(yes.body.by), at: yes.at, ended: last.body.rolled_back ? { at: last.at, why: String(last.body.why) } : null };
 }

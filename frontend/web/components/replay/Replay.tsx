@@ -2,8 +2,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import data from "@/data/runs.json";
-import still from "@/data/still.json";
-import { clock, given, length, number, said, spent, stage as look, type Run, type Step } from "@/lib/replay";
+import { clock, given, length, number, said, spent, stage as look, type Recording, type Run, type Step } from "@/lib/replay";
 import { count, day } from "@/lib/format";
 import { Money, useMoney } from "../Currency";
 import { big, SCALE, small, upright, type Play } from "../stage";
@@ -11,7 +10,8 @@ import { calm, useStage, World } from "../useStage";
 import { Rain } from "./rain";
 import css from "./replay.module.css";
 
-const RUNS = data.runs as Run[];
+const REC = data as Recording;
+const RUNS = REC.runs;
 const WATCH = 15; // seconds it takes to watch a run, whatever it took
 
 type Chapter = "meals" | "receipt";
@@ -145,7 +145,7 @@ export function Replay() {
           <span>One question.</span> <span>{number(run.steps.length)} meals.</span>
         </h1>
         <p className={css.lead}>
-          You ask once. The agent feeds the giant {number(run.steps.length).toLowerCase()} times, and pays each time. Every scrap that falls is one real token: {count(eaten)} of them.
+          You ask once. The agent feeds the giant {number(run.steps.length).toLowerCase()} times, and pays each time. Every scrap that falls is one real token: {count(eaten)} of them.{REC.giant ? "" : ` This is a rehearsal: ${REC.model}, a far smaller model, plays the giant.`}
         </p>
         <fieldset className={css.ask}>
           <legend>{run.question}</legend>
@@ -241,8 +241,8 @@ function Receipt({ run, print }: { run: Run; print: boolean }) {
           <dd><Money usd={total * 1000} /></dd>
         </dl>
         <footer>
-          Not hand-picked: the first {RUNS.length} questions of the recording that needed {data.least} calls or more. {data.label}, {day(still.recorded)}. Priced as {still.price.model} on {still.price.provider}, seen {day(still.price.seen)}
-          {money.currency === "INR" ? `, at ₹${still.inr.rate} a dollar` : ""}.
+          Not hand-picked: the first {RUNS.length} questions of the recording that needed {REC.least} calls or more and were answered. {REC.label}, {day(REC.recorded)}: {REC.model} answered on our own machine. Priced as {REC.price.model} on {REC.price.provider}, seen {day(REC.price.seen)}
+          {money.currency === "INR" ? `, at ₹${REC.inr.rate} a dollar` : ""}.
         </footer>
       </div>
     </article>

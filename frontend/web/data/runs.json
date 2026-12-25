@@ -1,5 +1,23 @@
 {
  "label": "A small rehearsal",
+ "recorded": "2026-12-24",
+ "model": "Qwen3-0.6B",
+ "giant": false,
+ "price": {
+  "model": "openai/gpt-oss-20b",
+  "provider": "Groq",
+  "in": 0.17,
+  "out": 0.36,
+  "seen": "2026-12-25",
+  "source": "https://console.groq.com/docs/models"
+ },
+ "inr": {
+  "from": "USD",
+  "to": "INR",
+  "rate": 92.89,
+  "seen": "2026-12-24",
+  "source": "European Central Bank reference rate, by frankfurter.dev"
+ },
  "least": 3,
  "runs": [
   {
@@ -7,7 +25,7 @@
    "question": "Enable automatic updates to help you remember.",
    "steps": [
     {
-     "cut": "plan",
+     "kind": "plan",
      "name": "Plan the searches",
      "at": 0.0,
      "first": 66.86,
@@ -22,7 +40,7 @@
      "cut_short": false
     },
     {
-     "cut": "rephrase",
+     "kind": "rephrase",
      "name": "Rephrase a weak search",
      "at": 78.46,
      "first": 38.15,
@@ -37,7 +55,7 @@
      "cut_short": false
     },
     {
-     "cut": "rephrase",
+     "kind": "rephrase",
      "name": "Rephrase a weak search",
      "at": 116.62,
      "first": 33.9,
@@ -52,10 +70,10 @@
      "cut_short": false
     },
     {
-     "cut": "answer",
+     "kind": "answer",
      "name": "Write the answer",
      "at": 157.79,
-     "first": 30.07,
+     "first": 84.06,
      "took": 84.06,
      "in": 2158,
      "out": 192,
@@ -79,7 +97,7 @@
    "question": "Agree with NIST guidelines on access restrictions and MFA for security.",
    "steps": [
     {
-     "cut": "plan",
+     "kind": "plan",
      "name": "Plan the searches",
      "at": 0.0,
      "first": 31.39,
@@ -94,7 +112,7 @@
      "cut_short": false
     },
     {
-     "cut": "rephrase",
+     "kind": "rephrase",
      "name": "Rephrase a weak search",
      "at": 43.41,
      "first": 90.14,
@@ -109,7 +127,7 @@
      "cut_short": false
     },
     {
-     "cut": "rephrase",
+     "kind": "rephrase",
      "name": "Rephrase a weak search",
      "at": 133.55,
      "first": 36.62,
@@ -124,10 +142,10 @@
      "cut_short": false
     },
     {
-     "cut": "answer",
+     "kind": "answer",
      "name": "Write the answer",
      "at": 178.92,
-     "first": 51.76,
+     "first": 142.61,
      "took": 142.61,
      "in": 1434,
      "out": 285,
@@ -143,7 +161,7 @@
      "cut_short": false
     },
     {
-     "cut": "verify",
+     "kind": "verify",
      "name": "Check each claim",
      "at": 322.34,
      "first": 199.57,
@@ -168,7 +186,7 @@
    "question": "Indoor moisture is the primary trigger for mold growth.",
    "steps": [
     {
-     "cut": "plan",
+     "kind": "plan",
      "name": "Plan the searches",
      "at": 0.0,
      "first": 22.93,
@@ -183,10 +201,10 @@
      "cut_short": false
     },
     {
-     "cut": "answer",
+     "kind": "answer",
      "name": "Write the answer",
      "at": 33.32,
-     "first": 30.11,
+     "first": 101.44,
      "took": 101.44,
      "in": 1635,
      "out": 186,
@@ -204,7 +222,7 @@
      "cut_short": false
     },
     {
-     "cut": "verify",
+     "kind": "verify",
      "name": "Check each claim",
      "at": 135.21,
      "first": 109.7,
@@ -231,7 +249,7 @@
    "question": "The NIST Cybersecurity Framework 2.0 guide helps small businesses assess cybersecurity risk with its six functions and is a supplement to the CSF.",
    "steps": [
     {
-     "cut": "plan",
+     "kind": "plan",
      "name": "Plan the searches",
      "at": 0.0,
      "first": 62.83,
@@ -246,10 +264,10 @@
      "cut_short": false
     },
     {
-     "cut": "answer",
+     "kind": "answer",
      "name": "Write the answer",
      "at": 75.39,
-     "first": 30.11,
+     "first": 349.23,
      "took": 349.23,
      "in": 1748,
      "out": 1861,
@@ -266,7 +284,7 @@
      "cut_short": false
     },
     {
-     "cut": "verify",
+     "kind": "verify",
      "name": "Check each claim",
      "at": 426.27,
      "first": 79.54,
