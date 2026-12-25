@@ -4,9 +4,9 @@ import { usePathname } from "next/navigation";
 import { useMoney } from "./Currency";
 
 const PAGES = [
-  ["/", "Still room"],
+  ["/", "Home"],
   ["/replay/", "Replay"],
-  ["/proof/", "Proof sheet"],
+  ["/proof/", "Proof"],
   ["/logbook/", "Logbook"],
 ] as const;
 
@@ -22,11 +22,7 @@ export function Header() {
     <header className="head">
       <div className="wrap">
         <Link href="/" className="mark">
-          <svg viewBox="0 0 26 30" aria-hidden="true" fill="none" strokeLinecap="round" strokeWidth="3">
-            <path d="M2 15V8a6 6 0 0 1 12 0v3" stroke="var(--copper)" />
-            <path className="drop" d="M14 16c3 4 5 6 5 8.600a5 5 0 0 1-10 0c0-2.600 2-4.600 5-8.600Z" fill="var(--verdigris)" />
-          </svg>
-          Distill
+          distill
         </Link>
         <nav aria-label="Pages">
           {PAGES.map(([href, name]) => (

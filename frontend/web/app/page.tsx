@@ -1,11 +1,5 @@
-import { Sabotage } from "@/components/Sabotage";
-import { StillRoom } from "@/components/StillRoom";
+import { Home } from "@/components/home/Home";
 
 export default function Page() {
-  return (
-    <>
-      <StillRoom />
-      <Sabotage />
-    </>
-  );
+  return <Home />;
 }

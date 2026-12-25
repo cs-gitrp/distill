@@ -1,0 +1,445 @@
+"use client";
+import Link from "next/link";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import drill from "@/data/drill.json";
+import lesson from "@/data/lesson.json";
+import proof from "@/data/proof.json";
+import recorded from "@/data/runs.json";
+import { changed, questions, tiny } from "@/lib/home";
+import { needed, type Case } from "@/lib/lesson";
+import type { Run } from "@/lib/replay";
+import { count } from "@/lib/still";
+import css from "./home.module.css";
+import { brow, Stage, upright, type Chapter, type Scene } from "./stage";
+import { Task } from "./Task";
+
+const runs = recorded.runs as unknown as Run[];
+type On = { stage: RefObject<Stage | null>; active: boolean };
+const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+export function Home() {
+  const root = useRef<HTMLDivElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const air = useRef<HTMLDivElement>(null);
+  const stage = useRef<Stage | null>(null);
+  const [chapter, setChapter] = useState<Chapter>("you");
+  const [scene, setScene] = useState<Scene | null>(null);
+
+  useEffect(() => {
+    const onChapter = (c: Chapter) => {
+      document.documentElement.dataset.chapter = c;
+      setChapter(c);
+    };
+    onChapter("you");
+    const fit = () => document.documentElement.style.setProperty("--brow", `${Math.round(brow(innerWidth, innerHeight))}px`);
+    fit();
+    addEventListener("resize", fit);
+    stage.current = new Stage(canvas.current!, air.current!, root.current!, { still: calm(), film: !location.hash, onChapter, onScene: setScene });
+    return () => {
+      removeEventListener("resize", fit);
+      stage.current?.close();
+      stage.current = null;
+      delete document.documentElement.dataset.chapter;
+    };
+  }, []);
+  useEffect(() => {
+    if (scene) document.documentElement.dataset.scene = scene;
+    return () => void delete document.documentElement.dataset.scene;
+  }, [scene]);
+
+  const on = (c: Chapter): On => ({ stage, active: chapter === c && scene === "ready" });
+  return (
+    <div className={css.home} ref={root}>
+      <noscript><style>{`html .${css.you} :is(h1, .${css.intro}) { visibility: visible !important; }`}</style></noscript>
+      <canvas ref={canvas} className={css.world} aria-hidden="true" />
+      <div ref={air} className={css.air} aria-hidden="true" />
+      <div className={css.titles} aria-hidden="true" data-scene={scene ?? undefined}>
+        <p data-for="bead">This is one million numbers.</p>
+        <p data-for="you">This is 2,274 million. It’s you.</p>
+        <p data-for="teacher">And that is your teacher.</p>
+      </div>
+
+      <section data-chapter="you" className={css.you}>
+        <div className={css.held}>
+          <h1><span>You are the</span> <span>small one.</span></h1>
+          <div className={css.intro}>
+            <p>Distill teaches a small AI model one job that a giant does today, and makes it prove itself before it may answer. Go through it yourself. It takes two minutes.</p>
+            <p className={css.actions}>
+              <a className="button" href="#watch">Start learning</a>
+              <a className="button quiet" href="#broken">Just break me</a>
+            </p>
+          </div>
+        </div>
+      </section>
+      <Watch {...on("watch")} />
+      <Copy {...on("copy")} />
+      <Exam {...on("exam")} />
+      <Hundred {...on("hundred")} />
+      <Broken {...on("broken")} />
+      <section data-chapter="end" id="end" className={css.end}>
+        <h2>That was Distill.</h2>
+        <p className={css.plain}>
+          It does to a real model what you just went through: copy one job, sit an exam whose pass mark was fixed first, take one question in a hundred, and get sent off the moment it slips. <Verdict />
+        </p>
+        <p className={css.actions}>
+          <a className="button" href="https://github.com/cs-gitrp/distill">See the code</a>
+          <Link className="button quiet" href="/proof/">The real exam</Link>
+          <Link className="button quiet" href="/logbook/">The logbook</Link>
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function Verdict() {
+  const card = proof.cards.at(-1) as { answer: string } | undefined;
+  if (!card) return <>Its first real student hasn’t sat the exam yet. The result goes up here, whichever way it goes.</>;
+  return <>{{ promote: "Its first real student passed.", reject: "Its first real student failed, so nothing changed.", cant_tell: "Its first real student was too close to call, so nothing changed." }[card.answer]}</>;
+}
+
+/** What the giant says: always the widest letters on the page. */
+function Giant({ children }: { children: ReactNode }) {
+  return <h2 className={css.giant} aria-live="polite">{children}</h2>;
+}
+
+/** A chapter that stays on screen while it is played. */
+function Beat({ name, beside, children }: { name: Chapter; beside?: boolean; children: ReactNode }) {
+  return (
+    <section data-chapter={name} id={name} className={beside ? css.beside : css.beat}>
+      <div className={css.held}>{children}</div>
+    </section>
+  );
+}
+const Next = ({ to, children }: { to: Chapter; children: ReactNode }) => <a className="button" href={`#${to}`}>{children}</a>;
+
+function Watch({ stage, active }: On) {
+  const call = useMemo(() => tiny(runs), []);
+  const [step, set] = useState<"asked" | "thinking" | "said">("asked");
+  const begun = useRef(false);
+  useEffect(() => {
+    if (!active || begun.current || !call) return;
+    begun.current = true;
+    if (calm()) return set("said");
+    const id = setTimeout(() => {
+      stage.current?.handUp(call.asked, () => {
+        set("thinking");
+        setTimeout(() => set("said"), 2600);
+      });
+    }, 500);
+    return () => clearTimeout(id);
+  }, [active, call, stage]);
+  if (!call) return null;
+  const fresh = changed(call);
+  return (
+    <Beat name="watch">
+      <Giant>{step === "asked" ? "Watch me first." : step === "thinking" ? "Hmm." : "There."}</Giant>
+      <div className={css.said} data-step={step}>
+        <p className={css.old}>{call.asked}</p>
+        <p className={css.new} aria-hidden={step !== "said"}>
+          {call.said.split(/\s+/).map((w, i) => <span key={i} data-new={fresh.includes(i) || undefined}>{w} </span>)}
+        </p>
+        <p className={css.plain}>
+          A real call. {count(call.in)} tokens in, {count(call.out)} out, 21 billion parameters, to change {fresh.length === 1 ? "one word" : `${fresh.length} words`}. An agent does this all day.
+        </p>
+        <p className={css.actions}><Next to="copy">I could do that</Next></p>
+      </div>
+    </Beat>
+  );
+}
+
+const PRAISE = ["Yes.", "Again, yes.", "You learn fast."];
+function Copy({ stage, active }: On) {
+  const all = lesson.copy as unknown as Case[];
+  const [at, set] = useState(0);
+  const [line, say] = useState("Now you. What do they mean?");
+  const done = at >= all.length;
+  const answered = (right: boolean) => {
+    const s = stage.current;
+    if (!right) {
+      say("Not that one.");
+      if (s) {
+        s.small.no = 0.7;
+        s.big.shut = 1;
+      }
+      return;
+    }
+    say(PRAISE[at]!);
+    if (s) {
+      s.small.learnt = ((at + 1) / all.length) * 0.9;
+      s.small.jump(1050);
+      s.small.body.poke(s.small.body.x, s.small.body.top + 20, 1.2);
+      s.big.squash.speed += 0.3;
+      s.redraw();
+    }
+    setTimeout(() => {
+      set(at + 1);
+      say(at + 1 < all.length ? "And this one?" : "You have my trick.");
+    }, 1500);
+  };
+  return (
+    <Beat name="copy">
+      <Giant>{line}</Giant>
+      {done ? (
+        <div className={css.after}>
+          <p className={css.plain}>You copied three answers. A real small model copies thousands of them, with every name and number swapped for a made-up one first. That turned you orange. It doesn’t prove you’re any good.</p>
+          <p className={css.actions}><Next to="exam">Then test me</Next></p>
+        </div>
+      ) : (
+        <Task key={at} c={all[at]!} auto={active} onPick={answered} />
+      )}
+    </Beat>
+  );
+}
+
+function Exam({ stage, active }: On) {
+  const all = lesson.exam as unknown as Case[];
+  const [at, set] = useState(-1);
+  const [marks, setMarks] = useState<boolean[]>([]);
+  const [line, say] = useState("First the bar. Then you jump.");
+  const over = at >= all.length;
+  const score = marks.filter(Boolean).length;
+  const teacher = all.filter((c) => !c.teacher_fails).length;
+  const answered = (right: boolean) => {
+    const s = stage.current;
+    setMarks((m) => [...m, right]);
+    say(all[at]!.teacher_fails ? "Honestly? I get that one wrong." : "Noted.");
+    if (s) right ? s.small.jump(900) : (s.small.no = 0.7);
+    setTimeout(() => {
+      set(at + 1);
+      say(at + 1 < all.length ? "Next." : "I can’t tell yet.");
+    }, all[at]!.teacher_fails ? 2300 : 1100);
+  };
+  useEffect(() => {
+    if (!active || at >= 0) return;
+    const id = setTimeout(() => {
+      set(0);
+      say("One try each. No help.");
+    }, 9000);
+    return () => clearTimeout(id);
+  }, [active, at]);
+  return (
+    <Beat name="exam">
+      <Giant>{line}</Giant>
+      {at < 0 && (
+        <div className={css.after}>
+          <div className={css.bar} data-up={active || undefined}><span>At most 3 points behind the giant</span></div>
+          <p className={css.plain}>It is written down and sealed before anyone answers, so nobody can lower it later. Five questions you haven’t seen.</p>
+          <p className={css.actions}><button className="button" onClick={() => { set(0); say("One try each. No help."); }}>Start the exam</button></p>
+        </div>
+      )}
+      {at >= 0 && !over && <Task key={at} c={all[at]!} auto={active} onPick={(ok) => answered(ok)} />}
+      {over && (
+        <div className={css.after}>
+          <p className={css.score}><b>{score}</b> of {all.length}</p>
+          <p className={css.plain}>
+            The giant really scored {teacher} on these. {score > teacher ? "You beat it, and that still proves nothing: " : ""}
+            {all.length} answers could be luck. To show you’re within 3 points takes at least {needed()} questions, so the honest answer is “can’t tell”, and you wouldn’t get the job.
+          </p>
+          <p className={css.actions}><Next to="hundred">Pretend I sat all {needed()}</Next></p>
+        </div>
+      )}
+    </Beat>
+  );
+}
+
+/** How the questions are shared out at each step, and how many fall before the next one. */
+const STEPS = [
+  { share: 1, falls: 100, every: 0.055, line: "You get one in a hundred." },
+  { share: 5, falls: 60, every: 0.1, line: "Five. Don’t get used to it." },
+  { share: 25, falls: 28, every: 0.24, line: "A quarter. Fine." },
+  { share: 50, falls: 18, every: 0.36, line: "Half. I might sit down." },
+  { share: 100, falls: 12, every: 0.6, line: "All yours. Wake me if it hurts." },
+];
+
+function Hundred({ stage, active }: On) {
+  const words = useMemo(() => questions(runs, 44), []);
+  const [step, setStep] = useState(0);
+  const [tally, setTally] = useState({ caught: 0, missed: 0 });
+  const [over, setOver] = useState(false);
+  const [still, setStill] = useState(false);
+  useEffect(() => setStill(calm()), []);
+  useEffect(() => {
+    const s = stage.current;
+    if (!active || !s || calm()) return;
+    s.small.learnt = 0.9;
+    s.small.body.learnt = Math.max(s.small.body.learnt, 0.7);
+    let [i, n, wait, pause] = [0, 0, 0.8, 0];
+    let ended = false;
+    let hand = -99; // when somebody last steered
+    let to = 0;
+    const mine = new Set<{ x: number; at: number }>();
+    const home = () => s.small.body.x - s.small.aside;
+    const steer = (x: number) => {
+      hand = performance.now();
+      to = x - home();
+    };
+    const off = new AbortController();
+    addEventListener("pointermove", (e) => steer(e.clientX), { signal: off.signal, passive: true });
+    addEventListener("keydown", (e) => {
+      const way = e.key === "ArrowLeft" ? -1 : e.key === "ArrowRight" ? 1 : 0;
+      if (way) steer(home() + s.small.aside + way * s.small.body.r * 1.2);
+    }, { signal: off.signal });
+    s.acts.hundred = (dt) => {
+      const r = s.small.body.r;
+      const [lo, hi] = upright(innerWidth, innerHeight) ? [r, innerWidth * 0.6] : [r * 1.1, innerWidth * 0.56];
+      if (performance.now() - hand > 3500) {
+        const next = [...mine].sort((a, b) => a.at - b.at)[0];
+        if (next) to = next.x - home();
+      }
+      to = Math.min(hi - home(), Math.max(lo - home(), to));
+      const before = s.small.aside;
+      s.small.aside += (to - before) * (1 - Math.exp(-dt * 11));
+      s.small.body.lean = Math.max(-0.14, Math.min(0.14, (s.small.aside - before) / r));
+      s.big.mood.lid = i * 0.16;
+      if (ended) return;
+      if ((pause -= dt) > 0 || (wait -= dt) > 0) return;
+      const now = STEPS[i]!;
+      wait = now.every;
+      n++;
+      const forMe = Math.floor((n * now.share) / 100) > Math.floor(((n - 1) * now.share) / 100);
+      if (!forMe) s.drop(now.share < 25 ? "?" : (words[n % words.length] ?? "?"), s.big, now.share < 25 ? "dot" : "", undefined, undefined, 1.5);
+      else {
+        const q = { x: lo + Math.random() * (hi - lo), at: performance.now() };
+        mine.add(q);
+        s.lookAt(q.x, 0, 0.8);
+        s.toss(words[(n * 7) % words.length] ?? "?", q.x, s.small, "small", now.share === 1 ? -500 : -250, (got) => {
+          mine.delete(q);
+          setTally((t) => (got ? { ...t, caught: t.caught + 1 } : { ...t, missed: t.missed + 1 }));
+          if (got) s.small.squash.speed += 0.6;
+          else {
+            s.big.shut = 1;
+            s.big.squash.speed += 0.5;
+          }
+        });
+      }
+      if (n < now.falls) return;
+      [n, pause] = [0, 1.7];
+      if (i + 1 < STEPS.length) setStep(++i);
+      else {
+        ended = true;
+        setTimeout(() => setOver(true), 1600);
+      }
+    };
+    return () => {
+      off.abort();
+      delete s.acts.hundred;
+      s.small.aside = 0;
+      s.big.mood.lid = 0;
+      setStep(0);
+      setTally({ caught: 0, missed: 0 });
+      setOver(false);
+    };
+  }, [active, stage, words]);
+  const now = STEPS[step]!;
+  return (
+    <Beat name="hundred" beside>
+      <Giant>{over ? "I’ll be asleep." : now.line}</Giant>
+      <div className={css.game}>
+        <p className={css.share}><b style={{ fontStretch: `${50 + now.share}%` }}>{now.share}%</b> yours</p>
+        {still ? <p className={css.tally}>Then 5, then 25, then half, then all of them.</p> : <p className={css.tally}>
+          {tally.caught + tally.missed === 0 ? "Move to catch the orange ones." : `${tally.caught} answered.`}
+          {tally.missed > 0 && ` ${tally.missed} missed: the giant took ${tally.missed === 1 ? "it" : "those"}, nobody noticed.`}
+        </p>}
+        <p className={css.small}>On a live app each step has to hold for 200 answers and ten minutes before the next one opens.</p>
+        {(over || still) && <p className={css.actions}><Next to="broken">What if I break?</Next></p>}
+      </div>
+    </Beat>
+  );
+}
+
+const HOW = ["1 in 20", "1 in 10", "1 in 5"];
+/** Plays one recorded drill of the real rollback code, answer by answer. */
+function Broken({ stage, active }: On) {
+  const [which, pick] = useState(1);
+  const [seen, setSeen] = useState(drill.good_first);
+  const [running, run] = useState(false);
+  const d = drill.drills[which]!;
+  const over = seen >= d.replies.length;
+
+  useEffect(() => {
+    const s = stage.current;
+    if (!s) return;
+    if (active) {
+      s.small.body.learnt = s.small.learnt = 0.9;
+      s.redraw();
+    }
+    return () => {
+      Object.assign(s.small.mood, { dizzy: 0, lid: 0, tilt: 0 });
+      s.small.aside = 0;
+      s.big.mood.lid = 0;
+    };
+  }, [active, stage]);
+  useEffect(() => {
+    if (!running) return;
+    const s = stage.current;
+    if (calm() || !s) {
+      setSeen(d.replies.length);
+      run(false);
+      if (s) {
+        Object.assign(s.small.mood, { lid: 0.42, tilt: 0.35 });
+        s.small.learnt = 0.12;
+        s.redraw();
+      }
+      return;
+    }
+    let n = drill.good_first;
+    s.small.mood.dizzy = 0.85;
+    s.big.mood.lid = 0.3;
+    const id = setInterval(() => {
+      n = Math.min(n + 1, d.replies.length);
+      setSeen(n);
+      const b = s.small.body;
+      if (!d.replies[n - 1]) {
+        s.drop("▚▞ ▚ ▞▞▚", s.big, "bad", undefined, { x: b.x, y: b.top });
+        s.small.jump(420);
+        s.big.mood.lid = 0;
+      }
+      if (n < d.replies.length) return;
+      run(false);
+      Object.assign(s.small.mood, { dizzy: 0, lid: 0.42, tilt: 0.35 });
+      s.big.squash.speed += 1.6;
+      s.big.mood.tilt = -0.14;
+      s.small.learnt = 0.12; // back to being nobody
+    }, 48);
+    return () => clearInterval(id);
+  }, [running, d, stage]);
+
+  const reset = (to = which) => {
+    pick(to);
+    run(false);
+    setSeen(drill.good_first);
+    const s = stage.current;
+    if (!s) return;
+    Object.assign(s.small.mood, { dizzy: 0, lid: 0, tilt: 0 });
+    s.small.learnt = 0.9;
+    s.big.mood.tilt = 0;
+    s.small.jump(700);
+    s.redraw();
+  };
+  const bad = d.replies.slice(0, seen).filter((r) => !r).length;
+  return (
+    <Beat name="broken" beside>
+      <Giant>{over ? "Off you go. I’ll take it." : running ? "Something’s wrong with you." : "Good models go bad."}</Giant>
+      <div className={css.break}>
+        {over ? (
+          <p className={css.plain}>Caught after {d.after} answers. Every bad one was thrown away and the giant answered instead, so nobody ever saw it. In {count(d.drills)} runs like this one, {d.caught === d.drills ? "every one was caught" : `${count(d.caught)} were caught`}, half of them within {d.median}.</p>
+        ) : (
+          <p className={css.plain}>You passed, and you’ve answered well {drill.good_first} times. Now some of your answers turn to noise. This is the same code that guards the live server.</p>
+        )}
+        <div className={css.replies} role="img" aria-label={`${seen} answers so far, ${bad} of them bad`}>
+          {d.replies.slice(0, seen).map((ok, i) => <i key={i} data-bad={!ok || undefined} />)}
+        </div>
+        <fieldset disabled={running}>
+          <legend>How many go bad?</legend>
+          {HOW.map((h, i) => (
+            <label key={h}><input type="radio" name="how" checked={which === i} onChange={() => reset(i)} /><span>{h}</span></label>
+          ))}
+        </fieldset>
+        <p className={css.actions}>
+          {over ? <button className="button" onClick={() => reset()}>Let me try again</button> : <button className="button hot" disabled={running} onClick={() => run(true)}>{running ? "Breaking" : "Break me"}</button>}
+          {over && <a className="button quiet" href="#end">Let it sleep</a>}
+        </p>
+      </div>
+    </Beat>
+  );
+}
