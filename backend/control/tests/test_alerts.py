@@ -36,7 +36,6 @@ def test_a_rollback_is_told_with_its_reason(hook):
     for t in sent:
         t.join(5)
     assert r.stage is Stage.ROLLED_BACK
-    assert ()
     assert any("Rolled back documind/rewrite: a must-pass case was broken" in g["text"] for g in got)
 
 

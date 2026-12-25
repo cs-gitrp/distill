@@ -192,6 +192,7 @@ dependencies = [
     { name = "distill-core" },
     { name = "distill-gateway" },
     { name = "distill-learning" },
+    { name = "httpx" },
 ]
 
 [package.metadata]
@@ -199,6 +200,7 @@ requires-dist = [
     { name = "distill-core", editable = "core" },
     { name = "distill-gateway", editable = "gateway" },
     { name = "distill-learning", editable = "learning" },
+    { name = "httpx", specifier = ">=0.29.0" },
 ]
 
 [[package]]

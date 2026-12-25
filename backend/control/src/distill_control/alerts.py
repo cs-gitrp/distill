@@ -29,6 +29,7 @@ class Webhook:
 
     def __init__(self, url: str, slice_id: str, pause_s: float = 1.0) -> None:
         self._url, self._slice, self._pause = url, slice_id, pause_s
+        self._client = httpx.Client(timeout=TIMEOUT_S)  # made now: loading certificates can take seconds
 
     def __call__(self, e: Event) -> threading.Thread:
         t = threading.Thread(target=self._send, args=(words(self._slice, e),), name="alert", daemon=True)
@@ -38,7 +39,7 @@ class Webhook:
     def _send(self, text: str) -> None:
         for n in range(TRIES):
             try:
-                if httpx.post(self._url, json={"text": text}, timeout=TIMEOUT_S).is_success:
+                if self._client.post(self._url, json={"text": text}).is_success:
                     return
             except httpx.HTTPError:
                 pass
