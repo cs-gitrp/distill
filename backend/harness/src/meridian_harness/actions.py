@@ -5,6 +5,7 @@ from __future__ import annotations
 import datetime as dt
 import enum
 import json
+import math
 import re
 import types
 import typing
@@ -31,7 +32,9 @@ def _tidy(text: str) -> str:
     return " ".join(re.sub(r"[^\w\s.,;:!?'()%/+-]", " ", text).split())[:200]
 
 
-Id = Annotated[str, StringConstraints(pattern=r"^[\w.:/@-]{1,160}$")]
+ID = r"^[A-Za-z0-9_.:/@-]{1,160}$"
+Id = Annotated[str, StringConstraints(pattern=ID)]  # a name our own systems made up. A sentence can look like one.
+TheirId = Annotated[str, StringConstraints(pattern=ID), _Outside()]  # a name a stranger could choose: a repo, a file
 Quoted = Annotated[str, AfterValidator(_tidy), _Outside()]
 Cost = Mapping[str, float]
 MOST_RESULT = 20_000  # characters of one result: a planner is not given a log file
@@ -40,7 +43,7 @@ MOST_RESULT = 20_000  # characters of one result: a planner is not given a log f
 @dataclass(frozen=True, slots=True)
 class Done:
     result: BaseModel
-    cost: Cost | None = None  # None: not known, so the most it could have cost is counted
+    cost: Cost | None = None  # whatever it doesn't mention is counted at the most it could have been; free is 0
 
 
 @dataclass(frozen=True, slots=True)
@@ -63,7 +66,10 @@ Outcome = Done | Failed | Pending
 @dataclass(frozen=True)
 class Action:
     """`run` gets the arguments and a key that is this attempt's own. Whoever does the work should keep the key with it,
-    so that `find` can tell after a crash whether it happened: an outcome, or None for certainly not.
+    so that `find` can tell after a crash whether it happened: an outcome, or None for "I don't have it". That is
+    believed once the attempt can't be on its way any more, which is `timeout_s` after it began. A computer that was
+    frozen for longer can still act late, so where twice would be bad, whoever does the work must refuse a key it has
+    already seen.
     """
 
     name: str
@@ -71,7 +77,7 @@ class Action:
     args: type[BaseModel]
     result: type[BaseModel]
     run: Callable[[Any, str], Outcome]
-    most: Callable[[Any], Cost] = lambda args: {}
+    most: Callable[[Any], Cost]  # the most it can cost with these arguments; {} says it is free
     look: Callable[[Any, str], Outcome] | None = None  # how is the work with this handle doing?
     find: Callable[[Any, str], Outcome | None] | None = None
     cancel: Callable[[Any, str], None] | None = None  # stop the work with this handle
@@ -116,6 +122,8 @@ class Spec:
         allow(self.inputs, f"{self.name}: inputs")
         if missing := {"steps", "seconds"} - set(self.budgets):
             raise Unfit(f"{self.name}: no limit for {', '.join(sorted(missing))}")
+        if countable(self.budgets) is None:
+            raise Unfit(f"{self.name}: a limit nobody could count to")
         if len(self.by_name) != len(self.actions) or "finish" in self.by_name or "give_up" in self.by_name:
             raise Unfit(f"{self.name}: two actions share a name")
         if unknown := self.person - set(self.by_name):
@@ -131,15 +139,39 @@ class Spec:
         shape = {
             "name": self.name, "version": self.version, "goal": self.goal, "budgets": dict(self.budgets),
             "person": sorted(self.person), "inputs": self.inputs.model_json_schema(),
+            "patience": self.patience_s, "stuck_after": self.stuck_after,
             "actions": [
-                [a.name, a.args.model_json_schema(), a.result.model_json_schema(), a.outward] for a in self.actions
+                [a.name, a.args.model_json_schema(), a.result.model_json_schema(), a.outward, a.repeatable, a.tries,
+                 a.timeout_s, a.failures] for a in self.actions
             ],
         }  # fmt: skip
         return digest(shape)
 
 
 def digest(what: object) -> str:
-    return sha256(json.dumps(what, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()
+
+
+def countable(cost: object) -> dict[str, float] | None:
+    """The same amounts, or None when nobody could count with them: a reservation is then spent whole."""
+    try:
+        amounts = {str(k): float(v) for k, v in cost.items() if isinstance(v, int | float)}  # type: ignore[attr-defined]
+        ok = len(amounts) == len(cost) and all(math.isfinite(v) and v >= 0 for v in amounts.values())  # type: ignore[arg-type]
+    except (AttributeError, TypeError, ValueError, OverflowError):
+        return None
+    return amounts if ok else None
+
+
+def sound(out: object) -> Outcome:
+    """An outcome the journal can hold. Raises for anything else: then nobody knows how it ended."""
+    match out:
+        case Done(result, cost):
+            return Done(result, countable(cost))
+        case Failed(kind, detail, again, cost):
+            return Failed(str(kind), str(detail), bool(again), countable(cost))
+        case Pending(handle, after_s) if isinstance(handle, str) and math.isfinite(after_s):
+            return Pending(handle, min(86400.0, max(0.0, float(after_s))))
+    raise TypeError(f"{type(out).__name__} is no outcome")
 
 
 SAFE = (int, float, bool, dt.datetime, dt.date, type(None))
@@ -152,7 +184,7 @@ def allow(shape: Any, where: str) -> bool:
         marks = inside[1:]
         if any(isinstance(m, _Outside) for m in marks):
             return True
-        if inside[0] is str and any(isinstance(m, StringConstraints) and m.pattern for m in marks):
+        if inside[0] is str and any(isinstance(m, StringConstraints) and m.pattern == ID for m in marks):
             return False
         return allow(inside[0], where)
     if origin is Literal or shape in SAFE:
@@ -160,8 +192,15 @@ def allow(shape: Any, where: str) -> bool:
     if origin in (list, tuple, dict, typing.Union, types.UnionType):
         return any([allow(x, where) for x in inside if x is not Ellipsis])
     if isinstance(shape, type) and issubclass(shape, enum.Enum):
+        if any("_missing_" in vars(c) for c in shape.__mro__ if c.__module__ != "enum"):
+            raise Unfit(f"{where}: a choice that lets in what is not on its list")
         return False
     if isinstance(shape, type) and issubclass(shape, BaseModel):
+        more = shape.__pydantic_decorators__
+        if shape.model_config.get("extra") == "allow" or more.computed_fields:
+            raise Unfit(f"{where}: it can show more than its fields say")
+        if more.field_serializers or more.model_serializers:
+            raise Unfit(f"{where}: it can show its fields as something else")
         found = [allow(_whole(f.annotation, f.metadata), f"{where}.{name}") for name, f in shape.model_fields.items()]
         return any(found)
     raise Unfit(f"{where} is {shape!r}: say what kind of text it is (Id, a Literal, or Quoted), so none gets in unseen")

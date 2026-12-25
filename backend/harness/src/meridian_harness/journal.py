@@ -18,12 +18,16 @@ from typing import Any
 from meridian_harness.actions import Entry
 
 TABLES = (
-    "CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, holder TEXT, until REAL NOT NULL DEFAULT 0)",
+    """CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, holder TEXT, until REAL NOT NULL DEFAULT 0,
+        behind REAL NOT NULL DEFAULT 0)""",
     """CREATE TABLE IF NOT EXISTS entries (run TEXT NOT NULL REFERENCES runs, n INTEGER NOT NULL, at REAL NOT NULL,
         kind TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (run, n))""",
     """CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES runs, at REAL NOT NULL,
         body TEXT NOT NULL)""",
 )
+
+
+A_LITTLE = 60.0  # seconds a clock may step back without anybody minding
 
 
 class Busy(RuntimeError):
@@ -43,7 +47,7 @@ class Journal:
         durable: bool = True,  # False only for tests: a power cut could then lose the last entries
     ) -> None:
         self._path, self._lease, self.clock = str(path), lease_s, clock
-        self._sync = "FULL" if durable else "OFF"
+        self._sync = "EXTRA" if durable else "OFF"  # EXTRA: a power cut right after a commit can't undo it either
         with self._open() as db:
             for table in TABLES:
                 db.execute(table)
@@ -78,16 +82,17 @@ class Journal:
     def tell(self, run: str, body: dict[str, Any]) -> None:
         """A message for whoever runs it next: an answer, or a wish to stop."""
         with self._open() as db:
-            db.execute("INSERT INTO messages (run, at, body) VALUES (?, ?, ?)", (run, self.clock(), json.dumps(body)))
+            at = self._time(db, run)
+            db.execute("INSERT INTO messages (run, at, body) VALUES (?, ?, ?)", (run, at, json.dumps(body)))
 
     @contextlib.contextmanager
     def hold(self, run: str) -> Iterator[Hold]:
         me = uuid.uuid4().hex
-        now = self.clock()
         with self._open() as db:
-            got = db.execute(
-                "UPDATE runs SET holder = ?, until = ? WHERE id = ? AND (holder IS NULL OR until < ?)",
-                (me, now + self._lease, run, now),
+            now = self.clock()  # in here, because waiting for the file may take a while
+            got = db.execute(  # a lease that ends later than any could was given by a clock that was ahead
+                "UPDATE runs SET holder = ?, until = ? WHERE id = ? AND (holder IS NULL OR until < ? OR until > ?)",
+                (me, now + self._lease, run, now, now + 2 * self._lease),
             ).rowcount
             if not got and not db.execute("SELECT 1 FROM runs WHERE id = ?", (run,)).fetchone():
                 raise KeyError(run)
@@ -111,9 +116,21 @@ class Journal:
             with contextlib.suppress(sqlite3.Error), self._open() as db:
                 db.execute("UPDATE runs SET holder = NULL, until = 0 WHERE id = ? AND holder = ?", (run, me))
 
+    def _time(self, db: sqlite3.Connection, run: str) -> float:
+        """The run's own time: the clock's, except that it never goes back. When a clock that was ahead is put right,
+        the run's time goes on from where it was, instead of standing still until the clock has caught up."""
+        row = db.execute("SELECT behind FROM runs WHERE id = ?", (run,)).fetchone()
+        if row is None:
+            raise KeyError(run)
+        last = db.execute("SELECT coalesce(max(at), 0) FROM entries WHERE run = ?", (run,)).fetchone()[0]
+        now = self.clock() + row[0]
+        if now < last - A_LITTLE:
+            db.execute("UPDATE runs SET behind = behind + ? WHERE id = ?", (last - now, run))
+        return float(max(now, last))
+
     def _add(self, db: sqlite3.Connection, run: str, kind: str, body: dict[str, Any]) -> Entry:
-        n, last = db.execute("SELECT count(*), coalesce(max(at), 0) FROM entries WHERE run = ?", (run,)).fetchone()
-        entry = Entry(n, max(self.clock(), last), kind, body)  # a clock set back must not make time run backwards
+        n = db.execute("SELECT count(*) FROM entries WHERE run = ?", (run,)).fetchone()[0]
+        entry = Entry(n, self._time(db, run), kind, body)
         db.execute("INSERT INTO entries VALUES (?, ?, ?, ?, ?)", (run, n, entry.at, kind, json.dumps(body)))
         return entry
 
@@ -123,6 +140,10 @@ class Hold:
 
     def __init__(self, journal: Journal, run: str, me: str) -> None:
         self._journal, self.run, self._me = journal, run, me
+
+    def time(self) -> float:
+        with self._journal._open() as db:
+            return self._journal._time(db, self.run)
 
     def renew(self) -> None:
         with self._journal._open() as db:

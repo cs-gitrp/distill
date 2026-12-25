@@ -87,12 +87,15 @@ def spec(w, **more):
         return [] if result.score >= 0.5 else [f"score {result.score} is under 0.5"]
 
     actions = (
-        Action("count", "count the rows", Look, Seen, w.count, repeatable=True),
+        Action("count", "count the rows", Look, Seen, w.count, lambda a: {}, repeatable=True),
         Action(
             "train", "train a model", Train, Trained, w.train, most=lambda a: {"gpu_hours": 2.0}, look=w.look,
             find=w.find_job, cancel=w.stop_job, check=good_enough, failures=("out_of_memory",),
         ),
-        Action("publish", "show it to people", Publish, Published, w.publish, find=w.find_publish, outward=True),
+        Action(
+            "publish", "show it to people", Publish, Published, w.publish, lambda a: {}, find=w.find_publish,
+            outward=True,
+        ),
     )  # fmt: skip
     given = {
         "name": "demo", "version": 1, "goal": "a published model", "inputs": Look, "actions": actions,
