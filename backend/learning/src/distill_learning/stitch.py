@@ -12,7 +12,8 @@
 - **Quoted conversations.** An earlier exchange given as background ("user: ... assistant: ...", or older messages) is
   the past. It proves nothing, and a run whose reply is in it is over.
 
-Text is only looked at in passing. What is remembered, for `gap_s`, is keyed hashes.
+Text is only looked at in passing. What is remembered is keyed hashes: a run's until `gap_s` after its last call, the
+wording of the app's prompts and the sentences many runs share up to a fixed number, the longest unused going first.
 """
 
 from __future__ import annotations
@@ -38,6 +39,7 @@ COMMON = 3  # a sentence this many runs got as a reply says nothing; a step open
 NOVEL = 3  # new shingles a sentence needs to be recognised by its words
 LEARN = 30  # openings of a step that are looked at to tell its template
 REMEMBERED_PIECES = 50_000
+REMEMBERED_STEPS = 1_000  # in a chat app nearly every conversation looks like a step of its own
 REMEMBERED_REQUESTS = 10_000
 WORD = re.compile(r"[\w\u0900-\u097f]+")
 CITATION = re.compile(r"\[\d+\]")
@@ -111,17 +113,17 @@ class Stitcher:
         self._gap = gap_s
         self._runs: dict[tuple[str, ...], list[Run]] = {}
         self._shared: OrderedDict[int, set[str]] = OrderedDict()  # sentence of a reply -> runs that got it
-        self._templates: dict[int, Template] = {}
+        self._templates: OrderedDict[int, Template] = OrderedDict()
 
     def run_for(self, e: CaptureEvent) -> str | None:
         """The run this call belongs to: the app's own id, an earlier run's, or a new one. None if it can't be read."""
         if e.run_id:
             return e.run_id
-        if e.request_body is None or e.response_body is None:
+        if e.request_body is None or e.response_body is None or not e.completed:
             return None
         try:
             call = self._read(e.request_body, e.response_body)
-        except Unreadable:
+        except (Unreadable, RecursionError):  # the second: arguments nested too deep to write out again
             return None
         where = (e.tenant, e.app, e.links.user or "", e.links.conversation or "")
         ended = e.at + e.total_ms / 1000
@@ -136,6 +138,9 @@ class Stitcher:
             runs.append(run)
             run.opening = call.asked
             self._templates.setdefault(call.step, Template()).learn(call.asked)
+            self._templates.move_to_end(call.step)
+            while len(self._templates) > REMEMBERED_STEPS:
+                self._templates.popitem(last=False)
         run.last_at = max(run.last_at, ended)
         run.histories.add(call.after)
         run.prompts.add(call.whole)
@@ -165,7 +170,7 @@ class Stitcher:
     def _score(self, call: Call, run: Run) -> tuple[int, float]:
         """How sure it is that this prompt came out of the run (0 to 2), and how much of the run is in it."""
         said = sum(p.size for p in run.said if self._in(p, call) and len(self._shared.get(p.line, ())) < COMMON)
-        template = self._templates[run.opened_by]
+        template = self._templates.get(run.opened_by) or Template()
         own = [p for p in run.opening if p not in template]
         here = sum(p.size for p in own if self._in(p, call))
         back = here / max(1, sum(p.size for p in own))
@@ -275,7 +280,7 @@ def _same(message: dict[str, Any]) -> str:
     for c in message.get("tool_calls") or []:
         try:
             arguments = json.loads(c["function"]["arguments"] or "{}")
-        except ValueError:
+        except (ValueError, RecursionError):
             arguments = c["function"]["arguments"]
         calls.append([c["function"]["name"], arguments])
     return json.dumps([message["role"], _text(message).strip(), calls], sort_keys=True, ensure_ascii=False)

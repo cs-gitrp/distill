@@ -3,6 +3,7 @@ from dataclasses import replace
 
 import pytest
 from distill_core.events import CaptureEvent, Keep, Links
+from distill_learning import stitch
 from distill_learning.stitch import Stitcher, Stitching
 
 KEY = b"k" * 32
@@ -208,6 +209,57 @@ def test_what_cannot_be_read_has_no_run(body):
     e = event(1, 1.0, {}, {})
     assert Stitcher(KEY).run_for(replace(e, request_body=body)) is None
     assert Stitcher(KEY).run_for(replace(e, request_body=None)) is None
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        'data: {"choices": [{"delta": {"content": "नमस्ते"}}]}'.encode()[:-9],  # the reader left inside a letter
+        b'{"choices": [{"finish_reason": "stop"}]}',
+        b'{"choices": [{"message": null, "finish_reason": "stop"}]}',
+        b'data: {"choices": [null]}\n\n',
+        b'{"choices": [{"message": {"content": "' + b"[" * 100_000 + b'"}, "finish_reason": "stop"}]}',
+    ],
+)
+def test_one_odd_reply_does_not_cost_its_neighbours(reply):
+    kept = []
+
+    class Store:
+        def write(self, events):
+            kept.extend(events)
+
+    body = {"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}]}
+    good = [event(n, float(n), {"messages": [{"role": "user", "content": f"question {n}"}]}, body) for n in (1, 3)]
+    odd = replace(event(2, 2.0, {"messages": [{"role": "user", "content": "x"}]}, {}), response_body=reply)
+    Stitching(Store(), Stitcher(KEY).run_for).write([good[0], odd, good[1]])
+    assert [e.request_id for e in kept] == ["r1", "r2", "r3"] and kept[0].run_id and kept[2].run_id
+
+
+def test_a_reply_that_was_cut_off_is_not_stitched():
+    body = {"choices": [{"message": {"content": "hi"}, "finish_reason": "stop"}]}
+    whole = event(1, 1.0, {"messages": [{"role": "user", "content": "hello there my friend"}]}, body)
+    assert Stitcher(KEY).run_for(whole) and Stitcher(KEY).run_for(replace(whole, completed=False)) is None
+
+
+def test_old_conversations_are_forgotten(monkeypatch):
+    monkeypatch.setattr(stitch, "REMEMBERED_STEPS", 50)
+    a = Agent(gap_s=60)
+    first = a.call(*run_steps(QA[0])[0])
+    for i in range(200):
+        a.call(f"Chat {i} is about something else, number {i * 7}", f"reply {i} to it", wait=100)
+    assert len(a.stitcher._templates) == 50 and sum(map(len, a.stitcher._runs.values())) == 1
+    steps = run_steps(QA[1])
+    assert len({a.call(*step) for step in steps} | {first}) == 2
+
+
+def test_a_run_still_going_survives_its_template_being_forgotten(monkeypatch):
+    monkeypatch.setattr(stitch, "REMEMBERED_STEPS", 2)
+    a = Agent()
+    steps = run_steps(QA[0])
+    first = a.call(*steps[0])
+    for i in range(5):
+        a.call(f"Chat {i} is about something else, number {i * 7}", f"reply {i} to it")
+    assert a.call(*steps[1]) == first
 
 
 def test_nothing_readable_is_remembered():
