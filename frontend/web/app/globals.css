@@ -75,6 +75,8 @@ html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .h
   .head nav a[aria-current] { display: none; }
   .tool { width: 38px; }
 }
+/* a low window has no room for a menu that stays */
+@media (max-height: 560px) { .head { position: absolute; } }
 @media (max-width: 379px) {
   .mark { font-size: 1.15rem; }
   .head nav a:not([aria-current]) { padding-inline: 0.4rem; font-size: 0.82rem; }

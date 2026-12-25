@@ -101,7 +101,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [x] C4 scrubber v1 + seeded PII set: 98.3% of the kinds it looked for, 100% of Aadhaar/PAN/card numbers, scored once
       on 24 Dec on sentences we made up (`results/2026-12-24-c4-scrubber.json`). Home addresses and birth dates in a
       sentence aren't looked for. It has changed since and that test half is used up: a second, blind test set comes
-      next, and today's version has no score yet
+      next, and today's version has no score yet. To fix before that: when it takes an ordinary phrase for a name
+      ("Where Based Paint"), it swaps each of those words everywhere, also in the app's own instructions. A rehearsal on
+      25 Dec lost 6 of 534 prompts to this (1.1%; the job stops above 1%, and did)
 - [ ] C3 stitcher: built; to be scored on the recording
 - [ ] C9 traffic synthesiser v1: built; no usable recording yet (`results/gpu-ledger.csv`)
 - [ ] M1 mining v1 + labeller: the miner is built, not scored; no labeller

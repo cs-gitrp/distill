@@ -39,8 +39,9 @@ export function changed(t: Pick<Tiny, "asked" | "said">): { count: number; fresh
   return { count: d[a.length]![b.length]!, fresh };
 }
 
-/** Questions of the recording, short enough to read while they fall. */
-export function questions(runs: Run[], longest = 58): string[] {
-  const all = runs.flatMap((r) => [r.question, ...r.steps.map((s) => s.query ?? "")]).filter((q) => q && q.length <= longest);
-  return [...new Set(all)];
+/** Questions of the recording, short enough to read while they fall. A small recording has too few of them, and then
+ *  test questions fall too. */
+export function falling(runs: Run[], more: string[], longest = 44, enough = 8): string[] {
+  const all = [...new Set(runs.flatMap((r) => [r.question, ...r.steps.map((s) => s.query ?? "")]).filter((q) => q && q.length <= longest))];
+  return all.length < enough ? [...new Set([...all, ...more])] : all;
 }

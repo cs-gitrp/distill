@@ -241,7 +241,7 @@ function Receipt({ run, print }: { run: Run; print: boolean }) {
           <dd><Money usd={total * 1000} /></dd>
         </dl>
         <footer>
-          Not hand-picked: the first {RUNS.length} questions of the recording that needed {REC.least} calls or more and were answered. {REC.label}, {day(REC.recorded)}: {REC.model} answered on our own machine. Priced as {REC.price.model} on {REC.price.provider}, seen {day(REC.price.seen)}
+          Not hand-picked: the first {RUNS.length} questions of the recording that needed {REC.least} calls or more and were answered. {REC.label}, {day(REC.recorded)}: {REC.model} answered on a free Kaggle machine. Priced as {REC.price.model} on {REC.price.provider}, seen {day(REC.price.seen)}
           {money.currency === "INR" ? `, at ₹${REC.inr.rate} a dollar` : ""}.
         </footer>
       </div>

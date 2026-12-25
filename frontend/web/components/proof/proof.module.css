@@ -31,7 +31,8 @@
 .says { position: absolute; left: var(--side); bottom: 1.9rem; width: min(31vw, 32rem); }
 .says h2 { font-size: clamp(1.5rem, 2.3vw, 2.7rem); font-stretch: 140%; line-height: 0.95; }
 .says p { margin-top: 0.8rem; font-size: clamp(1.05rem, 1.2vw, 1.25rem); }
-.says .act { margin-top: 1rem; }
+.says .act { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.says :global(.button.quiet) { background: var(--ground); }
 
 .sheet { position: relative; z-index: 1; padding: 22svh 38vw 20svh var(--side); }
 .sheet h2 { font-size: clamp(2.6rem, 5.6vw, 6.4rem); font-stretch: 140%; }
@@ -84,4 +85,21 @@
   .gates i { width: 2.6rem; height: 2.6rem; grid-row: span 3; }
   .gates em { grid-column: 2; grid-row: auto; text-align: left; margin-top: 0.3rem; max-width: none; }
   .key { padding-top: 13svh; }
+}
+/* laptops: the words at the bottom have to stay below the tape */
+@media (min-width: 820px) and (min-aspect-ratio: 1/1) and (max-height: 800px) {
+  .jump { padding-top: 4.6rem; }
+  .jump h1 { font-size: min(7.6vw, 12.5svh); }
+  .says { bottom: 1.1rem; width: 34vw; }
+  .says h2 { font-size: 1.35rem; }
+  .says p { margin-top: 0.5rem; font-size: 1rem; line-height: 1.32; }
+  .says .act { margin-top: 0.7rem; }
+}
+/* very low windows: the words come one after the other, and the tape hangs where it can */
+@media (max-height: 560px) {
+  .jump { display: grid; align-content: start; gap: 1rem; }
+  .jump h1, .key h2 { font-size: min(7.6vw, 14svh); }
+  .says { position: static; width: auto; max-width: 34rem; padding: 0.6rem 0; }
+  .says > * { width: fit-content; background: var(--ground); box-shadow: 0 0 0 0.4rem var(--ground); border-radius: 0.6rem; }
+  .says .act { position: static; margin-top: 1rem; }
 }

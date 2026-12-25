@@ -17,8 +17,8 @@ test("every question a visitor answers is word for word one of the real must-pas
   }
 });
 
-test("a question seen in training is never in the exam", () => {
-  assert.ok(!lesson.exam.some((e) => lesson.copy.some((c) => c.id === e.id)));
+test("a conversation seen in training is never in the exam", () => {
+  assert.ok(!lesson.exam.some((e) => lesson.copy.some((c) => c.id === e.id || c.asked === e.asked)));
 });
 
 test("the number of questions needed is the one the backend works out", () => {

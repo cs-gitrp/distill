@@ -1,5 +1,5 @@
-// Uses Replay, Proof and Logbook in a real browser, and checks what is on screen after every step:
-//   node checks/pages.mjs [replay|proof|logbook] [--sizes 390x844,1440x900] [--themes light,dark] [--shots folder] [--still]
+// Uses Replay, Proof, Logbook and the page for a wrong address in a real browser, and checks what is on screen after every step:
+//   node checks/pages.mjs [replay|proof|logbook|lost] [--sizes 390x844,1440x900] [--themes light,dark] [--shots folder] [--still]
 // Nothing sideways or cut off, axe clean, no console errors, and the pages do what they say. Needs puppeteer-core and axe-core from SHOTS.
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -18,6 +18,8 @@ const PAGES = {
   async replay({ page, look, press, text, must, scroll }) {
     await sleep(still ? 0 : 3000);
     await look("feeding");
+    const over = await page.evaluate(() => document.querySelector("input[type=range]").getBoundingClientRect().bottom - innerHeight);
+    must(over <= 0, `the player is on the screen (${Math.round(over)} below it)`);
     await press("Pause", "Play again");
     await page.keyboard.press("k");
     await page.keyboard.press("j");
@@ -52,6 +54,13 @@ const PAGES = {
     must((await text("section[data-chapter=jump] h2")).startsWith("No."), "a pulled bar is refused");
     const back = await page.evaluate(() => { const r = document.querySelector("#tape").getBoundingClientRect(); return r.top + r.height / 2; });
     must(Math.abs(back - y) < 1, `the bar is back where it was (${back - y})`);
+    await press("Make it jump", "Jump again");
+    await sleep(500);
+    await press("Pull the bar");
+    await sleep(120);
+    if (folder && !still) await look("pulled with a key");
+    await sleep(2500);
+    must((await text("section[data-chapter=jump] h2")).startsWith("No."), "the keyboard can pull it too");
     await scroll("sheet", 0);
     await look("conditions");
     await scroll("sheet", 1e6);
@@ -86,13 +95,23 @@ const PAGES = {
   },
 };
 
+PAGES.lost = async ({ look, press, text, must }) => {
+  await sleep(still ? 300 : 2600);
+  must((await text("h2")).startsWith("Never"), "the giant doesn't know the address");
+  await look("lost");
+  await press("Ask it again");
+  await sleep(1500);
+  must((await text("h2")).startsWith("Still"), "it still doesn't");
+  await look("again");
+};
+
 async function visit(name, size, theme) {
   const [width, height] = size.split("x").map(Number);
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] });
   const page = await browser.newPage();
   const faults = new Set();
   let n = 0;
-  page.on("console", (m) => m.type() === "error" && faults.add(`console: ${m.text().slice(0, 200)}`));
+  page.on("console", (m) => m.type() === "error" && !(name === "lost" && m.text().includes("404")) && faults.add(`console: ${m.text().slice(0, 200)}`));
   page.on("pageerror", (e) => faults.add(`error: ${String(e).slice(0, 200)}`));
   await page.setViewport({ width, height, isMobile: width < 600, hasTouch: width < 900 });
   if (still) await page.emulateMediaFeatures([{ name: "prefers-reduced-motion", value: "reduce" }]);
@@ -140,7 +159,7 @@ async function visit(name, size, theme) {
   console.log(faults.size ? "BAD " : "ok  ", name, size, theme, `${fps} fps`, ...[...faults].map((f) => `\n       ${f}`));
 }
 const names = Object.keys(PAGES).filter((p) => process.argv.includes(p));
-const jobs = (names.length ? names : Object.keys(PAGES)).flatMap((p) => arg("--sizes", "360x640,390x844,820x1180,1440x900,1920x1080").split(",").flatMap((s) => arg("--themes", "light,dark").split(",").map((t) => [p, s, t])));
+const jobs = (names.length ? names : Object.keys(PAGES)).flatMap((p) => arg("--sizes", "360x640,390x844,820x1180,1366x625,1440x900,1536x730,1920x1080").split(",").flatMap((s) => arg("--themes", "light,dark").split(",").map((t) => [p, s, t])));
 const lane = async () => { for (let j; (j = jobs.shift()); ) await visit(...j); };
 await Promise.all([lane(), lane()]);
 process.exit(bad ? 1 : 0);

@@ -165,6 +165,9 @@ function Linked({ text }: { text: string }) {
   return paths(text).map((p, k) => (p.path ? <a key={k} href={REPO + p.path}>{p.text}</a> : p.text));
 }
 
+/** The tape begins this far to the left of the page, further than any bend reaches, so a pull never moves its print. */
+const START = 400;
+
 type Here = Pick<ReturnType<typeof useStage<Chapter>>, "stage"> & { card: Card | null };
 
 /** The bar is a tape across the page. It gives when it is pulled, and goes back to exactly where it was. */
@@ -209,7 +212,7 @@ function Jump({ stage, card, plan, margin, worst, tries, active }: Here & { plan
       const d = b.spring.at;
       const x = Math.min(W - 40, Math.max(40, b.x || W * 0.4));
       const reach = Math.min(260, W * 0.3);
-      tape.current?.setAttribute("d", `M-40 ${y} L${Math.min(-20, x - reach * 1.6)} ${y} C${x - reach * 0.7} ${y} ${x - reach * 0.45} ${y + d} ${x} ${y + d} S${x + reach * 0.7} ${y} ${Math.max(W + 20, x + reach * 1.6)} ${y} L${W + 60} ${y}`);
+      tape.current?.setAttribute("d", `M${-START} ${y} L${Math.min(-20, x - reach * 1.6)} ${y} C${x - reach * 0.7} ${y} ${x - reach * 0.45} ${y + d} ${x} ${y + d} S${x + reach * 0.7} ${y} ${Math.max(W + 20, x + reach * 1.6)} ${y} L${W + 60} ${y}`);
     };
     s.small.learnt = card ? 0.9 : 0; // orange once it has been trained
     s.always = draw;
@@ -265,7 +268,10 @@ function Jump({ stage, card, plan, margin, worst, tries, active }: Here & { plan
     const far = Math.abs(b.pull) > 14;
     b.held = null;
     if (!far) return;
-    b.spring.speed = 0;
+    refuse();
+  };
+  const refuse = () => {
+    bend.current.spring.speed = 0;
     const s = stage.current;
     if (s) s.big.no = 0.8;
     say(plan ? `No. It was sealed on ${day(plan.at.slice(0, 10))}, before the exam.` : "No. It’s written in the rules. It stays.");
@@ -283,7 +289,7 @@ function Jump({ stage, card, plan, margin, worst, tries, active }: Here & { plan
             bend.current.x = e.clientX;
             e.currentTarget.setPointerCapture(e.pointerId);
           }} onPointerMove={pull} onPointerUp={let_go} onPointerCancel={let_go} />
-          <text dy="0.34em"><textPath href="#tape">{print.repeat(12)}</textPath></text>
+          <text dy="0.34em"><textPath href="#tape" startOffset={START - 40}>{print.repeat(12)}</textPath></text>
         </svg>
         {quality && (
           <div className={css.marks} role="img" aria-label={`The small one is ${points(quality.mean)} points against the giant, somewhere between ${points(quality.low)} and ${points(quality.high)}. The bar is at ${points(-margin / 100)}.`}>
@@ -301,9 +307,21 @@ function Jump({ stage, card, plan, margin, worst, tries, active }: Here & { plan
         <p>
           {v && card
             ? all && `${v.says} Measured on ${count(card.quality.n)} questions it had never seen, ${when(card.measured_at)}.`
-            : `To take over a job, the small one may be at most ${margin} points worse than the giant, and it has to be 95% sure. Go on, pull the bar.`}
+            : `To take over a job, the small one may be at most ${margin} points worse than the giant, and it has to be 95% sure. A point is one right answer in a hundred. Go on, pull the bar.`}
         </p>
-        <p className={css.act}><button className="button" onClick={() => void jump()}>{card ? "Jump again" : "Make it jump"}</button></p>
+        <p className={css.act}>
+          <button className="button" onClick={() => void jump()}>{card ? "Jump again" : "Make it jump"}</button>
+          <button
+            className="button quiet"
+            onClick={() => {
+              Object.assign(bend.current, { x: innerWidth * 0.4, held: null });
+              if (!calm()) bend.current.spring.at = 110;
+              refuse();
+            }}
+          >
+            Pull the bar
+          </button>
+        </p>
       </div>
     </section>
   );

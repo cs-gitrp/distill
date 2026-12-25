@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import data from "../data/runs.json" with { type: "json" };
-import { changed, questions, tiny } from "../lib/home.ts";
+import { changed, falling, tiny } from "../lib/home.ts";
 import type { Recording } from "../lib/replay.ts";
 
 const step = (kind: string, query: string | null, said: string, cut_short = false) => ({ kind, query, said, cut_short, in: 60, out: 200 }) as never;
@@ -34,5 +34,7 @@ test("a word that went missing, moved or changed only its vowel sign is counted"
 });
 
 test("falling questions are short and not repeated", () => {
-  assert.deepEqual(questions([run("short", step("plan", "short", ""), step("plan", "x".repeat(80), ""))]), ["short"]);
+  const runs = [run("short", step("plan", "short", ""), step("plan", "x".repeat(80), ""))];
+  assert.deepEqual(falling(runs, [], 44, 1), ["short"]);
+  assert.deepEqual(falling(runs, ["why?", "short"]), ["short", "why?"], "too few of them: test questions fall too");
 });

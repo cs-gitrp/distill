@@ -2,7 +2,7 @@
 .intro, .entries, .tail { position: relative; z-index: 1; }
 
 .intro { min-height: 100svh; padding: clamp(5rem, 11.5svh, 7.5rem) var(--side) 3rem; }
-.intro h1 { font-size: 7.6vw; line-height: 0.8; letter-spacing: -0.05em; }
+.intro h1 { font-size: min(7.6vw, 8.6vw - 10px); line-height: 0.8; letter-spacing: -0.05em; }
 .intro h1 span { display: block; white-space: nowrap; }
 .intro h1 span:first-child { font-stretch: 150%; margin-left: -0.04em; }
 .intro h1 span:last-child { font-stretch: 52%; font-weight: 800; letter-spacing: 0; word-spacing: 0.1em; margin-top: 0.08em; }
@@ -49,7 +49,7 @@
   .intro h1 span:last-child { font-size: 1.08em; margin-top: 0.12em; }
   .intro h1 i { width: 14px; height: 14px; }
   .lead { font-size: clamp(1rem, 2.5vw, 1.5rem); }
-  .intro .lead { margin-right: 15vw; }
+  .intro .lead, .intro .act p { margin-right: 15vw; }
   .entries li { padding-right: 18vw; }
   .tail .lead { margin-right: 15vw; }
   .float { inset-inline: 0.6rem; max-width: none; }

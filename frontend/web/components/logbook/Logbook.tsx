@@ -11,6 +11,7 @@ import css from "./logbook.module.css";
 import { Beads } from "./string";
 
 const REPO = "https://github.com/cs-gitrp/distill/blob/main/";
+const BARS = "https://github.com/cs-gitrp/distill/tree/main/evals/bars";
 const HISTORY = "https://github.com/cs-gitrp/distill/commits/main/results/ledger.jsonl";
 const ANNOUNCED = book.some((l) => read(l).kind === "preregister");
 const COLOUR: Record<Entry["kind"], string> = { preregister: "#ffd24a", result: "#ff5a1f", decision: "#2f45ff", lesson: "#ffffff", denied: "#39407a" };
@@ -140,7 +141,7 @@ export function Logbook() {
       <button className="button" onClick={() => void check()} disabled={busy}>{busy ? "Checking" : "Check every bead"}</button>
       {forged >= 0 && <button className="button quiet" onClick={restore} disabled={busy}>Put the real words back</button>}
       <p role="status">
-        {!done ? "Your browser works out every fingerprint again." : broken < 0 ? `All ${lines.length} entries hold. None was changed, and none was taken out from between the others.` : `Entry ${broken + 1} no longer fits its fingerprint. Nothing after it can be trusted.`}
+        {!done ? "Your browser works out every fingerprint again." : broken < 0 ? `All ${lines.length} entries hold on to each other: each one carries the fingerprint of the one before.` : `Entry ${broken + 1} no longer fits its fingerprint. Nothing after it can be trusted.`}
       </p>
     </div>
   );
@@ -152,7 +153,7 @@ export function Logbook() {
       <section data-chapter="string" className={css.intro}>
         <h1><span>Change a word<i ref={dot}>.</i></span> <span>The string snaps.</span></h1>
         <p className={css.lead}>
-          From 24 December 2026 every test is written here before it runs, with the score it has to reach. {ANNOUNCED ? "The result comes after, good or bad." : "None has been announced yet."} The small beads under an entry are its fingerprint, and the next entry holds on to them. So no old page can be changed or torn out quietly.
+          Every small model’s exam is written here before it runs, with the score it has to reach. {ANNOUNCED ? "The result comes after, good or bad." : "None has been announced yet."} Tests of our own tools are <a href={BARS}>registered as files</a>. The small beads under an entry are its fingerprint, and the next entry holds on to them. So nobody can change one old page and leave the rest as it was.
         </p>
         {act}
       </section>
@@ -213,7 +214,7 @@ export function Logbook() {
       <section ref={tail} data-chapter="tail" className={css.tail}>
         <h2>The next one goes here.</h2>
         <p className={css.lead}>
-          The last beads hang loose: no entry holds them yet. That the newest pages are all here is something the string can’t show, only <a href={HISTORY}>the public history on GitHub</a>. What you change here stays in your browser.
+          The last beads hang loose: no entry holds them yet. Somebody could still leave out the newest pages, or write the string anew from one entry on. Only <a href={HISTORY}>the public history on GitHub</a> shows that. What you change here stays in your browser.
         </p>
       </section>
       {(done || busy) && chapter === "beads" && <div className={css.float}>{act}</div>}

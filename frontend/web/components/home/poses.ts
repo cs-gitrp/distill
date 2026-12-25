@@ -45,7 +45,7 @@ export function pose(chapter: Chapter, W: number, H: number): Pose {
     }
     case "end": {
       const r = Math.min(W * (tall ? 0.62 : 0.4), H * 0.62);
-      return { big: big(W * (tall ? 0.38 : 0.42), H * (tall ? 0.74 : 0.62) + r, r, { lid: 1, tilt: 0 }), small: small(W * (tall ? 0.85 : 0.74), floor(r / SCALE), r / SCALE, { lid: 1 }) };
+      return { big: big(W * (tall ? 0.38 : 0.42), H * (tall ? 0.74 : H < 800 ? 0.72 : 0.62) + r, r, { lid: 1, tilt: 0 }), small: small(W * (tall ? 0.85 : 0.74), floor(r / SCALE), r / SCALE, { lid: 1 }) };
     }
   }
 }

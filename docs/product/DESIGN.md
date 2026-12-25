@@ -1,6 +1,6 @@
 # Distill: Design
 
-**Status:** home, Replay, Proof and Logbook built · 25 Dec 2026 · Replaces the "still house" design of 24 Dec (copper,
+**Status:** home, Replay, Proof, Logbook and the two failure pages built · 25 Dec 2026 · Replaces the "still house" design of 24 Dec (copper,
 cream paper, a serif with one italic word), which looked like any other generated page.
 
 ## 1. The idea: you are the small one
@@ -36,6 +36,8 @@ Each page is one act that can only belong to Distill, done by the visitor.
 | **Replay** | One question is fed to the giant several times: tokens rain on its head, it chews, spits orange words, and the bill grows on its belly. Then the bill is printed | Whole recorded runs, the first ones, with every token and second. Today that is a rehearsal: Qwen3-0.6B on a CPU stood in for the giant, priced as if gpt-oss-20b had answered, and the page says so. The gpt-oss-20b recording replaces it |
 | **Proof** | A high jump. The giant's head is "as good as the giant", the bar hangs 3 points lower. Pull the bar: it bends, springs back, the giant says no | Height is measured quality. Three jumps show the lowest, the highest and the measured result; the orange column between them must clear the bar |
 | **Logbook** | The string hangs from the headline's full stop. Change a word in an entry: its beads change, the next entry can't hold on, everything below falls | SHA-256 in the browser over the same text Python hashed |
+| **No such page** | The wrong address falls on the giant's head. "Never heard of it." Ask it again as often as you like | The address that was asked for |
+| **Something broke** | "I slipped." The small one lies on its side, all 2,274 beads of it | One still picture, drawn without WebGL, because the moving one may be what broke |
 
 Still to design, in this language, when their features exist: the board of jobs that could be taken over, the trace of a
 single run with personal details removed, live savings, and the approver's own screen.
@@ -66,7 +68,8 @@ page's own poses; they must stay the same.
 - Bodies are springs: they squash on landing, dent and ripple where they are touched, blink, and look at what matters (the
   pointer, a falling question, each other). Everything that is grabbed gives and comes back.
 - Scrolling only sets where the two should stand. Between chapters they walk there.
-- Left alone, the home page plays itself, so it also works as a demo.
+- The visitor does every act. When nobody moves for a while in the practice, the giant looks at the right words; it never
+  answers for them, and in the exam it gives no help.
 - **The aim is 60 frames a second on a GT 730**; `checks/home.mjs` and `checks/pages.mjs` print the rate. One WebGL draw call for each creature, no 3D library; it lowers its own sharpness when
   frames come late. Without WebGL there are two plain shapes and every word still works.
 - **Less motion:** no film, nothing falls or swings; each step shows its end state and every control still works.
@@ -90,11 +93,15 @@ page's own poses; they must stay the same.
 | Nothing to approve | The button is there; the giant shakes its head and the page says why |
 | Planned features | Never on the home page. Elsewhere: "Mine comes next", with what it waits for |
 
+**Low windows** (560 px high or less: a phone on its side, a page zoomed to 200%): the menu scrolls away, the words scroll
+like paper on sheets of the ground, and the two stand behind them. Everything can be read and used, but a sheet can cut
+the small one's head off flat. Still to do: words on the left, both of them on the right.
+
 ## 8. Checks before a screen is called done
 
-`node checks/home.mjs` plays the home page through; `node checks/pages.mjs` uses the other three. Both check every step for
-text that is cut off, accessibility faults (axe), console errors and frame rate, at 360, 390, 820, 1440 and 1920 px, light
-and dark; `--still` for reduced motion, `--shots` to look at the pictures, which is not optional.
+`node checks/home.mjs` plays the home page through; `node checks/pages.mjs` uses the others. Both check every step for
+text that is cut off, accessibility faults (axe), console errors and frame rate, at 360, 390, 820, 1440 and 1920 px and at
+two laptop sizes with the browser's bars taken off (1366x625, 1536x730), light and dark; `--still` for reduced motion, `--shots` to look at the pictures, which is not optional.
 
 - [ ] Look at every picture, also the ones in the middle of a movement
 - [ ] Keyboard only

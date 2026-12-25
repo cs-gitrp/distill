@@ -1,0 +1,20 @@
+.lost { position: relative; z-index: 1; min-height: 100svh; padding: clamp(5rem, 11.5svh, 7.5rem) var(--side) 2rem; }
+.lost h1 { font-size: min(9.4vw, 19svh); line-height: 0.8; letter-spacing: -0.05em; }
+.lost h1 span { display: block; white-space: nowrap; }
+.lost h1 span:first-child { font-stretch: 150%; margin-left: -0.04em; }
+.lost h1 span:last-child { font-stretch: 52%; font-weight: 800; letter-spacing: 0; word-spacing: 0.1em; margin-top: 0.08em; }
+.lead { margin-top: 1.5rem; width: min(32vw, 30rem); font-size: clamp(1.05rem, 1.28vw, 1.3rem); }
+.lost h2 { margin-top: 1.6rem; font-size: clamp(1.5rem, 2.3vw, 2.7rem); font-stretch: 140%; }
+.act { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
+.act :global(.button.quiet) { background: var(--ground); }
+
+/* the page itself broke: no creature that moves, as that may be what broke */
+.slipped { position: relative; min-height: 100svh; padding: clamp(5rem, 11.5svh, 7.5rem) var(--side) 2rem; overflow: hidden; }
+.slipped h1 { font-size: min(13vw, 27svh); line-height: 0.8; }
+.slipped p { position: relative; z-index: 1; margin-top: 1.5rem; max-width: 24em; font-size: clamp(1.05rem, 1.28vw, 1.3rem); }
+.ball { position: absolute; right: 8vw; bottom: -9vmin; width: 56vmin; height: 56vmin; }
+
+@media (max-width: 819px), (max-aspect-ratio: 1/1) {
+  .lost h1 { font-size: 13.6vw; }
+  .lead { width: auto; }
+}

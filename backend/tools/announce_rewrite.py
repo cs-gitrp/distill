@@ -57,7 +57,7 @@ def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, A
         "points, and the exact answer within 5, at no more than a third of the cost.",
         "data": f"Made-up conversations about public documents: {learnt} calls to learn from, {rows['dev']} for "
         f"development, {rows['golden']} goldens from people and conversations that are in neither. The teacher is "
-        "gpt-oss-20b on our own machine.",
+        "gpt-oss-20b, run by us on Kaggle's free cards.",
         "training": "LoRA rank 16, 2 epochs, batch 16, learning rate 0.0002, seed 0, on two cards; the first is the "
         "candidate whatever the second shows.",
         "eval": "DocuMind's own code reads each reply and searches with it. How everything is counted: "

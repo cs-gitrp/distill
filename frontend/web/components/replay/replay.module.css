@@ -23,7 +23,7 @@
 .now { margin-top: 1.4rem; width: min(30vw, 34rem); }
 .now h2 { font-size: clamp(1.3rem, 2vw, 2.2rem); font-stretch: 140%; line-height: 0.95; }
 .given { margin-top: 0.35rem; font-size: 0.98rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.said { margin-top: 0.6rem; font: 750 clamp(1.15rem, 1.6vw, 1.8rem)/1.2 var(--loud); font-stretch: 74%; max-height: 4.8em; overflow: hidden; }
+.said { margin-top: 0.6rem; font: 750 clamp(1.15rem, 1.6vw, 1.8rem)/1.2 var(--loud); font-stretch: 74%; --most: 4.8em; max-height: var(--most); overflow: hidden; mask: linear-gradient(#000 calc(var(--most) - 1.3em), #0000 var(--most)); }
 .said li + li { margin-top: 0.15em; }
 .chews { display: flex; align-items: baseline; gap: 0.2em; }
 .chews i { width: 0.22em; height: 0.22em; border-radius: 50%; background: currentColor; animation: chew 0.7s infinite alternate var(--out); }
@@ -91,7 +91,8 @@
   .ask, .now { width: auto; margin-top: 0.8rem; }
   .ask legend { font-size: clamp(1rem, 2.6vw, 1.6rem); }
   .now h2 { font-size: clamp(1.25rem, 4vw, 2.2rem); }
-  .said { max-height: 3.6em; font-size: clamp(1.1rem, 3vw, 1.8rem); }
+  .said { --most: 3.6em; font-size: clamp(1.1rem, 3vw, 1.8rem); }
+  .now { width: fit-content; background: var(--ground); box-shadow: 0 0 0 0.4rem var(--ground); border-radius: 0.6rem; }
   .rain { color: #ffffff; }
   .deck { inset-inline: 0.6rem; bottom: 0.6rem; flex-wrap: wrap; padding: 0.2rem 1rem 0.5rem 0.6rem; border-radius: 1.7rem; }
   .deck .play { width: 46px; height: 46px; }
@@ -110,10 +111,29 @@
   .ask span { width: 36px; height: 36px; }
   .now h2 { font-size: 1.1rem; }
   .given { font-size: 0.86rem; margin-top: 0.15rem; }
-  .said { margin-top: 0.25rem; font-size: 1rem; max-height: 2.4em; }
+  .said { margin-top: 0.25rem; font-size: 1rem; --most: 2.4em; }
   .bill { font-size: 14vw; }
   .deck { flex-wrap: nowrap; padding-block: 0.25rem; }
   .deck .play { width: 44px; height: 44px; }
   .track { order: 0; flex: 1; margin: 0 1.2rem; }
   .deck p { display: none; }
+}
+/* laptops: the player has to be on the screen with the rest */
+@media (min-width: 820px) and (min-aspect-ratio: 1/1) and (max-height: 800px) {
+  .meals { padding: 4.3rem var(--side) 5.4rem; }
+  .meals h1 { font-size: min(7.6vw, 11svh); }
+  .lead { margin-top: 0.7rem; width: 38vw; font-size: 1rem; line-height: 1.32; }
+  .ask { margin-top: 0.7rem; width: 38vw; }
+  .ask legend { font-size: 1.05rem; padding: 0.4em 0.95em 0.5em; margin-bottom: 0.4rem; }
+  .ask span { width: 38px; height: 38px; }
+  .now { margin-top: 0.8rem; width: 36vw; }
+  .now h2 { font-size: 1.3rem; }
+  .given { margin-top: 0.15rem; font-size: 0.92rem; }
+  .said { margin-top: 0.3rem; font-size: 1.1rem; --most: 3.6em; }
+  .deck { bottom: 0.7rem; }
+}
+/* very low windows scroll, and the player goes along */
+@media (max-height: 560px) {
+  .deck { position: sticky; inset: auto 0 0.5rem; margin-top: 1rem; }
+  .meals > :not(.deck) { width: fit-content; background: var(--ground); box-shadow: 0 0 0 0.4rem var(--ground); border-radius: 0.6rem; }
 }

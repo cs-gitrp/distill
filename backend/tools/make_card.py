@@ -294,8 +294,8 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
             f"time. Rented around the clock, it only pays from {cost['break_even_a_day']:,} questions a day.",
             "Its time was measured on the machine it runs on, at that same load; the original's is the provider's own "
             "timer. Neither includes the network.",
-            "The original that taught it and sat the exam ran on our own machine. Its speed and token counts are "
-            "those of the hosted one, on the development questions.",
+            "The original that taught it and sat the exam was run by us on Kaggle's free cards. Its speed and token "
+            "counts are those of the hosted one, on the development questions.",
         ],
     )
 

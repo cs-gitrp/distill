@@ -1,6 +1,6 @@
 // Plays the home page through in a real browser, the way a visitor would, and checks every step of it:
 //   node checks/home.mjs [--sizes 390x844,1440x900] [--themes light,dark] [--shots folder] [--still] [--keys]
-// At each step: nothing sideways, no text cut off or under the menu, axe clean, no console errors. Also the frame rate.
+// The first visit also waits: nothing may be answered for a visitor who does nothing. At each step: nothing sideways, no text cut off or under the menu, axe clean, no console errors. Also the frame rate.
 // --still asks for reduced motion, --keys answers with the keyboard only. Needs puppeteer-core and axe-core from SHOTS.
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync } from "node:fs";
@@ -17,8 +17,9 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 if (folder) mkdirSync(folder, { recursive: true });
 let bad = 0;
 
-async function visit(size, theme) {
+async function visit(size, theme, waits) {
   const [width, height] = size.split("x").map(Number);
+  const low = height <= 560; // there the page scrolls like paper
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] });
   const page = await browser.newPage();
   const faults = new Set();
@@ -32,7 +33,7 @@ async function visit(size, theme) {
   let n = 0;
   const look = async (name) => {
     if (folder) await page.screenshot({ path: `${folder}/${size}-${theme}-${String(n++).padStart(2, "0")}-${name}.jpg`, type: "jpeg", quality: 80 });
-    const found = await page.evaluate(async () => {
+    const found = await page.evaluate(async (low) => {
       const out = [];
       if (document.documentElement.scrollWidth > innerWidth || visualViewport.scale < 1) out.push(`sideways by ${document.documentElement.scrollWidth - innerWidth}`);
       const menu = document.querySelector("header").getBoundingClientRect().bottom;
@@ -42,13 +43,13 @@ async function visit(size, theme) {
         if (!r.width || getComputedStyle(e).visibility === "hidden") continue;
         const name = `"${e.textContent.trim().slice(0, 30)}"`;
         if (r.left < -1 || r.right > innerWidth + 1) out.push(`cut at the side: ${name}`);
-        if (r.bottom > innerHeight + 1) out.push(`below the screen by ${Math.round(r.bottom - innerHeight)}: ${name}`);
-        if (r.top < menu - 14) out.push(`under the menu by ${Math.round(menu - r.top)}: ${name}`);
+        if (!low && r.bottom > innerHeight + 1) out.push(`below the screen by ${Math.round(r.bottom - innerHeight)}: ${name}`);
+        if (!low && r.top < menu - 14) out.push(`under the menu by ${Math.round(menu - r.top)}: ${name}`);
       }
       const { violations } = await globalThis.axe.run(document, { resultTypes: ["violations"] });
       for (const v of violations) out.push(`axe ${v.id} x${v.nodes.length}: ${v.nodes[0].target} ${v.nodes[0].failureSummary.split("\n")[1] ?? ""}`);
       return out;
-    });
+    }, low);
     for (const f of found) faults.add(`${name}: ${f}`);
   };
   const go = async (id) => {
@@ -82,6 +83,13 @@ async function visit(size, theme) {
   await look("watch");
   await go("copy");
   await look("copy");
+  const line = (id) => page.$eval(`#${id} h2`, (e) => e.innerText);
+  if (waits) {
+    await sleep(12_000);
+    await look("psst");
+    if (!(await line("copy")).startsWith("Psst")) faults.add(`left alone, the giant says "${await line("copy")}" instead of looking at the right words`);
+    if (await page.$("#copy [data-put]")) faults.add("the practice was answered for the visitor");
+  }
   for (const c of lesson.copy) {
     await press(c.right);
     await sleep(900);
@@ -92,16 +100,21 @@ async function visit(size, theme) {
   await go("exam");
   await look("bar");
   await press("Start the exam");
-  await sleep(300);
+  await sleep(waits ? 13_000 : 300);
+  if (!(await line("exam")).startsWith("One try")) faults.add(`the exam went on by itself: "${await line("exam")}"`);
   const sit = async (missing, name, ends) => {
     for (const c of lesson.exam) {
       if (name) await look(name);
       const wrong = c.answer.find((p) => p.startsWith("{") && p !== `{${c.right}}`)?.slice(1, -1);
       await press(c.id === missing ? wrong : c.right);
+      await sleep(c.id === missing ? 600 : 0);
+      if (c.id === missing) await press(c.right); // too late: the first one counts
       await sleep(c.teacher_fails ? 3000 : 1800);
     }
     const says = await page.$eval("#exam h2", (e) => e.innerText);
     if (!says.includes(ends)) faults.add(`the exam ends with "${says}", not "${ends}"`);
+    const score = await page.$eval("#exam", (e) => e.innerText);
+    if (!/\b4\s*of 5/.test(score)) faults.add("one wrong answer out of five isn't 4 of 5");
   };
   await sit(lesson.exam.find((c) => !c.teacher_fails && c.answer.filter((p) => p.startsWith("{")).length > 1).id, "exam", "a no");
   await look("no");
@@ -128,7 +141,8 @@ async function visit(size, theme) {
   bad += faults.size;
   console.log(faults.size ? "BAD " : "ok  ", size, theme, `${fps} fps`, ...[...faults].map((f) => `\n       ${f}`));
 }
-const jobs = arg("--sizes", "360x640,390x844,820x1180,1440x900,1920x1080").split(",").flatMap((s) => arg("--themes", "light,dark").split(",").map((t) => [s, t]));
-const lane = async () => { for (let j; (j = jobs.shift()); ) await visit(...j); };
+const jobs = arg("--sizes", "1440x900,360x640,390x844,820x1180,1366x625,1536x730,1920x1080").split(",").flatMap((s) => arg("--themes", "light,dark").split(",").map((t) => [s, t]));
+let first = true;
+const lane = async () => { for (let j; (j = jobs.shift()); ) await visit(...j, first && !(first = false)); };
 await Promise.all([lane(), lane()]); // two at once: more and the frame rate says nothing
 process.exit(bad ? 1 : 0);

@@ -218,10 +218,11 @@ export class Stage<C extends string = string> {
     this.air.append(el);
     const [W, H] = [innerWidth, innerHeight];
     const chin = this.big.body.y + this.big.body.r;
-    const at = (y: number, turn: number) => `translate(${W / 2}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg)`;
+    // the size belongs in here: as a property of its own it would shrink the way it travels as well
+    const at = (y: number, turn: number, size: number) => `translate(${W / 2}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${size})`;
     this.lookAt(W / 2, H * 0.6, 0.9);
     this.small.jump(900);
-    const up = el.animate([{ transform: at(H * 0.86, 8), scale: "0.4" }, { transform: at(H * 0.5, -5), scale: "1", offset: 0.55 }, { transform: at(chin - 10, 2), scale: "0.5" }], { duration: 1150, easing: "cubic-bezier(.3,.1,.3,1)" });
+    const up = el.animate([{ transform: at(H * 0.86, 8, 0.4) }, { transform: at(H * 0.5, -5, 1), offset: 0.55 }, { transform: at(chin - 10, 2, 0.5) }], { duration: 1150, easing: "cubic-bezier(.3,.1,.3,1)" });
     up.onfinish = () => {
       el.remove();
       this.big.body.poke(W / 2, chin - 12, 1.3);
@@ -347,10 +348,11 @@ export class Stage<C extends string = string> {
       const off = Math.min(1, Math.abs(f.x - b.x) / (b.r * 1.1));
       const floor = b.y - Math.sqrt(1 - off * off) * b.r * (1 - b.squash);
       const hit = f.vy > 0 && f.y > floor - 8 && !(f.loose && off >= 1);
-      f.el.style.transform = `translate(${f.x}px, ${f.y}px) translate(-50%, -100%) rotate(${f.turn}deg)`;
+      const here = `translate(${f.x}px, ${f.y}px) translate(-50%, -100%) rotate(${f.turn}deg)`;
+      f.el.style.transform = here;
       if (!hit && f.y < innerHeight + 200) continue;
       this.falling.delete(f);
-      const gone = f.el.animate([{ scale: "1", opacity: 1 }, { scale: "1.15 0.7", opacity: 1, offset: 0.35 }, { scale: "0.1", opacity: 0 }], { duration: 260, easing: "ease-in" });
+      const gone = f.el.animate([{ transform: `${here} scale(1)`, opacity: 1 }, { transform: `${here} scale(1.15, 0.7)`, opacity: 1, offset: 0.35 }, { transform: `${here} scale(0.1)`, opacity: 0 }], { duration: 260, easing: "ease-in" });
       gone.onfinish = () => f.el.remove();
       if (hit) {
         const light = f.el.dataset.pill === "dot" ? 0.3 : 1;

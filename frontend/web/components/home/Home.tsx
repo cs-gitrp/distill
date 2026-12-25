@@ -5,9 +5,9 @@ import drill from "@/data/drill.json";
 import lesson from "@/data/lesson.json";
 import proof from "@/data/proof.json";
 import recorded from "@/data/runs.json";
-import { changed, questions, tiny } from "@/lib/home";
+import { changed, falling, tiny } from "@/lib/home";
 import { told, type Answer } from "@/lib/proof";
-import { needed, type Case } from "@/lib/lesson";
+import { needed, said, type Case } from "@/lib/lesson";
 import type { Run } from "@/lib/replay";
 import { count } from "@/lib/format";
 import css from "./home.module.css";
@@ -59,7 +59,7 @@ export function Home() {
       <section data-chapter="end" id="end" className={css.end}>
         <h2>That was Distill.</h2>
         <p className={css.plain}>
-          It does to a real model what you just went through: copy one job, sit an exam whose pass mark was fixed first, take one question in a hundred, and get sent off the moment it slips. {told((proof.cards as { answer: Answer }[]).map((c) => c.answer))}
+          It does to a real model what you just went through: copy one job, sit an exam whose pass mark was fixed first, take one question in a hundred, and get sent off when its answers break. {told((proof.cards as { answer: Answer }[]).map((c) => c.answer))}
         </p>
         <p className={css.actions}>
           <a className="button" href="https://github.com/cs-gitrp/distill">See the code</a>
@@ -113,7 +113,7 @@ function Watch({ stage, active }: On) {
           {call.said.split(/\s+/).map((w, i) => <span key={i} data-new={fresh.includes(i) || undefined}>{w} </span>)}
         </p>
         <p className={css.plain}>
-          {recorded.giant ? "A real call." : `A rehearsal: ${recorded.model}, a far smaller model, plays the giant here.`} {count(call.in)} tokens in, {count(call.out)} out{recorded.giant ? ", 21 billion parameters" : ""}, to change {words === 1 ? "one word" : `${words} words`}. An agent does this all day.
+          {recorded.giant ? "A real call." : `A rehearsal: ${recorded.model}, a far smaller model, plays the giant here.`} {count(call.in)} tokens in, {count(call.out)} out{recorded.giant ? ", 21 billion parameters" : ""}, to change {words === 1 ? "one word" : `${words} words`}. A token is a piece of a word. An agent does this all day.
         </p>
         <p className={css.actions}><Next to="copy">I could do that</Next></p>
       </div>
@@ -122,15 +122,23 @@ function Watch({ stage, active }: On) {
 }
 
 const PRAISE = ["Yes.", "Again, yes.", "You learn fast."];
+const REFUSED = ["Not that one.", "Nor that one."];
 function Copy({ stage, active }: On) {
   const all = lesson.copy as unknown as Case[];
   const [at, set] = useState(0);
   const [line, say] = useState("Now you. What do they mean?");
   const done = at >= all.length;
+  /** Nobody has moved for a while. It doesn't do it for them: it looks at the right words. */
+  const stuck = (words: HTMLElement) => {
+    const r = words.getBoundingClientRect();
+    stage.current?.lookAt(r.left + r.width / 2, r.top + r.height / 2, 60);
+    say("Psst. That one.");
+  };
   const answered = (right: boolean) => {
     const s = stage.current;
+    s?.lookAt(0, 0, 0);
     if (!right) {
-      say("Not that one.");
+      say((was) => (was === REFUSED[0] ? REFUSED[1]! : REFUSED[0]!));
       if (s) {
         s.small.no = 0.7;
         s.big.shut = 1;
@@ -159,7 +167,10 @@ function Copy({ stage, active }: On) {
           <p className={css.actions}><Next to="exam">Then test me</Next></p>
         </div>
       ) : (
-        <Task key={at} c={all[at]!} auto={active} onPick={answered} />
+        <>
+          <Task key={at} c={all[at]!} onStuck={active ? stuck : undefined} onPick={answered} />
+          {at === 0 && <p className={css.how}>Tap the words that belong in the orange ring.</p>}
+        </>
       )}
     </Beat>
   );
@@ -168,7 +179,7 @@ function Copy({ stage, active }: On) {
 function Exam({ stage, active }: On) {
   const all = lesson.exam as unknown as Case[];
   const [at, set] = useState(-1);
-  const [marks, setMarks] = useState<boolean[]>([]);
+  const [marks, setMarks] = useState<boolean[]>([]); // by question
   const [line, say] = useState("First the bar. Then you jump.");
   const over = at >= all.length;
   const score = marks.filter(Boolean).length;
@@ -176,7 +187,7 @@ function Exam({ stage, active }: On) {
   const answered = (right: boolean) => {
     const s = stage.current;
     const no = missed > 0 || (!right && !all[at]!.teacher_fails);
-    setMarks((m) => [...m, right]);
+    setMarks((m) => Object.assign([...m], { [at]: m[at] ?? right }));
     say(all[at]!.teacher_fails ? "Honestly? I get that one wrong." : "Noted.");
     if (s) right ? s.small.jump(900) : (s.small.no = 0.7);
     setTimeout(() => {
@@ -202,32 +213,24 @@ function Exam({ stage, active }: On) {
     s.redraw();
   };
   useEffect(() => (active ? wake : undefined), [active]);
-  useEffect(() => {
-    if (!active || at >= 0) return;
-    const id = setTimeout(() => {
-      set(0);
-      say("One try each. No help.");
-    }, 9000);
-    return () => clearTimeout(id);
-  }, [active, at]);
   return (
     <Beat name="exam">
       <Giant>{line}</Giant>
       {at < 0 && (
         <div className={css.after}>
           <div className={css.bar} data-up={active || undefined}><span>At most 3 points behind the giant</span></div>
-          <p className={css.plain}>It is written down and sealed before anyone answers, so nobody can lower it later. Five questions you haven’t seen. Four of them nobody may miss.</p>
+          <p className={css.plain}>It is written down and sealed before anyone answers, so nobody can lower it later. A point is one right answer in a hundred. Five questions you haven’t seen. Four of them nobody may miss.</p>
           <p className={css.actions}><button className="button" onClick={() => { set(0); say("One try each. No help."); }}>Start the exam</button></p>
         </div>
       )}
-      {at >= 0 && !over && <Task key={at} c={all[at]!} auto={active} onPick={(ok) => answered(ok)} />}
+      {at >= 0 && !over && <Task key={at} c={all[at]!} once onPick={answered} />}
       {over && (
         <div className={css.after}>
           <p className={css.score}><b>{score}</b> of {all.length}</p>
           <p className={css.plain}>
             {missed > 0
               ? `Four of these are questions nobody may miss, and you missed ${missed === 1 ? "one of them" : missed === 4 ? "all of them" : `${missed} of them`}. One is enough: the giant keeps the job, however well the rest went.`
-              : `The giant gets one of these wrong itself${score === all.length ? ", and you didn’t" : ""}. Still, five answers could be luck. To show you’re within 3 points takes hundreds, ${needed()} even if the two of you disagree on only one in twenty. So the honest answer is “can’t tell”, and you wouldn’t get the job.`}
+              : `The giant gets one of these wrong itself, when it has to write the whole question. Still, five answers could be luck. To show you’re within 3 points takes hundreds, ${needed()} even if the two of you disagree on only one in twenty. So the honest answer is “can’t tell”, and you wouldn’t get the job.`}
           </p>
           <p className={css.actions}>
             {missed > 0 && <button className="button" onClick={again}>Sit it again</button>}
@@ -249,7 +252,7 @@ const STEPS = [
 ];
 
 function Hundred({ stage, active }: On) {
-  const words = useMemo(() => questions(runs, 44), []);
+  const words = useMemo(() => falling(runs, [...lesson.exam, ...lesson.copy].map((c) => said(c as unknown as Case))), []);
   const [step, setStep] = useState(0);
   const [tally, setTally] = useState({ caught: 0, missed: 0 });
   const [over, setOver] = useState(false);
@@ -345,7 +348,7 @@ function Hundred({ stage, active }: On) {
 }
 
 const HOW = ["1 in 20", "1 in 10", "1 in 5"];
-const FAINT = Math.round(drill.weak.drills.find((d) => d.broken === 0.01)!.median / 100) * 100;
+const FAINT = drill.weak.drills.find((d) => d.broken === 0.01)!;
 /** Plays one drill, answer by answer: the real rollback code, fed with answers drawn at random. */
 function Broken({ stage, active }: On) {
   const [which, pick] = useState(1);
@@ -418,9 +421,12 @@ function Broken({ stage, active }: On) {
   return (
     <Beat name="broken" beside>
       <Giant>{over ? "Off you go. I’ll take it." : running ? "Something’s wrong with you." : "Good models go bad."}</Giant>
-      <div className={css.break}>
+      <div className={css.break} data-over={over || undefined}>
         {over ? (
-          <p className={css.plain}>Caught after {d.after} answers. Every bad one was thrown away and the giant answered instead, so nobody ever saw it. In {count(d.drills)} simulated runs like this one, {d.caught === d.drills ? "every one was caught" : `${count(d.caught)} were caught`}, half of them within {d.median}. The fainter the fault, the longer it takes: at 1 bad answer in 100, about {count(FAINT)}.</p>
+          <>
+            <p className={css.plain}>Caught after {d.after} answers. Every bad one was thrown away and the giant answered instead, so nobody ever saw it. In {count(d.drills)} simulated runs like this one, {d.caught === d.drills ? "every one was caught" : `${count(d.caught)} were caught`}, half of them within {d.median}.</p>
+            <p className={css.small}>A fainter fault takes longer: at 1 bad answer in 100, half the runs took more than {count(Math.round(FAINT.median / 100) * 100)}, and {count(FAINT.drills - FAINT.caught)} of {count(FAINT.drills)} weren’t caught within {count(drill.weak.replies)}. An answer that reads well but is wrong shows only if it breaks one of the questions nobody may miss, which are asked again every hour.</p>
+          </>
         ) : (
           <p className={css.plain}>You passed, and you’ve answered well {drill.good_first} times. Now some of your answers turn to noise. This is Distill’s real rollback code, fed with simulated answers.</p>
         )}
