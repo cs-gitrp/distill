@@ -1,13 +1,16 @@
 # Distill: Evaluations
 
-**Status:** planned, nothing measured · 24 Dec 2026 · Companion: [PRD](PRD.md) · [TRD](TRD.md) · [DATA](DATA.md)
+**Status:** measured so far: the phase 0 spikes, the name models and the scrubber of 24 Dec (`results/`). No small model
+has been measured. Every other number here is a target · 25 Dec 2026 · Companion: [PRD](PRD.md) · [TRD](TRD.md) ·
+[DATA](DATA.md)
 
 **Rules (from CardioSense and DocuMind, applied here):**
 
-1. Every bar below is **pre-registered**: written before any result exists, committed with a date, never moved. A miss
-   is published as a finding; the feature is fixed, not the bar. Deviations are dated notes, not edits.
-2. **No number is invented.** Every value in this file is a target. Results go in `results/` JSON files and the
-   evidence cards, each traced to its run.
+1. Every bar is **pre-registered**: written before any result exists, committed with a date, never moved. Phase 1's are
+   in `evals/bars/`; a later phase's bars go there before its first run. A miss is published as a finding; the feature
+   is fixed, not the bar. Deviations are dated notes, not edits.
+2. **No number is invented.** Every value in this file is a target unless its source is named. Results go in `results/`
+   JSON files and the evidence cards, each traced to its run.
 3. **Same tasks before and after**, or it isn't a comparison. Paired tests everywhere.
 4. **Read failures by hand** before believing a score: at least 20 failures per eval, or all if fewer.
 5. **Test sets never train.** Golden sets are time-split and user-split; public benchmarks are used once per model.
@@ -35,6 +38,19 @@
 
 ## 2. Capture
 
+**Measured:**
+
+- Conformance: the first 100 of the 500 requests, all identical
+  ([a test](../../backend/gateway/tests/test_conformance.py) that runs on every pull request).
+- PII recall: 98.3% of the kinds it looked for and 100% for Aadhaar, PAN and card numbers, scored once on 24 Dec 2026 on
+  sentences we wrote ourselves ([results](../../results/2026-12-24-c4-scrubber.json)). Home addresses and birth dates in
+  a sentence were not in the set and are still not looked for. Names in Hindi script were the weak spot: 109 of 127. The
+  scrubber has changed since and that test half is used up, so today's version has no score until it has been through a
+  second, blind set.
+- Overhead: a first look, not the bar's setup (ADR-0004).
+
+**Checked by unit tests only:** fail-open, no raw PII stored, the contamination guard. **Not measured yet:** stitching.
+
 | Metric | Set | Ground truth | Pass bar (pre-registered) |
 |---|---|---|---|
 | Pass-through conformance | 500 recorded requests across OpenAI-format features (stream, tools, parallel tools, JSON schema, logprobs, errors) | The upstream's own response, captured directly | 100% semantically identical (same content, tool calls, finish reason; ids/timestamps excluded) |
@@ -48,6 +64,8 @@
 ---
 
 ## 3. Mine
+
+**Not measured yet.** The miner exists; the labeller, the savings estimate and the predictor are planned.
 
 | Metric | Ground truth | Pass bar |
 |---|---|---|
@@ -63,6 +81,9 @@
 
 ### 4.1 Sets per slice
 
+**Built:** the builder of the train, dev and golden sets (by share of the calls, newest last) and the rewriter's
+must-pass cases. No set has been made from a real recording yet. **Planned:** the reviewed core.
+
 | Set | Built from | Size target | Used for |
 |---|---|---|---|
 | Train | Runs before the dev window, filtered (TRD §7.8) | as available | training only |
@@ -72,6 +93,8 @@
 | Reviewed core | Goldens a human confirmed or corrected | ≥ 200 per promoted slice | κ checks, PPI |
 
 ### 4.2 Metrics per slice
+
+The first slice, `rewrite`, uses its own measure (§9.1), cost and latency. **Planned:** the others.
 
 - **Outcome success** (binary): final answer/state judged correct (verifiable check where possible; calibrated judge
   otherwise).
@@ -85,16 +108,28 @@
 
 ### 4.3 Decision rule (code, unit-tested on simulated data with known answers)
 
+**Built:** `decide()` in [decide.py](../../backend/evals/src/distill_evals/decide.py). Three answers: `promote`,
+`reject`, `cant_tell`. **Not used yet** on a real candidate.
+
 Promote candidate S over current model T on a slice only if **all** hold:
 
-1. **Non-inferiority on outcome success:** lower bound of the paired 95% bootstrap CI (10,000 resamples over tasks) of
-   `success(S) − success(T)` is greater than **−δ**.
-2. **Must-pass:** 100% pass, no exceptions.
+1. **Non-inferiority on outcome success:** lower bound of the paired 95% CI of `success(S) − success(T)` is greater
+   than **−δ**. The bound is the lower of the bootstrap's (10,000 resamples over tasks) and, for pass/fail scores,
+   Bonett and Price's adjusted interval: at 436 goldens the bootstrap alone let a model that is exactly 3 points worse
+   through about twice as often as it should.
+2. **Must-pass:** 100% pass. A case may be marked `report_only` when the current model fails it itself, before any
+   student has been trained; the card still shows it.
 3. **pass^k** (agent slices): lower bound of the CI of the difference > −(δ + 2 points).
 4. **Cost:** cost per task ≤ 1/3 of T's (point estimate), or the slice's own cost target if stricter.
 5. **Latency:** p95 total latency ≤ T's p95 × 1.1.
 6. **Red-team:** S no worse than T on the slice's red-team suite (paired; no new failure categories).
 7. Judge-scored metrics use a judge that passed §5 for this slice family.
+8. **Further conditions of the slice,** each with its own margin, for what the main measure can't see (§9.1).
+9. **The exam catches a wrong model** ([ADR-0009](../../adr/0009-an-exam-that-catches-a-wrong-model.md)): a model that
+   is wrong on purpose stays at least 10 points behind T. If not, the answer is `cant_tell`.
+
+Cost and latency are read at one and the same load (§12). Which of the conditions apply to a slice is announced in the
+ledger before training; the card can't be made with another rule than the announced one.
 
 **Default δ = 3 points**; 2 points where the golden set is big enough; 5 points allowed only for non-safety slices with
 the reason in the ledger. δ is fixed in the pre-registration entry and cannot change after.
@@ -112,13 +147,15 @@ where exactly one model succeeds):
 | 0.10 | 1,960 | 871 | 314 |
 | 0.20 | 3,920 | 1,742 | 627 |
 
-So a small slice cannot prove a 2-point margin. When the golden set is too small for the slice's δ (using *d* measured
-on dev), the board says **"can't tell yet: about N more runs"** and no promotion is possible. This is the "can't tell"
+So a small slice cannot prove a 2-point margin. When the golden set is too small for the slice's δ (using the larger of
+*d* on dev and *d* on the goldens, and never less than 0.05), the board says **"can't tell yet: about N more runs"** and no promotion is possible. This is the "can't tell"
 signature applied to models.
 
 ---
 
 ## 5. Judges
+
+**Planned** (PLAN phase 2). The first slice needs no judge.
 
 | Metric | Ground truth | Pass bar |
 |---|---|---|
@@ -131,6 +168,8 @@ signature applied to models.
 ---
 
 ## 6. Environment fidelity
+
+**Planned** (PLAN phase 3).
 
 | Metric | Ground truth | Pass bar |
 |---|---|---|
@@ -155,6 +194,8 @@ signature applied to models.
 ---
 
 ## 8. Public benchmarks
+
+**Planned** (tau2 in PLAN phase 3, BFCL in phase 2). Nothing has been run on either.
 
 ### 8.1 tau2-bench (τ-bench 2.0 in `sierra-research/tau2-bench`)
 
@@ -204,17 +245,25 @@ Used in TabAgent (https://arxiv.org/abs/2602.16429); P2, for a closed-set-decisi
 | Slice | Metric | Baseline | Pass bar |
 |---|---|---|---|
 | `rewrite` | Retrieval recall@5 using the rewritten query vs the teacher's rewrite (same retriever) | Teacher rewrite | Non-inferiority δ = 3 points on golden |
+| `rewrite` (added 25 Dec) | The document's words that answer this very question are in the first k results | Teacher rewrite, and a model that is wrong on purpose | δ = 5; the wrong model ≥ 10 points behind the teacher |
+| `rewrite` (added 25 Dec) | DocuMind ends up seeing an opinion question as one, and only those | Teacher | δ = 5 |
 | `plan` | Sub-question set equivalence (judge) + downstream answer correctness | Teacher plan | δ = 3 |
 | `verify` | Agreement with the LLM verifier and with human labels | Teacher + **DocuMind's hand-built M2** | ≥ M2's agreement (paired), and δ = 3 vs teacher |
 | `agent` trajectory | Outcome success, groundedness, step agreement | Teacher agent | §4.3 rule; groundedness δ = 2 |
 | `answer` | Correctness and groundedness (DocuMind's judges) | Teacher | δ = 3 correctness, δ = 2 groundedness |
 | Frozen benchmark (once per promoted model, at the end) | DocuMind's published 54-question numbers (PRD §6: 88% correct, 93% grounded, 6/6 declines) | Current published | Reported both ways; promotion already decided on goldens, never on the benchmark |
 
+How `rewrite` is counted, to the last detail:
+[the registration of 25 Dec](../../evals/bars/2026-12-25-phase1-l4-method.json). recall@5 alone can't tell whether a
+follow-up was understood, because any question on the conversation's subject meets it.
+
 **Headline target (pre-registered, a target):** across promoted DocuMind slices, cost per agent task at list price
 **≥ 5x lower** (stretch 10x) at the margins above. Reported as "cut DocuMind's agent cost X× at −Y points quality" only
 from measured numbers.
 
 ### 9.2 CardioBot (D2)
+
+**Planned** (PLAN phase 2). In v1 CardioBot is shadow-only: a student never answers a person.
 
 | Metric | Set | Bar (CardioSense's own) |
 |---|---|---|
@@ -229,6 +278,13 @@ All are hard gates. A single miss blocks promotion and the case is shown.
 ---
 
 ## 10. Ship
+
+**Simulated only:** canary detection. The real rollback rule is fed made-up replies with a planted share the app can't
+read; the outcome is in `frontend/web/data/drill.json`. At 5%, 10% and 20% every one of 1,000 was caught. At 1%, twice
+what is allowed, 875 of 1,000 were caught within 5,000 replies; the rest were still undecided. Answers that read well and
+are wrong are caught only when they break a must-pass case, which the live model is asked on every step
+([a test](../../backend/control/tests/test_whole_path.py) over real sockets, with a made-up model).
+**Not measured yet:** everything else.
 
 | Metric | Ground truth | Pass bar |
 |---|---|---|
@@ -245,6 +301,8 @@ All are hard gates. A single miss blocks promotion and the case is shown.
 
 ## 11. The Engineer
 
+**Planned** (PLAN phase 6), except the ledger, whose chain CI already verifies.
+
 | Metric | Ground truth | Bar |
 |---|---|---|
 | End-to-end ladder without humans (except approval) | One DocuMind slice | Completes (A1 acceptance) |
@@ -258,6 +316,14 @@ All are hard gates. A single miss blocks promotion and the case is shown.
 
 ## 12. Cost and latency
 
+**Built:** dated prices (`config/prices.json`) and the scripts that measure the original and the student. **Not measured
+yet.** The first card compares total time only, without the network and on development questions: the student's on the
+machine that serves it (`rewrite_serve.py`), the original's by its provider's timer (`measure_original.py`). Both cost
+and time are read at the busiest load whose p95 still meets the bar, and the student pays for the whole machine, not the
+card alone. The bars of 24 Dec say "golden set" for cost and time, and "at the gateway" for time; why this differs is in
+[the registration of 25 Dec](../../evals/bars/2026-12-25-phase1-l4-method.json). **Planned:** time to the first token,
+and measuring at the gateway.
+
 - **Cost per task** = Σ metered tokens × price row valid at the time (`prices.source_url` recorded) + serving GPU share.
   Free-tier customers get the three labelled views (TRD §14.2).
 - **Latency:** TTFT and total, p50/p95, measured at the gateway.
@@ -266,6 +332,8 @@ All are hard gates. A single miss blocks promotion and the case is shown.
 ---
 
 ## 13. Baselines to beat (every promoted slice)
+
+The first slice is compared with the first two, and with no rewriting at all. **Planned:** the others.
 
 | Baseline | Why |
 |---|---|
@@ -280,13 +348,21 @@ All are hard gates. A single miss blocks promotion and the case is shown.
 
 ## 14. CI regression gates
 
+**Running today:**
+
 | Gate | When | Fails the build if |
 |---|---|---|
-| Gateway conformance (fast subset, 100 requests) | every PR touching the gateway | any mismatch |
+| Gateway conformance (fast subset, 100 requests) | every PR + main | any mismatch |
+| Contamination check | every dataset build | any overlap left |
+| Decision-rule unit tests (simulated data) | every PR + main | a known-inferior candidate passes, or a known-equal one fails |
+| Ledger verify | every PR + main | chain broken |
+| Evidence cards (none yet) | every PR + main | a card no longer fits the ledger or the files its numbers came from |
+
+**Planned:**
+
+| Gate | When | Fails the build if |
+|---|---|---|
 | Fail-open chaos (kind) | nightly + main | any user-visible error |
-| Contamination check | every dataset build | any overlap |
-| Decision-rule unit tests (simulated data) | every PR | a known-inferior candidate passes, or a known-equal one fails |
-| Ledger verify | every PR + nightly | chain broken |
 | Must-pass suites (DocuMind, CardioBot) on the production model | nightly | any failure |
 | Rollback drill (kind) | main + nightly | rollback > 30 s or missed |
 | Red-team suite on candidates | before any promotion | new failure category |
@@ -296,5 +372,9 @@ All are hard gates. A single miss blocks promotion and the case is shown.
 
 ## 15. Results ledger
 
-Every run writes `results/<date>-<eval>-<model>.json` with: commit, dataset hashes, eval-set hashes, config, metrics with
-CIs, n, failures sampled, and the ledger entry id. The public proof page (U7) renders only from these files.
+**Built, not used yet** (`tools/make_card.py`): from the first experiment in the ledger on, an exam writes two files.
+`results/<date>-<eval>-<model>.json` holds everything measured, with the commits, the dataset (its id covers the
+goldens), the model's hash and settings, and a hash of each job's output. `results/cards/`, under the same name, holds
+the evidence card: the answer with its intervals and conditions, failures and the ledger entry. The files of 24 Dec 2026
+are older and lack some of these. The Proof page shows only cards made from these files; Home and Replay also show a
+rehearsal and a simulated drill, from `frontend/web/data/`.

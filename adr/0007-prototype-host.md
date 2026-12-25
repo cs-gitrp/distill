@@ -29,3 +29,7 @@ pinned commit of this repository. No app is set up on it yet, so it refuses ever
 
 Limits to design around: 2 CPUs and 16 GB; it sleeps after 48 hours without a visit; its disk is wiped on a restart, so
 the trace store needs a place of its own before real records go there.
+
+If that becomes a snapshot of the store, its list of deleted users, conversations and documents (`blocked`) must be kept
+apart from the snapshots and applied every time the store opens, before anything is read from it. A restored copy is
+only as current as its own list, and would bring deleted records back.

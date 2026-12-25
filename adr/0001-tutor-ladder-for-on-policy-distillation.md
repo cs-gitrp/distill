@@ -1,14 +1,14 @@
 # ADR-0001: A tutor ladder for on-policy distillation
 
-**Status:** proposed, 24 Dec 2026 · to confirm in Phase 0 spike B
+**Status:** accepted, 24 Dec 2026 · confirmed by spike B (evidence below) · not built yet (PLAN phase 4)
 
 ## Context
 
 On-policy distillation (OPD) scores the student's own samples with the teacher's per-token log-probabilities
 (reverse KL; https://thinkingmachines.ai/blog/on-policy-distillation/). That needs (a) the teacher's log-probs for text
-the teacher did not write and (b) ideally the same tokenizer. Closed frontier APIs give at most top-k log-probs on their
-own samples (verify per provider), and their tokenizers differ from Qwen/Gemma students. Their terms may also forbid
-training on outputs (licence gate, L10).
+the teacher did not write and (b) ideally the same tokenizer. As far as we know, closed frontier APIs give at most top-k
+log-probs on their own samples (to be verified per provider: OpenAI and Anthropic were not tested), and their tokenizers
+differ from Qwen/Gemma students. Their terms may also forbid training on outputs (licence gate, L10).
 
 ## Decision
 
@@ -16,7 +16,8 @@ training on outputs (licence gate, L10).
 2. **Closed teacher:** a two-step ladder. Train an open **tutor** (Qwen3.5-9B, same tokenizer as Qwen3.5 students) with SFT
    and GRPO on the slice's traces and rewards; then OPD from the tutor to the 0.8-4B student. GOLD/ULD cross-tokenizer
    distillation (TRL experimental) is the alternative where top-k log-probs exist.
-3. On the prototype: tutor in 4-bit on one T4, student on the other (Kaggle 2×T4: verify).
+3. On the prototype: tutor in 4-bit on one T4, student on the other. Measured 24 Dec 2026: both fit (9.0 GB and 5.2 GB);
+   scoring speed still has to be measured properly.
 
 ## Consequences
 

@@ -1,32 +1,58 @@
 # Distill
 
-**An agent that makes other AI agents about 10x cheaper, and proves it before it touches traffic.**
+**An agent being built to make other AI agents much cheaper, and to prove it before it touches traffic.** The target is
+at least 5x on the jobs a small model takes over; the stretch goal is 10x. The bar for each job, fixed before any
+result: at most a third of the original's cost, and at most 3 points worse.
 
-**Status: Phase 0, foundations** (plan written 24 Dec 2026; progress in [PLAN](docs/product/PLAN.md)). Every number in these documents is a target unless it
-links to a results file.
+**Status: phase 1 of 9, the first slice** (25 Dec 2026, [plan](docs/product/PLAN.md)). The proving and the safe
+hand-over are built. The first small model isn't trained yet, so there is no saving and no quality result to show. Every
+saving, quality or speed number in these documents is a target unless its source is named.
 
-## The pitch
+## The idea
 
 A company's agent runs on frontier models (GPT, Claude, Gemini) and costs too much, because most of its calls are the
-same small jobs repeated. Distill sits in front of the agent as an OpenAI-compatible gateway and records every run. It
-groups the runs into task types, finds the ones a small model could take over, and climbs a cheapest-first ladder:
-cache, a cheaper existing model, a better prompt (DSPy GEPA), then training: SFT, GRPO inside RL environments rebuilt
-from the recorded runs, and on-policy distillation. It proves the small model is not worse on held-out real work with a
-pass bar written before training, then shadows it, canaries it and rolls back automatically if quality slips. Distill
-is itself an autonomous agent (an "AI post-training engineer") running on durable Temporal workflows; a human approves
-every promotion. Its first two customers are Chandan's own apps, DocuMind and CardioSense, and its public proof is
-tau2-bench.
+same small jobs repeated. Distill sits in front of the agent and records every run.
 
-## The 60-second demo
+The full plan: find the jobs a small model could take over and try the cheapest fix first: a cache, a cheaper model, a
+better prompt, and only then training (SFT, then RL in environments rebuilt from the recorded runs, then on-policy
+distillation). The small model takes an exam on held-out work whose pass mark was written down first. Then it gets one
+question in a hundred, then more, and the original takes over again the moment something breaks. A person approves every
+promotion.
 
-| Time | What you see |
-|---|---|
-| 0-10 s | A film from one bead (a million parameters) to a giant of 20,915 beads, the original model. You are the small one, with 2,274. |
-| 10-20 s | The cuts: "rewrite a follow-up question" is a big share of calls; it is likely distillable, and this is the ₹/month it could save. |
-| 20-32 s | The Engineer's logbook types itself: cheaper model tried (failed bar), prompt optimisation tried (failed), SFT run on Kaggle (passed). Each entry stamped PRE-REGISTERED before RESULT. |
-| 32-42 s | The replay: every token the original reads rains on its head and the bill grows on its belly; then the small model answers the same question, with its own bill beside it. |
-| 42-50 s | The proof: the bar hangs first and can't be pulled down, then the small model jumps; must-pass cases tick; a person says yes; shadow → 1% → 5%. |
-| 50-60 s | Break it: a broken model goes in at 5%; within seconds it is caught and sent off, its colour drains away, the giant takes over; Slack pings. |
+The first customer will be Chandan's own app [DocuMind](https://github.com/cs-gitrp/documind-backend): the link is
+written and off by default. CardioSense and a public result on tau2-bench come later.
+
+## What works today
+
+- **The gateway.** Change one URL and an OpenAI-style app goes through Distill: [100 of 100 recorded
+  requests](backend/gateway/tests/test_conformance.py) come back identical to a direct call. If Distill's store, router
+  or small model fails, the original model still answers.
+- **The memory.** Calls are joined into runs, and the personal details it finds are replaced before anything is stored.
+  On 24 Dec it found [98.3%](results/2026-12-24-c4-scrubber.json) of the kinds it looked for, in sentences we wrote
+  ourselves; it has changed since, and a second, blind test comes next. Home addresses and birth dates in a sentence
+  aren't looked for yet. Records go after 90 days at most, or at once when a person, conversation or document is
+  deleted.
+- **The exam.** A decision rule that answers yes, no or "can't tell yet", an evidence card, a guard that keeps test
+  questions out of training, and a hash-chained [logbook](results/ledger.jsonl).
+- **The hand-over.** Shadow copies, then 1% → 5% → 25% → 50% → 100%, with automatic rollback. It watches whether the app
+  can read an answer, errors, hand-backs and speed. It does **not** notice yet when a readable answer is wrong.
+- **The web app**, where you play the small model. It has no public address yet: `cd frontend/web`, `npm install`,
+  `npm run dev`.
+
+**Next:** record DocuMind rewriting follow-up questions, train Qwen3.5-2B on it, give it the exam once, and publish the
+answer whatever it is. The cheaper steps (cache, cheaper model, better prompt) aren't built yet, so this first job goes
+straight to training.
+
+## The 60-second demo (the goal)
+
+| Time | What you will see | Today |
+|---|---|---|
+| 0-10 s | A film from one bead (a million parameters) to a giant of [20,915](docs/product/DESIGN.md), the original model. You are the small one, with 2,274. | Works |
+| 10-20 s | The jobs: "rewrite a follow-up question" is a big share of calls, and this is the ₹/month a small model could save. | Not built |
+| 20-32 s | The logbook: what was tried, what failed, what passed. Each test announced before its result. | Works, with no test announced yet |
+| 32-42 s | The replay: every token the original reads rains on its head and the bill grows on its belly. Then the small model answers the same question, with its own bill. | The original's half, with a rehearsal's data |
+| 42-50 s | The proof: the bar hangs first and can't be pulled down, then the small model jumps. A person says yes. | The page works; nobody has jumped yet |
+| 50-60 s | Break it: a broken model goes in at 5%, is caught and sent off, and the giant takes over. | Works, with simulated answers |
 
 ## Why it matters
 
@@ -39,9 +65,11 @@ tau2-bench.
   distillation product that documents SFT and gradual rollout but not agent environments or RL
   (https://docs.coreweave.com/model-distillation/overview).
 - A search on 24 Dec 2026 found no open pipeline doing the whole loop (traces → RL environments → SFT/GRPO/OPD → proven
-  non-inferiority → canary with rollback) with a public tau2-bench result.
+  non-inferiority → canary with rollback) with a public tau2-bench result. That is the gap Distill aims at.
 
 ## The documents
+
+They describe the whole product; "Built" and "Planned" lines say which part exists.
 
 | File | What's in it |
 |---|---|
@@ -50,19 +78,23 @@ tau2-bench.
 | [PLAN.md](docs/product/PLAN.md) | 74 day-level steps in 10 phases, the 60-second demo first (day 18), tick boxes, milestones, what Chandan does, open questions |
 | [EVALS.md](docs/product/EVALS.md) | Every metric, pre-registered pass bars, the non-inferiority rule and sample sizes, judges, tau2/BFCL protocol, CI gates |
 | [DATA.md](docs/product/DATA.md) | Every dataset, model, teacher, dependency and API with licence and production implications |
-| [DEFENSE.md](docs/product/DEFENSE.md) | 30-second pitch, original vs reused, the 15 hardest questions with answers, numbers to fill, glossary |
-| [DESIGN.md](docs/product/DESIGN.md) | Visual identity (the still house), signature screens, motion, every state |
-| [adr/](adr/) | 0001 tutor ladder · 0002 student choice · 0003 trace store · 0004 gateway language · 0005 human approval · 0006 cheapest first · 0007 prototype host |
+| [DEFENSE.md](docs/product/DEFENSE.md) | 30-second pitch, original vs reused, the 15 hardest questions with answers, numbers to fill, what failed, glossary |
+| [DESIGN.md](docs/product/DESIGN.md) | Visual identity (two creatures made of beads, at true scale), the pages, motion, every state |
+| [adr/](adr/) | 0001 tutor ladder · 0002 student choice · 0003 trace store · 0004 gateway language · 0005 human approval · 0006 cheapest first · 0007 prototype host · 0008 what an approval covers · 0009 an exam that catches a wrong model |
 
-## Stack at a glance
+## Stack
 
-Python 3.12 / FastAPI gateway and control plane · Temporal · OPA · ClickHouse (DuckDB in the prototype) · Postgres +
-pgvector · Redis/RedisVL · Redpanda · Presidio · bge-m3 + HDBSCAN · TRL + Unsloth (SFT, GRPO, GKD) · Prime Intellect
-`verifiers` · DSPy GEPA · Inspect AI · vLLM multi-LoRA, llama.cpp GGUF, XGrammar, EAGLE-3, AWQ · MLflow · Evidently ·
-Qwen3.5 / Gemma 4 students · tau2-bench (τ-bench 2.0) + BFCL · Next.js 16 / React 19 · MCP (2026-07-28) + A2A + AG-UI ·
-OTel GenAI → Prometheus/Grafana/Tempo/Loki + Langfuse · Kubernetes, Helm, Terraform, ArgoCD, Argo Rollouts, Chaos Mesh,
-k6 · Stripe metered billing · Slack, n8n, webhooks. Prototype runs for ₹0 on Kaggle T4, GitHub Actions, free Spaces,
-free LLM tiers and Vercel.
+**In the code today:** Python 3.12, FastAPI, httpx, DuckDB, numpy · GLiNER (names) · TRL + PEFT, vLLM and llama.cpp in
+Kaggle T4 jobs · Qwen3.5-2B as the student, gpt-oss-20b as the teacher · Next.js 16 / React 19 and plain WebGL · GitHub
+Actions · one free Hugging Face Space. It costs ₹0 to run.
 
-Distill builds the first pieces of Meridian, a platform shared by Chandan's projects: the gateway, the eval runner and
-the training pipeline live here first and move out when a second project needs them.
+**Planned:** Temporal · OPA · ClickHouse · Postgres + pgvector · Redis/RedisVL · Redpanda · bge-m3 + HDBSCAN · Unsloth,
+GRPO, GKD · Prime Intellect `verifiers` · DSPy GEPA · Inspect AI · multi-LoRA serving, XGrammar, EAGLE-3, AWQ · MLflow ·
+Evidently · tau2-bench + BFCL · MCP, A2A, AG-UI · OpenTelemetry → Prometheus/Grafana/Tempo/Loki, Langfuse · Kubernetes,
+Helm, Terraform, ArgoCD, Argo Rollouts, Chaos Mesh, k6 · Stripe · Slack, n8n, webhooks.
+
+To run the checks: `cd backend && uv sync`, then `bash tools/check.sh`. How the repo is laid out:
+[AGENTS.md](AGENTS.md).
+
+Distill builds the first pieces of Meridian, a platform to be shared by Chandan's projects: the gateway, the eval runner
+and the training pipeline live here first and move out when a second project needs them.

@@ -18,3 +18,9 @@ then the candidate is tested once on the golden set. Skipping a rung needs a rec
 
 Some slices end at rung 1 or 2 with no training at all; that is a success, counted in savings. The ledger shows the
 full climb for every promoted slice, which is the answer to "did you need to train?".
+
+## In phase 1
+
+Only the SFT rung exists. The first slice, DocuMind's follow-up rewriter, goes straight to it, to prove the whole loop
+end to end; rungs 0-2 come in PLAN phase 4. Its card compares the trained model with the untrained one and with no
+rewriting, so it can't say yet whether a cheaper hosted model or a better prompt would have been enough.
