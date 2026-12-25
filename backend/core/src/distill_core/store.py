@@ -4,17 +4,22 @@ What it guarantees, whoever calls it:
 
 - **No raw text.** A row's text comes from a scrubber. Without one, only counts, timings and codes are stored.
 - **90 days at most.** `retention_days` cannot be set higher, `purge` removes what is older, and reads skip it anyway.
-- **Deletions stay deleted.** Deleting by user, conversation, source or run removes the rows and leaves a block, so a
-  record of the same thing arriving later (a retry, a restored backup) is refused text and never reaches a training set.
+- **Deletions stay deleted.** Deleting by user, conversation, source or run removes the rows, rewrites the file so the
+  text isn't left in it, and leaves a block, so a record of the same thing arriving later (a retry, an answer that was
+  still on its way) is refused. The blocks are in the same file: an old copy of the file knows nothing of deletions made
+  since, so backups of it are not made.
+- **Copies can be checked.** `gone` says which records of an exported set may no longer be used.
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
+import logging
 import re
 import threading
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -23,6 +28,7 @@ import duckdb
 
 from .events import CaptureEvent, Keep
 
+log = logging.getLogger(__name__)
 MAX_RETENTION_DAYS = 90
 DAY = 86_400.0
 
@@ -40,6 +46,7 @@ CREATE TABLE IF NOT EXISTS texts (
     display VARCHAR NOT NULL, train VARCHAR NOT NULL, tags VARCHAR NOT NULL);
 CREATE TABLE IF NOT EXISTS blocked (
     tenant VARCHAR NOT NULL, kind VARCHAR NOT NULL, code VARCHAR NOT NULL, deleted_at DOUBLE NOT NULL);
+CREATE TABLE IF NOT EXISTS unclean (since DOUBLE NOT NULL);
 """
 
 FIND = {
@@ -84,25 +91,46 @@ class TraceStore:
         self._clock = clock
         self._source = source
         self._lock = threading.Lock()
+        try:
+            self._clean()
+        except (duckdb.Error, OSError) as e:  # recording goes on; the regular purge tries again
+            log.error("store: the file still holds deleted text and could not be rewritten (%s)", type(e).__name__)
 
     def close(self) -> None:
-        self._db.close()
+        with self._lock:  # not in the middle of a deletion
+            self._db.close()
 
     # writing
 
     def write(self, events: list[CaptureEvent]) -> None:
-        with self._lock:
-            self._db.execute("BEGIN")
-            try:
-                for e in events:
-                    if e.keep is not Keep.OFF:
-                        self._write_one(e)
-                self._db.execute("COMMIT")
-            except Exception:
-                self._db.execute("ROLLBACK")
-                raise
+        """All or none. Scrubbing is the slow part and happens before the store is locked, so a deletion never waits
+        for it; one that arrives in between is still seen, because blocks are looked up after."""
+        ready = [(e, self._sides(e)) for e in events if e.keep is not Keep.OFF]
+        with self._lock, self._together():
+            for e, sides in ready:
+                self._write_one(e, sides)
 
-    def _write_one(self, e: CaptureEvent) -> None:
+    @contextlib.contextmanager
+    def _together(self) -> Iterator[None]:
+        """One transaction. After any failure the connection can be used again."""
+        self._db.execute("BEGIN")
+        try:
+            yield
+            self._db.execute("COMMIT")
+        except BaseException:
+            try:
+                self._db.execute("ROLLBACK")
+            except duckdb.Error:  # a failed commit may have closed it already; a fresh connection holds nothing open
+                self._reopen()
+            raise
+
+    def _sides(self, e: CaptureEvent) -> tuple[Scrubbed, ...]:
+        whole = e.request_body is not None and e.response_body is not None and e.completed
+        if e.keep is not Keep.CONTENT or self._scrub is None or not whole or e.status != 200:
+            return ()
+        return self._scrub(e.run_id or e.request_id, e.request_body or b"", e.response_body or b"") or ()
+
+    def _write_one(self, e: CaptureEvent, sides: tuple[Scrubbed, ...]) -> None:
         if self._is_blocked(e):
             return
         used_in, used_out = token_counts(e.usage_tail)
@@ -114,11 +142,7 @@ class TraceStore:
         self._db.execute(f"INSERT INTO requests VALUES ({', '.join('?' * len(row))})", row)  # noqa: S608
         for code in e.links.sources:
             self._db.execute("INSERT INTO sources VALUES (?, ?, ?)", [e.tenant, e.request_id, code])
-        whole = e.request_body is not None and e.response_body is not None and e.completed
-        if e.keep is not Keep.CONTENT or self._scrub is None or not whole or e.status != 200:
-            return
-        sides = self._scrub(e.run_id or e.request_id, e.request_body or b"", e.response_body or b"")
-        for side, text in zip(("request", "reply"), sides or (), strict=False):
+        for side, text in zip(("request", "reply"), sides, strict=False):
             values = [e.tenant, e.request_id, side, text.display, text.train, json.dumps(text.tags)]
             self._db.execute("INSERT INTO texts VALUES (?, ?, ?, ?, ?, ?)", values)
 
@@ -149,16 +173,37 @@ class TraceStore:
         with self._lock:
             return self._remove("started_at < ?", [self._clock() - self._keep_s])
 
+    def gone(self, tenant: str, request_ids: Iterable[str]) -> set[str]:
+        """Which of these records may no longer be used: deleted, or past their keeping time. Whoever holds an exported
+        copy (a training set) has to ask right before using it."""
+        asked = set(request_ids)
+        sql = "SELECT request_id FROM requests WHERE tenant = ? AND started_at >= ?"
+        with self._lock:
+            kept = self._db.execute(sql, [tenant, self._clock() - self._keep_s]).fetchall()
+        return asked - {r[0] for r in kept}
+
     def _remove(self, where: str, args: list[Any]) -> int:
         found = self._db.execute(f"SELECT request_id FROM requests WHERE {where}", args).fetchall()  # noqa: S608
         ids = [r[0] for r in found]
-        self._db.execute("BEGIN")
-        for table in ("texts", "sources", "requests"):
-            self._db.execute(f"DELETE FROM {table} WHERE request_id IN (SELECT unnest(?::VARCHAR[]))", [ids])  # noqa: S608
-        self._db.execute("COMMIT")
         if ids:
-            self._compact()
+            with self._together():
+                for table in ("texts", "sources", "requests"):
+                    self._db.execute(f"DELETE FROM {table} WHERE request_id IN (SELECT unnest(?::VARCHAR[]))", [ids])  # noqa: S608
+                self._db.execute("INSERT INTO unclean VALUES (?)", [self._clock()])
+        self._clean()
         return len(ids)
+
+    def _clean(self) -> None:
+        """Rewrite the file when deleted text may still be in it. The note that it is stays until that has worked, so
+        after a full disk or a crash the next deletion, purge or start tries again."""
+        if self._db.execute("SELECT count(*) FROM unclean").fetchone() != (0,):
+            self._compact()
+
+    def _reopen(self) -> None:
+        if self._path is None:
+            raise RuntimeError("a store in memory can't be opened again")
+        self._db.close()
+        self._db = duckdb.connect(str(self._path))
 
     @property
     def _fresh(self) -> Path:
@@ -168,6 +213,7 @@ class TraceStore:
     def _compact(self) -> None:
         """Copy what is left into a new file and swap it in: DuckDB keeps deleted text in the old one."""
         if self._path is None:
+            self._db.execute("DELETE FROM unclean")
             return
         self._fresh.unlink(missing_ok=True)
         row = self._db.execute("SELECT current_database()").fetchone()
@@ -175,6 +221,7 @@ class TraceStore:
         self._db.execute(f"ATTACH '{str(self._fresh).replace(chr(39), chr(39) * 2)}' AS fresh")
         try:
             self._db.execute(f'COPY FROM DATABASE "{name}" TO fresh')
+            self._db.execute("DELETE FROM fresh.unclean")
         finally:
             self._db.execute("DETACH fresh")
         self._db.close()

@@ -1,4 +1,7 @@
-"""Codes instead of names: every id that points at a person or their things is stored as a keyed hash."""
+"""Codes instead of names: every id that points at a person or their things is stored as a keyed hash.
+
+A run's id is the exception: it is kept as the app sent it, so an app must send a random one that says nothing.
+"""
 
 from __future__ import annotations
 

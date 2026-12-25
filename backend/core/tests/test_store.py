@@ -1,5 +1,8 @@
+import threading
+import time
 from pathlib import Path
 
+import duckdb
 import pytest
 from distill_core.events import CaptureEvent, Keep, Links
 from distill_core.store import DAY, Scrubbed, TraceStore, token_counts
@@ -160,3 +163,72 @@ def test_a_students_own_answers_never_train_the_next_one(make):
     store.write([event(5, route="escalated:s1")])  # here the original answered after all
     assert [r["request_id"] for r in store.training_rows("documind")] == ["r1", "r4", "r5"]
     assert store.count("documind") == 5
+
+
+def test_a_deletion_that_could_not_rewrite_the_file_is_finished_by_the_next_try(make, tmp_path, monkeypatch):
+    store = make(lambda *_: (Scrubbed("x", "left-behind", ()),) * 2)
+    store.write([event(n) for n in range(50)])
+
+    def full(self):
+        raise OSError("disk full")
+
+    with monkeypatch.context() as m:
+        m.setattr(TraceStore, "_compact", full)
+        with pytest.raises(OSError, match="disk full"):
+            store.delete("documind", "user", "u1")
+    assert store.delete("documind", "user", "u1") == 0
+    store.close()
+    assert b"left-behind" not in on_disk(tmp_path)
+
+
+def test_a_crash_before_the_file_was_rewritten_is_made_good_at_the_next_start(make, tmp_path, monkeypatch):
+    store = make(lambda *_: (Scrubbed("x", "left-behind", ()),) * 2)
+    store.write([event(n) for n in range(50)])
+    with monkeypatch.context() as m:
+        m.setattr(TraceStore, "_compact", lambda self: None)
+        store.delete("documind", "user", "u1")
+    store.close()
+    make().close()
+    assert b"left-behind" not in on_disk(tmp_path)
+
+
+def test_an_error_inside_a_deletion_does_not_block_the_store(make):
+    store = make()
+    store.write([event(1), event(2)])
+    store._db.execute("ALTER TABLE sources RENAME TO away")
+    with pytest.raises(duckdb.Error):
+        store.delete("documind", "conversation", "c1")
+    store._db.execute("ALTER TABLE away RENAME TO sources")
+    store.write([event(3)])
+    assert store.count("documind") == 3
+    assert store.delete("documind", "conversation", "c1") == 1
+    assert store.count("documind") == 2
+
+
+def test_a_deletion_does_not_wait_for_the_scrubber_and_still_reaches_what_it_is_working_on(make):
+    working, go = threading.Event(), threading.Event()
+
+    def slow(*_):
+        working.set()
+        go.wait(10)
+        return scrub(*_)
+
+    store = make(slow)
+    writer = threading.Thread(target=store.write, args=([event()],))
+    writer.start()
+    assert working.wait(10)
+    started = time.monotonic()
+    store.delete("documind", "conversation", "c1")
+    assert time.monotonic() - started < 5
+    go.set()
+    writer.join()
+    assert store.count("documind") == 0
+
+
+def test_an_exported_copy_can_ask_what_it_may_no_longer_use(make, clock):
+    store = make()
+    store.write([event(1), event(2), event(3, at=NOW - 89 * DAY), event(4, tenant="other")])
+    assert store.gone("documind", ["r1", "r2", "r3"]) == set()
+    store.delete("documind", "conversation", "c1")
+    clock[0] += 2 * DAY
+    assert store.gone("documind", ["r1", "r2", "r3", "r4", "never"]) == {"r1", "r3", "r4", "never"}
