@@ -49,9 +49,17 @@ class Entry:
         return json.dumps(row | {"hash": self.hash}, ensure_ascii=False)
 
 
+def text(e: Entry) -> str:
+    """Exactly what an entry's hash is made from."""
+    return _text(e.seq, e.at, e.kind, e.body, e.prev)
+
+
 def digest(seq: int, at: str, kind: str, body: dict[str, Any], prev: str) -> str:
-    text = json.dumps([seq, at, kind, body, prev], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha256(text.encode()).hexdigest()
+    return hashlib.sha256(_text(seq, at, kind, body, prev).encode()).hexdigest()
+
+
+def _text(seq: int, at: str, kind: str, body: dict[str, Any], prev: str) -> str:
+    return json.dumps([seq, at, kind, body, prev], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
 def read(path: Path) -> list[Entry]:

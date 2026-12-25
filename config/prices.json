@@ -1,0 +1,14 @@
+{
+ "note": "List prices in USD per million tokens, copied from the provider's page on the date given. A changed price is a new row.",
+ "models": [
+  {"model": "openai/gpt-oss-20b", "provider": "Groq", "in": 0.17, "out": 0.36, "seen": "2026-12-25", "source": "https://console.groq.com/docs/models"},
+  {"model": "openai/gpt-oss-120b", "provider": "Groq", "in": 0.33, "out": 0.71, "seen": "2026-12-25", "source": "https://console.groq.com/docs/models"},
+  {"model": "qwen/qwen3.8-27b", "provider": "Groq", "in": 0.8, "out": 4.0, "seen": "2026-12-25", "source": "https://console.groq.com/docs/models"}
+ ],
+ "machines": [
+  {"machine": "NVIDIA T4, the card only", "provider": "Google Cloud, on demand", "usd_per_hour": 0.35, "seen": "2026-12-25", "source": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"}
+ ],
+ "currencies": [
+  {"from": "USD", "to": "INR", "rate": 92.89, "seen": "2026-12-24", "source": "European Central Bank reference rate, by frankfurter.dev"}
+ ]
+}
