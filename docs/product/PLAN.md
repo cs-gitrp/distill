@@ -105,8 +105,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] S1 GGUF export + CPU serving
 - [ ] S4 static route policy + escalation
 - [ ] S6 shadow
-- [ ] S7 canary + rollback
-- [ ] S8 sabotage drill + Slack alert
+- [x] S7 canary + rollback: approval, manual stop and state that survives a restart (`/v1/slices`)
+- [ ] S8 sabotage drill + Slack alert (both work on simulated bad replies; a really sabotaged model is still to come)
 - [ ] U1 cost meter
 - [ ] U4 evidence card + approval + promotion moment
 - [ ] U3 side-by-side replay

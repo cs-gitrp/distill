@@ -60,8 +60,8 @@ def from_env(env: Mapping[str, str]) -> Settings:
     """`DISTILL_APPS` is a JSON list; keys and upstream keys are named by variable, never written in it."""
     apps: dict[str, App] = {}
     for row in json.loads(env.get("DISTILL_APPS", "[]")):
-        apps[key_digest(_need(env, row["key_env"]))] = _app(row, env)
-    return Settings(apps=apps, code_key=_need(env, "DISTILL_CODE_KEY").encode())
+        apps[key_digest(need(env, row["key_env"]))] = _app(row, env)
+    return Settings(apps=apps, code_key=need(env, "DISTILL_CODE_KEY").encode())
 
 
 def _app(row: Mapping[str, Any], env: Mapping[str, str]) -> App:
@@ -70,13 +70,13 @@ def _app(row: Mapping[str, Any], env: Mapping[str, str]) -> App:
         tenant=row["tenant"],
         name=row["name"],
         base_url=UPSTREAMS.get(upstream, upstream).rstrip("/"),
-        upstream_key=_need(env, row["upstream_key_env"]),
+        upstream_key=need(env, row["upstream_key_env"]),
         keep=Keep(row.get("keep", "metadata")),
         explicit_content=bool(row.get("explicit_content", True)),
     )
 
 
-def _need(env: Mapping[str, str], name: str) -> str:
+def need(env: Mapping[str, str], name: str) -> str:
     value = env.get(name, "").strip()
     if not value:
         raise ValueError(f"{name} is not set")

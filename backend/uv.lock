@@ -190,6 +190,7 @@ version = "0.0.0"
 source = { editable = "control" }
 dependencies = [
     { name = "distill-core" },
+    { name = "distill-evals" },
     { name = "distill-gateway" },
     { name = "distill-learning" },
     { name = "httpx" },
@@ -198,6 +199,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "distill-core", editable = "core" },
+    { name = "distill-evals", editable = "evals" },
     { name = "distill-gateway", editable = "gateway" },
     { name = "distill-learning", editable = "learning" },
     { name = "httpx", specifier = ">=0.29.0" },

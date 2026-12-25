@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 import math
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -89,6 +89,15 @@ class Rollout:
         if not self.approval or self.approval != card:
             raise PermissionError("nobody approved this evidence card")
         self._move(Stage.CANARY, 0, at, "approved")
+
+    def resume(self, moves: Sequence[Event], at: float) -> None:
+        """Go on where a server that stopped had got to. The step it was on starts over: its counts are gone."""
+        if not moves:
+            return
+        last = moves[-1]
+        if last.stage is Stage.CANARY:
+            self._step = self.steps.index(last.share)  # ValueError when the steps were changed since
+        self.stage, self._since, self.history = last.stage, at, list(moves)
 
     def takes(self, key: str) -> bool:
         """Whether the student answers this request. The same conversation always goes the same way at one share,
