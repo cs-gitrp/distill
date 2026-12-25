@@ -61,6 +61,12 @@ class Jobs:
         return [json.loads(x) for x in self.files[name].read_text(encoding="utf-8").split("\n") if x]
 
 
+def taught_by(dataset: dict[str, Any]) -> None:
+    """Rehearsals leave the same files behind, with a stand-in for the teacher."""
+    if not str(dataset.get("teacher")).startswith(ORIGINAL.rpartition("/")[2]):
+        raise NotReady(f"a rehearsal: the teacher was {dataset.get('teacher')}")
+
+
 def running_at(loads: Sequence[dict[str, Any]], most_s: float) -> dict[str, Any]:
     """The load a student is judged at, for its cost and its speed alike: the busiest one at which 95% of the answers
     still come within the limit. When there is none, the quietest, so that the speed condition fails and shows why."""
@@ -82,6 +88,7 @@ def measure(jobs: Jobs, prices: dict[str, Any], places: int) -> dict[str, Any]:
     dataset, exam, summary = jobs.one("dataset.json"), jobs.one("exam.json"), jobs.one("golden-summary.json")
     speed, original = jobs.one("speed.json"), jobs.one("original.json")
     goldens, dev = jobs.many("golden-scores.jsonl"), jobs.many("dev-scores.jsonl")
+    taught_by(dataset)
     if not exam["dataset"] == exam["model"]["dataset"] == dataset["id"]:
         raise NotReady("the model was trained or examined on other data")
     if speed["model"] != exam["model"]:

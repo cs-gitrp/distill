@@ -13,7 +13,7 @@ GOLDEN = 0.34
 DEV = 0.08
 
 # %%
-import os, subprocess, sys, time
+import json, os, subprocess, sys, time
 from pathlib import Path
 
 START = time.time()
@@ -29,6 +29,10 @@ for name in ("rewrites.jsonl", "calls.jsonl", "conversations.jsonl"):
         raise SystemExit("the same recording twice: which one is meant?")
     if found:
         (IN / name).symlink_to(found[0])
+# who answered: a training set taught by a stand-in, in a rehearsal, must never be taken for the real one
+abouts = [json.loads(p.read_text()) for p in Path("/kaggle/input").rglob("about.json")]
+(TEACHER,) = {a["model"].rpartition("/")[2] for a in abouts if a.get("rewrites")}
+print("teacher:", TEACHER)
 
 
 def run(cmd):
@@ -138,6 +142,7 @@ print(json.dumps(report, indent=1))
 # %%
 run(f"{PY} {W}/store.py {IN} {W}/distill {GOLDEN} {DEV}")
 about = json.loads((OUT / "dataset.json").read_text())
+about["teacher"] = TEACHER
 about["distill"] = run(f"git -C {W}/distill rev-parse HEAD").strip()
 (OUT / "dataset.json").write_text(json.dumps(about, indent=1))
 print(f"{(time.time() - START) / 60:.1f} min")

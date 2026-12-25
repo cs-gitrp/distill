@@ -12,7 +12,8 @@
 #
 # Everything recorded is synthetic. Some messages carry invented personal details, planted to test the scrubber.
 # Without a GPU this is a small rehearsal with a tiny model. With one, the job stops within minutes when the model is
-# not really running on it.
+# not really running on it. With `SCRIPT` a few lines of code stand in for the model: a rehearsal of everything else at
+# full size, for free. What it records says so and can't become a result.
 
 # %%
 PART = "both"  # "agent", "followups" or "both"
@@ -25,6 +26,7 @@ MINUTES = 90  # the agent's questions stop here, counted from the start
 FOLLOWUPS = 2400
 WRITING = 75  # minutes at most for writing the conversations with follow-ups
 LLAMA = "b13683"
+SCRIPT = False
 
 # %%
 import json, os, shutil, subprocess, sys, time, urllib.request
@@ -35,7 +37,9 @@ OUT = Path("/kaggle/working")
 W = Path("/tmp/w")
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
-if not GPUS:
+if SCRIPT and GPUS:
+    raise SystemExit("a rehearsal without a model needs no card")
+if not GPUS and not SCRIPT:
     CONVERSATIONS, PEOPLE, MINUTES, FOLLOWUPS, WRITING = 4, 2, 45, 6, 20
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf", "PYTHONUNBUFFERED": "1"}
 print("GPUs:", GPUS, "| part:", PART)
@@ -101,12 +105,17 @@ jobs = [
     f"&& cd backend && uv sync -q --frozen --python 3.12",
     f"git clone -q {GH}/cs-gitrp/documind-backend {W}/documind && cd {W}/documind && git checkout -q {DOCUMIND} "
     f"&& uv venv -q -p 3.11 {W}/dm && uv pip install -q -p {W}/dm/bin/python -r requirements.txt",
-    f"mkdir -p {W}/llama && " + " && ".join(f"curl -sSfL {rel}/{t} | tar xz -C {W}/llama" for t in tars),
-    f"curl -sSfL -o {W}/model.gguf https://huggingface.co/{REPO}/resolve/main/{FILE}",
 ]
+if SCRIPT:
+    REPO, FILE = "none", "scripted"
+else:
+    jobs += [
+        f"mkdir -p {W}/llama && " + " && ".join(f"curl -sSfL {rel}/{t} | tar xz -C {W}/llama" for t in tars),
+        f"curl -sSfL -o {W}/model.gguf https://huggingface.co/{REPO}/resolve/main/{FILE}",
+    ]
 with ThreadPoolExecutor(4) as pool:
     list(pool.map(run, jobs))
-SERVER = run(f"find {W}/llama -name llama-server -type f | head -1").strip()
+SERVER = "" if SCRIPT else run(f"find {W}/llama -name llama-server -type f | head -1").strip()
 LIBS = ":".join(sorted({str(p.parent) for p in Path(f"{W}/llama").rglob("*.so*")}))
 # Kaggle keeps the driver in a folder of its own and names it in this variable. Without that folder llama.cpp finds no
 # card, says nothing and answers from the processor, sixty times slower: that cost us 2.75 GPU hours on 25 December.
@@ -167,6 +176,77 @@ async def forward(path: str, request: Request):
     return StreamingResponse(relay(), reply.status_code, {"Content-Type": reply.headers.get("content-type", "")})
 
 
+# %% file: /tmp/w/script.py
+"""Stands in for the model in a rehearsal at full size: the right form, made of the words it was given."""
+
+import json
+import random
+import re
+
+from fastapi import FastAPI, Request
+
+app = FastAPI()
+
+
+def words(text, n=3):
+    return " ".join([w for w in re.findall(r"[^\W\d_]+", text) if len(w) > 4][:n])
+
+
+def sentences(prompt):
+    part = prompt.partition("<<<\n")[2].partition("\n>>>")[0]
+    some = [s for s in re.split(r"(?<=[.;])\s+", part) if 8 <= len(s.split()) <= 40 and words(s).count(" ") == 2]
+    return [s for s in some if not re.search("passage|excerpt", s, re.I)]
+
+
+def chat(prompt, r):
+    n = int(re.search(r"There are (\d) questions", prompt)[1])
+    some = sentences(prompt)
+    if len(some) < n:
+        return "no"
+    some, turns = r.sample(some, n), []
+    asks = "{} के बारे में बताइए" if "writes in Hindi" in prompt else "and {}?"
+    for i, s in enumerate(some):
+        turns += [{"person": asks.format(words(s)) if i else f"What does it say about {words(s)}?"}, {"app": s}]
+    return json.dumps({"chat": turns[:-1]}, ensure_ascii=False)
+
+
+def notes(prompt):
+    asked = prompt.partition("The last message: ")[2].partition("\n")[0]
+    found = next((s for s in sentences(prompt) if words(s) in asked), "")
+    return json.dumps({"means": f"What does the document say about {words(found, 6)}?", "found_in": found})
+
+
+def rewrite(prompt, r):
+    if r.random() < 0.03:
+        return "I am not sure."
+    talk, _, asked = prompt.partition("Latest message: ")
+    asked = asked.partition("\n\nReturn ONLY JSON")[0]
+    about = f"What does the document say about {words(asked)} and {words(talk.rpartition('user: ')[2], 5)}?"
+    return json.dumps({"question": about, "asks_for_opinion": r.random() < 0.1})
+
+
+@app.get("/health")
+async def health():
+    return {"ok": True}
+
+
+@app.post("/v1/chat/completions")
+async def answer(request: Request):
+    prompt = (await request.json())["messages"][-1]["content"]
+    r = random.Random(prompt)
+    if prompt.startswith("Write a realistic chat"):
+        said = chat(prompt, r)
+    elif prompt.startswith("A person is chatting"):
+        said = notes(prompt)
+    elif "Latest message: " in prompt:
+        said = rewrite(prompt, r)
+    else:
+        said = f"What does the document say about {words(prompt.rpartition(':')[2], 5)}?"
+    reply = {"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": said}}
+    used = {"prompt_tokens": len(prompt) // 4, "completion_tokens": len(said) // 4}
+    return {"choices": [reply], "usage": used}
+
+
 # %%
 PY = f"{W}/distill/backend/.venv/bin/python"
 low = '--chat-template-kwargs \'{"reasoning_effort": "low"}\'' if GPUS else ""
@@ -204,6 +284,10 @@ def on_the_cards(ports):
 
 def serve(slots, context):
     """One copy for each card, or one over both when a card is too small. Returns the processes and their ports."""
+    if SCRIPT:
+        log = OUT / "script.log"
+        p = start(f"cd {W} && {PY} -m uvicorn --port 8101 --log-level warning script:app", log)
+        return ([p], [8101]) if up("http://127.0.0.1:8101/health", p, log, 60) else ([], [])
     if not GPUS:
         p = model(8101, 2, context, "", "")
         return ([p], [8101]) if p else ([], [])
@@ -484,7 +568,7 @@ MORE = {
     ),
     "education": ("IRS Publication 970: tax benefits for education", f"{IRS}/p970.pdf"),
 }  # fmt: skip
-if not GPUS:
+if not GPUS and not SCRIPT:
     DOCS, MORE = {k: DOCS[k] for k in ("small-business", "mold")}, {k: MORE[k] for k in ("lead",)}
 ALL = DOCS | MORE
 folder = W / "docs"
@@ -627,8 +711,8 @@ if PART == "both":
     copies, PORTS = serve(*SHORT)
     print("model copies again:", PORTS)
 if PART != "agent" and PORTS:
-    at_once = str(SHORT[0] * 2 if GPUS else 2)
-    more = {} if GPUS else {"CPU": "1"}
+    at_once = str(SHORT[0] * 2 if GPUS or SCRIPT else 2)
+    more = {} if GPUS or SCRIPT else {"CPU": "1"}
     if follow([PY, f"{W}/dialogues.py", str(FOLLOWUPS), str(SEED), at_once, str(WRITING * 60)], **more):
         follow([f"{W}/dm/bin/python", f"{W}/rewrites.py", at_once], W / "documind", **DM)
 time.sleep(5)

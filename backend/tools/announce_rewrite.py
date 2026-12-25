@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from ledger import record
-from make_card import EXTRA_MARGIN, RULE
+from make_card import EXTRA_MARGIN, RULE, taught_by
 
 BARS = "evals/bars/2026-12-25-phase1-l4-method.json"
 
@@ -34,6 +34,7 @@ def places(summary: Mapping[str, Any]) -> int:
 
 
 def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, Any]:
+    taught_by(dataset)
     k, rows = places(summary), dataset["rows"]
     dev = {w: summary["all"][f"in_first_{k}"][w] for w in ("raw", "wrong", "teacher", "meant")}
     return {

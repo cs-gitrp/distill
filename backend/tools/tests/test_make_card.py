@@ -39,7 +39,7 @@ def folders(tmp_path: Path):
         said = [{"request_id": k, "text": v} for k, v in (replies or good_replies()).items()]
         summary = {"distill": "a", "documind": "b"}
         files = {
-            "dataset.json": {"id": "sha256:d"},
+            "dataset.json": {"id": "sha256:d", "teacher": "gpt-oss-20b-Q8_0.gguf"},
             "speed.json": {"student": {"loads": steps}, "model": MODEL},
             "exam.json": {
                 "goldens_opened": "2026-12-26T01:00:00Z", "goldens": 1001, "model": MODEL, "dataset": "sha256:d",
@@ -72,6 +72,12 @@ def card(folders, monkeypatch, tmp_path_factory):
 
 def gate(card, name):
     return next(g for g in card["gates"] if g["name"].startswith(name))
+
+
+@pytest.mark.parametrize("teacher", ["scripted", "Qwen3-0.6B-Q8_0.gguf", None])
+def test_a_rehearsal_never_becomes_a_card(card, teacher):
+    with pytest.raises(NotReady, match="rehearsal"):
+        card(**{"dataset.json": {"id": "sha256:d", "teacher": teacher}})
 
 
 def test_a_good_student_passes_and_the_page_shows_where_it_was_worse(card):
@@ -122,7 +128,7 @@ def test_cost_is_metered_tokens_against_a_busy_machine():
 @pytest.mark.parametrize(
     ("more", "why"),
     [
-        ({"dataset.json": {"id": "sha256:other"}}, "other data"),
+        ({"dataset.json": {"id": "sha256:other", "teacher": "gpt-oss-20b-Q8_0.gguf"}}, "other data"),
         ({"speed.json": {"student": {"loads": []}, "model": {}}}, "another model"),
         ({"golden-scores.jsonl": [golden(1, 0, 0, True)]}, "1 goldens were scored"),
     ],

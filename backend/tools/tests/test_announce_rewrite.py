@@ -1,9 +1,10 @@
 import announce_rewrite
 import make_card
 import pytest
+from distill_evals.card import NotReady
 from distill_evals.ledger import NEEDED
 
-DATASET = {"id": "sha256:d", "rows": {"train": 1800, "dev": 250, "golden": 1100}}
+DATASET = {"id": "sha256:d", "teacher": "gpt-oss-20b-Q8_0.gguf", "rows": {"train": 1800, "dev": 250, "golden": 1100}}
 
 
 def summary(teacher, wrong, **more):
@@ -35,3 +36,8 @@ def test_the_entry_has_what_the_ledger_and_the_card_ask_for():
     assert body["places"] == 1 and body["extra_margin"] == make_card.EXTRA_MARGIN
     assert (body["slice"], body["dataset"]) == ("documind/rewrite", "sha256:d")
     assert (make_card.ROOT / announce_rewrite.BARS).is_file() and "1100 goldens" in body["data"]
+
+
+def test_a_rehearsal_is_not_announced():
+    with pytest.raises(NotReady, match="scripted"):
+        announce_rewrite.entry(DATASET | {"teacher": "scripted"}, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)))

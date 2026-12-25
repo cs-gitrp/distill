@@ -252,11 +252,12 @@ for i in cards:
 # %%
 few = "0" if GPUS else "4"
 dev = str(IN / "dev.jsonl")
-todo = [(f"run-{i}", str(OUT / f"run-{i}" / "adapter")) for i in cards] + [("untrained", "-")]
+# the first card's run is the candidate, whatever the second shows; the names are the ones every later job uses
+todo = [(("student", "second")[i], str(OUT / f"run-{i}" / "adapter")) for i in cards] + [("untrained", "-")]
 
 
 def keep(name):
-    return [str(OUT / "merged") if name == "run-0" else "-"]
+    return [str(OUT / "merged") if name == "student" else "-"]
 
 
 while todo:
