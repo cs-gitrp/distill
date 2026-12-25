@@ -6,8 +6,9 @@
     python tools/kaggle_run.py log   <name> --purpose TEXT --hours H --status complete
 
 A job is a Python file split by `# %%` lines. `# %% [markdown]` starts a text cell, `# %% file: x.py` a cell that writes
-that file on Kaggle. `--set` replaces the value of a top-level `KEY = ...` line (a word that isn't Python becomes text), because Kaggle does not pass on our
-environment. GPU jobs always ask for the T4 by name: the default maps to a retired card and can queue for hours.
+that file on Kaggle. `--set` replaces the value of a top-level `KEY = ...` line, because Kaggle does not pass on our
+environment; a word that isn't Python becomes text. GPU jobs always ask for the T4 by name: the default maps to a
+retired card and can queue for hours.
 """
 
 from __future__ import annotations
