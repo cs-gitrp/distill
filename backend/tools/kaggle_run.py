@@ -6,13 +6,14 @@
     python tools/kaggle_run.py log   <name> --purpose TEXT --hours H --status complete
 
 A job is a Python file split by `# %%` lines. `# %% [markdown]` starts a text cell, `# %% file: x.py` a cell that writes
-that file on Kaggle. `--set` replaces the value of a top-level `KEY = ...` line, because Kaggle does not pass on our
+that file on Kaggle. `--set` replaces the value of a top-level `KEY = ...` line (a word that isn't Python becomes text), because Kaggle does not pass on our
 environment. GPU jobs always ask for the T4 by name: the default maps to a retired card and can queue for hours.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
 import json
 import os
@@ -53,6 +54,10 @@ def with_settings(source: str, settings: list[str]) -> str:
         n = len(line.findall(source))
         if n != 1:
             raise SystemExit(f"--set {key}: expected one `{key} = ...` line in the job, found {n}")
+        try:
+            ast.literal_eval(value)
+        except (ValueError, SyntaxError):
+            value = repr(value)  # a bare word is text: DISTILL=abc123
         source = line.sub(f"{key} = {value}".replace("\\", r"\\"), source)
     return source
 

@@ -30,6 +30,29 @@ def test_each_task_becomes_one_slice():
     assert any("rewrite the follow up" in s.wording for s in found.slices)
 
 
+def test_long_rules_in_front_of_every_task_do_not_make_them_one():
+    rules = {"role": "system", "content": "\n".join(some(12) for _ in range(12))}
+    calls = []
+    for n in range(12):
+        for task in ASKS:
+            c = call(n, task)
+            messages = c.request["messages"] if task == "rewrite" else [rules, *c.request["messages"]]
+            calls.append(Call(c.id, c.run, c.request | {"messages": messages}))
+    found = mine(calls)
+    assert len(found.slices) == 3
+    assert purity(found.slice_of(), {c.id: c.id.split("-")[0] for c in calls}) == 1.0
+
+
+def test_an_agent_that_only_has_a_system_prompt_stays_one_slice():
+    rules = {"role": "system", "content": "\n".join(some(12) for _ in range(6))}
+    calls = []
+    for n in range(20):  # people often start the same way: that isn't an instruction
+        start = "can you please help me with" if n % 2 else "hello there"
+        messages = [rules, {"role": "user", "content": f"{start} {some(14)}"}]
+        calls.append(Call(f"agent-{n}", f"r{n}", {"messages": messages}))
+    assert [len(s.calls) for s in mine(calls).slices] == [20]
+
+
 def test_the_same_words_with_another_answer_shape_are_another_task():
     calls = [call(n, "answer") for n in range(5)] + [call(n + 50, "answer", {"type": "json_object"}) for n in range(5)]
     assert sorted(s.shape for s in mine(calls).slices) == ["json_object|", "text|"]

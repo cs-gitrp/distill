@@ -24,6 +24,7 @@ def test_a_job_becomes_text_code_and_file_cells():
 def test_a_setting_replaces_exactly_one_line():
     assert "STEPS = 3\n" in kaggle_run.with_settings(JOB, ["STEPS=3"])
     assert r"STEPS = '\1'" in kaggle_run.with_settings(JOB, [r"STEPS='\1'"])
+    assert "STEPS = 'd5656b4'\n" in kaggle_run.with_settings(JOB, ["STEPS=d5656b4"])
     with pytest.raises(SystemExit, match="found 0"):
         kaggle_run.with_settings(JOB, ["MISSING=1"])
 

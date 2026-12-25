@@ -2,8 +2,9 @@
 
 An app's prompts are mostly its own words with a person's words filled in. The app's words repeat from call to call, so
 they can be told apart by counting, and they say what the task is. Two calls belong together when most of what the app
-wrote in them is the same, and they ask for the same shape of answer. Calls without wording of their own (a bare chat)
-are left for the embedding step.
+wrote in them is the same, and they ask for the same shape of answer. The system prompt and the user's message are
+compared apart: apps put the same long rules in front of every task, and those would drown the few lines that say what
+to do. Calls without wording of their own (a bare chat) are left for the embedding step.
 """
 
 from __future__ import annotations
@@ -19,9 +20,11 @@ SHINGLE = 4  # words
 REPEATED = 3  # wording is the app's own once it is in this many calls from different people or runs
 ALIKE = 0.5  # share of wording two calls of one task have in common, at least
 LEAST = 3  # calls; a smaller group isn't a slice yet
+FEW = 5  # pieces of wording; less than this in a message is a common phrase, not an instruction
 WORD = re.compile(r"[^\W\d_]+")  # numbers, dates and ids say nothing about the task
 
-Wording = frozenset[str]
+Piece = tuple[str, str]  # where it was written ("system" or "user") and the words
+Wording = frozenset[Piece]
 
 
 @dataclass(frozen=True, slots=True)
@@ -50,14 +53,14 @@ class Mined:
 
 def mine(calls: Sequence[Call]) -> Mined:
     texts = [_shingles(c.request) for c in calls]
-    runs: defaultdict[str, set[str]] = defaultdict(set)
+    runs: defaultdict[Piece, set[str]] = defaultdict(set)
     for c, t in zip(calls, texts, strict=True):
         for piece in t:
             if len(runs[piece]) < REPEATED:
                 runs[piece].add(c.run)
     own = [frozenset(p for p in t if len(runs[p]) >= REPEATED) for t in texts]
 
-    groups: list[tuple[str, Counter[str], list[int]]] = []  # shape, wording counts, members
+    groups: list[tuple[str, Counter[Piece], list[int]]] = []  # shape, wording counts, members
     alone: list[int] = []
     # calls with the most common wording first, so a group starts from a typical call
     count = Counter((shape(c.request), w) for c, w in zip(calls, own, strict=True))
@@ -80,7 +83,7 @@ def mine(calls: Sequence[Call]) -> Mined:
         Slice(
             n,
             tuple(calls[i].id for i in sorted(members)),
-            tuple(sorted(p for p, k in words.items() if 2 * k > len(members))),
+            tuple(sorted({p for (_, p), k in words.items() if 2 * k > len(members)})),
             kind,
         )
         for n, (kind, words, members) in enumerate(kept)
@@ -106,24 +109,32 @@ def purity(found: dict[str, int], truth: dict[str, str]) -> float:
     return sum(max(c.values()) for c in by_slice.values()) / len(truth) if truth else 0.0
 
 
-def _likeness(wording: Wording, group: tuple[str, Counter[str], list[int]]) -> float:
-    """Overlap with what more than half of the group's calls say, relative to the smaller of the two."""
+def _likeness(wording: Wording, group: tuple[str, Counter[Piece], list[int]]) -> float:
+    """Overlap with what more than half of the group's calls say, relative to the smaller of the two, in the part
+    where they differ most."""
     _, words, members = group
     usual = {p for p, k in words.items() if 2 * k > len(members)}
-    small = min(len(wording), len(usual))
-    return len(wording & usual) / small if small else 0.0
+    alike = []
+    for part in ("system", "user"):
+        a, b = ({p for p in w if p[0] == part} for w in (wording, usual))
+        if max(len(a), len(b)) >= FEW:
+            alike.append(len(a & b) / min(len(a), len(b)) if a and b else 0.0)
+    if not alike:  # only a phrase or two anywhere: compare those
+        return len(wording & usual) / min(len(wording), len(usual)) if wording and usual else 0.0
+    return min(alike)
 
 
 def _shingles(request: dict[str, Any]) -> Wording:
-    out: set[str] = set()
+    out: set[Piece] = set()
     for m in request.get("messages") or []:
         if m.get("role") in ("assistant", "tool"):  # what was said before isn't the task
             continue
         content = m.get("content") or ""
         text = content if isinstance(content, str) else "\n".join(p.get("text", "") for p in content)
+        part = "user" if m.get("role") == "user" else "system"
         for line in text.splitlines():
             w = [x.casefold() for x in WORD.findall(line)]
-            out |= {" ".join(w[i : i + SHINGLE]) for i in range(len(w) - SHINGLE + 1)}
+            out |= {(part, " ".join(w[i : i + SHINGLE])) for i in range(len(w) - SHINGLE + 1)}
     return frozenset(out)
 
 
