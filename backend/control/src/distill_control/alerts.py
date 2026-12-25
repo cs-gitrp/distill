@@ -33,7 +33,10 @@ class Webhook:
         self._client = httpx.Client(timeout=TIMEOUT_S)  # made now: loading certificates can take seconds
 
     def __call__(self, e: Event) -> threading.Thread:
-        t = threading.Thread(target=self._send, args=(words(self._slice, e),), name="alert", daemon=True)
+        return self.say(words(self._slice, e))
+
+    def say(self, text: str) -> threading.Thread:
+        t = threading.Thread(target=self._send, args=(text,), name="alert", daemon=True)
         t.start()
         return t
 

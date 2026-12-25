@@ -1,6 +1,7 @@
 """Only the approver starts it, only for the very model that was examined; anyone in the app stops it; and a restart
 never undoes a stop."""
 
+import hashlib
 import json
 
 import httpx
@@ -14,10 +15,10 @@ from fastapi.testclient import TestClient
 APP, OTHER, BOSS = ({"Authorization": f"Bearer {k}"} for k in ("dk", "dk2", "boss"))
 KEY = ("documind", "web", "rewrite")
 MODEL = "rewrite-abc"
-OPENING = "Rewrite the user's latest message"
+OPENING, ENDING = "Rewrite the user's latest message. Keep the user's intent.\n", "\nReturn ONLY JSON"
 READS = {"question": {"text": [3, 400]}}
 CASES = {
-    "prompt": OPENING + "\n{history}\n{question}",
+    "prompt": OPENING + "{history}\n{question}" + ENDING,
     "cases": [
         {"id": "pets-1", "history": [], "message": "how much?", "has": [["pets"]], "hasnt": []},
         {"id": "hard-1", "history": [], "message": "why?", "has": [["dogs"]], "hasnt": [], "report_only": True},
@@ -28,10 +29,11 @@ CASES = {
 def card(answer="promote", **serves):
     s = {
         "tenant": "documind", "app": "web", "task": "rewrite", "opening": OPENING, "reads": READS, "model": MODEL,
-        "asks": {"thinking": False}, "slow_s": 1.5, "cases": "cases.json",
+        "asks": {"thinking": False}, "slow_s": 1.5, "cases": "cases.json", "ending": ENDING,
     } | serves  # fmt: skip
     c = {"slice": "documind/rewrite", "serves": s, "answer": answer}
     c |= {"gates": [{"name": "quality", "ok": answer == "promote"}]}
+    c |= {"evidence": {s["cases"]: "sha256:" + hashlib.sha256(json.dumps(CASES).encode()).hexdigest()}}
     return c | {"hash": digest(c)}
 
 
@@ -46,7 +48,7 @@ def env(tmp_path, monkeypatch):
         (tmp_path / "card.json").write_text(json.dumps(c or card()))
         (tmp_path / "cases.json").write_text(json.dumps(CASES))
         row = {
-            "tenant": "documind", "app": "web", "task": "rewrite", "opening": OPENING, "reads": READS,
+            "tenant": "documind", "app": "web", "task": "rewrite", "opening": OPENING[:20], "reads": READS,
             "card": "card.json", "student": {"base_url": "http://student/v1", "model": model, "key_env": "S"},
         }  # fmt: skip
         row["student"] |= student or {}
@@ -95,6 +97,27 @@ def test_the_card_says_what_is_slow_how_to_ask_and_which_cases_count(env):
     sent = s.student.asked({"model": "big", "stream": False, "reasoning_effort": "low", "temperature": 0})
     assert sent == {"model": MODEL, "stream": False, "temperature": 0, "thinking": False}
     assert "secret-s" not in repr(s) and "secret-s" not in repr(s.student)
+
+
+def test_an_approval_ends_where_the_apps_own_words_change(env):
+    """The student learnt one set of instructions, and the live must-pass cases are asked in those."""
+    route = next(iter(routes_for(from_env(env()), Diary(None))._routes.values()))
+
+    def covers(text):
+        return route.covers({"messages": [{"role": "user", "content": text}]})
+
+    whole = OPENING + "user: pets?\nhow much?" + ENDING
+    assert covers(whole) and not covers(OPENING + ENDING[1:])
+    assert not covers(whole.replace("Keep the user's intent", "Change the user's intent"))
+    assert not covers(whole + ' in the form {"q": 1}')
+
+
+def test_other_cases_than_those_of_the_exam_keep_it_in_shadow(env, tmp_path, caplog):
+    e = env()
+    (tmp_path / "cases.json").write_text(json.dumps(CASES).replace("pets", "e"))
+    with TestClient(from_environment(e)) as c:
+        assert start(c).status_code == 409 and look(c)[0]["stage"] == "shadow"
+    assert "not those of its exam" in caplog.text
 
 
 def test_anyone_in_the_app_can_stop_it_and_nobody_else(env):

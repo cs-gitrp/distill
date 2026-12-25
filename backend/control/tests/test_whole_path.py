@@ -1,6 +1,7 @@
 """One story over real sockets: a model watches, is let in by a person, answers, goes wrong in a way only the must-pass
 cases can see, and is out again; the records say all of it, and a deletion empties them."""
 
+import hashlib
 import json
 import socket
 import threading
@@ -69,10 +70,12 @@ def models():
 def env(tmp_path, models):
     _, url = models
     cases = {"id": "pets-1", "history": [], "message": "how much?", "has": [["pets"]], "hasnt": []}
-    (tmp_path / "cases.json").write_text(json.dumps({"prompt": OPENING + "\n{history}\n{question}", "cases": [cases]}))
+    cases = json.dumps({"prompt": OPENING + "\n{history}\n{question}", "cases": [cases]})
+    (tmp_path / "cases.json").write_text(cases)
     names = {"tenant": "documind", "app": "web", "task": "rewrite", "opening": OPENING, "reads": READS}
-    serves = names | {"model": MODEL, "asks": {"thinking": False}, "slow_s": 2.0, "cases": "cases.json"}
+    serves = names | {"model": MODEL, "asks": {"thinking": False}, "slow_s": 2.0, "cases": "cases.json", "ending": ""}
     card = {"slice": "documind/rewrite", "serves": serves, "answer": "promote", "gates": [{"name": "q", "ok": True}]}
+    card["evidence"] = {"cases.json": "sha256:" + hashlib.sha256(cases.encode()).hexdigest()}
     (tmp_path / "card.json").write_text(json.dumps(card | {"hash": digest(card)}))
     student = {"base_url": f"{url}/small/v1", "model": MODEL}
     app = {"tenant": "documind", "name": "web", "key_env": "K", "upstream": f"{url}/big/v1", "upstream_key_env": "G"}

@@ -144,6 +144,10 @@ class Rollout:
         else:
             self.checked = at
 
+    def unchecked_for(self, at: float) -> float:
+        """Seconds since the live model last got every case right, or since it began to answer this many people."""
+        return at - max(self.checked or 0.0, self._since)
+
     def waits_for(self, at: float) -> list[str]:
         """What still keeps this step from being left, in words."""
         if self.stage is not Stage.CANARY:

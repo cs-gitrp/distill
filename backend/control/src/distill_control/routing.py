@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -19,10 +19,11 @@ log = logging.getLogger(__name__)
 
 @dataclass(frozen=True, slots=True)
 class Route:
-    """One slice: the requests of one app's task whose first message begins with `opening`.
+    """One slice: the requests of one app's task whose first message begins with `opening` and ends with `ending`.
 
     An app files different prompts under one task name (DocuMind has ten kinds of `rewrite`). A student has learnt and
-    was examined on one of them, so the name alone never sends it a request.
+    was examined on one of them, so the name alone never sends it a request. With a card these are all of the app's own
+    words around the conversation: when the app changes its instructions, its calls go back to the original.
     """
 
     rollout: Rollout
@@ -30,12 +31,16 @@ class Route:
     opening: str
     reads: Mapping[str, Any]
     cases: list[dict[str, Any]] = field(default_factory=list)  # must-pass cases, for the live model
+    ending: str = ""
+    alert: Callable[[str], object] | None = None  # tells people something that is no move of the rollout
 
     def covers(self, body: Mapping[str, Any]) -> bool:
         messages = body.get("messages")
         first = messages[0] if isinstance(messages, list) and messages else None
         text = first.get("content") if isinstance(first, dict) else None
-        return isinstance(text, str) and text.startswith(self.opening)
+        if not isinstance(text, str) or len(text) < len(self.opening) + len(self.ending):
+            return False
+        return text.startswith(self.opening) and text.endswith(self.ending)
 
     def readable(self, text: str) -> bool:
         return fits(text, self.reads)

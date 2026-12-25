@@ -7,9 +7,9 @@ DISTILL_SLICES is a JSON list, keys named by variable as in DISTILL_APPS:
       "student": {"model": "rewrite-0123456789ab", "base_url": "http://...", "key_env": "STUDENT_KEY"}}]
 
 A slice starts in shadow and stays there without a card. The card must be about this very model (its name holds the
-start of the weights' hash), these requests and this way of reading a reply; it also brings the must-pass cases and
-what counts as slow. Leaving shadow takes the approver's key and the hash of a card whose answer is `promote`. An app's
-own key can look and can roll back, nothing more.
+start of the weights' hash), these requests and this way of reading a reply; it also brings the whole prompt it covers,
+the must-pass cases and what counts as slow. Leaving shadow takes the approver's key and the hash of a card whose answer
+is `promote`. An app's own key can look and can roll back, nothing more.
 
 Every move is written down before the next request is judged, and a start that can't be written down doesn't happen.
 After a restart a rollout goes on where it was; one that was ever rolled back with this card stays that way, and one
@@ -29,7 +29,7 @@ from pathlib import Path
 from typing import Any
 
 from distill_core.replies import check_reads
-from distill_evals.card import NotReady, approvable
+from distill_evals.card import NotReady, approvable, fingerprint
 from distill_gateway.app import error
 from distill_gateway.config import App, Settings, key_digest, need
 from distill_gateway.students import Student
@@ -55,6 +55,7 @@ class Slice:
     card: str | None = None  # hash of its evidence card, when that can be approved
     slow_s: float | None = None
     cases: tuple[dict[str, Any], ...] = field(default=(), repr=False)  # must-pass, asked of the live model
+    ending: str = ""  # how it ends, from the card
 
     @property
     def key(self) -> Key:
@@ -100,18 +101,22 @@ def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
 
 def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
     print_, serves = approvable(card), card["serves"]
-    here = {"tenant": s.tenant, "app": s.app, "task": s.task, "opening": s.opening, "reads": dict(s.reads)}
+    here = {"tenant": s.tenant, "app": s.app, "task": s.task, "reads": dict(s.reads)}
     for what, mine in (here | {"model": s.student.model}).items():
         if serves[what] != mine:
             raise NotReady(f"it is about another {what}: {serves[what]!r}")
+    if not serves["opening"].startswith(s.opening):
+        raise NotReady(f"it is about another opening: {serves['opening'][:80]!r}")
+    if card["evidence"].get(serves["cases"]) != fingerprint(root / serves["cases"]):
+        raise NotReady("the must-pass cases here are not those of its exam: new cases go in a file of their own")
     if s.student.timeout_s <= serves["slow_s"]:
         raise NotReady(f"the time limit of {s.student.timeout_s} s cuts off what counts as slow ({serves['slow_s']} s)")
     asked = tuple(c for c in cases(root / serves["cases"]) if has_to_pass(c))
     if not asked:
         raise NotReady("it brings no must-pass cases")
-    return replace(
-        s, student=replace(s.student, add=serves["asks"]), card=print_, slow_s=float(serves["slow_s"]), cases=asked
-    )
+    exact = {"opening": serves["opening"], "ending": serves["ending"]}
+    student = replace(s.student, add=serves["asks"])
+    return replace(s, student=student, card=print_, slow_s=float(serves["slow_s"]), cases=asked, **exact)
 
 
 class Diary:
@@ -182,8 +187,10 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
             rollout.resume(diary.moves(s) if s.card else [], time.time())
         except ValueError as e:
             log.error("%s: its record doesn't fit (%s), so it is back in shadow", s.name, e)
-        rollout.tell = _teller(s, diary, Webhook(webhook, s.name) if webhook else None)
-        routes[s.key] = Route(rollout, s.student, s.opening, s.reads, list(s.cases))
+        hook = Webhook(webhook, s.name) if webhook else None
+        rollout.tell = _teller(s, diary, hook)
+        alert = hook.say if hook else None
+        routes[s.key] = Route(rollout, s.student, s.opening, s.reads, list(s.cases), s.ending, alert)
     return Routes(routes)
 
 

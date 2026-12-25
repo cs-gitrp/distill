@@ -4,7 +4,7 @@ import json
 
 import httpx
 import pytest
-from distill_control.patrol import AGAIN_S, Patrol
+from distill_control.patrol import AGAIN_S, TOO_LONG_S, Patrol
 from distill_control.rollout import Rollout, Stage
 from distill_control.routing import Route, Routes
 from distill_gateway.students import Student
@@ -17,13 +17,13 @@ CASES = [
 
 class World:
     def __init__(self, stage=Stage.CANARY):
-        self.now, self.asked, self.served = 1000.0, [], ["rewrite-abc"]
+        self.now, self.asked, self.served, self.said = 1000.0, [], ["rewrite-abc"], []
         self.answer = lambda k: httpx.Response(200, json=said(f"What about {k}?"))
         self.rollout = Rollout("rewrite", "rewrite-abc", "card", has_cases=True)
         if stage is Stage.CANARY:
             self.rollout.start(0.0, "card")
         student = Student("rewrite-abc", "http://s/v1", "rewrite-abc", "k", add={"thinking": False})
-        self.routes = Routes({KEY: Route(self.rollout, student, "R", {}, CASES)})
+        self.routes = Routes({KEY: Route(self.rollout, student, "R", {}, CASES, alert=self.said.append)})
         self.patrol = Patrol(self.routes, httpx.Client(transport=httpx.MockTransport(self.reply)))
 
     def reply(self, request):
@@ -87,7 +87,44 @@ def test_no_answer_is_neither_a_pass_nor_a_failure(answer):
     assert w.round() is Stage.CANARY and w.rollout.checked is None
 
 
-def test_a_server_with_other_weights_does_not_pass():
+def test_other_weights_end_the_rollout_at_the_second_look():
+    """The server answers to any name, quickly and readably, so no other rule would ever see it."""
     w = World()
+    assert w.round() is Stage.CANARY
     w.served = ["rewrite-old"]
-    assert w.round() is Stage.CANARY and w.rollout.checked is None and w.asked == []
+    assert w.round(30) is Stage.CANARY  # long before the cases are due again; it may be starting up
+    assert w.round(30) is Stage.ROLLED_BACK and "other weights" in w.rollout.history[-1].why
+    assert w.asked == ["pets", "rent", "keys"]
+
+
+def test_one_look_at_a_server_that_is_changing_over_ends_nothing():
+    w = World()
+    for served in (["rewrite-old"], ["rewrite-abc"], ["rewrite-old"], ["rewrite-abc"]):
+        w.served = served
+        assert w.round(30) is Stage.CANARY
+
+
+@pytest.mark.parametrize("served", [None, "nonsense"])
+def test_a_server_that_does_not_say_what_it_has_is_only_unchecked(served):
+    w = World()
+    w.reply = lambda request: httpx.Response(503) if served is None else httpx.Response(200, json=["?"])
+    w.patrol = Patrol(w.routes, httpx.Client(transport=httpx.MockTransport(w.reply)))
+    assert [w.round(30) for _ in range(3)] == [Stage.CANARY] * 3 and w.rollout.checked is None
+
+
+def test_people_are_told_once_when_nobody_could_check_for_hours():
+    w = World()
+    w.round()
+    w.answer = away
+    for _ in range(int(TOO_LONG_S / 1800) - 1):
+        w.round(1800)
+    assert w.said == []
+    w.round(1800)
+    w.round(1800)
+    assert len(w.said) == 1 and "3 hours" in w.said[0] and w.rollout.stage is Stage.CANARY
+    w.answer = lambda k: httpx.Response(200, json=said(k))
+    w.round(1800)
+    w.answer = away
+    w.round(AGAIN_S)
+    w.round(TOO_LONG_S)
+    assert len(w.said) == 2
