@@ -1,5 +1,6 @@
 import json
 import re
+from pathlib import Path
 
 import pytest
 from distill_core.events import CaptureEvent, Keep, Links
@@ -9,6 +10,7 @@ from distill_envs.episodes import dataset_row, how_it_went, load, read, save, st
 from distill_evals import datasets
 from distill_evals.contamination import Guard, Registered
 from distill_evals.teachers import Refused, Teachers, Terms
+from distill_evals.teachers import load as load_terms
 from distill_learning.scrub import Scrubber
 
 TOOLS = [{"type": "function", "function": {"name": n, "parameters": {"type": "object"}}} for n in ("look", "pay")]
@@ -58,6 +60,7 @@ class Run:
 
 RULES = Terms("ours", ("rules",), "our own code", "yes", "", "", "", "2026-12-26")
 OURS = Teachers((RULES,), "made-up", "ours")
+TERMS = load_terms(Path(__file__).resolve().parents[3] / "config" / "teachers.json")
 LOOK = calling(("look", '{"id": 1}'))
 
 
@@ -365,3 +368,21 @@ def test_a_run_that_another_model_helped_with_is_no_training_data_without_its_te
     (nameless,) = read(whole(model=None).rows).episodes
     with pytest.raises(Refused, match="a model without a name"):
         datasets.build([dataset_row(nameless)], guard, OURS)
+
+
+@pytest.mark.parametrize(
+    ("provider", "allowed", "other", "really"),
+    [
+        ("self-hosted", "openai/gpt-oss-20b", "anthropic/claude-sonnet-5", {}),
+        ("self-hosted", "openai/gpt-oss-20b", "google/gemini-3.5-flash", {}),
+        ("self-hosted", "openai/gpt-oss-20b", "a-fallback", {"a-fallback": "claude-sonnet-5"}),
+        ("mistral", "mistral-small-2506", "open-mixtral-8x22b", {}),
+    ],
+)
+def test_the_allowed_model_does_not_speak_for_the_forbidden_one_beside_it(provider, allowed, other, really):
+    guard = Guard([Registered.of("exam", "made up", ["How many bridges does the frozen exam say were painted?"])])
+    rows = whole(model=allowed).rows
+    rows[1]["model"] = other
+    (e,) = read(rows).episodes
+    with pytest.raises(Refused):
+        datasets.build([dataset_row(e)], guard, Teachers(TERMS, "acme", provider, really))
