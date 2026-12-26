@@ -9,10 +9,11 @@ from dataclasses import dataclass, field, replace
 
 from distill_envs.arguments import read_arguments
 from distill_envs.episodes import Call, Episode
+from distill_envs.fidelity import compare
 from distill_envs.play import play, teacher
 from distill_envs.replay import Kind
 from distill_envs.rewards import COST, GATES, Rewards, Score
-from distill_envs.session import Answered, Attempt, Level, Session, Tools
+from distill_envs.session import FAITHFUL, Answered, Attempt, Level, Session, Tools
 
 AGAINST_THE_TEACHER = ("tool_name", "tool_args", "final_state", "answer_facts", *COST, *GATES)
 
@@ -36,21 +37,34 @@ class Practice:
 
 
 def ready(episodes: Iterable[Episode], tools: Tools, rewards: Rewards, seed: int = 0) -> Practice:
-    """Has the teacher go through its own episodes first. Where even the teacher doesn't get full marks, the environment
-    or a reward is wrong about that episode, and a student would be taught the mistake: it is left out and counted. How
-    a run went for the person, and what a judge thinks, may be less than full; they aren't measured against the teacher.
-    """
+    """Has the teacher go through its own episodes first.
+
+    Where its calls are answered otherwise than in the recording, the environment is wrong about that episode, however
+    good the marks are: a private world is only ever compared with itself. Where the teacher doesn't get full marks, the
+    environment or a reward is wrong. Where nothing can read its answer, any answer would be paid. In all three a
+    student would be taught the mistake, so the episode is left out and counted. How a run went for the person, and what
+    a judge thinks, may be less than full; they aren't measured against the teacher."""
     kept, left_out = [], Counter[str]()
     for e in episodes:
-        score = rewards(e, play(e, tools, teacher(e), seed))
+        seen = play(e, tools, teacher(e), seed)
+        score = rewards(e, seen)
         less = [n for n in AGAINST_THE_TEACHER if score.parts.get(n) not in (None, 1.0)]
-        if score.broken or less:
+        if other := _answered_otherwise(e, seen):
+            left_out[f"not what the recording says: {', '.join(other)}"] += 1
+        elif score.broken or less:
             left_out[f"the teacher itself fails: {', '.join([*score.broken, *less])}"] += 1
         elif not score.usable:
             left_out[score.why] += 1
         else:
             kept.append(e)
     return Practice(kept, tools, rewards, seed, left_out)
+
+
+def _answered_otherwise(e: Episode, seen: Attempt) -> list[str]:
+    """The tools that told the teacher something else this time, though they claim to say what the real one does."""
+    recorded = [r for s in e.steps for r in s.results]
+    pairs = zip(seen.made, recorded, strict=False)  # shorter when the teacher needs more turns than there are
+    return sorted({x.call.name for x, r in pairs if x.level in FAITHFUL and not compare(r, x.result).whole})
 
 
 def graded(p: Practice, e: Episode, seen: Attempt, turns: Sequence[tuple[str, Sequence[Call]]]) -> Score:

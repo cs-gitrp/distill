@@ -61,7 +61,7 @@ PROMPTS = {"grounded": SUPPORTED, "rubric": MET}
 def fenced(prompt: str, data: Mapping[str, Any], **more: str) -> str:
     """The prompt with the data between two lines that nothing in it can have known, as JSON: a line of its own can't be
     started in it."""
-    written = json.dumps(data, ensure_ascii=False)
+    written = json.dumps(data, ensure_ascii=False).encode("utf-8", "replace").decode()  # half an emoji can't be sent
     return prompt.format(fence=f"=== {hashlib.sha256(written.encode()).hexdigest()[:16]} ===", data=written, **more)
 
 

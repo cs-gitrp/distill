@@ -20,14 +20,16 @@ A package of its own, `backend/envs` (`distill_envs`). It runs no model and impo
 **Episodes**
 
 - **Read from the last request.** An agent sends its whole conversation again with every step. The last request went
-  through the scrubber in one piece, so a stand-in name is the same in a call and in its result. The earlier ones only
-  have to agree with it.
+  through the scrubber in one piece, so a stand-in name is the same in a call and in its result. The earlier ones have
+  to agree with it to the letter, in the arguments of a call too. Only a name may differ, because the scrubber can give
+  one another stand-in in another request, and the time of day in a system prompt.
 - **All or nothing.** A run with a gap, without an end or with a cut-off answer is no episode. It is counted with the
   reason.
 - **It carries every model that answered,** so a training part goes through the same gate as any other training set:
   split by time and person, test data out, and stopped when a teacher's terms don't allow it (ADR-0016).
 - **The teacher goes first.** Before a student sees an episode, its own recorded calls are played through the finished
-  environment and graded. Where the teacher doesn't get full marks, the episode is left out and counted.
+  environment and graded. The episode is left out and counted where a tool says something else than in the recording,
+  where the teacher doesn't get full marks, and where no part of the reward can read its answer.
 - **A chain is read as what it does.** DocuMind's plan becomes one call of `search_document`, with the passages of its
   answer prompt as the result. The student still sees DocuMind's own prompts, to the letter.
 
@@ -54,6 +56,10 @@ A package of its own, `backend/envs` (`distill_envs`). It runs no model and impo
   answer by the facts in it that a tool gave in that very try.
 - **A try that left the map is left out of its group only if it isn't below the group's average.** Left out always, it
   would teach a weak student to walk off: nothing there would count against it.
+- **A change the teacher didn't make gets the floor,** also if the environment refused it: about something else (told by
+  the codes in the call, such as an order or an address), or once more than the teacher did there, whatever the amount or
+  the words. A change that ends the same in a world of its own is fine in any steps. A wrong amount or other words for
+  the right thing are a mistake and no more.
 - **A judge gives no marks.** It points at words, and code looks whether they are there. Without a comparison with
   people (200 items, kappa 0.70, that very model and prompt) its weight has to be 0.
 
@@ -80,6 +86,10 @@ A package of its own, `backend/envs` (`distill_envs`). It runs no model and impo
 - The walls around a live tool hold back mistakes, not an attacker: its own process, no secrets, a clock, a limit on
   size, no network. Code nobody trusts needs a virtual machine (TRD §7.10).
 - Facts are found by their form, not by their meaning. "Refunded 1499" and "not refunded 1499" are the same to
-  `answer_facts`; that is what a calibrated `grounded` or `rubric` is for.
+  `answer_facts`; that is what a calibrated `grounded` or `rubric` is for. An answer without such a fact (yes or no, or
+  one of two things the question names) can't be read at all, so until there is such a judge those runs are left out.
+- **What a world's state doesn't show, nobody sees.** A change too many that leaves the state as the teacher left it is
+  taken for another way to the same end. And a world is only compared with the recording in the calls the teacher made: a
+  tool it never called in that run is believed unchecked.
 - `verifiers` has no groups, so there a try that left the map keeps what is known of its marks and is told apart by
   `usable`. Evidence for a promotion never uses it.

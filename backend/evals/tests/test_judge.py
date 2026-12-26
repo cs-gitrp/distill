@@ -183,3 +183,13 @@ def test_the_judge_of_the_exam_comes_from_another_family():
             apart(training, exam)
     assert families("deepseek-r1-distill-llama-70b") == {"deepseek", "meta"}
     assert families("gpt-4o-mini") == {"openai"} and families("groq/whatever") == set()
+
+
+def test_half_an_emoji_in_an_answer_can_be_sent():
+    sent = []
+
+    def ask(prompt):
+        sent.append(prompt.encode())
+        return says("yes", SHOWN)
+
+    assert judge(ask).verdict(RIGHT, {**TEXTS, "answer": "At most a week \ud83d"}).label == "yes" and len(sent) == 1
