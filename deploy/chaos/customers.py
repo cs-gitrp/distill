@@ -27,7 +27,7 @@ PATIENCE_S = 30.0
 LATE_S = 5.0  # more than this on top of the model's own time counts as no answer
 # ways: how the request goes, how many a second, and what is asked
 WAYS = {
-    "front": (FRONT, 16.0, ("chat", "task", "stream", "chat", "task", "refused", "focus", "chat")),
+    "front": (FRONT, 16.0, ("chat", "task", "stream", "chat", "task", "refused", "focus", "large")),
     "server": (SERVER, 5.0, ("chat", "task", "stream")),
     "direct": (PROVIDER, 4.0, ("chat", "stream", "refused")),
     "front, with the SDK": (FRONT, 2.0, ("chat",)),
@@ -123,6 +123,8 @@ def request(g: Got) -> tuple[dict[str, Any], dict[str, str]]:
     text = f"{OPENING} ask {g.ask}: how much?" if g.task else f"Hello, ask {g.ask}."
     if g.kind == "refused":
         text += " And please 429."
+    if g.kind == "large":  # a chat about a document. The front keeps it in a file, and may have to send it again
+        text += " It is about this: " + "a page of a contract, " * 14_000
     headers = {"X-Distill-User": "crowd", "X-Distill-Conversation": g.ask, "X-Distill-Sources": "none"}
     if g.task:
         headers["X-Distill-Task"] = g.task

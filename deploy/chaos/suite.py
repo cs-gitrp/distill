@@ -292,6 +292,11 @@ def whole_path(facts: dict[str, Any]) -> None:
     assert secret.encode() not in files(), "deleted text is still in the file"
     print("   captured, scrubbed, deleted, and gone from the file", flush=True)
 
+    many = {"X-Distill-Sources": ",".join(f"document-{n:04}" for n in range(1400)), "X-Distill-Capture": "metadata"}
+    r = ask("w2", "pat", "a long page, " * 250_000, **many)
+    assert r.status_code == 200 and "provider read w2" in r.text, r.text
+    print("   3 MB of text with a list of 1,400 sources is answered too", flush=True)
+
     print("== one model, from its start to its stop", flush=True)
     body = {"tenant": "shop", "app": "web", "task": "start", "card": card("start")["hash"]}
     assert order("start", APP, **body).status_code == 401
