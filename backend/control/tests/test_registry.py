@@ -1,0 +1,319 @@
+"""Whom a model learned from, what a deletion reaches, and that a model which may not answer any longer doesn't."""
+
+import json
+
+import duckdb
+import httpx
+import pytest
+from distill_control.registry import OVERDUE, UNKNOWN, Watch
+from distill_control.rollout import Rollout, Stage
+from distill_control.routing import Route, Routes
+from distill_control.runs import when
+from distill_control.server import build, from_environment
+from distill_core.codes import Coder
+from distill_core.events import CaptureEvent, Keep, Links
+from distill_core.lineage import Lineage
+from distill_core.store import DAY, Scrubbed, TraceStore
+from distill_gateway.config import App, Settings, key_digest
+from distill_gateway.students import Student
+from fastapi.testclient import TestClient
+
+NOW = 1_800_000_000.0
+SECRET = b"k" * 32
+CODER = Coder(SECRET)
+WEB, TWO = App("documind", "web", "http://up/v1", "k", Keep.CONTENT), App("documind", "two", "", "")
+SETTINGS = Settings({key_digest("dk_app"): WEB}, SECRET)
+READERS = Settings({key_digest("rk"): WEB, key_digest("rk_two"): TWO}, b"")
+TRAINERS = Settings({key_digest("tk"): WEB, key_digest("tk_two"): TWO}, b"")
+KEY = ("documind", "web", "rewrite")
+SERVED = "rewrite-0123456789ab"
+PLAN = {"name": "t1", "task": "rewrite", "base": "small", "dataset": "sha256:d", "files": "kaggle: x", "plan": "e7"}
+
+
+def bearer(key):
+    return {"Authorization": f"Bearer {key}"}
+
+
+def event(n, user, app="web"):
+    links = Links(CODER.code("user", "documind", user), None, (CODER.code("source", "documind", f"doc{n}"),))
+    return CaptureEvent(
+        request_id=f"r{n}", tenant="documind", app=app, at=NOW, endpoint="chat/completions", model="big",
+        route="original", status=200, streamed=False, completed=True, total_ms=1.0, upstream_ms=1.0, overhead_ms=0.1,
+        first_byte_ms=1.0, keep=Keep.CONTENT, run_id=f"run{n}", task="rewrite", links=links, request_body=b"{}",
+        response_body=b"{}", usage_tail=b"",
+    )  # fmt: skip
+
+
+class Server:
+    """The whole server with a small model that waits for its start, and a clock that can be moved."""
+
+    def __init__(self, tmp_path, monkeypatch, from_people=True, days=7.0, stored=True):
+        self.at, self.alerts = NOW, []
+        scrub = lambda *_: (Scrubbed("shown", "learnt", ()), Scrubbed("shown", "learnt", ()))  # noqa: E731
+        store = TraceStore(tmp_path / "t.duckdb", scrub, clock=lambda: self.at) if stored else None
+        if store:
+            store.write([event(1, "asha"), event(2, "ben"), event(3, "cleo", app="two")])
+        monkeypatch.setattr("distill_control.server.open_store", lambda *_: store)
+        monkeypatch.setattr("distill_control.registry.clock.now", lambda: self.at)
+        monkeypatch.setattr(Watch, "keep_going", lambda self, every_s=0: None)
+        student = Student(SERVED, "http://student/v1", SERVED, "none")
+        self.rollout = Rollout("documind/web/rewrite", SERVED, "sha256:card")
+        route = Route(self.rollout, student, "Rewrite", {}, alert=self.alerts.append, from_people=from_people)
+        self.routes = Routes({KEY: route})
+        client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={})))
+        more = {"readers": READERS, "trainers": TRAINERS, "replace_days": days, "approver_key": "boss"}
+        self.api = build(SETTINGS, "x", None, client, routes=self.routes, **more)
+        self.watch = Watch(self.routes, Lineage(store, days) if store else None)
+        self.c = TestClient(self.api)
+        self.c.__enter__()
+
+    def look(self):
+        self.watch.look(lambda: self.at)
+
+    def begin(self, key="tk", **changes):
+        said = PLAN | {"records": ["r1", "r2"]} | changes
+        return self.c.post("/v1/registry", headers=bearer(key), json={k: v for k, v in said.items() if v is not None})
+
+    def change(self, what, key="tk", name="t1", **said):
+        return self.c.post(f"/v1/registry/{name}/{what}", headers=bearer(key), json=said)
+
+    def trained(self, **changes):
+        ticket = self.begin(**changes).json()["ticket"]
+        said = {"ticket": ticket, "weights": "sha256:w", "serves_as": SERVED}
+        assert self.change("ready", **said).status_code == 200
+        return said
+
+    def start(self):
+        body = {"tenant": "documind", "app": "web", "task": "rewrite", "card": "sha256:card"}
+        return self.c.post("/v1/slices/start", headers=bearer("boss"), json=body)
+
+    def forget(self, user):
+        r = self.c.post("/v1/forget", headers=bearer("dk_app"), json={"kind": "user", "id": user})
+        assert r.status_code == 200
+        return r.json()
+
+    def get(self, what, key="rk"):
+        return self.c.get(f"/v1/{what}", headers=bearer(key)).json()[what if what == "deletions" else "models"]
+
+
+@pytest.fixture
+def server(tmp_path, monkeypatch):
+    made = []
+
+    def make(**kw):
+        made.append(Server(tmp_path, monkeypatch, **kw))
+        return made[-1]
+
+    yield make
+    for s in made:
+        s.c.__exit__(None, None, None)
+
+
+def test_from_a_deletion_to_the_original_answering_again(server):
+    """The whole way: trained, approved, answering, somebody deletes, nobody replaces it, and it's over."""
+    s = server()
+    assert s.begin().json()["people"] == 2
+    s.trained()
+    assert s.start().status_code == 200 and s.rollout.stage is Stage.CANARY
+    s.look()
+    assert s.alerts == [] and s.watch.replace_by() == {}
+
+    s.at += DAY
+    assert s.forget("ben") == {"removed": 1}
+    until = NOW + 8 * DAY
+    s.look()
+    s.look()
+    assert len(s.alerts) == 1 and when(until)[:10] in s.alerts[0] and "ben" not in s.alerts[0]
+    assert s.watch.replace_by() == {KEY: until}
+    (model,) = s.get("registry")
+    assert (model["deletions"], model["replace_by"], model["serving"]["stage"]) == (1, when(until), "canary")
+    (deletion,) = s.get("deletions")
+    assert (deletion["removed"], deletion["done"]) == (1, None) and deletion["models"][0]["replace_by"] == when(until)
+
+    s.at = until - 3600
+    s.look()
+    s.look()
+    assert len(s.alerts) == 2 and s.rollout.stage is Stage.CANARY  # once more on the last day
+    s.at = until
+    s.look()
+    assert s.rollout.stage is Stage.ROLLED_BACK and s.rollout.history[-1].why == OVERDUE
+
+    assert s.change("end", why="replaced").status_code == 200
+    assert s.get("deletions")[0]["done"] is None  # its files are still somewhere
+    assert s.get("deletions")[0]["models"][0]["files"] == "kaggle: x"
+    s.at += DAY
+    assert s.change("files-gone").status_code == 200
+    assert s.get("deletions")[0]["done"] == when(s.at)
+
+
+def test_a_model_nobody_wrote_down_never_starts_and_never_goes_on(server):
+    s = server()
+    r = s.start()
+    assert r.status_code == 409 and UNKNOWN in r.json()["error"]["message"]
+    assert s.rollout.stage is Stage.SHADOW
+    s.routes.start(KEY, NOW, "sha256:card")  # as after a restart with a new, empty store
+    s.look()
+    assert s.rollout.stage is Stage.ROLLED_BACK and s.rollout.history[-1].why == UNKNOWN
+
+
+def test_it_isnt_enough_to_have_begun(server):
+    s = server()
+    s.begin()
+    assert s.start().status_code == 409
+
+
+def test_without_a_store_no_model_that_learned_from_people_answers(server):
+    s = server(stored=False)
+    assert s.start().status_code == 409
+    s.routes.start(KEY, NOW, "sha256:card")
+    s.look()
+    assert s.rollout.stage is Stage.ROLLED_BACK
+    assert s.begin().status_code == 503
+
+
+def test_an_overdue_model_cant_be_started_either(server):
+    s = server(days=1)
+    s.trained()
+    s.forget("ben")
+    s.at += DAY
+    r = s.start()
+    assert r.status_code == 409 and OVERDUE in r.json()["error"]["message"]
+
+
+def test_a_model_of_made_up_data_needs_no_list(server):
+    s = server(from_people=False)
+    assert s.start().status_code == 200
+    s.look()
+    assert s.rollout.stage is Stage.CANARY
+
+
+def test_a_look_that_fails_is_made_again(monkeypatch, caplog):
+    watch, looks = Watch(Routes({}), None), []
+
+    def look():
+        looks.append(1)
+        if len(looks) == 3:
+            raise SystemExit  # ends the thread
+        raise duckdb.IOException("the disk")
+
+    monkeypatch.setattr(watch, "look", look)
+    watch.keep_going(0.001).join(5)
+    assert len(looks) == 3 and "a look failed (IOException)" in caplog.text
+
+
+def test_the_job_hears_what_to_leave_out(server):
+    s = server()
+    s.forget("ben")
+    r = s.begin(records=["r1", "r2", "r3", "r9"])
+    assert r.json()["leave_out"] == ["r2", "r3", "r9"]  # deleted, another app's, never seen
+    assert (r.json()["learns_from"], r.json()["people"]) == (1, 1)
+    r = s.begin(records=["r2"])
+    assert r.status_code == 409 and r.json()["error"]["message"] == "None of these records may be used any more."
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        {"records": None},
+        {"records": [], "made_up": True},
+        {"records": "r1"},
+        {"records": [1]},
+        {"records": None, "made_up": "yes"},
+        {"name": ""},
+        {"name": "a/b"},
+        {"name": "x" * 501},
+        {"plan": None},
+        {"files": None},
+        {"base": 7},
+    ],
+)
+def test_half_an_answer_registers_nothing(server, bad):
+    s = server()
+    assert s.begin(**bad).status_code == 400
+    assert s.get("registry") == []
+
+
+def test_a_model_of_made_up_data_is_listed_with_the_rest(server):
+    s = server()
+    assert s.begin(records=None, made_up=True).json()["leave_out"] == []
+    (m,) = s.get("registry")
+    assert m["made_up"] and m["records"] == 0 and m["serving"] is None and m["ready"] is None
+    assert not {"salt", "ticket"} & set(m)
+
+
+def test_whoever_has_an_id_can_ask_which_models_learned_from_it(server):
+    s = server()
+    s.trained()
+
+    def ask(kind, id_, key="rk"):
+        r = s.c.post("/v1/learned-from", headers=bearer(key), json={"kind": kind, "id": id_})
+        return r.json().get("models", r.status_code)
+
+    assert ask("user", "asha") == ask("source", "doc2") == ask("run", "run1") == ["t1"]
+    assert ask("user", "cleo") == ask("source", "asha") == []
+    assert ask("user", "asha", "rk_two") == []
+    assert ask("name", "asha") == ask("user", "") == ask("user", "%ff") == 400
+
+
+def test_each_door_opens_for_its_own_key_only(server):
+    s = server()
+    s.trained()
+    training = [("post", "/v1/registry"), *(("post", f"/v1/registry/t1/{w}") for w in ("ready", "end", "files-gone"))]
+    reading = [("get", "/v1/registry"), ("get", "/v1/deletions"), ("post", "/v1/learned-from")]
+    for doors, wrong in ((training, ("dk_app", "rk", "boss", "x")), (reading, ("dk_app", "tk", "boss", "x"))):
+        for how, path in doors:
+            for key in wrong:
+                assert s.c.request(how, path, headers=bearer(key), json={}).status_code == 401, (path, key)
+            assert s.c.request(how, path, json={}).status_code == 401
+    assert s.change("end", key="tk_two", why="mine now").status_code == 409  # another app's model isn't there for it
+    assert s.get("registry", "rk_two") == [] and s.get("registry")[0]["ended"] is None
+
+
+def test_another_apps_models_are_only_counted(server):
+    s = server()
+    s.trained()
+    s.forget("ben")
+    assert s.get("deletions")[0]["models_of_other_apps"] == 0
+    (seen,) = s.get("deletions", "rk_two")
+    assert (seen["models"], seen["models_of_other_apps"], seen["done"]) == ([], 1, None)
+
+
+def test_a_model_that_answers_cant_be_ended(server):
+    s = server()
+    s.trained()
+    s.start()
+    r = s.change("end", why="replaced")
+    assert r.status_code == 409 and "roll that back first" in r.json()["error"]["message"]
+    s.routes.roll_back(KEY, NOW, "by hand")
+    assert s.change("end", why="replaced").status_code == 200
+    assert s.get("registry")[0]["why"] == "replaced"
+
+
+def test_wrong_words_change_nothing(server):
+    s = server()
+    said = s.trained()
+    assert s.change("ready", **(said | {"ticket": "x"})).status_code == 409
+    assert s.change("ready", ticket="x").status_code == 400
+    assert s.change("end").status_code == 400
+    assert s.change("destroy").status_code == 404
+    assert s.change("files-gone").status_code == 409
+    assert s.change("end", name="t9", why="x").status_code == 409
+    assert s.get("registry")[0]["ended"] is None
+
+
+def test_the_keys_and_the_days_come_from_the_environment(tmp_path):
+    app = {"tenant": "documind", "name": "web", "key_env": "K", "upstream": "http://up/v1", "upstream_key_env": "G"}
+    env = {
+        "DISTILL_APPS": json.dumps([app]),
+        "DISTILL_CODE_KEY": "x" * 32,
+        "DISTILL_DB": str(tmp_path / "t.duckdb"),
+        "DISTILL_TRAINERS": json.dumps([{"tenant": "documind", "app": "web", "key_env": "T"}]),
+        "K": "dk", "G": "g", "T": "tk",
+    }  # fmt: skip
+    with TestClient(from_environment(env)) as c:
+        assert c.post("/v1/registry", headers=bearer("tk"), json=PLAN | {"made_up": True}).status_code == 200
+        assert c.get("/v1/registry", headers=bearer("tk")).json()["error"]["code"] == "not_set_up"
+    with pytest.raises(ValueError, match="within 30 days"):
+        from_environment(env | {"DISTILL_REPLACE_DAYS": "45", "DISTILL_DB": str(tmp_path / "u.duckdb")})
+    with pytest.raises(ValueError, match="DISTILL_TRAINERS"):
+        from_environment(env | {"T": "dk"})

@@ -76,7 +76,12 @@ def folders(tmp_path: Path):
         answers = {"golden-student": "sha256:g"}
         answers |= {"must-pass-student": sha(lines(said)), "must-pass-untrained": sha(lines(said[:3]))}
         files = {
-            "dataset.json": {"id": "sha256:d", "teacher": "gpt-oss-20b-Q8_0.gguf", "teachers": [TEACHER]},
+            "dataset.json": {
+                "id": "sha256:d",
+                "teacher": "gpt-oss-20b-Q8_0.gguf",
+                "teachers": [TEACHER],
+                "by_source": {"train": {"synthetic": 1800}, "dev": {"synthetic": 250}, "golden": {"synthetic": 1100}},
+            },
             "speed.json": {"student": {"loads": steps}, "model": MODEL},
             "exam.json": {
                 "goldens_opened": "2026-12-26T01:00:00Z", "goldens": 1001, "model": MODEL, "dataset": "sha256:d",
@@ -191,6 +196,7 @@ def test_cost_is_metered_tokens_against_a_busy_machine():
         ({"exam.json": {"plan": "0" * 64}}, "another plan"),
         ({"exam.json": {"goldens": 1002}}, "1001 goldens were scored and 1002"),
         ({"dev": 0.39}, "the plan stops here"),
+        ({"dataset.json": {"by_source": {"train": {"synthetic": 9}, "golden": {"real": 1}}}}, "real people"),
     ],
 )
 def test_jobs_that_do_not_belong_together_are_refused(folders, more, why):

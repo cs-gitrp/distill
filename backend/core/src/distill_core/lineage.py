@@ -29,10 +29,11 @@ KINDS = ("user", "conversation", "source", "run")
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS models (
     tenant VARCHAR NOT NULL, app VARCHAR NOT NULL, task VARCHAR NOT NULL, name VARCHAR NOT NULL,
-    base VARCHAR NOT NULL, dataset VARCHAR NOT NULL, plan VARCHAR, files VARCHAR NOT NULL, made_up BOOLEAN NOT NULL,
+    base VARCHAR NOT NULL, dataset VARCHAR NOT NULL, plan VARCHAR NOT NULL, files VARCHAR NOT NULL,
+    made_up BOOLEAN NOT NULL,
     records INTEGER NOT NULL, left_out INTEGER NOT NULL, people INTEGER NOT NULL, oldest DOUBLE, newest DOUBLE,
-    salt VARCHAR NOT NULL, began DOUBLE NOT NULL, ready DOUBLE, weights VARCHAR, ended DOUBLE, why VARCHAR,
-    files_gone DOUBLE, PRIMARY KEY (tenant, name));
+    salt VARCHAR NOT NULL, began DOUBLE NOT NULL, ready DOUBLE, weights VARCHAR, serves_as VARCHAR, ended DOUBLE,
+    why VARCHAR, files_gone DOUBLE, PRIMARY KEY (tenant, name));
 CREATE TABLE IF NOT EXISTS learned_from (tenant VARCHAR NOT NULL, model VARCHAR NOT NULL, mark VARCHAR NOT NULL);
 """
 
@@ -61,11 +62,11 @@ class Plan:
     tenant: str
     app: str
     task: str
-    name: str  # the weights will be served under it, so it is used once
+    name: str  # of this training, used once: the weights get theirs when they exist
     base: str
     dataset: str  # the hash of the training set
     files: str  # where the weights will be, for whoever has to delete them
-    plan: str | None = None  # the hash of the ledger entry that announced it
+    plan: str  # the hash of the ledger entry that announced it
 
 
 @dataclass(frozen=True, slots=True)
@@ -123,29 +124,33 @@ class Lineage:
             self._note(db, plan, (True, 0, 0, 0, None, None, salt, self._store.now()))
         return Start(_ticket(salt))
 
-    def ready(self, tenant: str, name: str, ticket: str, weights: str) -> None:
+    def ready(self, tenant: str, app: str, name: str, ticket: str, weights: str, serves_as: str) -> None:
+        """The training is over. `serves_as` is the name its server will know the weights by."""
         with self._store.transaction() as db:
-            m = self._one(db, tenant, name)
+            m = self._one(db, tenant, app, name)
             if not secrets.compare_digest(_ticket(m["salt"]), ticket):
                 raise NotNow(f"{name} was begun again since, so these are not its weights")
-            if m["ended"] or (m["ready"] and m["weights"] != weights):
+            if m["ended"] or (m["ready"] and (m["weights"], m["serves_as"]) != (weights, serves_as)):
                 raise NotNow(f"{name} is finished already")
+            sql = "SELECT name FROM models WHERE tenant = ? AND serves_as = ? AND name <> ?"
+            if found := db.execute(sql, [tenant, serves_as, name]).fetchone():
+                raise NotNow(f"{serves_as} is what {found[0]} is served as")
             if not m["ready"]:
-                sql = "UPDATE models SET ready = ?, weights = ? WHERE tenant = ? AND name = ?"
-                db.execute(sql, [self._store.now(), weights, tenant, name])
+                sql = "UPDATE models SET ready = ?, weights = ?, serves_as = ? WHERE tenant = ? AND name = ?"
+                db.execute(sql, [self._store.now(), weights, serves_as, tenant, name])
 
-    def end(self, tenant: str, name: str, why: str) -> None:
+    def end(self, tenant: str, app: str, name: str, why: str) -> None:
         """It answers nobody from now on: replaced, not good enough, or never finished."""
         with self._store.transaction() as db:
-            if not self._one(db, tenant, name)["ended"]:
+            if not self._one(db, tenant, app, name)["ended"]:
                 sql = "UPDATE models SET ended = ?, why = ? WHERE tenant = ? AND name = ?"
                 db.execute(sql, [self._store.now(), why, tenant, name])
 
-    def files_are_gone(self, tenant: str, name: str) -> None:
+    def files_are_gone(self, tenant: str, app: str, name: str) -> None:
         """Somebody has deleted its weights, everywhere, and says so. Its list goes too, but for what the report on a
         deletion needs."""
         with self._store.transaction() as db:
-            m = self._one(db, tenant, name)
+            m = self._one(db, tenant, app, name)
             if not m["ended"]:
                 raise NotNow(f"{name} hasn't ended, so its files are still needed")
             if m["files_gone"]:
@@ -153,42 +158,36 @@ class Lineage:
             stay = [_mark(m["salt"], *who) for who in self._reached(db, tenant).get(name, {})]
             sql = "UPDATE models SET files_gone = ? WHERE tenant = ? AND name = ?"
             db.execute(sql, [self._store.now(), tenant, name])
-            db.execute(
-                "DELETE FROM learned_from WHERE tenant = ? AND model = ? AND mark NOT IN (SELECT unnest(?::VARCHAR[]))",
-                [tenant, name, stay],
-            )
+            sql = """DELETE FROM learned_from
+                WHERE tenant = ? AND model = ? AND mark NOT IN (SELECT unnest(?::VARCHAR[]))"""
+            db.execute(sql, [tenant, name, stay])
             db.execute("INSERT INTO unclean VALUES (?)", [self._store.now()])  # the next purge rewrites the file
 
     # what others ask
 
-    def models(self, tenant: str, app: str | None = None) -> list[dict[str, Any]]:
+    def models(self, tenant: str, app: str) -> list[dict[str, Any]]:
         """Every model, the newest first, with how many deletions reached it and until when it may answer."""
+        sql = "SELECT * EXCLUDE (tenant, app, salt) FROM models WHERE tenant = ? AND app = ? ORDER BY began DESC, name"
         with self._store.transaction() as db:
-            found = _rows(
-                db, "SELECT * EXCLUDE (salt) FROM models WHERE tenant = ? ORDER BY began DESC, name", [tenant]
-            )
+            found = _rows(db, sql, [tenant, app])
             reached = self._reached(db, tenant)
-        return [m | self._after(reached.get(m["name"], {})) for m in found if app in (None, m["app"])]
+        return [m | self._after(reached.get(m["name"], {})) for m in found]
 
-    def must_go(self) -> dict[tuple[str, str], float]:
-        """Until when each model may answer that a deletion has reached and that hasn't ended: tenant and name."""
+    def may_answer(self) -> dict[tuple[str, str], float | None]:
+        """The finished models that haven't ended, by tenant and the name they are served as, and until when each may
+        answer: None when no deletion has reached it. Any other model that learned from people may not."""
+        sql = "SELECT tenant, name, serves_as FROM models WHERE ready IS NOT NULL AND ended IS NULL"
         with self._store.transaction() as db:
-            tenants = [r[0] for r in db.execute("SELECT DISTINCT tenant FROM models WHERE ended IS NULL").fetchall()]
-            using = {(r[0], r[1]) for r in db.execute("SELECT tenant, name FROM models WHERE ended IS NULL").fetchall()}
-            every = {(t, name): at for t in tenants for name, at in self._reached(db, t).items()}
-        return {who: self._after(at)["replace_by"] for who, at in every.items() if who in using}
+            using = db.execute(sql).fetchall()
+            reached = {t: self._reached(db, t) for t in {row[0] for row in using}}
+        return {(t, served): self._after(reached[t].get(name, {}))["replace_by"] for t, name, served in using}
 
-    def known(self) -> set[tuple[str, str]]:
-        """Models that may answer: written down before they learned, finished, and not ended. Tenant and name."""
-        with self._store.transaction() as db:
-            sql = "SELECT tenant, name FROM models WHERE ready IS NOT NULL AND ended IS NULL"
-            return {(r[0], r[1]) for r in db.execute(sql).fetchall()}
-
-    def who_learned_from(self, tenant: str, kind: str, code: str) -> list[str]:
+    def who_learned_from(self, tenant: str, app: str, kind: str, code: str) -> list[str]:
         """The models that learned from this person, conversation, document or run, and still exist somewhere."""
         with self._store.transaction() as db:
-            sql = "SELECT name, salt FROM models WHERE tenant = ? AND files_gone IS NULL ORDER BY began DESC, name"
-            marks = {_mark(salt, kind, code): name for name, salt in db.execute(sql, [tenant]).fetchall()}
+            sql = """SELECT name, salt FROM models WHERE tenant = ? AND app = ? AND files_gone IS NULL
+                ORDER BY began DESC, name"""
+            marks = {_mark(salt, kind, code): name for name, salt in db.execute(sql, [tenant, app]).fetchall()}
             sql = "SELECT mark FROM learned_from WHERE tenant = ? AND mark IN (SELECT unnest(?::VARCHAR[]))"
             found = {r[0] for r in db.execute(sql, [tenant, list(marks)]).fetchall()}
         return [name for mark, name in marks.items() if mark in found]
@@ -200,7 +199,7 @@ class Lineage:
             WHERE tenant = ? AND kind <> 'outcome' GROUP BY kind, code ORDER BY max(deleted_at) DESC, code LIMIT ?"""
         with self._store.transaction() as db:
             rows = _rows(db, asked, [tenant, most])
-            about = {m["name"]: m for m in _rows(db, "SELECT * EXCLUDE (salt) FROM models WHERE tenant = ?", [tenant])}
+            about = {m["name"]: m for m in _rows(db, "SELECT * FROM models WHERE tenant = ?", [tenant])}
             reached = self._reached(db, tenant)
         out = []
         for r in rows:
@@ -229,8 +228,9 @@ class Lineage:
     def _after(self, reached: Mapping[tuple[str, str], float]) -> dict[str, Any]:
         return {"deletions": len(reached), "replace_by": min(reached.values()) + self._within_s if reached else None}
 
-    def _one(self, db: Any, tenant: str, name: str) -> dict[str, Any]:
-        if not (found := _rows(db, "SELECT * FROM models WHERE tenant = ? AND name = ?", [tenant, name])):
+    def _one(self, db: Any, tenant: str, app: str, name: str) -> dict[str, Any]:
+        sql = "SELECT * FROM models WHERE tenant = ? AND app = ? AND name = ?"
+        if not (found := _rows(db, sql, [tenant, app, name])):
             raise NotNow(f"no model {name} was ever begun")
         return found[0]
 
@@ -244,7 +244,7 @@ class Lineage:
 
     def _note(self, db: Any, p: Plan, about: tuple[Any, ...]) -> None:
         row = [p.tenant, p.app, p.task, p.name, p.base, p.dataset, p.plan, p.files, *about]
-        db.execute(f"INSERT OR REPLACE INTO models VALUES ({', '.join('?' * len(row))}{', NULL' * 5})", row)  # noqa: S608
+        db.execute(f"INSERT OR REPLACE INTO models VALUES ({', '.join('?' * len(row))}{', NULL' * 6})", row)  # noqa: S608
 
 
 def _ticket(salt: str) -> str:

@@ -8,6 +8,7 @@ from distill_core.lineage import KINDS, Lineage, NotNow, Plan
 from distill_core.store import DAY, FIND, Scrubbed, TraceStore
 
 NOW = 1_800_000_000.0
+SERVED = ("documind", "served-rewrite-1")
 
 
 def scrub(run, request, reply):
@@ -26,7 +27,7 @@ def event(n, user="asha", at=NOW, **changes):
 
 
 def plan(name="rewrite-1", **changes):
-    about = {"tenant": "documind", "app": "web", "task": "rewrite", "base": "small", "dataset": "sha256:d"}
+    about = {"tenant": "documind", "app": "web", "task": "rewrite", "base": "small", "dataset": "sha256:d", "plan": "p"}
     return Plan(**(about | {"files": "a private Kaggle dataset", "name": name} | changes))
 
 
@@ -47,14 +48,18 @@ def lineage(store):
     return Lineage(store)
 
 
-def begin(lineage, name="rewrite-1", records=("r1", "r2"), **changes):
-    start = lineage.begin(plan(name, **changes), records)
-    lineage.ready("documind", name, start.ticket, f"sha256:{name}")
+def ready(lineage, start, name="rewrite-1", weights=None, served=None):
+    lineage.ready("documind", "web", name, start.ticket, weights or f"sha256:{name}", served or f"served-{name}")
+
+
+def begin(lineage, name="rewrite-1", records=("r1", "r2"), served=None):
+    start = lineage.begin(plan(name), records)
+    ready(lineage, start, name, served=served)
     return start
 
 
 def one(lineage, name="rewrite-1"):
-    return next(m for m in lineage.models("documind") if m["name"] == name)
+    return next(m for m in lineage.models("documind", "web") if m["name"] == name)
 
 
 def test_before_training_the_store_says_what_may_not_be_used_any_more(store, lineage):
@@ -93,11 +98,11 @@ def test_a_deletion_reaches_the_models_that_learned_from_it(store, lineage, cloc
     store.write([event(1), event(2, "ben"), event(3, "cleo")])
     begin(lineage, "with")
     begin(lineage, "without", ["r1", "r3"])
-    assert lineage.who_learned_from("documind", kind, code) == ["with"]
+    assert lineage.who_learned_from("documind", "web", kind, code) == ["with"]
     clock[0] += DAY
     store.delete("documind", kind, code)
     assert (one(lineage, "with")["deletions"], one(lineage, "without")["deletions"]) == (1, 0)
-    assert lineage.must_go() == {("documind", "with"): NOW + 8 * DAY}
+    assert lineage.may_answer() == {("documind", "served-with"): NOW + 8 * DAY, ("documind", "served-without"): None}
     (report,) = lineage.deletions("documind")
     assert (report["kind"], report["removed"], report["done"]) == (kind, 1, None)
     assert [m["name"] for m in report["models"]] == ["with"]
@@ -115,10 +120,10 @@ def test_deletions_from_before_a_training_dont_count_against_it(store, lineage, 
     clock[0] += DAY
     store.write([event(3, "ben", at=clock[0])])
     begin(lineage, records=["r1", "r3"])
-    assert lineage.must_go() == {}
+    assert lineage.may_answer() == {SERVED: None}
     clock[0] += DAY
     store.delete("documind", "user", "ben")
-    assert lineage.must_go() == {("documind", "rewrite-1"): NOW + 10 * DAY}
+    assert lineage.may_answer() == {SERVED: NOW + 10 * DAY}
 
 
 def test_asking_for_the_same_deletion_again_moves_no_date(store, lineage, clock):
@@ -128,7 +133,7 @@ def test_asking_for_the_same_deletion_again_moves_no_date(store, lineage, clock)
     clock[0] += 3 * DAY
     store.delete("documind", "user", "ben")
     assert one(lineage)["deletions"] == 1
-    assert lineage.must_go() == {("documind", "rewrite-1"): NOW + 7 * DAY}
+    assert lineage.may_answer() == {SERVED: NOW + 7 * DAY}
     (report,) = lineage.deletions("documind")
     assert (report["removed"], report["models"][0]["replace_by"]) == (1, NOW + 7 * DAY)
 
@@ -139,15 +144,19 @@ def test_a_deletion_still_finds_the_model_when_the_records_are_long_gone(store, 
     clock[0] += 100 * DAY
     assert store.purge() == 2
     assert store.delete("documind", "user", "ben") == 0
-    assert ("documind", "rewrite-1") in lineage.must_go()
+    assert lineage.may_answer() == {SERVED: NOW + 107 * DAY}
 
 
 def test_another_tenants_deletion_reaches_nothing_here(store, lineage):
     store.write([event(1), event(2, tenant="other", user="asha")])
     begin(lineage, records=["r1"])
     store.delete("other", "user", "asha")
-    assert lineage.must_go() == {} and lineage.deletions("documind") == [] and lineage.models("other") == []
-    assert lineage.who_learned_from("other", "user", "asha") == []
+    assert (
+        lineage.may_answer() == {SERVED: None}
+        and lineage.deletions("documind") == []
+        and lineage.models("other", "web") == []
+    )
+    assert lineage.who_learned_from("other", "web", "user", "asha") == []
 
 
 def test_the_list_says_nothing_to_whoever_opens_it(store, lineage):
@@ -168,14 +177,14 @@ def test_a_deletion_is_done_when_the_last_file_is_gone(store, lineage, clock):
     begin(lineage, "b")
     store.delete("documind", "user", "ben")
     with pytest.raises(NotNow, match="still needed"):
-        lineage.files_are_gone("documind", "a")
+        lineage.files_are_gone("documind", "web", "a")
     for name in "ab":
         assert lineage.deletions("documind")[0]["done"] is None
         clock[0] += DAY
-        lineage.end("documind", name, "replaced")
+        lineage.end("documind", "web", name, "replaced")
         clock[0] += DAY
-        lineage.files_are_gone("documind", name)
-    assert lineage.must_go() == {}
+        lineage.files_are_gone("documind", "web", name)
+    assert lineage.may_answer() == {}
     (report,) = lineage.deletions("documind")
     assert report["done"] == NOW + 4 * DAY and len(report["models"]) == 2
 
@@ -184,11 +193,11 @@ def test_the_list_goes_with_the_model_and_the_report_stays(store, lineage, tmp_p
     store.write([event(1), event(2, "ben")])
     begin(lineage)
     store.delete("documind", "user", "ben")
-    lineage.end("documind", "rewrite-1", "replaced")
+    lineage.end("documind", "web", "rewrite-1", "replaced")
     with store.transaction() as db:
         before = {r[0] for r in db.execute("SELECT mark FROM learned_from").fetchall()}
-    lineage.files_are_gone("documind", "rewrite-1")
-    lineage.files_are_gone("documind", "rewrite-1")  # said twice
+    lineage.files_are_gone("documind", "web", "rewrite-1")
+    lineage.files_are_gone("documind", "web", "rewrite-1")  # said twice
     store.purge()
     with store.transaction() as db:
         after = {r[0] for r in db.execute("SELECT mark FROM learned_from").fetchall()}
@@ -206,11 +215,11 @@ def test_a_job_that_stopped_begins_again_and_its_old_weights_dont_count(store, l
     second = lineage.begin(plan(), ["r1", "r2"])
     assert second.leave_out == {"r2"}
     with pytest.raises(NotNow, match="begun again"):
-        lineage.ready("documind", "rewrite-1", first.ticket, "sha256:old")
-    assert lineage.known() == set()
-    lineage.ready("documind", "rewrite-1", second.ticket, "sha256:new")
-    lineage.ready("documind", "rewrite-1", second.ticket, "sha256:new")  # the answer got lost, so it says it again
-    assert lineage.known() == {("documind", "rewrite-1")} and lineage.must_go() == {}
+        ready(lineage, first)
+    assert lineage.may_answer() == {}
+    ready(lineage, second)
+    ready(lineage, second)  # the answer got lost, so it says it again
+    assert lineage.may_answer() == {SERVED: None}
 
 
 def test_a_name_is_used_once(store, lineage):
@@ -220,9 +229,11 @@ def test_a_name_is_used_once(store, lineage):
         with pytest.raises(NotNow, match="another name"):
             again()
     with pytest.raises(NotNow, match="finished"):
-        lineage.ready("documind", "rewrite-1", start.ticket, "sha256:others")
-    lineage.end("documind", "rewrite-1", "replaced")
-    assert lineage.known() == set()
+        ready(lineage, start, weights="sha256:others")
+    with pytest.raises(NotNow, match="is what rewrite-1 is served as"):
+        begin(lineage, "rewrite-2", served="served-rewrite-1")
+    lineage.end("documind", "web", "rewrite-1", "replaced")
+    assert lineage.may_answer() == {}
     with pytest.raises(NotNow, match="another name"):
         lineage.begin(plan(), ["r1"])
 
@@ -234,15 +245,15 @@ def test_there_is_no_model_without_a_word_about_its_records(store, lineage):
     store.delete("documind", "user", "asha")
     with pytest.raises(NotNow, match="none of these"):
         lineage.begin(plan(), ["r1"])
-    assert lineage.models("documind") == []
+    assert lineage.models("documind", "web") == []
     with pytest.raises(NotNow, match="ever begun"):
-        lineage.end("documind", "rewrite-1", "failed")
+        lineage.end("documind", "web", "rewrite-1", "failed")
 
 
 def test_a_model_of_made_up_data_is_written_down_too(store, lineage):
     store.write([event(1)])
     start = lineage.begin_made_up(plan())
-    lineage.ready("documind", "rewrite-1", start.ticket, "sha256:w")
+    ready(lineage, start)
     store.delete("documind", "user", "asha")
     m = one(lineage)
     assert (m["made_up"], m["records"], m["people"], m["deletions"], m["replace_by"]) == (True, 0, 0, 0, None)
@@ -254,8 +265,8 @@ def test_a_refused_start_leaves_the_old_one_as_it_was(store, lineage):
     first = lineage.begin(plan(), ["r1"])
     with pytest.raises(NotNow):
         lineage.begin(plan(), ["never seen"])
-    lineage.ready("documind", "rewrite-1", first.ticket, "sha256:w")
-    assert lineage.who_learned_from("documind", "user", "asha") == ["rewrite-1"]
+    ready(lineage, first)
+    assert lineage.who_learned_from("documind", "web", "user", "asha") == ["rewrite-1"]
 
 
 def test_it_is_all_there_after_a_restart(tmp_path, clock):
@@ -266,7 +277,7 @@ def test_it_is_all_there_after_a_restart(tmp_path, clock):
     store.close()
     store = TraceStore(tmp_path / "t.duckdb", scrub, clock=lambda: clock[0])
     lineage = Lineage(store, replace_within_days=2)
-    assert lineage.must_go() == {("documind", "rewrite-1"): NOW + 2 * DAY}
+    assert lineage.may_answer() == {SERVED: NOW + 2 * DAY}
     store.close()
 
 
