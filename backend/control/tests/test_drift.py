@@ -225,7 +225,7 @@ def test_what_people_wrote_is_in_no_ledger_alert_or_log(world, caplog):
 
 
 def test_a_quiet_slice_is_left_alone(world):
-    w = world(plan(people=90))
+    w = world(plan(people=150))
     report = w.round(times=2)
     assert report.verdict == "ok", report
     assert w.wanted == [] and w.said == [] and w.rollout.stage is Stage.PRODUCTION
