@@ -352,6 +352,22 @@ class TraceStore:
         with self._held():
             return self._rows(sql, [tenant, app, self._clock() - self._keep_s, run_id, run_id])
 
+    def calls(self, tenant: str, app: str) -> list[dict[str, Any]]:
+        """Every call the original model answered, oldest first, to work out what kinds of work there are. With the
+        text only of those the app gave no name, since for the others its name says what they are."""
+        sql = """
+            SELECT r.request_id AS id, coalesce(r.run_id, r.request_id) AS run, r.task, r.started_at AS at, r.model,
+                r.input_tokens, r.output_tokens, r.total_ms, r.user_code AS person, r.conversation_code AS conversation,
+                md5(q.train) AS text_code, CASE WHEN r.task IS NULL THEN q.train END AS request
+            FROM requests r
+            LEFT JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
+            WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ? AND r.shadow_of IS NULL AND r.status = 200
+                AND r.completed AND (r.route = 'original' OR r.route LIKE 'escalated:%')
+                AND r.endpoint = 'chat/completions'
+            ORDER BY r.started_at, r.request_id"""
+        with self._held():
+            return self._rows(sql, [tenant, app, self._clock() - self._keep_s])
+
     def outcome(self, tenant: str, app: str, run_id: str) -> dict[str, str]:
         with self._held():
             return self._outcomes(tenant, app, [run_id]).get(run_id, {})

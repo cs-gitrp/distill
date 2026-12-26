@@ -1,11 +1,12 @@
 """Reading recorded runs back, and hearing how they went."""
 
 import json
+from pathlib import Path
 from urllib.parse import quote
 
 import httpx
 import pytest
-from distill_control.runs import readers_from, told
+from distill_control.runs import Prices, prices_from, readers_from, told
 from distill_control.server import build
 from distill_core.events import CaptureEvent, Keep, Links
 from distill_core.store import DAY, Scrubbed, TraceStore
@@ -16,7 +17,7 @@ APP = App("documind", "web", "http://up/v1", "k", Keep.CONTENT)
 SETTINGS = Settings({key_digest("dk_app"): APP, key_digest("dk_two"): App("documind", "two", "", "")}, b"k" * 32)
 READERS = Settings({key_digest("rk_web"): App("documind", "web", "", "")}, b"")
 READ, WRITE = {"Authorization": "Bearer rk_web"}, {"Authorization": "Bearer dk_app"}
-PRICES = {"big": (1.0, 2.0)}
+PRICES = Prices({"big": (1.0, 2.0)}, 0.4)
 NOW = 1_800_000_000.0
 
 
@@ -189,6 +190,38 @@ def test_an_apps_own_run_id_may_hold_anything_a_header_can(server):
     odd = "team/7 run#1?x=2"  # no "%" in it: the test client, unlike a server, undoes that twice
     c, _ = server(call(1, run=odd))
     assert c.get("/v1/runs/" + quote(odd, safe=""), headers=READ).json()["id"] == odd
+
+
+def test_the_board_counts_what_the_original_answered_and_nothing_else(server):
+    c, _ = server(
+        call(1), call(2, route="student:s1"), call(3, route="shadow:s1", shadow_of="r1"), call(4, status=500),
+        call(5, route="escalated:s1"), call(6, route="cache"), call(7, app="two"), call(8, endpoint="embeddings"),
+    )  # fmt: skip
+    made = c.get("/v1/board", headers=READ).json()
+    (job,) = made["jobs"]
+    assert (made["calls"], job["name"], job["calls"], job["models"]) == (2, "rewrite", 2, {"big": 2})
+    assert job["usd"] == pytest.approx(0.0024) and "TRAINING" not in json.dumps(made)
+    assert c.get("/v1/board", headers=WRITE).status_code == 403
+
+
+def test_calls_without_a_name_reach_the_board_by_their_wording(server):
+    rules = "Decide whether the message below is friendly or angry and answer with one word only"
+    said = [{"role": "user", "content": rules}]
+    text = json.dumps({"messages": said})
+    c, _ = server(
+        *(call(n, run=f"run{n}", task=None, links=Links(f"u{n}")) for n in range(1, 7)),
+        scrubber=lambda *_: (Scrubbed("{}", text, ()), Scrubbed("{}", "{}", ())),
+    )
+    made = c.get("/v1/board", headers=READ).json()
+    assert [(j["name"], j["named_by_the_app"], j["calls"], j["repeats"]) for j in made["jobs"]] == [
+        ("1", False, 6, 5 / 6)
+    ]
+
+
+def test_the_price_list_we_keep_can_be_read():
+    listed = json.loads((Path(__file__).resolve().parents[3] / "config" / "prices.json").read_text(encoding="utf-8"))
+    prices = prices_from(listed)
+    assert prices.models["openai/gpt-oss-20b"][0] > 0 and prices.machine_usd_per_hour
 
 
 def test_how_a_run_went(server):

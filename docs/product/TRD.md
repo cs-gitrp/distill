@@ -561,9 +561,14 @@ here:
 - **Labeller:** a quarantined LLM (no tools) gets 10 scrubbed samples and writes a plain name ("rewrite a follow-up into a
   stand-alone question") and a one-line description; schema-checked.
 
-### 7.7 Distillability predictor (M3)
+### 7.7 Opportunity board (M2) and distillability predictor (M3)
 
-**Planned.**
+**Built:** the board's engine (`evals/board.py`, `GET /v1/board`). It says only what was counted, and what stands in the
+way of each job: no text kept, too few conversations to prove anything (and how many are missing), many repeated
+requests (a cache comes first), or a bill smaller than a machine of its own. The last one is common: a T4 around the
+clock is $67 a week, and DocuMind's rewriter costs about $0.06 for a thousand calls, so on its own it would pay from
+about a million calls a week. It gives no chance of success before there are outcomes to learn one from.
+**Planned:** the board's screen, and the predictor below.
 
 - **Question:** for a slice, the probability that some rung reaches non-inferiority at ≥ 3x lower cost, and the
   expected savings.
@@ -1115,6 +1120,7 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | GET | `/v1/health` | liveness, whether there is a store, and capture counters |
 | GET | `/v1/runs?task=&before=&limit=` | the reading key; runs, the latest first: calls, tasks, who answered, tokens, how it went. `next` is the following page's `before` |
 | GET | `/v1/runs/{run_id}` | the reading key; the calls of one run in order, each with only the messages that are new in it, tags where personal details were, what the provider charged, and the small model's try in shadow beside the call it copies. What isn't known is null, and so is every total it is part of |
+| GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, and what stands in the way of a small model (§7.7) |
 | POST | `/v1/runs/{run_id}/outcome` | the app's own key; some of `{success, score, thumbs, event}`, the last word on each counts. No free text: it could hold somebody's words, and nothing would scrub them. 410 for a run that was deleted |
 
 Planned:
