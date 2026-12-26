@@ -35,8 +35,8 @@ class CaptureEvent:
     status: int
     streamed: bool
     completed: bool  # False when the client left or the upstream broke off
-    total_ms: float
-    upstream_ms: float  # until the upstream's headers arrived
+    total_ms: float | None  # None for an imported call that didn't say
+    upstream_ms: float | None  # until the upstream's headers arrived
     overhead_ms: float  # Distill's own work before the request was sent on
     first_byte_ms: float | None
     keep: Keep
