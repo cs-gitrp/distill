@@ -272,7 +272,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] Redpanda + ClickHouse + driver tests
 - [ ] Chaos + k6
 - [ ] K1/K2 drift + triggers
-- [ ] K3 registry + lineage
+- [ ] K3 registry + lineage (engine done 26 Dec 2026, in the trace store instead of MLflow: ADR-0022; its screen and the first real model are left)
 - [ ] K4 FinOps + dashboards + SLO alerts
 
 ## Phase 8: SaaS (days 63-69)
@@ -293,7 +293,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] B3 billing (test mode)
 - [ ] B4 webhooks + Slack + n8n
 - [ ] K5 weekly report
-- [ ] C7/B5 retention + deletion + privacy page
+- [ ] C7/B5 retention + deletion + privacy page (retention, deletion and its report done 26 Dec 2026; DocuMind's page needs one more sentence before a model learns from real records)
 - [ ] C2 TypeScript SDK, spans and `run.tool` (Python SDK and OTLP/JSONL ingest done 26 Dec 2026)
 - [ ] B6 Agent Skill + docs
 - [ ] U2 trace explorer

@@ -110,7 +110,6 @@ Temporal and chDB were tried in spike C only.
 | LightGBM | MIT | distillability predictor |
 | scikit-learn, scipy | BSD | router baseline |
 | Evidently | Apache-2.0 | drift |
-| MLflow | Apache-2.0 | registry |
 | DVC | Apache-2.0 | dataset versioning |
 | Temporal (server, Python SDK) | MIT | workflows |
 | OPA | Apache-2.0 | policy |
