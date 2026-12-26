@@ -1,19 +1,25 @@
 """The real GRPOTrainer with a tiny model. Runs where TRL is installed: `.github/workflows/envs.yml`."""
 
 import json
+from pathlib import Path
 
 import pytest
 
 pytest.importorskip("trl")
 
 from distill_envs import for_trl, made_up
+from distill_envs.episodes import load
+from distill_envs.fidelity import read_bars
 from distill_envs.practice import ready
 from distill_envs.replay import Pool
 from distill_envs.rewards import Recipe, Rewards
 from distill_envs.session import Tools
-from grpo_sketch import train
+from distill_evals.contamination import Guard, Registered
+from distill_evals.teachers import Teachers, Terms
+from grpo_sketch import keep_training_part, slice_of, train
 from trl import GRPOTrainer
 
+ROOT = Path(__file__).resolve().parents[3]
 # The model TRL tests its own environments with, at a fixed commit: TRL only reads tool calls of chat templates it knows
 # to the letter, and a newer upload may carry a template this TRL hasn't seen.
 MODEL = "trl-internal-testing/tiny-Qwen3MoeForCausalLM"
@@ -76,3 +82,20 @@ def test_a_step_of_the_real_trainer(tmp_path):
 def test_the_dataset_adds_no_fields_to_a_message():
     rows = list(for_trl.dataset(PRACTICE))
     assert rows == for_trl.rows(PRACTICE)
+
+
+def test_from_recorded_runs_to_a_practice(tmp_path):
+    episodes = made_up.unscrubbed(made_up.runs(210)).episodes
+    ours = Teachers((Terms("ours", ("rules",), "our own code", "yes", "", "", "", "2026-12-26"),), "made-up", "ours")
+    asked = episodes[3].opening[-1]["content"]  # let this one be in a public test set
+    guard = Guard([Registered.of("exam", "made up", [asked])])
+    report = keep_training_part(episodes, guard, ours, tmp_path / "train.jsonl")
+    kept = load(tmp_path / "train.jsonl")
+    assert len(kept) == report["rows"]["train"] > 30
+    assert not any(asked in e.opening[-1]["content"] for e in kept)
+
+    bars = read_bars(json.loads((ROOT / "evals/bars/2026-12-26-phase3-env-fidelity.json").read_text("utf-8")))
+    deleted = kept[0]
+    practice = slice_of(tmp_path / "train.jsonl", made_up.KINDS, bars, {}, lambda ids: {deleted.request_ids[0]})
+    assert {e.id for e in practice.episodes} == {e.id for e in kept} - {deleted.id}
+    assert not practice.left_out

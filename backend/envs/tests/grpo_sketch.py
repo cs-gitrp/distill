@@ -4,22 +4,33 @@ TRL's own."""
 # TRL's documentation imports from `trl`, which its own type marker doesn't call public
 # pyright: reportPrivateImportUsage=false
 
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
 from distill_envs import for_trl
-from distill_envs.episodes import load, still_allowed
+from distill_envs.episodes import Episode, dataset_row, load, save, still_allowed
 from distill_envs.fidelity import Bar, allowed, measure
 from distill_envs.practice import Practice, ready
 from distill_envs.replay import Kind, Pool
 from distill_envs.rewards import Recipe, Rewards
 from distill_envs.session import Level, Tools
+from distill_evals import datasets
+from distill_evals.contamination import Guard
+from distill_evals.teachers import Teachers
 from trl import GRPOConfig, GRPOTrainer
 
 
+def keep_training_part(episodes: Sequence[Episode], guard: Guard, teachers: Teachers, file: Path) -> dict[str, Any]:
+    """Splits by time and person, takes out test data, and stops if a teacher's terms don't allow training."""
+    split = datasets.build([dataset_row(e) for e in episodes], guard, teachers)
+    train = {r["request_id"] for r in split.train}
+    save((e for e in episodes if e.id in train), file)
+    return {"dataset": split.id, **split.report}
+
+
 def slice_of(
-    file: Path,  # episodes of the training split, never goldens
+    file: Path,  # the training part, never goldens
     kinds: Mapping[str, Kind],  # as the owner of the app declares its tools
     bars: Mapping[Level, Bar],
     recipe: Mapping[str, Any],

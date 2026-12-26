@@ -21,7 +21,7 @@ FAQ = {"type": "object", "properties": {"query": {"type": "string"}, "page": {"t
 def one(run, result, query="how do I return an item", conversation=None, tool="faq", schema=FAQ):
     step = Step((Call(tool, json.dumps({"query": query})),), (result,))
     declared = {"type": "function", "function": {"name": tool, "parameters": schema}}
-    return Episode(run, run, (run,), 1.0, "synthetic", None, conversation, (), (declared,), (step,), "ok")
+    return Episode(run, run, (run,), 1.0, "synthetic", None, conversation, ("m",), (), (declared,), (step,), "ok")
 
 
 @pytest.mark.parametrize(

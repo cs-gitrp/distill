@@ -200,7 +200,7 @@ def _run(seed: int, at: float) -> Iterator[CaptureEvent]:
             request_id=f"r{seed}-{made}", tenant="made-up", app="shop", at=at + made, endpoint="chat/completions",
             model="rules", route="original", status=200, streamed=reply.startswith(b"data:"), completed=True,
             total_ms=300.0, upstream_ms=200.0, overhead_ms=0.2, first_byte_ms=210.0, keep=Keep.CONTENT,
-            run_id=f"run{seed}", links=Links(user=f"u{seed % 40}", conversation=f"c{seed}"),
+            run_id=f"run{seed}", links=Links(user=f"u{seed // 3}", conversation=f"c{seed}"),
             request_body=json.dumps(body).encode(), response_body=reply,
         )  # fmt: skip
 

@@ -53,6 +53,7 @@ class Episode:
     source: str
     person: str | None
     conversation: str | None
+    models: tuple[str, ...]  # that answered: what may be trained on is decided by their terms (L10)
     opening: tuple[Message, ...]
     tools: tuple[dict[str, Any], ...]  # as the app declared them
     steps: tuple[Step, ...]
@@ -113,8 +114,10 @@ class _Loop:
     broken: str | None = None
 
 
-def read(rows: Iterable[Row], outcomes: Mapping[str, float] | None = None, chains: Sequence[Chain] = ()) -> Found:
-    """Every episode in these rows. `outcomes` says how a run went, by its id.
+def read(
+    rows: Iterable[Row], outcomes: Mapping[str, float | None] | None = None, chains: Sequence[Chain] = ()
+) -> Found:
+    """Every episode in these rows. `outcomes` says how a run went, by its id (`how_it_went`).
 
     `chains` read the runs of apps that never offer the model a tool and call their tools themselves. Each is given a
     whole run and answers with an episode, with the reason why there is none, or with None: not my app.
@@ -139,6 +142,16 @@ def read(rows: Iterable[Row], outcomes: Mapping[str, float] | None = None, chain
             else:
                 out.episodes.append(replace(one, outcome=(outcomes or {}).get(one.run_id)))
     return out
+
+
+def how_it_went(said: Mapping[str, str]) -> float | None:
+    """What an app told of a run (`TraceStore.outcome`) as one number. Where it says more than one thing, the worst
+    counts: work that was done and got a thumbs down is no model to follow. An event has no good or bad to it."""
+    told = {kind: json.loads(value) for kind, value in said.items()}
+    marks = [float(told[kind]) for kind in ("success", "score") if kind in told]
+    if "thumbs" in told:
+        marks.append(float(told["thumbs"] == "up"))
+    return min(marks, default=None)
 
 
 def _asked(row: Row) -> Asked:
@@ -263,12 +276,17 @@ def _finish(loop: _Loop, number: int) -> Episode | str:
         source=str(row["source"]),
         person=row.get("user_code"),
         conversation=row.get("conversation_code"),
+        models=who_answered(loop.calls),
         opening=tuple(last.messages[: loop.opening]),
         tools=first.tools,
         steps=steps,
         answer=text_of(done[-1]).strip(),
         answer_format=last.answer_format,
     )
+
+
+def who_answered(calls: Iterable[Asked]) -> tuple[str, ...]:
+    return tuple(sorted({a.row.get("model") or "" for a in calls}))
 
 
 def steps_of(messages: Sequence[Message]) -> tuple[Step, ...] | None:
@@ -296,8 +314,9 @@ def steps_of(messages: Sequence[Message]) -> tuple[Step, ...] | None:
 
 
 def dataset_row(e: Episode) -> dict[str, Any]:
-    """An episode as one row for `distill_evals.datasets.build`, which splits by time and person and takes out test
-    data. The id is the episode's, so the split can be carried back."""
+    """An episode as one row for `distill_evals.datasets.build`, which splits by time and person, takes out test data
+    and refuses teachers that may not teach. The id is the episode's, so the split can be carried back. A row has room
+    for one teacher: a run that two models answered names both, which is in no table, and is refused."""
     said = [asdict(s) for s in e.steps]
     return {
         "request_id": e.id,
@@ -306,6 +325,7 @@ def dataset_row(e: Episode) -> dict[str, Any]:
         "source": e.source,
         "user_code": e.person,
         "conversation_code": e.conversation,
+        "model": " and ".join(e.models),
         "request": json.dumps({"opening": e.opening}, ensure_ascii=False),
         "reply": json.dumps({"steps": said, "answer": e.answer}, ensure_ascii=False),
     }
@@ -321,7 +341,7 @@ def from_json(d: Mapping[str, Any]) -> Episode:
     steps = tuple(
         Step(tuple(Call(**c) for c in s["calls"]), tuple(s["results"]), s.get("said", "")) for s in d["steps"]
     )
-    lists = {k: tuple(d[k]) for k in ("request_ids", "opening", "tools", "next_prompt")}
+    lists = {k: tuple(d[k]) for k in ("request_ids", "models", "opening", "tools", "next_prompt")}
     return Episode(**{**d, **lists, "steps": steps})
 
 

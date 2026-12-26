@@ -1,10 +1,12 @@
 import json
 
 import pytest
+from distill_core.store import TraceStore
 from distill_envs import made_up
-from distill_envs.episodes import dataset_row, load, read, save, still_allowed
+from distill_envs.episodes import dataset_row, how_it_went, load, read, save, still_allowed
 from distill_evals import datasets
 from distill_evals.contamination import Guard, Registered
+from distill_evals.teachers import Refused, Teachers, Terms
 
 TOOLS = [{"type": "function", "function": {"name": n, "parameters": {"type": "object"}}} for n in ("look", "pay")]
 ASK = [
@@ -51,6 +53,8 @@ class Run:
         return self
 
 
+RULES = Terms("ours", ("rules",), "our own code", "yes", "", "", "", "2026-12-26")
+OURS = Teachers((RULES,), "made-up", "ours")
 LOOK = calling(("look", '{"id": 1}'))
 
 
@@ -210,6 +214,28 @@ def test_made_up_traffic_streamed_and_retried_comes_out_whole():
     assert found.beside == 7
 
 
+@pytest.mark.parametrize(
+    ("said", "went"),
+    [
+        ({}, None),
+        ({"event": '"moved_to_a_person"'}, None),
+        ({"success": "true"}, 1.0),
+        ({"success": "true", "score": "0.4"}, 0.4),
+        ({"success": "true", "score": "0.9", "thumbs": '"down"'}, 0.0),
+    ],
+)
+def test_what_the_app_told_of_a_run_becomes_one_number(said, went):
+    store = TraceStore(":memory:", clock=lambda: 200.0)
+    try:
+        store.note_outcome("t", "shop", "run1", said)
+        outcomes = {"run1": how_it_went(store.outcome("t", "shop", "run1"))}
+    finally:
+        store.close()
+    assert outcomes["run1"] == went
+    (e,) = read(whole().rows, outcomes).episodes
+    assert e.outcome == went
+
+
 def test_saved_episodes_come_back_the_same(tmp_path):
     kept = made_up.unscrubbed(made_up.runs(7)).episodes
     save(kept, tmp_path / "e.jsonl")
@@ -225,8 +251,21 @@ def test_episodes_can_be_split_by_time_and_person_like_any_dataset():
     kept = made_up.unscrubbed(made_up.runs(70)).episodes
     (known,) = (e for e in kept if e.run_id == "run3")  # its question is in a public test set
     guard = Guard([Registered.of("exam", "made up", [known.opening[-1]["content"]])])
-    split = datasets.build([dataset_row(e) for e in kept], guard, datasets.Settings(user_cap=1.0))
+    split = datasets.build([dataset_row(e) for e in kept], guard, OURS, datasets.Settings(user_cap=1.0))
     parts = {name: {r["request_id"] for r in getattr(split, name)} for name in ("train", "dev", "golden")}
     assert set().union(*parts.values()) < {e.id for e in kept}
     people = {name: {e.person for e in kept if e.id in ids} for name, ids in parts.items()}
     assert parts["train"] and not people["train"] & people["golden"]
+
+
+def test_a_run_that_another_model_helped_with_is_no_training_data_without_its_terms():
+    guard = Guard([Registered.of("exam", "made up", ["How many bridges does the frozen exam say were painted?"])])
+    rows = whole(model="rules").rows
+    rows[1]["model"] = "somebody-elses"
+    (e,) = read(rows).episodes
+    assert e.models == ("rules", "somebody-elses")
+    with pytest.raises(Refused, match="rules and somebody-elses"):
+        datasets.build([dataset_row(e)], guard, OURS)
+    (nameless,) = read(whole(model=None).rows).episodes
+    with pytest.raises(Refused, match="a model without a name"):
+        datasets.build([dataset_row(nameless)], guard, OURS)

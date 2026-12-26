@@ -24,6 +24,8 @@ A package of its own, `backend/envs` (`distill_envs`). It runs no model and impo
   have to agree with it.
 - **All or nothing.** A run with a gap, without an end or with a cut-off answer is no episode. It is counted with the
   reason.
+- **It carries every model that answered,** so a training part goes through the same gate as any other training set:
+  split by time and person, test data out, and stopped when a teacher's terms don't allow it (ADR-0016).
 - **The teacher goes first.** Before a student sees an episode, its own recorded calls are played through the finished
   environment and graded. Where the teacher doesn't get full marks, the episode is left out and counted.
 - **A chain is read as what it does.** DocuMind's plan becomes one call of `search_document`, with the passages of its
