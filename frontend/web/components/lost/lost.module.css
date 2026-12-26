@@ -8,15 +8,18 @@
 .words h2 { margin-top: var(--next); font-size: calc(var(--say) * 1.02); font-stretch: 130%; line-height: 1; }
 .act { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: var(--near); }
 
-/* the page itself broke: no creature that moves, as that may be what broke */
+/* the page itself broke */
 .slipped { position: relative; min-height: 100svh; padding: max(4.8rem, 11.5svh) var(--side) 2rem; overflow: hidden; }
-.slipped h1 { font-size: min(13vw, 27svh); line-height: 0.8; }
-.slipped p { position: relative; z-index: 1; margin-top: var(--next); max-width: 24em; font-size: var(--read); }
-.ball { position: absolute; right: 8vw; bottom: -9vmin; width: 56vmin; height: 56vmin; }
+.slipped h1 { font-size: min(13.2vw, 27svh); font-stretch: 150%; letter-spacing: -0.055em; line-height: 0.8; margin-left: -0.04em; white-space: nowrap; }
+.slipped > div { margin-top: var(--apart); max-width: 24em; font-size: var(--read); }
+.slipped canvas { position: absolute; right: 6vw; bottom: 0; width: min(46vw, 64svh); aspect-ratio: 1; }
 
 @media (max-width: 819px), (max-aspect-ratio: 1/1) {
   .lost h1 { font-size: 13.4vw; }
   .words { width: auto; margin-right: var(--side); max-width: 36em; }
+  .slipped h1 { font-size: 15.4vw; font-stretch: 118%; }
+  .slipped > div { margin-top: var(--next); }
+  .slipped canvas { right: 0; width: min(100vw, 58svh); }
 }
 /* very low windows: the words on the left, the two on the right */
 @media (max-height: 560px) and (min-width: 640px) {

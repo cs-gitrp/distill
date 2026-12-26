@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import data from "@/data/runs.json";
-import { clock, given, length, number, said, spent, stage as look, type Recording, type Run, type Step } from "@/lib/replay";
-import { count, day } from "@/lib/format";
+import { clock, counted, given, length, lines, number, said, spent, stage as look, type Recording, type Run, type Step } from "@/lib/replay";
+import { count, day, tongue } from "@/lib/format";
 import { Money, useMoney } from "../Currency";
 import type { Room } from "@/lib/room";
 import { keep } from "../Keep";
@@ -14,6 +14,8 @@ import css from "./replay.module.css";
 
 const REC = data as Recording;
 const RUNS = REC.runs;
+/** How many places the bead can stand in: whole numbers, so that the last one is exactly the end. */
+const PLACES = 200;
 const WATCH = 15; // seconds it takes to watch a run, whatever it took
 
 type Chapter = "meals" | "receipt";
@@ -172,7 +174,7 @@ export function Replay() {
 
       <section data-chapter="meals" className={css.meals} aria-label={`Replay of “${run.question}”`}>
         <div data-held>
-          <p ref={bill} className={css.bill} data-on-body style={{ fontStretch: `${55 + 60 * paid}%` }}>
+          <p ref={bill} className={css.bill} data-on-body style={{ fontStretch: `${55 + 50 * paid}%` }}>
             <Money usd={spent(run, now)} />
           </p>
           <div className={css.side}>
@@ -184,12 +186,12 @@ export function Replay() {
               You ask once. The agent feeds the giant {number(run.steps.length).toLowerCase()} times, and pays each time. One scrap falls for every token it reads: {count(eaten)} of them.
               {!REC.giant && <small>{keep(`A rehearsal: ${REC.model}, a far smaller model, plays the giant.`)}</small>}
             </p>
-            <p className={css.asked} aria-live="polite">{run.question}</p>
+            <p className={css.asked} lang={tongue(run.question)} aria-live="polite">{run.question}</p>
           </div>
           <div ref={words} className={css.now} aria-live="off" data-words>
             <h2>{current.name}</h2>
-            <p className={css.given}>Meal {run.steps.indexOf(current) + 1} of {run.steps.length}, given {given(current)}</p>
-            <div className={css.said}>{is === "working" ? <p className={css.chews}>Chewing<i /><i /><i /></p> : is === "waiting" ? null : <Words step={current} share={is === "done" ? 1 : share} />}</div>
+            <p className={css.given}>Meal {run.steps.indexOf(current) + 1} of {run.steps.length}, given {given(current, false)}</p>
+            <div className={css.said} data-is={is}>{is === "working" ? <p className={css.chews}>Chewing<i /><i /><i /></p> : is === "waiting" ? null : <Words brief step={current} share={is === "done" ? 1 : share} />}</div>
           </div>
           </div>
           <div ref={deck} className={css.deck} data-plate>
@@ -210,10 +212,10 @@ export function Replay() {
               <i key={i} aria-hidden="true" data-is={look(s, now).is} style={{ left: `${(s.at / end) * 100}%`, width: `${(s.took / end) * 100}%` }} />
             ))}
             <input
-              type="range" min={0} max={end} step={end / 200} value={now} aria-label="Place in the run" aria-valuetext={`${clock(now)} of ${clock(end)}`}
+              type="range" min={0} max={PLACES} value={Math.round((now / end) * PLACES)} aria-label="Place in the run" aria-valuetext={`${clock(now)} of ${clock(end)}`}
               onChange={(e) => {
                 setPlaying(false);
-                go(Number(e.target.value));
+                go((Number(e.target.value) / PLACES) * end);
               }}
             />
             <b aria-hidden="true" />
@@ -254,7 +256,7 @@ function Receipt({ run, print }: { run: Run; print: boolean }) {
       <div className="sheet">
         <header>
           <h2>The bill</h2>
-          <p>{run.question}</p>
+          <p lang={tongue(run.question)}>{run.question}</p>
         </header>
         <ol>
           {run.steps.map((s, i) => (
@@ -274,7 +276,7 @@ function Receipt({ run, print }: { run: Run; print: boolean }) {
           <dd><Money usd={total * 1000} /></dd>
         </dl>
         <footer>
-          {keep(`Not hand-picked: the first ${RUNS.length} questions of the recording that needed ${REC.least} calls or more and were answered. ${REC.label}, ${day(REC.recorded)}: ${REC.model} answered on a free Kaggle machine. Priced as ${REC.price.model} on ${REC.price.provider}, seen ${day(REC.price.seen)}`)}
+          {keep(`Not hand-picked: the first ${RUNS.length} questions of the recording that needed ${REC.least} calls or more and were answered. ${REC.model} answered them on a free Kaggle machine, ${day(REC.recorded)}. Priced at what ${REC.price.provider} asks for ${REC.price.model}, seen ${day(REC.price.seen)}`)}
           {money.currency === "INR" ? `, at ₹${REC.inr.rate} a dollar` : ""}.
         </footer>
       </div>
@@ -282,20 +284,26 @@ function Receipt({ run, print }: { run: Run; print: boolean }) {
   );
 }
 
-function Words({ step, share }: { step: Step; share: number }) {
+/** What the giant said, as far as it has got. In brief, a list of checked claims is only counted: its words are on the bill. */
+function Words({ step, share, brief }: { step: Step; share: number; brief?: boolean }) {
   const it = said(step);
   if (it.kind === "nothing") return <p className={css.nothing}>Nothing came back. It still cost money.</p>;
-  if (it.kind === "searches") return <ul className={css.searches}>{it.list.map((q, i) => <li key={i}>{q}</li>)}</ul>;
+  if (it.kind === "searches") return <ul className={css.searches}>{it.list.map((q, i) => <li key={i} lang={tongue(q)}>{q}</li>)}</ul>;
+  if (it.kind === "checks" && brief) return <p>{counted(it.list.slice(0, Math.ceil(it.list.length * share)))}</p>;
   if (it.kind === "checks")
     return (
       <ul className={css.checks}>
         {it.list.map((c, i) => (
           <li key={i} data-is={c.supported}>
-            <b>{c.supported === "yes" ? "Backed" : c.supported === "partial" ? "Partly backed" : c.supported === "no" ? "Not backed" : c.supported}</b> {c.evidence || "no quote given"}
+            <b>{c.supported === "yes" ? "Backed" : c.supported === "partial" ? "Partly backed" : c.supported === "no" ? "Not backed" : c.supported}</b> {c.evidence || "It gave no quote."}
           </li>
         ))}
       </ul>
     );
   const text = share < 1 ? it.text.slice(0, Math.ceil(it.text.length * share)) : it.text;
-  return <p>{text}{share === 1 && step.cut_short ? " … (the rest is left out here)" : ""}</p>;
+  const all = lines(text).map((l, i) => {
+    const words = l.parts.map((p, j) => (p.bold ? <b key={j}>{p.text}</b> : p.text));
+    return brief ? <span key={i}>{words} </span> : <p key={i} data-item={l.item || undefined}>{words}</p>;
+  });
+  return <div lang={tongue(it.text)}>{all}{share === 1 && step.cut_short && !brief && <p>… (the rest is left out here)</p>}</div>;
 }

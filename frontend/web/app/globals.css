@@ -54,6 +54,7 @@ body {
 }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
+:lang(hi) { line-height: 1.5; }
 h1, h2, h3 { font-family: var(--loud); font-weight: 900; font-stretch: 118%; letter-spacing: -0.04em; line-height: 0.9; text-wrap: balance; }
 h2 { font-size: clamp(2.5rem, 6.1vw, 7rem); }
 /* a word that stands between the two: see components/Through.tsx */
@@ -107,7 +108,7 @@ button, input { font: inherit; color: inherit; }
 /* stretches under a hand and is pressed flat, like the two */
 .button:hover { scale: 1.015 1.07; }
 .button:active { scale: 1.05 0.86; transition-duration: 0.08s; }
-.button:disabled { cursor: default; opacity: 0.6; scale: 1; }
+.button:disabled { cursor: default; background: var(--slot); color: var(--ink); scale: 1; } /* pressed flat into the ground until it can be used again */
 
 .head { position: fixed; inset: 0 0 auto; z-index: 5; pointer-events: none; color: var(--over, var(--ink)); }
 /* pages that scroll like paper pass under it */

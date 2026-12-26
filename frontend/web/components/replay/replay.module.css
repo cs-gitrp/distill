@@ -2,7 +2,7 @@
 .rain { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; color: #0d1440; border-color: #2f45ff; }
 :global([data-theme="dark"]) .rain { color: #ffe1ea; border-color: #a9b7ff; }
 /* what it has cost so far, on the giant's belly */
-.bill { position: fixed; left: 0; top: 0; pointer-events: none; color: #fff; font: 900 min(8.6vw, 17svh)/0.8 var(--loud); letter-spacing: -0.02em; white-space: nowrap; -webkit-text-stroke: 0.085em var(--print); paint-order: stroke fill; } /* a navy rim round white, as on its eyes */
+.bill { position: fixed; left: 0; top: 0; pointer-events: none; color: #fff; font: 900 min(8vw, 17svh)/0.8 var(--loud); letter-spacing: -0.02em; white-space: nowrap; -webkit-text-stroke: 0.085em var(--print); paint-order: stroke fill; } /* a navy rim round white, as on its eyes */
 .meals:not([data-open]) .bill { visibility: hidden; }
 
 /* The giant sits at a table. Above: what was asked. Next to the table: what it is busy with now. */
@@ -17,20 +17,25 @@
 .lead { margin-top: var(--next); max-width: 34em; font-size: var(--read); }
 .lead small { display: block; margin-top: var(--in); font-size: var(--note); }
 /* what somebody typed, on the same paper as on Home */
+.asked:lang(hi) { line-height: 1.5; }
 .asked { margin-top: var(--next); width: fit-content; padding: 0.55em 0.95em 0.65em; border-radius: 1.1em 1.1em 1.1em 0; background: var(--paper); color: var(--print); font: 700 calc(var(--read) * 1.06)/1.28 var(--sans); letter-spacing: -0.01em; }
 
 .now { flex: 0 1 auto; min-height: 0; overflow: hidden; }
 .now h2 { font-size: calc(var(--say) * 1.06); font-stretch: 116%; line-height: 1; }
 .given { margin-top: var(--in); font-size: var(--note); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.said { margin-top: var(--in); height: 3.7em; font: 750 calc(var(--say) * 0.86)/1.22 var(--loud); font-stretch: 76%; overflow: hidden; }
-.said li + li { margin-top: 0.1em; }
+.said { --lines: 3; margin-top: var(--in); height: calc(var(--lines) * 1.23em); font: 750 calc(var(--say) * 0.86)/1.22 var(--loud); font-stretch: 76%; overflow: hidden; }
+/* while it speaks you read along with its last words, and afterwards from the start: the rest is on the bill */
+.said[data-is="saying"] { display: flex; flex-direction: column; justify-content: flex-end; }
+.said[data-is="done"] > * { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines); overflow: hidden; }
+.said b { font-weight: inherit; font-stretch: 100%; }
+.said > :lang(hi) { font-size: 0.78em; line-height: 1.575; }
 .chews { display: flex; align-items: baseline; gap: 0.2em; }
 .chews i { width: 0.22em; height: 0.22em; border-radius: 50%; background: currentColor; animation: chew 0.7s infinite alternate var(--out); }
 .chews i:nth-child(2) { animation-delay: 0.16s; }
 .chews i:nth-child(3) { animation-delay: 0.32s; }
 @keyframes chew { to { transform: translateY(-0.35em); } }
 
-@media (max-height: 740px) { .said { height: 2.44em; } }
+@media (max-height: 740px) { .said { --lines: 2; } }
 
 /* The table: the run from left to right, every call a dish in it. The bead is where you are. */
 .deck {
@@ -72,7 +77,10 @@
 .strip li > b { font: 800 1.25rem/1 var(--loud); font-stretch: 80%; }
 .strip .line { grid-column: 1 / -1; margin-top: 0.25rem; font-size: 0.97rem; }
 .strip .quote { grid-column: 1 / -1; margin-top: var(--in); font: 700 1.12rem/1.28 var(--loud); font-stretch: 78%; overflow-wrap: anywhere; }
-.strip .quote li + li { margin-top: 0.45rem; }
+.strip .quote :is(li + li, p + p) { margin-top: 0.45rem; }
+.strip .quote b { font-weight: 900; font-stretch: 92%; }
+.strip .quote [data-item] { padding-left: 1em; text-indent: -1em; }
+.strip .quote [data-item]::before { content: ""; display: inline-block; width: 0.36em; height: 0.36em; margin-right: 0.64em; border-radius: 50%; background: currentColor; vertical-align: 0.16em; }
 .checks b { font-weight: 900; }
 .checks [data-is="yes"] b { font-stretch: 100%; }
 .strip dl { display: grid; grid-template-columns: 1fr auto; row-gap: 0.4rem; align-items: baseline; padding: var(--near) 0; border-block: 2px solid var(--slot); font-weight: 700; }
@@ -92,7 +100,7 @@
   .ask h1 span:last-child { font-size: 1.36em; }
   .lead { margin-top: var(--near); line-height: 1.34; }
   .asked { margin-top: var(--near); font-size: var(--read); }
-  .said { height: 2.44em; }
+  .said { --lines: 2; }
   .deck { flex-wrap: wrap; align-content: center; gap: 0 0.2rem; padding: 0 0.7rem; }
   .track { order: -1; flex: 1 0 calc(100% - 2.6rem); margin: 0 1.1rem; }
   .deck button.play { width: 48px; height: 48px; }

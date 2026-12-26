@@ -84,8 +84,8 @@ section[id="hundred"] .game > :nth-child(n + 3) { grid-column: 2; }
 /* one line in, the same line out: set the same way, so the eye finds what changed */
 .said > :is(.old, .new) { font: 650 var(--say)/1.2 var(--sans); letter-spacing: -0.015em; }
 .old { opacity: 0; transition: opacity 0.4s; }
-.new { margin-top: var(--in); font-weight: 750; }
-.new [data-new] { background: var(--yours); color: #180700; border-radius: var(--cut); padding: 0 0.2em 0.06em; }
+.new { margin-top: var(--near); font-weight: 750; }
+.new [data-new] { background: var(--yours); color: #180700; border-radius: var(--cut); padding: 0 0.3em 0.06em; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .said > :nth-child(n + 2) { opacity: 0; translate: 0 18px; transition: opacity 0.4s, translate 0.7s var(--out); }
 .said[data-step="said"] > *, .said[data-step="thinking"] > .old { opacity: 1; translate: 0; }
 .said > .plain { margin-top: var(--next); }

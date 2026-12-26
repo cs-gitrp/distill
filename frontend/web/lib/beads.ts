@@ -247,9 +247,10 @@ class Pace {
   }
 }
 
-export function painter(canvas: HTMLCanvasElement): Draw {
+/** Answers nothing where there is no WebGL: see flat.ts. */
+export function painter(canvas: HTMLCanvasElement): Draw | null {
   const gl = canvas.getContext("webgl", { antialias: false, alpha: false, powerPreference: "high-performance" });
-  return gl ? withBeads(canvas, gl) : flat(canvas);
+  return gl && withBeads(canvas, gl);
 }
 
 function withBeads(canvas: HTMLCanvasElement, gl: WebGLRenderingContext): Draw {
@@ -369,32 +370,5 @@ function withBeads(canvas: HTMLCanvasElement, gl: WebGLRenderingContext): Draw {
       }
     }
     if (thing) put(thing, W, H);
-  };
-}
-
-/** Without WebGL: the same two bodies as plain shapes. */
-function flat(canvas: HTMLCanvasElement): Draw {
-  const g = canvas.getContext("2d")!;
-  const css = (c: Rgb) => `rgb(${c.map((v) => Math.round(v * 255)).join(" ")})`;
-  const disc = (x: number, y: number, rx: number, ry: number, fill: string) => {
-    g.fillStyle = fill;
-    g.beginPath();
-    g.ellipse(x, y, rx, ry, 0, 0, 7);
-    g.fill();
-  };
-  return (_time, all, _pointer, ground) => {
-    const [w, h] = [canvas.clientWidth, canvas.clientHeight];
-    if (canvas.width !== w || canvas.height !== h) Object.assign(canvas, { width: w, height: h });
-    g.fillStyle = css(ground);
-    g.fillRect(0, 0, w, h);
-    for (const c of all) {
-      if (c.r < 2) continue;
-      disc(c.x, c.y, c.r * 1.12, c.r * (1 - c.squash), css(c.skin(1)));
-      for (const side of [-1, 1] as const) {
-        const [x, y, r] = c.eye(side);
-        disc(x, y, r, r * Math.max(0.06, 1 - c.lid), "#fff");
-        if (c.lid < 0.8) disc(x + c.gaze[0] * r * 0.44, y + c.gaze[1] * r * 0.44, r * 0.45, r * 0.45, "#0d1440");
-      }
-    }
   };
 }

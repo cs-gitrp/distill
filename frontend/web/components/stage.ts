@@ -1,6 +1,7 @@
 /** Moves the two creatures through the chapters of a page. Scrolling sets where they should be; springs, blinks and
  *  falling questions are added on top. */
 import { ball, Creature, girth, painter, rgb, type Draw, type Pointer, type Rgb, type Thing } from "@/lib/beads";
+import { plain } from "@/lib/flat";
 import { Room, touches, type Box } from "@/lib/room";
 
 /** Millions of parameters: openai/gpt-oss-20b and Qwen/Qwen3.5-2B, from their files on Hugging Face. */
@@ -151,6 +152,8 @@ type Falling = { el: HTMLElement; to: Actor; x: number; y: number; vx: number; v
 export type Scene = "bead" | "you" | "teacher" | "ready";
 export type StageOptions<C extends string> = Play<C> & { still: boolean; film?: boolean; onChapter?: (c: C) => void; onScene?: (s: Scene) => void };
 
+/** The one the visitor plays. */
+export const smallOne = () => new Creature(SMALL, ["#c22a00", "#ff5a1f", "#ffb48a", "#fff2c9"].map(rgb), { size: 0.225, gap: 0.29, up: 0.36 }, 0.57);
 /** Length of the opening film in seconds. */
 const FILM = 7;
 /** Width of a bead of the small one, as a share of its radius. */
@@ -169,7 +172,7 @@ const FRONT = (() => {
 
 export class Stage<C extends string = string> {
   readonly big = new Actor(new Creature(BIG, ["#101a8f", "#2f45ff", "#8fa2ff", "#ffffff"].map(rgb), { size: 0.13, gap: 0.2, up: 0.62 }));
-  readonly small = new Actor(new Creature(SMALL, ["#c22a00", "#ff5a1f", "#ffb48a", "#fff2c9"].map(rgb), { size: 0.225, gap: 0.29, up: 0.36 }, 0.57));
+  readonly small = new Actor(smallOne());
   chapter: C;
   scene: Scene | null = null;
   /** Where the story of this chapter stands, from 0 to 1: a pose may differ before and after something happened. */
@@ -209,7 +212,7 @@ export class Stage<C extends string = string> {
   private stop = new AbortController();
 
   constructor(private canvas: HTMLCanvasElement, private sky: HTMLElement, root: HTMLElement, private options: StageOptions<C>) {
-    this.draw = painter(canvas);
+    this.draw = painter(canvas) ?? plain(canvas);
     this.sections = [...root.querySelectorAll<HTMLElement>("[data-chapter]")].map((el) => ({ name: el.dataset.chapter as C, el, words: [], boxes: [], held: false }));
     this.chapter = this.sections[0]!.name;
     options.onChapter?.(this.chapter);

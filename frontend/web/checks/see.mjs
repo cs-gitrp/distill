@@ -57,6 +57,16 @@ export async function see(page, lab, { low = false } = {}) {
       }
       return all;
     };
+    /** What its boxes leave of a line: a list that scrolls or a text of three lines at most shows only a part. */
+    const boxed = (e, r) => {
+      const b = { left: Math.max(0, r.left), right: Math.min(innerWidth, r.right), top: Math.max(0, r.top), bottom: Math.min(innerHeight, r.bottom) };
+      for (let p = e; p && p !== document.body; p = p.parentElement) {
+        if (getComputedStyle(p).overflow === "visible") continue;
+        const q = p.getBoundingClientRect();
+        Object.assign(b, { left: Math.max(b.left, q.left), right: Math.min(b.right, q.right), top: Math.max(b.top, q.top), bottom: Math.min(b.bottom, q.bottom) });
+      }
+      return b;
+    };
     // what has a ground of its own (the menu, a table) lies over a page that scrolls under it
     const plates = [...document.querySelectorAll(".head, [data-plate]")].filter((e) => shown(e) > 0.97 && !/, 0\)$|transparent/.test(getComputedStyle(e).backgroundColor)).map((e) => ({ e, r: e.getBoundingClientRect() }));
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
@@ -71,7 +81,7 @@ export async function see(page, lab, { low = false } = {}) {
       range.setStart(n, n.data.search(/\S/));
       range.setEnd(n, n.data.trimEnd().length);
       for (const r of range.getClientRects()) {
-        const [left, right, top, bottom] = [Math.max(0, r.left), Math.min(innerWidth, r.right), Math.max(0, r.top), Math.min(innerHeight, r.bottom)];
+        const { left, right, top, bottom } = boxed(e, r);
         if (right - left < 4 || bottom - top < r.height * 0.6) continue;
         if (plates.some((p) => !p.e.contains(e) && !e.closest(".head") && left < p.r.right && right > p.r.left && top < p.r.bottom && bottom > p.r.top)) continue;
         const size = parseFloat(s.fontSize);
@@ -106,7 +116,7 @@ export async function see(page, lab, { low = false } = {}) {
           range.setEnd(n, m.index + m[0].length);
           const rects = [...range.getClientRects()].filter((r) => r.width > 1);
           if (!rects.length) continue;
-          if (rects.length > 1 && Math.abs(rects[0].top - rects.at(-1).top) > 6 && !/[/_\\]|\.json|:\/\//.test(m[0]) && m[0].length < 32 && !/[—–]/.test(m[0])) out.push(`broken in two: "${m[0]}"`);
+          if (rects.length > 1 && Math.abs(rects[0].top - rects.at(-1).top) > 6 && !/[/_\\]|\.json|:\/\//.test(m[0]) && m[0].length < 32 && !/[—–]|^\p{Ll}+(-\p{Ll}+)+\P{L}*$/u.test(m[0])) out.push(`broken in two: "${m[0]}"`);
           const r = rects.at(-1);
           const row = rows.find((x) => Math.abs(x.y - (r.top + r.bottom) / 2) < r.height * 0.6);
           if (row) Object.assign(row, { n: row.n + 1, left: Math.min(row.left, r.left), right: Math.max(row.right, r.right) });

@@ -87,7 +87,7 @@ export function PassMark<C extends string>({ stage, active, margin, view, socket
       <p className={css.read}>{`The bar: at most ${margin} points behind the giant. It hangs ${margin} points below the giant’s head and is sealed.`}</p>
       {active && (
         <div
-          ref={grip} className={css.grip} aria-hidden="true"
+          ref={grip} className={css.grip} data-grip aria-hidden="true"
           onPointerDown={(e) => {
             from.current = e.clientY;
             mine.current?.pull(e.clientX, 0);

@@ -5,10 +5,9 @@ import drill from "@/data/drill.json";
 import lesson from "@/data/lesson.json";
 import proof from "@/data/proof.json";
 import recorded from "@/data/runs.json";
-import { changed, falling, tiny } from "@/lib/home";
+import { changed } from "@/lib/home";
 import { RULE, told, type Answer } from "@/lib/proof";
-import { needed, said, type Case } from "@/lib/lesson";
-import type { Run } from "@/lib/replay";
+import { needed, type Case } from "@/lib/lesson";
 import { count } from "@/lib/format";
 import css from "./home.module.css";
 import { low, upright } from "@/lib/room";
@@ -21,7 +20,8 @@ import type { Bar } from "../passmark/bar";
 import { PassMark } from "../passmark/PassMark";
 import { pit } from "../passmark/pit";
 
-const runs = recorded.runs as unknown as Run[];
+/** One call as it was recorded, and the lesson: a word that leans on what came before, put into full words. */
+const CALL = recorded.lesson;
 type On = { stage: RefObject<Stage<Chapter> | null>; active: boolean };
 
 export function Home() {
@@ -97,33 +97,34 @@ function Beat({ name, beside, children }: { name: Chapter; beside?: ReactNode; c
 const Next = ({ to, children }: { to: Chapter; children: ReactNode }) => <a className="button" href={`#${to}`}>{children}</a>;
 
 function Watch({ stage, active }: On) {
-  const call = useMemo(() => tiny(runs), []);
   const [step, set] = useState<"asked" | "thinking" | "said">("asked");
   const begun = useRef(false);
   useEffect(() => {
-    if (!active || begun.current || !call) return;
+    if (!active || begun.current) return;
     begun.current = true;
     if (calm()) return set("said");
     const id = setTimeout(() => {
-      stage.current?.handUp(call.asked, () => {
+      stage.current?.handUp(CALL.asked, () => {
         set("thinking");
         setTimeout(() => set("said"), 2600);
       });
     }, 500);
     return () => clearTimeout(id);
-  }, [active, call, stage]);
-  if (!call) return null;
-  const { count: words, fresh } = changed(call);
+  }, [active, stage]);
+  const { gone, fresh } = changed(CALL);
+  const [asked, said] = [CALL.asked, CALL.said].map((line) => line.split(/\s+/)) as [string[], string[]];
   return (
     <Beat name="watch">
       <Giant huge>{step === "asked" ? "Watch me first." : step === "thinking" ? "Hmm." : "There."}</Giant>
       <div className={css.said} data-step={step}>
-        <p className={css.old}>{call.asked}</p>
+        <p className={`${css.old} ${css.message}`}>
+          {asked.slice(0, gone[0]).join(" ")} <span className={css.hole}>{asked[gone[0]!]}</span> {asked.slice(gone[0]! + 1).join(" ")}
+        </p>
         <p className={css.new} aria-hidden={step !== "said"}>
-          {call.said.split(/\s+/).map((w, i) => <span key={i} data-new={fresh.includes(i) || undefined}>{w} </span>)}
+          {said.slice(0, fresh[0]).join(" ")} <span data-new="">{said.slice(fresh[0], fresh.at(-1)! + 1).join(" ")}</span> {said.slice(fresh.at(-1)! + 1).join(" ")}
         </p>
         <p className={css.plain}>
-          {recorded.giant ? "A real call." : `A rehearsal: ${recorded.model}, a far smaller model, plays the giant here.`} {count(call.in)} tokens in, {count(call.out)} out{recorded.giant ? ", 21 billion parameters" : ""}, to change {words === 1 ? "one word" : `${words} words`}. A token is a piece of a word. An agent does this all day.
+          A real call, picked because it’s easy to follow. The giant was handed {count(CALL.in)} tokens and wrote {count(CALL.out)}, to say what one word means. A token is a piece of a word. An agent does this all day.
         </p>
         <p className={css.actions}><Next to="copy">I could do that</Next></p>
       </div>
@@ -278,7 +279,6 @@ const STEPS = [
 ];
 
 function Hundred({ stage, active }: On) {
-  const words = useMemo(() => falling(runs, [...lesson.exam, ...lesson.copy].map((c) => said(c as unknown as Case))), []);
   const [step, setStep] = useState(0);
   const [tally, setTally] = useState({ caught: 0, missed: 0 });
   const [over, setOver] = useState(false);
@@ -324,12 +324,12 @@ function Hundred({ stage, active }: On) {
       wait = now.every;
       n++;
       const forMe = Math.floor((n * now.share) / 100) > Math.floor(((n - 1) * now.share) / 100);
-      if (!forMe) s.drop(now.share < 25 ? "?" : (words[n % words.length] ?? "?"), s.big, now.share < 25 ? "dot" : "", undefined, undefined, 0.8);
+      if (!forMe) s.drop(now.share < 25 ? "?" : (recorded.falling[n % recorded.falling.length]!), s.big, now.share < 25 ? "dot" : "", undefined, undefined, 0.8);
       else {
         const q = { x: lo + Math.random() * (hi - lo), at: performance.now() };
         mine.add(q);
         s.lookAt(q.x, 0, 0.8);
-        s.toss(words[(n * 7) % words.length] ?? "?", q.x, "small", now.share === 1 ? 1.5 : 1.25, (got) => {
+        s.toss(recorded.falling[(n * 7) % recorded.falling.length]!, q.x, "small", now.share === 1 ? 1.5 : 1.25, (got) => {
           mine.delete(q);
           setTally((t) => (got ? { ...t, caught: t.caught + 1 } : { ...t, missed: t.missed + 1 }));
           if (got) s.small.squash.speed += 0.6;
@@ -356,7 +356,7 @@ function Hundred({ stage, active }: On) {
       setTally({ caught: 0, missed: 0 });
       setOver(false);
     };
-  }, [active, stage, words]);
+  }, [active, stage]);
   const now = STEPS[step]!;
   return (
     <Beat name="hundred">
