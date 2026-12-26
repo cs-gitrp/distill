@@ -1,0 +1,94 @@
+import { spawn } from "node:child_process";
+import { createServer, type IncomingHttpHeaders } from "node:http";
+import type { AddressInfo } from "node:net";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+
+export const HERE = new URL("../", import.meta.url); // the package's folder, seen from build/
+
+export interface Asked {
+  method: string;
+  path: string;
+  headers: IncomingHttpHeaders;
+  body: string;
+}
+
+/** Stands in for Distill and remembers what it was told. */
+export async function fakeServer(answer: { status?: number; takesMs?: number; headers?: Record<string, string> } = {}) {
+  const asked: Asked[] = [];
+  const http = createServer((request, response) => {
+    let body = "";
+    request.setEncoding("utf8").on("data", (more) => (body += more));
+    request.on("end", () => {
+      asked.push({ method: request.method!, path: request.url!, headers: request.headers, body });
+      const reply = () => response.writeHead(answer.status ?? 200, answer.headers).end("{}");
+      if (answer.takesMs) setTimeout(reply, answer.takesMs);
+      else reply();
+    });
+  });
+  await new Promise<void>((ready) => http.listen(0, "127.0.0.1", ready));
+  const { port } = http.address() as AddressInfo;
+  const close = () => {
+    http.closeAllConnections();
+    http.close();
+  };
+  return { url: `http://127.0.0.1:${port}`, asked, answer, close };
+}
+
+export interface Stored {
+  calls: {
+    task: string;
+    user: string | null;
+    conversation: string | null;
+    sources: string[] | null;
+    status: number;
+    streamed: boolean;
+    completed: boolean;
+    endpoint: string;
+    texts: number;
+  }[];
+  outcome: Record<string, unknown>;
+}
+
+/** The real gateway, in a process of its own (server.py). */
+export async function realGateway() {
+  const { VIRTUAL_ENV: _, ...env } = process.env;
+  const python = spawn("uv", ["run", "--no-sync", "python", fileURLToPath(new URL("tests/server.py", HERE))], {
+    cwd: fileURLToPath(new URL("../../backend/", HERE)),
+    env,
+    stdio: ["pipe", "pipe", "inherit"],
+  });
+  const over = new Promise<void>((done) => python.on("exit", () => done()));
+  const first = await Promise.race([
+    new Promise<string>((said) => createInterface(python.stdout).once("line", said)),
+    over.then(() => Promise.reject(new Error("the gateway did not start: run `uv sync --all-packages` in backend/"))),
+  ]);
+  const told = JSON.parse(first) as { url: string; key: string; reader: string; model: string };
+  const ask = async (path: string, body?: unknown) => {
+    const how = body === undefined ? {} : { method: "POST", body: JSON.stringify(body) };
+    return (await fetch(`${told.model}/window/${path}`, how)).json();
+  };
+  return {
+    ...told,
+    /** What is in the store about a run, once so many calls and outcomes are there. */
+    async stored(run: string, calls = 1, outcomes = 0): Promise<Stored> {
+      const found = () => ask(`stored?run=${run}`) as Promise<Stored>;
+      return until(found, (s) => s.calls.length >= calls && Object.keys(s.outcome).length >= outcomes);
+    },
+    codes: (ids: [kind: string, id: string][]) => ask("codes", ids) as Promise<string[]>,
+    asPython: (runs: object[]) => ask("python", runs) as Promise<Record<string, string>[]>,
+    asked: () => ask("asked") as Promise<{ headers: Record<string, string>; body: unknown }[]>,
+    async close() {
+      python.stdin.end();
+      await over;
+    },
+  };
+}
+
+export async function until<T>(look: () => T | Promise<T>, good: (seen: T) => boolean, ms = 10_000): Promise<T> {
+  for (const end = Date.now() + ms; ; await new Promise((go) => setTimeout(go, 20))) {
+    const seen = await look();
+    if (good(seen)) return seen;
+    if (Date.now() > end) throw new Error(`timed out, and saw ${JSON.stringify(seen)}`);
+  }
+}

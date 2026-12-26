@@ -1,0 +1,47 @@
+{
+  "name": "distill-sdk",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Groups an app's model calls into runs, and says how they went",
+  "license": "UNLICENSED",
+  "type": "module",
+  "sideEffects": false,
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "dist"
+  ],
+  "main": "./dist/cjs/index.js",
+  "types": "./dist/cjs/index.d.ts",
+  "exports": {
+    ".": {
+      "react-native": "./dist/page.js",
+      "workerd": "./dist/index.js",
+      "edge-light": "./dist/index.js",
+      "browser": {
+        "require": "./dist/cjs/page.js",
+        "default": "./dist/page.js"
+      },
+      "import": "./dist/index.js",
+      "require": "./dist/cjs/index.js"
+    }
+  },
+  "scripts": {
+    "build": "node build.mjs",
+    "prepare": "npm run build",
+    "test": "npm run build && tsc -p tests && node tests/run.mjs"
+  },
+  "devDependencies": {
+    "@ai-sdk/openai": "4.0.144",
+    "@ai-sdk/openai-compatible": "3.0.112",
+    "@arethetypeswrong/cli": "0.18.6",
+    "@types/node": "22.19.0",
+    "ai": "7.1.20",
+    "esbuild": "0.28.2",
+    "openai": "7.82.1",
+    "publint": "0.3.25",
+    "typescript": "5.9.3",
+    "zod": "4.6.7"
+  }
+}
