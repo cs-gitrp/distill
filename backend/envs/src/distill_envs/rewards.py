@@ -60,6 +60,8 @@ class _Pair:
     mine: int  # the student's turn
     theirs: int  # the teacher's
     needed: bool
+    call: Call
+    like: Call
 
 
 def _wanted(e: Episode) -> list[tuple[Call, int, bool]]:
@@ -88,8 +90,32 @@ def _pairs(e: Episode, a: Attempt) -> list[_Pair]:
         if i not in used_mine and j not in used_theirs:
             used_mine.add(i)
             used_theirs.add(j)
-            found.append(_Pair(right, mine[i][1], theirs[j][1], needed))
+            found.append(_Pair(right, mine[i][1], theirs[j][1], needed, mine[i][0], theirs[j][0]))
     return found
+
+
+@dataclass(frozen=True, slots=True)
+class Graded:
+    """One call, as the parts below count it."""
+
+    call: Call
+    like: Call | None  # the teacher's call it stands for. None: the teacher did without it
+    needed: bool  # that call was
+    arguments: float  # how right they are, 0 to 1
+
+
+def graded(e: Episode, a: Attempt) -> tuple[list[Graded], list[Call]]:
+    """The student's calls in the order they were made, and what the teacher needed and the student never called."""
+    left, out = _pairs(e, a), list[Graded]()
+    for x in a.made:
+        pair = next((p for p in left if p.call is x.call and p.mine == x.turn), None)
+        if pair is None:
+            out.append(Graded(x.call, None, False, 0.0))
+        else:
+            left.remove(pair)
+            out.append(Graded(x.call, pair.like, pair.needed, pair.right))
+    met = [g.like for g in out if g.like]
+    return out, [c for c, _, needed in _wanted(e) if needed and not any(c is m for m in met)]
 
 
 def _in_order(e: Episode, calls: Sequence[tuple[Call, int, bool]]) -> list[tuple[Call, int, bool]]:

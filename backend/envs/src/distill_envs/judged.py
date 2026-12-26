@@ -58,6 +58,13 @@ Return ONLY JSON: {{"results": [{{"id": 1, "quote": "..." or null}}]}}, with eve
 PROMPTS = {"grounded": SUPPORTED, "rubric": MET}
 
 
+def fenced(prompt: str, data: Mapping[str, Any], **more: str) -> str:
+    """The prompt with the data between two lines that nothing in it can have known, as JSON: a line of its own can't be
+    started in it."""
+    written = json.dumps(data, ensure_ascii=False)
+    return prompt.format(fence=f"=== {hashlib.sha256(written.encode()).hexdigest()[:16]} ===", data=written, **more)
+
+
 def kappa(a: Sequence[Hashable], b: Sequence[Hashable]) -> float:
     """Cohen's kappa: how far two raters agree beyond what chance alone would give. When both always say the same one
     thing there is nothing to tell agreement from chance by, and it is 0."""
@@ -84,6 +91,7 @@ class Judge:
     "gpt-oss"."""
 
     def __init__(self, ask: Callable[[str], str], model: str, family: str, checked: Checked | None = None) -> None:
+        self.model = model
         self.family = family
         self.id = hashlib.sha256(json.dumps([model, PROMPTS], sort_keys=True).encode()).hexdigest()
         self._ask = ask
@@ -96,9 +104,7 @@ class Judge:
 
     def quotes(self, prompt: str, data: Mapping[str, Any], n: int) -> list[str | None]:
         """What the judge points at for each of `n` things."""
-        written = json.dumps(data, ensure_ascii=False)
-        fence = f"=== {hashlib.sha256(written.encode()).hexdigest()[:16]} ==="  # nothing in the data can have known it
-        found = read_object(self._ask(prompt.format(fence=fence, data=written))) or {}
+        found = read_object(self._ask(fenced(prompt, data))) or {}
         try:
             by_id = {r["id"]: r["quote"] for r in found["results"]}
         except (KeyError, TypeError) as e:
@@ -114,7 +120,8 @@ def apart(training: Judge, exam: Judge) -> None:
         raise ValueError(f"both judges are {exam.family}: the exam needs another family")
 
 
-def _holds(text: str, quote: str | None) -> bool:
+def holds(text: str, quote: str | None) -> bool:
+    """Whether a judge's quote really is in the text, and is long enough to show anything."""
     return quote is not None and len(words(quote)) >= QUOTED and tidy(quote) in tidy(text)
 
 
@@ -141,7 +148,7 @@ class Grounded:
             return 0.0
         data = {"tools_said": results, "statements": [{"id": i, "text": s} for i, s in enumerate(said, 1)]}
         quotes = self.judge.quotes(SUPPORTED, data, len(said))
-        return sum(any(_holds(r, q) for r in results) for q in quotes) / len(said)
+        return sum(any(holds(r, q) for r in results) for q in quotes) / len(said)
 
 
 @dataclass(frozen=True, slots=True)
@@ -179,7 +186,7 @@ class Rubric:
         }
         quotes = self.judge.quotes(MET, data, len(items))
         # A quote that isn't in the answer is no sign of anything: not that it is there, and not that it is missing
-        if any(q is not None and x.never and not _holds(a.answer, q) for q, x in zip(quotes, items, strict=True)):
+        if any(q is not None and x.never and not holds(a.answer, q) for q, x in zip(quotes, items, strict=True)):
             raise Unjudged("the judge quotes what isn't there")
-        met = (_holds(a.answer, q) != x.never for q, x in zip(quotes, items, strict=True))
+        met = (holds(a.answer, q) != x.never for q, x in zip(quotes, items, strict=True))
         return sum(x.weight * m for x, m in zip(items, met, strict=True)) / sum(x.weight for x in items)
