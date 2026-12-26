@@ -3,7 +3,7 @@
 #   sudo deploy/chaos/disk.sh make | fill | empty | stall | go | break | heal | mend | remove
 # It is a real ext4 on a real block device (device mapper over a file), so the errors are the kernel's own.
 set -euo pipefail
-at=/mnt/distill-store image=/var/tmp/distill-store.img name=distill-store
+at=/mnt/distill/store image=/var/tmp/distill-store.img name=distill-store
 swap() { # puts another table under the mounted file system, without letting it finish its writes first
   dmsetup suspend --nolockfs --noflush $name
   dmsetup load $name --table "$1"

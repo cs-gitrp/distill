@@ -1,0 +1,22 @@
+# An example, and what check.sh tries the chart with. The names of the secrets are real ones to be made first.
+codeKey: {secret: distill, key: code}
+approverKey: {secret: distill, key: approver}
+webhook: {secret: distill, key: slack}
+apps:
+  - tenant: documind
+    name: web
+    upstream: groq
+    key: {secret: distill, key: documind-web}
+    upstreamKey: {secret: distill, key: groq}
+    keep: content
+slices:
+  - tenant: documind
+    app: web
+    task: rewrite
+    opening: Rewrite the user's latest message
+    reads: {question: {text: [3, 400]}, asks_for_opinion: yes_or_no}
+    card: results/cards/rewrite.json
+    student: {model: rewrite-0123456789ab, base_url: "https://student.example.com/v1", key: {secret: distill, key: student}}
+cards:
+  configMap: distill-cards
+  items: [{key: rewrite.json, path: results/cards/rewrite.json}, {key: cases.json, path: evals/must_pass/documind-rewrite.json}]

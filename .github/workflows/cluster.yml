@@ -1,43 +1,70 @@
 name: Cluster
 
+# The first real deployment: the image, the chart in a kind cluster, one thing after another taken away while customers
+# keep calling (deploy/chaos), and how much time the gateway adds (deploy/load). Fails when a customer would notice.
 on:
   workflow_dispatch:
   push:
-    paths: [deploy/image/**, deploy/helm/**, deploy/chaos/**, deploy/load/**, .github/workflows/cluster.yml]
+    paths:
+      - deploy/image/**
+      - deploy/helm/**
+      - deploy/chaos/**
+      - deploy/load/**
+      - deploy/tools.sh
+      - backend/core/src/**
+      - backend/gateway/src/**
+      - backend/control/src/**
+      - backend/learning/src/**
+      - backend/evals/src/**
+      - backend/uv.lock
+      - .github/workflows/cluster.yml
 
 permissions:
   contents: read
 
-jobs:
-  image:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    strategy: { matrix: { flavour: [counts, text] }, fail-fast: false }
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          file: deploy/image/Dockerfile
-          target: ${{ matrix.flavour }}
-          tags: distill:${{ matrix.flavour }}
-          load: true
-          cache-from: type=gha,scope=${{ matrix.flavour }}
-          cache-to: type=gha,scope=${{ matrix.flavour }},mode=max
-      - run: docker images distill; docker history distill:${{ matrix.flavour }}; df -h /; nproc; free -m
-      - run: |
-          docker run -d --name distill --read-only --cap-drop ALL -e DISTILL_CODE_KEY=$(openssl rand -hex 32) -e DISTILL_KEEP_TEXT=1 \
-            -e DISTILL_DB=$([ ${{ matrix.flavour }} = text ] && echo /data/t.duckdb) --tmpfs /data:uid=65532 -p 8080:8080 distill:${{ matrix.flavour }}
-          t=$(date +%s%N); until curl -sf localhost:8080/v1/health; do sleep 0.1; docker ps -q | grep -q . || break; done; echo " after $((($(date +%s%N)-t)/1000000)) ms"
-          docker logs distill; docker top distill; docker stats --no-stream distill; time docker stop -t 60 distill
+concurrency:
+  group: cluster-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-  probe:
+env:
+  FORCE_COLOR: 0
+
+jobs:
+  chaos:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
-        with: { working-directory: backend, enable-cache: true, cache-dependency-glob: backend/uv.lock }
-      - run: uname -a; which kind helm kubectl k6 dmsetup kubeconform || true; sudo modprobe sch_netem && echo netem || true; sudo modprobe dm_mod && echo dm; sudo dmsetup targets
-      - run: sudo chmod +x deploy/chaos/disk.sh; sudo deploy/chaos/disk.sh make
-      - run: uv sync -q --locked --project backend && sudo chown $USER /mnt/distill-store && uv run --no-sync --project backend python deploy/chaos/try_store.py
+        with: { version: 0.13.15, working-directory: backend, enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - run: uv sync -q --locked --project backend
+      - run: bash deploy/tools.sh
+      - name: The scripts and the chart are sound
+        working-directory: backend
+        run: |
+          uv run --no-sync ruff check ../deploy && uv run --no-sync ruff format --check ../deploy
+          uv run --no-sync pytest -q --rootdir ../deploy/chaos ../deploy/chaos
+          bash ../deploy/helm/check.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: deploy/image/Dockerfile
+          target: text
+          tags: distill:text
+          load: true
+          cache-from: type=gha,scope=text
+          cache-to: type=gha,scope=text,mode=max
+      - run: bash deploy/image/check.sh distill:text text
+      - run: bash deploy/chaos/up.sh distill:text /tmp/world
+      - name: Take things away
+        working-directory: backend
+        run: uv run --no-sync python ../deploy/chaos/suite.py /tmp/world /tmp/chaos.json
+      - name: What the pods said
+        if: failure()
+        run: |
+          kubectl get events -A --sort-by=.lastTimestamp | tail -60
+          for p in $(kubectl get pods -n distill -o name); do echo "== $p"; kubectl logs -n distill "$p" --tail=60; kubectl logs -n distill "$p" --previous --tail=40 2>/dev/null || true; done
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: chaos, path: /tmp/chaos.json, if-no-files-found: warn }

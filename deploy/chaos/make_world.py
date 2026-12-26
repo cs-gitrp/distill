@@ -1,0 +1,177 @@
+"""Writes everything the test cluster needs around the chart: fresh keys, a disk, the stand-ins, and small models that
+are already part of the way through their rollout.
+
+    python make_world.py <folder> <image>
+
+Makes world.json (for kubectl), values.json (for helm), rollouts.jsonl (for the store's disk) and keys.json.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import secrets
+import sys
+import time
+from pathlib import Path
+from typing import Any
+
+from distill_evals.card import digest
+
+from customers import OPENING
+
+HERE = Path(__file__).parent
+OURS, WORLD = "distill", "world"
+READS = {"question": {"text": [3, 400]}, "asks_for_opinion": "yes_or_no"}
+CASES = {
+    "prompt": OPENING + "\n{history}\n{question}",
+    "cases": [{"id": "pets-1", "history": [], "message": "how much?", "has": [["pets"]], "hasnt": []}],
+}
+# task -> the student that has it, and how far its rollout has got. A step takes ten minutes, so the suite can't walk
+# them; the server reads them from its own record, as after any restart. "start" takes its first step for real.
+TASKS: dict[str, tuple[str, float]] = {
+    "start": ("student-b", 0.0),
+    "watched": ("student-a", 0.0),
+    "kept": ("student-b", 0.5),
+    "hung": ("student-b", 1.0),
+    "byhand": ("student-b", 1.0),
+    "dead": ("student-a", 1.0),
+    "cut": ("student-c", 1.0),
+    "sick": ("student-a", 1.0),
+}
+# stand-in -> the port it has on this machine
+PORTS = {"provider": 30090, "student-a": 30091, "student-b": 30092, "student-c": 30093, "room": 30094}
+
+
+def model(task: str) -> str:
+    return f"small-{task}"
+
+
+def card(task: str) -> dict[str, Any]:
+    serves = {
+        "tenant": "shop", "app": "web", "task": task, "opening": OPENING, "reads": READS, "model": model(task),
+        "asks": {}, "slow_s": 1.5, "cases": "cases.json", "ending": "",
+    }  # fmt: skip
+    made_up = {
+        "slice": f"shop/{task}",
+        "serves": serves,
+        "answer": "promote",
+        "gates": [{"name": "made up", "ok": True}],
+    }
+    made_up["evidence"] = {"cases.json": "sha256:" + hashlib.sha256(json.dumps(CASES).encode()).hexdigest()}
+    return made_up | {"hash": digest(made_up)}
+
+
+def record() -> str:
+    lines = []
+    for task, (_, share) in TASKS.items():
+        row = {"slice": f"shop/web/{task}", "student": model(task), "card": card(task)["hash"], "at": time.time() - 600}
+        if share:
+            lines.append(row | {"stage": "canary", "share": 0.01, "why": "approved"})
+        if share == 1:
+            lines.append(row | {"stage": "production", "share": 1.0, "why": "step held"})
+        elif share:
+            lines.append(row | {"stage": "canary", "share": share, "why": "step held"})
+    return "".join(json.dumps(line) + "\n" for line in lines)
+
+
+def address(who: str) -> str:
+    return f"http://{who}.{WORLD}.svc:9000/v1"
+
+
+def values(image: str) -> dict[str, Any]:
+    def key(name: str) -> dict[str, str]:
+        return {"secret": "keys", "key": name}
+
+    repository, _, tag = image.rpartition(":")
+    slices = []
+    for task, (student, _) in TASKS.items():
+        small = {"model": model(task), "base_url": address(student), "key": key("student"), "timeout_s": 2}
+        about = {"tenant": "shop", "app": "web", "task": task, "opening": OPENING, "reads": READS}
+        slices.append(about | {"card": f"cards/{task}.json", "student": small})
+    items = [{"key": f"{t}.json", "path": f"cards/{t}.json"} for t in TASKS] + [
+        {"key": "cases.json", "path": "cases.json"}
+    ]
+    app = {"tenant": "shop", "name": "web", "upstream": address("provider"), "keep": "content"}
+    world = {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": WORLD}}}
+    return {
+        "image": {"repository": repository, "tag": tag, "pullPolicy": "Never"},
+        "codeKey": key("code"), "approverKey": key("approver"), "webhook": key("webhook"),
+        "apps": [app | {"key": key("web"), "upstreamKey": key("provider")}],
+        "slices": slices, "cards": {"configMap": "cards", "items": items},
+        "keepText": tag == "text",
+        "server": {"resources": {"requests": {"cpu": "500m", "memory": "1Gi"}, "limits": {"memory": "5Gi"}}},
+        "store": {"size": "200Mi", "storageClass": "the-disk"},
+        "front": {"service": {"type": "NodePort", "nodePort": 30080}},
+        "networkPolicy": {
+            "egress": [{"to": [world], "ports": [{"port": 9000}]}],
+            "toServer": [{"ipBlock": {"cidr": "172.16.0.0/12"}}],  # this machine, through Docker's network
+        },
+    }  # fmt: skip
+
+
+def stand_in(who: str, image: str) -> list[dict[str, Any]]:
+    labels = {"app": who}
+    env = {"WHO": who, "MODELS": " ".join(model(t) for t, (s, _) in TASKS.items() if s == who)}
+    container = {
+        "name": who, "image": image, "imagePullPolicy": "Never",
+        "command": ["/app/bin/python", "/stand-ins/stand_ins.py"],
+        "env": [{"name": k, "value": v} for k, v in env.items()],
+        "readinessProbe": {"httpGet": {"path": "/v1/models", "port": 9000}, "periodSeconds": 1},
+        "volumeMounts": [{"name": "script", "mountPath": "/stand-ins"}],
+    }  # fmt: skip
+    pod = {
+        "terminationGracePeriodSeconds": 1,
+        "containers": [container],
+        "volumes": [{"name": "script", "configMap": {"name": "stand-ins"}}],
+    }
+    port = {"port": 9000, "targetPort": 9000, "nodePort": PORTS[who]}
+    return [
+        {
+            "apiVersion": "apps/v1", "kind": "Deployment", "metadata": {"name": who, "namespace": WORLD},
+            "spec": {"replicas": 1, "selector": {"matchLabels": labels},
+                     "template": {"metadata": {"labels": labels}, "spec": pod}},
+        },
+        {
+            "apiVersion": "v1", "kind": "Service", "metadata": {"name": who, "namespace": WORLD},
+            "spec": {"type": "NodePort", "selector": labels, "ports": [port]},
+        },
+    ]  # fmt: skip
+
+
+def world(image: str, keys: dict[str, str]) -> dict[str, Any]:
+    def thing(kind: str, name: str, namespace: str | None = None, version: str = "v1", **more: Any) -> dict[str, Any]:
+        about = {"name": name} | ({"namespace": namespace} if namespace else {})
+        return {"apiVersion": version, "kind": kind, "metadata": about} | more
+
+    ours = thing("Namespace", OURS)
+    ours["metadata"]["labels"] = {"pod-security.kubernetes.io/enforce": "restricted"}
+    disk = {
+        "capacity": {"storage": "200Mi"}, "accessModes": ["ReadWriteOnce"], "storageClassName": "the-disk",
+        "persistentVolumeReclaimPolicy": "Retain", "hostPath": {"path": "/mnt/distill/store", "type": "Directory"},
+    }  # fmt: skip
+    cards = {f"{task}.json": json.dumps(card(task)) for task in TASKS} | {"cases.json": json.dumps(CASES)}
+    alone = {
+        "type": "NodePort", "ports": [{"port": 8080, "targetPort": 8080, "nodePort": 30081}],
+        "selector": {"app.kubernetes.io/instance": "distill", "app.kubernetes.io/component": "server"},
+    }  # fmt: skip
+    script = {"stand_ins.py": (HERE / "stand_ins.py").read_text(encoding="utf-8")}
+    items = [
+        ours, thing("Namespace", WORLD), thing("PersistentVolume", "the-disk", spec=disk),
+        thing("Secret", "keys", OURS, stringData=keys), thing("ConfigMap", "cards", OURS, data=cards),
+        thing("Service", "server-alone", OURS, spec=alone), thing("ConfigMap", "stand-ins", WORLD, data=script),
+    ]  # fmt: skip
+    for who in PORTS:
+        items += stand_in(who, image)
+    return {"apiVersion": "v1", "kind": "List", "items": items}
+
+
+if __name__ == "__main__":
+    folder, image = Path(sys.argv[1]), sys.argv[2]
+    keys = {name: secrets.token_hex(24) for name in ("code", "approver", "web", "provider", "student")}
+    keys["webhook"] = f"http://room.{WORLD}.svc:9000/hook"
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / "world.json").write_text(json.dumps(world(image, keys)))
+    (folder / "values.json").write_text(json.dumps(values(image)))
+    (folder / "rollouts.jsonl").write_text(record())
+    (folder / "keys.json").write_text(json.dumps(keys))

@@ -1,0 +1,17 @@
+# One machine is enough: what is taken away here are processes, disks and lines, not machines.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: distill
+nodes:
+  - role: control-plane
+    image: kindest/node:v1.37.0@sha256:a1ed56cfb0e7b93589bdf97c8cd566405a265939e3620fc4f5de89adff580ae5
+    extraPortMappings: # customers, the server around the front (to see what it can do alone), and the stand-ins
+      - {containerPort: 30080, hostPort: 30080, listenAddress: 127.0.0.1}
+      - {containerPort: 30081, hostPort: 30081, listenAddress: 127.0.0.1}
+      - {containerPort: 30090, hostPort: 30090, listenAddress: 127.0.0.1}
+      - {containerPort: 30091, hostPort: 30091, listenAddress: 127.0.0.1}
+      - {containerPort: 30092, hostPort: 30092, listenAddress: 127.0.0.1}
+      - {containerPort: 30093, hostPort: 30093, listenAddress: 127.0.0.1}
+      - {containerPort: 30094, hostPort: 30094, listenAddress: 127.0.0.1}
+    extraMounts: # the disk from disk.sh is mounted below this folder, and may be mounted again while the cluster runs
+      - {hostPath: /mnt/distill, containerPath: /mnt/distill, propagation: HostToContainer}

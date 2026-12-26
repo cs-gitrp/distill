@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+# The chart is well formed, fits Kubernetes' own schemas, and refuses what would be dangerous: check.sh [values.json]
+set -euo pipefail
+here=$(cd "$(dirname "$0")" && pwd) chart=distill
+more=${1:-$here/example.yaml}
+cd "$here"
+helm lint --strict $chart -f "$more"
+helm template distill $chart -f "$more" | kubeconform -strict -summary -kubernetes-version 1.37.0
+
+refused() { # what it is, a piece of the reason, the values
+  local what=$1 why=$2
+  shift 2
+  if said=$(helm template distill $chart -f example.yaml "$@" 2>&1); then echo "NOT REFUSED: $what" && exit 1; fi
+  grep -q -- "$why" <<<"$said" || { echo "refused for another reason: $what: $said"; exit 1; }
+  echo "refused: $what"
+}
+refused "keeping records longer than 90 days" "maximum" --set retentionDays=91
+refused "an app that could approve itself" "approve its own model" --set approverKey.key=documind-web
+refused "two apps with one key" "have the same key" --set apps[1].tenant=x --set apps[1].name=y \
+  --set apps[1].upstream=groq --set apps[1].key.secret=distill --set apps[1].key.key=documind-web \
+  --set apps[1].upstreamKey.secret=distill --set apps[1].upstreamKey.key=groq
+refused "a key written into the values" "apps/0/key" --set-string apps[0].key=dk_live
+refused "keys sent unencrypted out of the cluster" "upstream" --set apps[0].upstream=http://api.example.com/v1
+refused "a second server" "replicas" --set server.replicas=2
+refused "only one spare" "minimum" --set spare.replicas=1
+refused "a front image that can change" "pattern" --set front.image=nginx:latest
+refused "a slice for an app that isn't there" "no such app" --set slices[0].app=wbe
+refused "a card nobody can find" "cards.configMap" --set cards.configMap=
+refused "a typing mistake" "retentionDay" --set retentionDay=30
