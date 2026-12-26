@@ -21,7 +21,8 @@ WORKDIR /src
 RUN uv sync --frozen --no-dev --no-install-workspace --package distill-control --python 3.12.16
 
 FROM packages AS names
-COPY deploy/image/names.txt deploy/image/fetch_model.py backend/learning/src/distill_learning/names.py ./
+COPY deploy/image/names.txt deploy/image/fetch_model.py ./
+COPY backend/learning/src/distill_learning distill_learning
 RUN uv export -q --frozen --no-dev --no-emit-workspace --package distill-control --no-hashes -o locked.txt \
     && uv pip install --python /app --torch-backend cpu --require-hashes -r names.txt -c locked.txt
 ENV HF_HOME=/model

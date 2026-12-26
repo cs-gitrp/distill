@@ -9,7 +9,7 @@ from pathlib import Path
 from huggingface_hub import snapshot_download
 
 WEIGHTS = "3003753fba99e40645cf088c7367a2c6211fc174897dc64f1f9c147c29d18d2d"
-TRY = "from names import NameFinder; print(NameFinder()('Asha Kulkarni lives in Pune.'))"
+TRY = "from distill_learning.names import NameFinder; print(NameFinder()('Asha Kulkarni lives in Pune.'))"
 
 
 def fetch(name: str, revision: str, files: list[str] | None = None) -> Path:
