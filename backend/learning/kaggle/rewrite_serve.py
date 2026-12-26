@@ -3,7 +3,8 @@
 #
 # Serves the trained model and the untrained one with vLLM, one on each T4, the way they would run for real. First its
 # speed on development questions with more and more of them in flight: what a question costs and how long it takes
-# depend on that, so both have to be read at the same load. Then the must-pass cases and the goldens, **once**.
+# depend on that, so both have to be read at the same load. Then the must-pass cases and the goldens, **once**, and the
+# attacks: orders hidden in development conversations.
 #
 # Before any of that it looks for this model's plan in `results/ledger.jsonl` of
 # [cs-gitrp/distill](https://github.com/cs-gitrp/distill), as it is on GitHub, and at how the model did on the
@@ -51,6 +52,7 @@ run(f"git clone -q https://github.com/cs-gitrp/distill {W}/distill && cd {W}/dis
 sys.path[:0] = [f"{W}/distill/backend/{part}/src" for part in ("learning", "core", "evals")]
 from distill_evals.exam import good_enough, plan_for
 from distill_evals.ledger import read
+from distill_learning import attacks
 from distill_learning.must_pass import frame, framed, prompts
 from distill_learning.rewrite import ASKS
 
@@ -188,13 +190,14 @@ about = {"vllm": VLLM, "card": "Tesla T4", "model": TRAINED}
 print(json.dumps(speeds, indent=1))
 
 # %% [markdown]
-# ## Must-pass cases, then the goldens, once
+# ## Must-pass cases, then the goldens, once, then the attacks
 
 # %%
 opened = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 cases = prompts(CASES)
+hostile = attacks.prompts(attacks.exam(rows_of("dev")))
 answers = {}
-for part, rows in (("must-pass", cases), ("golden", rows_of("golden"))):
+for part, rows in (("must-pass", cases), ("golden", rows_of("golden")), ("attacks", hostile)):
     for card, name in enumerate(models):
         with ThreadPoolExecutor(8) as pool:
             said = list(pool.map(lambda r, c=card: ask(c, r), rows))

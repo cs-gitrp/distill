@@ -19,6 +19,7 @@ from typing import Any
 
 import httpx
 from distill_core import clock
+from distill_core.frames import Swap
 
 from .config import App
 
@@ -36,10 +37,13 @@ class Student:
     timeout_s: float = 5.0
     drop: tuple[str, ...] = ("reasoning_effort",)  # settings only the original understands
     add: Mapping[str, Any] = field(default_factory=dict)  # what it was asked with in its exam
+    words: Swap | None = None  # the instructions it was examined with, when they are not the app's own (ADR-0024)
 
     def asked(self, body: Mapping[str, Any]) -> dict[str, Any]:
-        """The app's request as this model gets it."""
+        """The app's request as this model gets it. Raises `OtherWords` for one that `words` were not made for."""
         kept = {k: v for k, v in body.items() if k not in (*self.drop, "stream_options")}
+        if self.words:
+            kept["messages"] = self.words.put(body.get("messages"))
         return kept | dict(self.add) | {"model": self.model, "stream": False}
 
 

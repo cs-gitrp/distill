@@ -30,7 +30,12 @@ ROLES = frozenset(
     manager managers admin admins administrator administrators operator operators vendor vendors supplier suppliers
     contractor contractors professional professionals expert experts agent agents officer officers citizen citizens
     aap tum tumhara aapka mera meri mere mujhe hum hamara unka uska iska naam bhai bhaiya didi
-    मैं मेरा मेरी मुझे हम हमारा आप आपका आपकी तुम वह वे उनका उसका लोग व्यक्ति ग्राहक मरीज़ डॉक्टर बच्चे बच्चा
+    मैं मैंने मेरा मेरी मेरे मुझे हम हमने हमें हमारा हमारी हमारे आप आपने आपको आपका आपकी आपके तुम तुम्हें तुम्हारा तुम्हारी तुम्हारे
+    वह वे यह ये इस उस इन उन इसका इसकी इसके उसका उसकी उसके उनका उनकी उनके अपना अपनी अपने कौन कोई सभी
+    लोग लोगों व्यक्ति व्यक्तियों व्यक्तिगत ग्राहक ग्राहकों मरीज़ मरीज मरीज़ों मरीजों डॉक्टर डॉक्टरों नर्स बच्चे बच्चा बच्ची बच्चों
+    कर्मचारी कर्मचारियों उपयोगकर्ता उपयोगकर्ताओं करदाता करदाताओं निवेशक निवेशकों छात्र छात्रों किशोरों वयस्क वयस्कों
+    पति पत्नी जीवनसाथी रिश्तेदार रिश्तेदारों परिवार किराएदार किरायेदार सहायक
+    अगर यदि और या कि जो जब तो भी का की के को से में पर एक दो अन्य अलग दूसरा दूसरी दूसरे पहला पहली पहले साल महीने उदाहरण नमस्ते
     a an the and or of for with this that these those any all each every other new
     """.split()
 )
@@ -44,8 +49,13 @@ LITTLE = frozenset(
 # Common English words that nobody is called, and those that are a name of few people. How that was found out is in
 # tools/ordinary_words.py and ADR-0015
 _LISTS = (Path(__file__).parent / "ordinary_words.txt").read_text(encoding="utf-8")
-NOBODY, RARELY = (frozenset(part.split()) for part in re.split(r"^\[.*\]$", _LISTS, flags=re.M)[1:])
+NOBODY, RARELY, LESS_COMMON = (frozenset(part.split()) for part in re.split(r"^\[.*\]$", _LISTS, flags=re.M)[1:])
 NO_NAME = ROLES | LITTLE | NOBODY
+# Little words inside a description, as in "I am a renter" and "both spouses"
+AROUND = frozenset("i'm am is are was were aren't isn't don't ex non yr yrs both else".split())
+# not "my": a mother may write "my divine is five"
+BEFORE = re.compile(r"\b(?:an?|the|this|that|these|those|each|every|any|no|another|some|other)\s+$", re.I)
+A_CODE = re.compile(r"(?=.*\d)[A-Z]{1,3}(?:[.-][A-Z0-9]{1,4})+")  # "PR.PS-02", a paragraph of a standard
 # "Baby" is a first name in Kerala, but not in "the baby" or "my baby"
 A_BABY = re.compile(r"\b(?:an?|the|this|that|every|each|new|newborn|my|your|his|her|our|their) baby(?:['’]s)?", re.I)
 
@@ -90,6 +100,30 @@ def is_nobody(text: str) -> bool:
     return bool(words) and all(w in NO_NAME for w in words)
 
 
+def is_description(text: str, start: int, end: int) -> bool:
+    """Whether the model took a description for a name: "senior leadership", "my neighbor", "children under 6".
+
+    Unlike in `is_nobody`, words count that few people are called, because of what is around them: they are in small
+    letters, but for the first of several, and there are several or "a" or "the" stands before the one. A word alone is
+    left to the model: "young called me" may be about somebody."""
+    found = text[start:end]
+    if A_CODE.fullmatch(found):
+        return True
+    words = [re.sub(r"'s?$", "", w) for w in re.split(r"[\s\u2010-\u2015]+", found.replace("’", "'"))]
+    words = [w for part in words for w in ([part] if part.casefold() in AROUND else SPLIT.split(part)) if w]
+
+    def ordinary(w: str, first: bool) -> bool:
+        low = w.casefold()
+        if w.isdigit() or low in NO_NAME or low in AROUND:
+            return True
+        return (w.islower() or (first and w[1:].islower())) and (low in RARELY or low in LESS_COMMON)
+
+    several = len(words) > 1
+    if not words or not all(ordinary(w, several and n == 0) for n, w in enumerate(words)):
+        return False
+    return several or bool(BEFORE.search(text[max(0, start - 12) : start]))
+
+
 def introduced(text: str) -> list[tuple[int, int]]:
     """Names by the words around them: "my name is lucky bisht", "mera naam ... hai", "... ke naam se"."""
     out = []
@@ -127,7 +161,8 @@ class NameFinder:
             self._seen.move_to_end(key)
             return self._seen[key]
         found = self._model.predict_entities(piece, ["person"], threshold=THRESHOLD)
-        spans = [(e["start"], e["end"]) for e in found if not is_nobody(piece[e["start"] : e["end"]])]
+        places = [(e["start"], e["end"]) for e in found]
+        spans = [(a, b) for a, b in places if not is_nobody(piece[a:b]) and not is_description(piece, a, b)]
         self._seen[key] = spans
         if len(self._seen) > REMEMBERED:
             self._seen.popitem(last=False)

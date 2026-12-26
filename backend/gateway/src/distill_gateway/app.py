@@ -13,9 +13,9 @@ import logging
 import re
 import time
 import uuid
-from collections.abc import AsyncIterator, Callable
+from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Any
 
 import httpx
@@ -24,11 +24,14 @@ from distill_core.codes import Coder
 from distill_core.events import CaptureEvent, Keep, Links
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
+from starlette.requests import ClientDisconnect
+from starlette.types import Receive, Scope, Send
 
 from .answers import as_json, as_stream, counts
 from .cache import LONGEST_ANSWER, Cache, Question
 from .capture import Capture, Sink, Unclear, keep_for, links_for, plain_id, told
 from .config import Settings
+from .connections import Connections, Load, Room
 from .students import ORIGINAL, Answer, Ask, Plan, Result, Router, Shadows, Student, ask_student, note
 
 log = logging.getLogger(__name__)
@@ -39,9 +42,13 @@ REPLY_HEADERS = ("content-type", "content-encoding", "retry-after", "x-request-i
 REPLY_PREFIXES = ("x-ratelimit-", "openai-")
 USAGE_TAIL = 8_192
 SMALL = 10_000  # bytes: more than any order to the gateway itself needs
+MODEL = re.compile(rb'"model"\s*:\s*"([^"\\]{1,200})"')
+FULL = 503, "Too many of this app's calls are still open. Send it again.", "too_many_open"
+LEFT = 499  # what nginx writes when the caller hung up before there was an answer
 # the first word of a streamed answer or tool call. Keep-alive lines, an empty first chunk and thinking come before it
 WORD = re.compile(rb'"(?:content|arguments)"\s*:\s*"[^"]')
 
+Held = AsyncExitStack[bool | None]  # what a call holds until its answer is out
 Forget = Callable[[str, str, str], int]  # tenant, kind, code -> how many records went
 FORGETTABLE = ("user", "conversation", "source")
 
@@ -55,6 +62,45 @@ def always_original(ask: Ask) -> Plan:
     return ORIGINAL
 
 
+class Passing(StreamingResponse):
+    """However it ends, also when the caller had gone before the first byte, the relay is closed and what the call held
+    is given back."""
+
+    def __init__(self, relay: AsyncGenerator[bytes], status: int, headers: dict[str, str], held: Held):
+        super().__init__(relay, status, headers)
+        self._relay, self._held = relay, held
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        async with self._held:
+            try:
+                await super().__call__(scope, receive, send)
+            finally:
+                await self._relay.aclose()
+
+
+async def unless_gone[T](request: Request, answer: Awaitable[T]) -> T | None:
+    """None when the caller hung up first. Nobody will read the answer then, so the provider needn't go on with it, and
+    the call doesn't keep its place until it would have come."""
+    patience = asyncio.timeout(None)
+
+    async def watch() -> None:
+        while (await request.receive())["type"] != "http.disconnect":
+            pass
+        patience.reschedule(0)  # now
+
+    try:
+        async with patience:
+            watching = asyncio.create_task(watch())
+            try:
+                return await answer
+            finally:
+                watching.cancel()
+    except TimeoutError:
+        if patience.expired():
+            return None
+        raise
+
+
 def create_app(
     settings: Settings,
     sink: Sink | None = None,
@@ -66,16 +112,14 @@ def create_app(
     capture = Capture(sink, settings.buffer_events)
     coder = Coder(settings.code_key)
     cache = Cache(coder, settings.max_captured_bytes)
-    shadows = Shadows()
+    shadows, room = Shadows(), Room(settings)
     # Deletions queue in a thread of their own. In the shared ones many of them would keep every app from a new
     # connection to its provider, and the store takes one at a time anyway.
     deleting = ThreadPoolExecutor(1, "forget")
 
     @asynccontextmanager
     async def lifespan(api: FastAPI) -> AsyncIterator[None]:
-        timeout = httpx.Timeout(settings.read_timeout_s, connect=settings.connect_timeout_s)
-        limits = httpx.Limits(max_connections=1_000, max_keepalive_connections=100)
-        api.state.client = client or httpx.AsyncClient(timeout=timeout, limits=limits)
+        api.state.connections = Connections(settings, client)
         await capture.start()
         tidying = asyncio.create_task(cache.keep_tidy())
         yield
@@ -85,8 +129,7 @@ def create_app(
         await asyncio.to_thread(deleting.shutdown)
         if on_stop:
             await asyncio.to_thread(on_stop)
-        if client is None:
-            await api.state.client.aclose()
+        await api.state.connections.close()
 
     api = FastAPI(title="Distill gateway", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     api.state.capture, api.state.cache = capture, cache
@@ -94,7 +137,7 @@ def create_app(
     @api.get("/v1/health")
     async def health() -> dict[str, Any]:
         about = {"ok": True, "store": forget is not None, "capture": capture.stats(), "cache": cache.stats()}
-        return about | {"shadows_skipped": shadows.skipped}
+        return about | {"shadows_skipped": shadows.skipped, "too_many_open": room.refused}
 
     @api.post("/v1/forget", response_model=None)
     async def forget_records(request: Request) -> Response:
@@ -126,15 +169,26 @@ def create_app(
         return JSONResponse({"removed": removed})
 
     async def forward(request: Request, endpoint: str) -> Response:
+        async with AsyncExitStack() as held:  # a reply that is still being sent takes it over
+            return await passed_on(request, endpoint, held)
+
+    async def passed_on(request: Request, endpoint: str, held: Held) -> Response:
         started, now = time.perf_counter(), clock.now()
         app = settings.app_for(request.headers.get("authorization"))
         if app is None:
             return error(401, "Unknown Distill key.", "invalid_api_key")
-        body = await read_within(request, settings.max_body_bytes)
+        load = Load(room, app)
+        held.callback(load.put_down)
+        try:
+            body = await read_within(request, settings.max_body_bytes, load)
+        except TooMuch:
+            return error(*FULL)
+        except ClientDisconnect:  # in the middle of its own request
+            return Response(status_code=LEFT)
         if body is None:
             return error(413, "The request is too large.", "request_too_large")
 
-        parsed = _object(body)
+        parsed = _object(body) if len(body) <= settings.max_read_bytes else _model_in(body)
         named = parsed.get("model")
         model = named if isinstance(named, str) else None
         request_id = uuid.uuid4().hex
@@ -203,7 +257,10 @@ def create_app(
                 log.warning("gateway: routing failed (%s)", type(e).__name__)
                 asked = None  # nobody knows now what the app can read
 
-        http: httpx.AsyncClient = request.app.state.client
+        if not plan.student and not plan.shadow:
+            parsed = {}  # nobody needs it any more, and a call can stay open for minutes
+        connections: Connections = request.app.state.connections
+        http = connections.of(app)
         headers = [(b"Authorization", f"Bearer {app.upstream_key}".encode()), (b"Accept-Encoding", b"identity")]
         for name in ("content-type", "accept"):
             if value := request.headers.get(name):
@@ -233,7 +290,7 @@ def create_app(
         if plan.student and not parsed.get("stream"):
             route = f"escalated:{plan.student.name}"
             try:
-                answer = await ask_student(http, plan.student, plan, parsed)
+                answer = await ask_student(connections.of(plan.student), plan.student, plan, parsed)
                 if answer.result.used:
                     note(plan, answer.result)
                     by = f"student:{plan.student.name}"
@@ -249,25 +306,42 @@ def create_app(
                 note(plan, failed)
 
         async def copy_to(shadow: Student) -> None:
-            answer = await ask_student(http, shadow, plan, parsed, shadow=True)
+            answer = await ask_student(connections.of(shadow), shadow, plan, parsed, shadow=True)
             note(plan, answer.result)
             capture.put(tried(answer, f"shadow:{shadow.name}", request_id))
 
+        if not room.enter(app):  # not the student's fault either, so it isn't judged
+            return error(*FULL)
+        held.callback(room.leave, app)
         sending = time.perf_counter()
         overhead_ms = (sending - started) * 1000
+
+        def unanswered(status: int) -> None:
+            """No byte of an answer came. That a provider was away has to be seen somewhere too."""
+            took = (time.perf_counter() - started) * 1000
+            how: dict[str, Any] = {"route": route, "status": status, "streamed": False, "completed": False}
+            how |= {"total_ms": took, "upstream_ms": took - overhead_ms, "overhead_ms": overhead_ms}
+            capture.put(event(body, None, **how, first_byte_ms=None, usage_tail=b""))
+
         try:
             outgoing = http.build_request(request.method, f"{app.base_url}/{endpoint}", content=body, headers=headers)
-            upstream = await http.send(outgoing, stream=True)
+            upstream = await unless_gone(request, http.send(outgoing, stream=True))
         except httpx.TimeoutException:
             judge(504, b"")
+            unanswered(504)
             return error(504, "The model provider did not answer in time.", "upstream_timeout")
         except httpx.HTTPError:
             judge(502, b"")
+            unanswered(502)
             return error(502, "The model provider could not be reached.", "upstream_unreachable")
+        if upstream is None:
+            unanswered(LEFT)
+            return Response(status_code=LEFT)
+        held.push_async_callback(upstream.aclose)
         upstream_ms = (time.perf_counter() - sending) * 1000
         streamed = "text/event-stream" in upstream.headers.get("content-type", "")
 
-        async def relay() -> AsyncIterator[bytes]:
+        async def relay() -> AsyncGenerator[bytes]:
             first: float | None = None
             word: float | None = None
             seen = b""
@@ -292,7 +366,6 @@ def create_app(
                     yield chunk
                 completed = True
             finally:
-                await upstream.aclose()
                 judge(upstream.status_code, tail)
                 reply = None if whole is None else bytes(whole)
                 capture.put(
@@ -322,7 +395,7 @@ def create_app(
 
         back = {k: v for k, v in upstream.headers.items() if _passes(k.lower(), v)}
         back["X-Distill-Route"] = route
-        return StreamingResponse(relay(), upstream.status_code, back)
+        return Passing(relay(), upstream.status_code, back, held.pop_all())
 
     for path in ENDPOINTS:
         api.add_api_route(f"/v1/{path}", _handler(forward, path), methods=["POST"], response_model=None)
@@ -347,13 +420,26 @@ def _object(body: bytes) -> dict[str, Any]:
     return parsed if isinstance(parsed, dict) else {}
 
 
-async def read_within(request: Request, most: int) -> bytes | None:
+def _model_in(body: bytes) -> dict[str, Any]:
+    """The model's name from a body that is too long to be read. Libraries write it at one of the two ends, and inside
+    a text it would have backslashes before its quotes."""
+    found = MODEL.search(body[:USAGE_TAIL]) or MODEL.search(body[-USAGE_TAIL:])
+    return {"model": found[1].decode(errors="replace")} if found else {}
+
+
+class TooMuch(Exception):
+    """The app's open calls already hold all the memory it may have."""
+
+
+async def read_within(request: Request, most: int, load: Load | None = None) -> bytes | None:
     """The body, or None as soon as it is larger than that."""
     body = bytearray()
     async for chunk in request.stream():
         body += chunk
         if len(body) > most:
             return None
+        if load and not load.fits(len(body)):
+            raise TooMuch
     return bytes(body)
 
 

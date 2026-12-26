@@ -69,6 +69,13 @@ def test_one_slip_is_asked_again():
     assert w.round() is Stage.CANARY and w.rollout.checked
 
 
+def test_a_slip_about_something_nobody_can_put_right_is_one_too_many(monkeypatch):
+    monkeypatch.setitem(CASES[1], "touches", ["money"])
+    w = World()
+    w.answer = lambda k: httpx.Response(200, json=said("no" if k == "rent" and w.asked.count("rent") == 1 else k + "?"))
+    assert w.round() is Stage.ROLLED_BACK and w.asked.count("rent") == 1
+
+
 def test_a_model_in_shadow_is_not_asked():
     w = World(Stage.SHADOW)
     assert w.round() is Stage.SHADOW and w.asked == []

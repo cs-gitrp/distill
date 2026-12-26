@@ -1,5 +1,8 @@
 """The scrubber in a process of its own: what it does well comes back, and nothing it does badly reaches the server."""
 
+import time
+from multiprocessing.context import SpawnProcess
+
 import pytest
 from distill_control.apart import Apart
 from helper_jobs import jobs, nothing
@@ -28,6 +31,21 @@ def test_trouble_costs_that_text_only(helper, trouble, after, caplog):
 def test_without_a_name_finder_it_does_not_start():
     with pytest.raises(RuntimeError, match="gliner"):
         Apart(nothing)
+
+
+def test_one_that_dies_while_it_starts_is_not_waited_for(monkeypatch):
+    """Windows keeps its end of the pipe open then, and the wait would last until the limit."""
+    start = SpawnProcess.start
+
+    def dies(self):
+        start(self)
+        self.kill()
+
+    monkeypatch.setattr(SpawnProcess, "start", dies)
+    began = time.monotonic()
+    with pytest.raises(RuntimeError, match="could not be started"):
+        Apart(jobs, start_s=20)
+    assert time.monotonic() - began < 10
 
 
 def test_closed_is_closed(helper):

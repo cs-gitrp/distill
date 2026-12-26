@@ -32,7 +32,8 @@ OUT, W = Path("/kaggle/working"), Path("/tmp/w")
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf"}
-FILES = [p for p in Path("/kaggle/input").rglob("*") if p.is_file()]
+GIVEN = W / "given"  # answers of a hosted model, sent along by kaggle_run.py --with
+FILES = [p for folder in (Path("/kaggle/input"), GIVEN) for p in folder.rglob("*") if p.is_file()]
 
 
 def sha(path):
@@ -143,6 +144,9 @@ if __name__ == "__main__":
     names = json.load(open("/tmp/w/names.json"))
     with ProcessPoolExecutor(2) as pool:
         print(list(pool.map(one, names)))
+    from services.retrieval import get_reranker
+
+    get_reranker()  # downloaded here, once: searches that start side by side delete each other's half-loaded copy
 
 # %% file: /tmp/w/languages.py
 """How many questions DocuMind would translate before it searches."""

@@ -1,0 +1,779 @@
+{
+ "where_it_ran": {
+  "GitHub Actions": "run 51914058231, commit a52e0e79e89bcbeebf50624e5b7c8e7e9dc040d5: ours, Evidently 0.7.23, and everything at its usual limits",
+  "this PC": "commit d504ba0bbc1488766d8b2b322cba736993078265: 'quiet enough' for PSI and the tests over calls. At the usual limits both places gave the same numbers",
+  "not fair yet": "Evidently's 'quiet enough' lets through 0 false alerts where 4 are allowed. The first search for the limits was too coarse; it was mended for the other two. The next run of the workflow gives Evidently its 4 as well"
+ },
+ "commit": "a52e0e79e89bcbeebf50624e5b7c8e7e9dc040d5",
+ "half": "practice",
+ "made_up": true,
+ "checks": "sha256:03af09d9ac82993d9e56d114aade85283c44004fc2bf48badf23858ae639fd44",
+ "slice_days_where_nothing_drifts": 2800,
+ "alerts_allowed": 4,
+ "slices_of_each_drift": 40,
+ "sizes_at_200_people_a_day": {
+  "length": 2.0,
+  "language_mix": 0.3,
+  "topic": 0.3,
+  "outcomes": 0.2,
+  "new_tool": 1.0,
+  "new_language": 0.15,
+  "prompt_inside": 1.0,
+  "prompt_outside": 1.0,
+  "slow": 0.4
+ },
+ "smaller_at_100_people_a_day": {
+  "length": 1.3,
+  "language_mix": 0.15,
+  "topic": 0.15,
+  "outcomes": 0.12,
+  "new_language": 0.08
+ },
+ "methods": {
+  "ours": {
+   "usual limits": {
+    "false_alerts": 0,
+    "false_alerts_by_column": {},
+    "slices_with_one": 0,
+    "found": 0.9861,
+    "found_by_kind": {
+     "length": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "topic": {
+      "share": 0.975,
+      "low": 0.8684,
+      "high": 0.9994,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 0.95,
+      "low": 0.8308,
+      "high": 0.9939,
+      "of": 40
+     },
+     "new_tool": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_language": {
+      "share": 0.95,
+      "low": 0.8308,
+      "high": 0.9939,
+      "of": 40
+     },
+     "prompt_inside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "prompt_outside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "slow": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     }
+    },
+    "smaller_found": 0.105,
+    "smaller_by_kind": {
+     "length": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 0.175,
+      "low": 0.0734,
+      "high": 0.3278,
+      "of": 40
+     },
+     "topic": {
+      "share": 0.05,
+      "low": 0.0061,
+      "high": 0.1692,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 0.125,
+      "low": 0.0419,
+      "high": 0.268,
+      "of": 40
+     },
+     "new_language": {
+      "share": 0.175,
+      "low": 0.0734,
+      "high": 0.3278,
+      "of": 40
+     }
+    },
+    "limits": {}
+   }
+  },
+  "psi": {
+   "seconds_a_look": 0.136,
+   "usual limits": {
+    "false_alerts": 158,
+    "false_alerts_by_column": {
+     "words": 67,
+     "length": 30,
+     "language": 50,
+     "success": 11
+    },
+    "slices_with_one": 67,
+    "found": 0.875,
+    "found_by_kind": {
+     "length": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "topic": {
+      "share": 0.425,
+      "low": 0.2704,
+      "high": 0.5911,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 0.45,
+      "low": 0.2926,
+      "high": 0.6151,
+      "of": 40
+     },
+     "new_tool": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_language": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "prompt_inside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "prompt_outside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "slow": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     }
+    },
+    "smaller_found": 0.765,
+    "smaller_by_kind": {
+     "length": {
+      "share": 0.65,
+      "low": 0.4832,
+      "high": 0.7937,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 0.875,
+      "low": 0.732,
+      "high": 0.9581,
+      "of": 40
+     },
+     "topic": {
+      "share": 0.7,
+      "low": 0.5347,
+      "high": 0.8344,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 0.65,
+      "low": 0.4832,
+      "high": 0.7937,
+      "of": 40
+     },
+     "new_language": {
+      "share": 0.95,
+      "low": 0.8308,
+      "high": 0.9939,
+      "of": 40
+     }
+    },
+    "limits": {}
+   },
+   "quiet enough": {
+    "false_alerts": 4,
+    "false_alerts_by_column": {
+     "success": 1,
+     "length": 2,
+     "words": 1
+    },
+    "slices_with_one": 3,
+    "found": 0.4306,
+    "found_by_kind": {
+     "length": {
+      "share": 0.75,
+      "low": 0.588,
+      "high": 0.8731,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "topic": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 0.025,
+      "low": 0.0006,
+      "high": 0.1316,
+      "of": 40
+     },
+     "new_tool": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_language": {
+      "share": 0.15,
+      "low": 0.0571,
+      "high": 0.2984,
+      "of": 40
+     },
+     "prompt_inside": {
+      "share": 0.95,
+      "low": 0.8308,
+      "high": 0.9939,
+      "of": 40
+     },
+     "prompt_outside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "slow": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     }
+    },
+    "smaller_found": 0.005,
+    "smaller_by_kind": {
+     "length": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "topic": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "new_language": {
+      "share": 0.025,
+      "low": 0.0006,
+      "high": 0.1316,
+      "of": 40
+     }
+    },
+    "limits": {
+     "form, 1 days": 0.0,
+     "form, 7 days": 0.0,
+     "language, 1 days": 14.803,
+     "language, 7 days": 2.234,
+     "length, 1 days": 5.462,
+     "length, 7 days": 1.683,
+     "success, 1 days": 5.724,
+     "success, 7 days": 0.47,
+     "tools, 1 days": 0.0,
+     "tools, 7 days": 0.0,
+     "words, 1 days": 10.847,
+     "words, 7 days": 4.022
+    }
+   }
+  },
+  "tests over calls": {
+   "seconds_a_look": 0.181,
+   "usual limits": {
+    "false_alerts": 267,
+    "false_alerts_by_column": {
+     "words": 100,
+     "length": 49,
+     "language": 99,
+     "success": 19
+    },
+    "slices_with_one": 100,
+    "found": 1.0,
+    "found_by_kind": {
+     "length": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "topic": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_tool": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_language": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "prompt_inside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "prompt_outside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "slow": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     }
+    },
+    "smaller_found": 1.0,
+    "smaller_by_kind": {
+     "length": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "topic": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_language": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     }
+    },
+    "limits": {}
+   },
+   "quiet enough": {
+    "false_alerts": 4,
+    "false_alerts_by_column": {
+     "words": 1,
+     "language": 2,
+     "length": 1
+    },
+    "slices_with_one": 4,
+    "found": 0.8056,
+    "found_by_kind": {
+     "length": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 0.35,
+      "low": 0.2063,
+      "high": 0.5168,
+      "of": 40
+     },
+     "topic": {
+      "share": 0.25,
+      "low": 0.1269,
+      "high": 0.412,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 0.975,
+      "low": 0.8684,
+      "high": 0.9994,
+      "of": 40
+     },
+     "new_tool": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_language": {
+      "share": 0.675,
+      "low": 0.5087,
+      "high": 0.8143,
+      "of": 40
+     },
+     "prompt_inside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "prompt_outside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "slow": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     }
+    },
+    "smaller_found": 0.11,
+    "smaller_by_kind": {
+     "length": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "topic": {
+      "share": 0.025,
+      "low": 0.0006,
+      "high": 0.1316,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 0.25,
+      "low": 0.1269,
+      "high": 0.412,
+      "of": 40
+     },
+     "new_language": {
+      "share": 0.275,
+      "low": 0.146,
+      "high": 0.4389,
+      "of": 40
+     }
+    },
+    "limits": {
+     "form, 1 days": 0.0,
+     "form, 7 days": 0.0,
+     "language, 1 days": 44.116,
+     "language, 7 days": 8.362,
+     "length, 1 days": 2.572,
+     "length, 7 days": 1.77,
+     "success, 1 days": 1.56,
+     "success, 7 days": 1.692,
+     "tools, 1 days": 0.0,
+     "tools, 7 days": 0.0,
+     "words, 1 days": 11.423,
+     "words, 7 days": 9.279
+    }
+   }
+  },
+  "evidently": {
+   "seconds_a_look": 1.656,
+   "usual limits": {
+    "false_alerts": 300,
+    "false_alerts_by_column": {
+     "words": 100,
+     "length": 99,
+     "success": 34,
+     "language": 67
+    },
+    "slices_with_one": 100,
+    "found": 1.0,
+    "found_by_kind": {
+     "length": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "topic": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_tool": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_language": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "prompt_inside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "prompt_outside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "slow": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     }
+    },
+    "smaller_found": 1.0,
+    "smaller_by_kind": {
+     "length": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "topic": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_language": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     }
+    },
+    "limits": {}
+   },
+   "quiet enough": {
+    "false_alerts": 0,
+    "false_alerts_by_column": {},
+    "slices_with_one": 0,
+    "found": 0.3528,
+    "found_by_kind": {
+     "length": {
+      "share": 0.175,
+      "low": 0.0734,
+      "high": 0.3278,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "topic": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "new_tool": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "new_language": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "prompt_inside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "prompt_outside": {
+      "share": 1.0,
+      "low": 0.9119,
+      "high": 1.0,
+      "of": 40
+     },
+     "slow": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     }
+    },
+    "smaller_found": 0.0,
+    "smaller_by_kind": {
+     "length": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "language_mix": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "topic": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "outcomes": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     },
+     "new_language": {
+      "share": 0.0,
+      "low": 0.0,
+      "high": 0.0881,
+      "of": 40
+     }
+    },
+    "limits": {
+     "form, 1 days": 0.0,
+     "form, 7 days": 0.0,
+     "language, 1 days": 3.955,
+     "language, 7 days": 2.225,
+     "length, 1 days": 28.481,
+     "length, 7 days": 9.537,
+     "success, 1 days": 2.369,
+     "success, 7 days": 1.377,
+     "tools, 1 days": 0.0,
+     "tools, 7 days": 0.0,
+     "words, 1 days": 1.437,
+     "words, 7 days": 1.309
+    }
+   }
+  }
+ }
+}

@@ -287,6 +287,7 @@ BROKEN = {
     "a number that is too large": [json.dumps(call(1, request={"messages": [{}], "seed": 7})).replace("7}", "1e999}")],
     "without one of: at, id, request, response": [json.dumps(call(1, id=...)), "{}"],
     "`id` is empty": [json.dumps(call(1, id="")), json.dumps(call(1, id=None))],
+    "`run` holds a line break": [json.dumps(call(1, run=x)) for x in ("a\nb", "a%0Ab\n")],
     "`at` is not a time": [json.dumps(call(1, at=x)) for x in ("yesterday", None, True, [], {})],
     "`at` does not say its time zone (2026-12-20T10:00:00Z)": [json.dumps(call(1, at="2026-12-20T10:00:00"))],
     "older than the keeping time": [json.dumps(call(1, at=x)) for x in (0, -5, "0001-01-01T00:00:00Z")],

@@ -76,13 +76,18 @@ def folders(tmp_path: Path):
         answers = {"golden-student": "sha256:g"}
         answers |= {"must-pass-student": sha(lines(said)), "must-pass-untrained": sha(lines(said[:3]))}
         files = {
-            "dataset.json": {"id": "sha256:d", "teacher": "gpt-oss-20b-Q8_0.gguf", "teachers": [TEACHER]},
+            "dataset.json": {
+                "id": "sha256:d",
+                "teacher": "gpt-oss-20b-Q8_0.gguf",
+                "teachers": [TEACHER],
+                "by_source": {"train": {"synthetic": 1800}, "dev": {"synthetic": 250}, "golden": {"synthetic": 1100}},
+            },
             "speed.json": {"student": {"loads": steps}, "model": MODEL},
             "exam.json": {
                 "goldens_opened": "2026-12-26T01:00:00Z", "goldens": 1001, "model": MODEL, "dataset": "sha256:d",
                 "distill": "a", "asks": {"x": 1}, "answers": answers, "plan": BOOK[0].hash, "rehearsal": False,
             },
-            "original.json": {"p95_s": 0.4, "tokens": {"in": 500, "out": 150}},
+            "original.json": {"dataset": "sha256:d", "p95_s": 0.4, "tokens": {"in": 500, "out": 150}},
             "dev-summary.json": summary("dev", rows[:100], "sha256:dev"),
             "golden-summary.json": summary("golden", rows, "sha256:g"),
             "dev-scores.jsonl": rows[:100],
@@ -122,12 +127,18 @@ def test_a_rehearsal_never_becomes_a_card(card, teacher):
         card(**{"exam.json": {"rehearsal": True, "plan": None}})
 
 
+def test_an_original_that_was_timed_on_other_questions_makes_no_card(card):
+    with pytest.raises(NotReady, match="original was timed on other questions"):
+        card(**{"original.json": {"dataset": "sha256:rehearsal"}})
+
+
 def test_a_good_student_passes_and_the_page_shows_where_it_was_worse(card):
     c = card(worse=4)
     assert c["answer"] == "promote", c["gates"]
     assert c["quality"]["n"] == 1000  # the question nobody could answer isn't counted
     assert c["failures"]["count"] == 4 and c["failures"]["shown"][0]["small model looked for"] == "student 0"
     assert c["serves"]["model"] == "rewrite-abc" and c["serves"]["slow_s"] == 0.44
+    assert c["serves"]["words"] is None and "fine-tuned" in c["student"]
     assert (c["must_pass"]["asked"], c["must_pass"]["must"], c["must_pass"]["failed"]) == (38, 36, {})
     assert c["numbers"]["finds the exact answer, first 1"]["student"] == 1.0
 
@@ -147,6 +158,13 @@ def test_one_condition_that_does_not_hold_is_enough(card, more, name, ok):
     c = card(**more)
     assert gate(c, name)["ok"] is ok
     assert c["answer"] == ("cant_tell" if ok is None else "reject")
+
+
+def test_instructions_of_its_own_are_part_of_what_is_approved(card):
+    words = {"opening": "Say it in full:\n", "ending": "\nJSON only"}
+    c = card(**{f: {"model": MODEL | {"words": words, "trained": False}} for f in ("speed.json", "exam.json")})
+    assert c["serves"]["words"] == words and c["student"] == "Qwen3.5-2B, not trained, with instructions of its own"
+    assert c["serves"]["opening"].startswith("Rewrite the user's latest message")  # which requests it is for
 
 
 def test_only_the_rare_questions_themselves_show_a_student_that_never_sees_them(card):
@@ -191,6 +209,7 @@ def test_cost_is_metered_tokens_against_a_busy_machine():
         ({"exam.json": {"plan": "0" * 64}}, "another plan"),
         ({"exam.json": {"goldens": 1002}}, "1001 goldens were scored and 1002"),
         ({"dev": 0.39}, "the plan stops here"),
+        ({"dataset.json": {"by_source": {"train": {"synthetic": 9}, "golden": {"real": 1}}}}, "real people"),
     ],
 )
 def test_jobs_that_do_not_belong_together_are_refused(folders, more, why):

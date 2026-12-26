@@ -28,9 +28,10 @@ written and off by default. CardioSense and a public result on tau2-bench come l
   requests](backend/gateway/tests/test_conformance.py) come back identical to a direct call. If Distill's store, router
   or small model fails, the original model still answers.
 - **The memory.** Calls are joined into runs, and the personal details it finds are replaced before anything is stored.
-  On 24 Dec it found [98.3%](results/2026-12-24-c4-scrubber.json) of the kinds it looked for, in sentences we wrote
-  ourselves; it has changed since, and a second, blind test comes next. Home addresses and birth dates in a sentence
-  aren't looked for yet. Records go after 90 days at most, or at once when a person, conversation or document is
+  In a blind test on 26 Dec it found [743 of 750](results/2026-12-26-c4-second-set.json) of them, in made-up sentences.
+  It still misses some people called Star or Bright when their name is in small letters
+  ([89.5%, and the bar is 95%](results/2026-12-26-c4-names-that-are-words.json)). Home addresses and birth dates in a
+  sentence aren't looked for yet. Records go after 90 days at most, or at once when a person, conversation or document is
   deleted.
 - **The exam.** A decision rule that answers yes, no or "can't tell yet", an evidence card, a guard that keeps test
   questions out of training, and a hash-chained [logbook](results/ledger.jsonl).
@@ -41,8 +42,8 @@ written and off by default. CardioSense and a public result on tau2-bench come l
   `npm run dev`.
 
 **Next:** record DocuMind rewriting follow-up questions, train Qwen3.5-2B on it, give it the exam once, and publish the
-answer whatever it is. Of the cheaper steps only the cache is built, not a cheaper model or a better prompt,
-so this first job goes straight to training.
+answer whatever it is. The cheaper steps come first: is there an existing model that would do, or do better
+instructions for the small one? Both are [built](adr/0024-fixes-without-training.md) and come before any training.
 
 ## The 60-second demo (the goal)
 
@@ -90,7 +91,7 @@ Kaggle T4 jobs · Qwen3.5-2B as the student, gpt-oss-20b as the teacher · Next.
 Actions · one free Hugging Face Space. It costs ₹0 to run.
 
 **Planned:** Temporal · OPA · ClickHouse · Postgres + pgvector · Redis · Redpanda · bge-m3 + HDBSCAN · Unsloth,
-GRPO, GKD · DSPy GEPA · Inspect AI · multi-LoRA serving, XGrammar, EAGLE-3, AWQ · MLflow ·
+GRPO, GKD · Inspect AI · multi-LoRA serving, XGrammar, EAGLE-3, AWQ ·
 Evidently · tau2-bench + BFCL · MCP, A2A, AG-UI · OpenTelemetry → Prometheus/Grafana/Tempo/Loki, Langfuse · Kubernetes,
 Helm, Terraform, ArgoCD, Argo Rollouts, Chaos Mesh, k6 · Stripe · Slack, n8n, webhooks.
 

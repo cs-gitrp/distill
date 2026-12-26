@@ -1,0 +1,1786 @@
+{
+ "eval": "P7.chaos",
+ "date": "2026-12-26",
+ "commit": "3f82f44fe0407894dd65de2d950b473c4d24f81f",
+ "run": "https://github.com/cs-gitrp/distill/actions/runs/51916764186",
+ "where": "GitHub Actions, 4 processors, Linux 7.0.0-1020-azure, one kind node",
+ "rules": [
+  "evals/bars/2026-12-24-phase1.json",
+  "evals/bars/2026-12-26-phase7-chaos.json",
+  "evals/bars/2026-12-26-phase7-silent-server.json"
+ ],
+ "image": "text",
+ "took_s": 496,
+ "passed": true,
+ "bars": [
+  {
+   "id": "C1.fail_open",
+   "measured": 1.0,
+   "bar": "== 1.0",
+   "passed": true
+  },
+  {
+   "id": "S8.rollback_time",
+   "measured": 4.0,
+   "bar": "< 30",
+   "passed": true
+  },
+  {
+   "id": "P7.answered",
+   "measured": 1.0,
+   "bar": "== 1.0",
+   "passed": true
+  },
+  {
+   "id": "P7.answered_sdk",
+   "measured": 1.0,
+   "bar": "== 1.0",
+   "passed": true
+  },
+  {
+   "id": "P7.recording_back",
+   "measured": 7.6,
+   "bar": "<= 120",
+   "passed": true
+  },
+  {
+   "id": "P7.rollouts_kept",
+   "measured": 1.0,
+   "bar": "== 1.0",
+   "passed": true
+  },
+  {
+   "id": "P7.stop_keeps_records",
+   "measured": 1.0,
+   "bar": "== 1.0",
+   "passed": true
+  },
+  {
+   "id": "P7.silent_server",
+   "measured": 2.5,
+   "bar": "<= 10",
+   "passed": true
+  }
+ ],
+ "doubts": [],
+ "whole_path": {
+  "start": {
+   "asked": 1500,
+   "answered_by_the_small_model": 21
+  },
+  "records_with_text_a_second": 1.8
+ },
+ "memory": {
+  "server_peak_mb": 2933,
+  "killed_as_one": true
+ },
+ "phases": [
+  {
+   "phase": "nothing is wrong",
+   "seconds": 25,
+   "ways": {
+    "front": {
+     "asked": 406,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.81,
+     "why": {}
+    },
+    "server": {
+     "asked": 127,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.83,
+     "why": {}
+    },
+    "direct": {
+     "asked": 102,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.83,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 51,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.19,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 51,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.18,
+     "why": {}
+    }
+   },
+   "waiting_in_memory": 0,
+   "recording_back_s": 1.4,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 495,
+    "student": 140
+   },
+   "escalated": 0,
+   "by_a_student": 140,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 635,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": []
+  },
+  {
+   "phase": "the store's disk is full",
+   "seconds": 25,
+   "ways": {
+    "front": {
+     "asked": 402,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.87,
+     "why": {}
+    },
+    "server": {
+     "asked": 126,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.89,
+     "why": {}
+    },
+    "direct": {
+     "asked": 100,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.88,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 50,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.12,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 50,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.24,
+     "why": {}
+    }
+   },
+   "waiting_in_memory": 0,
+   "deletion_meanwhile": 503,
+   "records_lost": 497,
+   "recording_back_s": 0.6,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 497,
+    "student": 131
+   },
+   "escalated": 0,
+   "by_a_student": 131,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 628,
+   "and_not_recorded": 494,
+   "untrue": [],
+   "not_recorded": [
+    {
+     "after_s": 0.81,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "front"
+    },
+    {
+     "after_s": 0.87,
+     "seconds": 0.11,
+     "kind": "task",
+     "way": "front"
+    },
+    {
+     "after_s": 0.89,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "front, with the SDK"
+    },
+    {
+     "after_s": 0.9,
+     "seconds": 0.1,
+     "kind": "chat",
+     "way": "server, with the SDK"
+    },
+    {
+     "after_s": 0.91,
+     "seconds": 0.1,
+     "kind": "task",
+     "way": "server"
+    },
+    {
+     "after_s": 0.99,
+     "seconds": 0.1,
+     "kind": "chat",
+     "way": "front"
+    },
+    {
+     "after_s": 1.06,
+     "seconds": 0.11,
+     "kind": "task",
+     "way": "front"
+    },
+    {
+     "after_s": 0.43,
+     "seconds": 0.77,
+     "kind": "stream",
+     "way": "front"
+    },
+    {
+     "after_s": 1.12,
+     "seconds": 0.1,
+     "kind": "refused",
+     "way": "front"
+    },
+    {
+     "after_s": 0.51,
+     "seconds": 0.76,
+     "kind": "stream",
+     "way": "server"
+    },
+    {
+     "after_s": 1.18,
+     "seconds": 0.11,
+     "kind": "focus",
+     "way": "front"
+    },
+    {
+     "after_s": 1.24,
+     "seconds": 0.11,
+     "kind": "large",
+     "way": "front"
+    },
+    {
+     "after_s": 1.31,
+     "seconds": 0.1,
+     "kind": "chat",
+     "way": "server"
+    },
+    {
+     "after_s": 1.31,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "front"
+    },
+    {
+     "after_s": 1.37,
+     "seconds": 0.1,
+     "kind": "task",
+     "way": "front"
+    },
+    {
+     "after_s": 1.39,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "front, with the SDK"
+    },
+    {
+     "after_s": 1.4,
+     "seconds": 0.1,
+     "kind": "chat",
+     "way": "server, with the SDK"
+    },
+    {
+     "after_s": 1.49,
+     "seconds": 0.1,
+     "kind": "chat",
+     "way": "front"
+    },
+    {
+     "after_s": 1.51,
+     "seconds": 0.1,
+     "kind": "task",
+     "way": "server"
+    },
+    {
+     "after_s": 1.56,
+     "seconds": 0.11,
+     "kind": "task",
+     "way": "front"
+    }
+   ],
+   "who_failed": []
+  },
+  {
+   "phase": "the store's disk doesn't answer, and a model is stopped by hand",
+   "seconds": 33,
+   "ways": {
+    "front": {
+     "asked": 534,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.79,
+     "why": {}
+    },
+    "server": {
+     "asked": 167,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.79,
+     "why": {}
+    },
+    "direct": {
+     "asked": 134,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.78,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 67,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.17,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 67,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.16,
+     "why": {}
+    }
+   },
+   "waiting_in_memory": 0,
+   "stop_took_s": 0.2,
+   "rolled_back_because": "asked for by hand",
+   "rolled_back_after_s": 2.0,
+   "last_try_after_rollback_s": 0.0,
+   "recording_back_s": 7.6,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 698,
+    "student": 137
+   },
+   "escalated": 0,
+   "by_a_student": 137,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 835,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": []
+  },
+  {
+   "phase": "the scrubber is killed",
+   "seconds": 19,
+   "ways": {
+    "front": {
+     "asked": 311,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.84,
+     "why": {}
+    },
+    "server": {
+     "asked": 97,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.82,
+     "why": {}
+    },
+    "direct": {
+     "asked": 78,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.82,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 39,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.11,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 39,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.14,
+     "why": {}
+    }
+   },
+   "waiting_in_memory": 1,
+   "text_back_s": 11.0,
+   "recording_back_s": 4.7,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 393,
+    "student": 93
+   },
+   "escalated": 0,
+   "by_a_student": 93,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 486,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": []
+  },
+  {
+   "phase": "the alert room is gone, and a model is stopped by hand",
+   "seconds": 28,
+   "ways": {
+    "front": {
+     "asked": 449,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.81,
+     "why": {}
+    },
+    "server": {
+     "asked": 140,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.79,
+     "why": {}
+    },
+    "direct": {
+     "asked": 112,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.79,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 56,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.11,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 56,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.11,
+     "why": {}
+    }
+   },
+   "waiting_in_memory": 3,
+   "stop_took_s": 0.0,
+   "alert_given_up_after_s": 22,
+   "rolled_back_because": "asked for by hand",
+   "rolled_back_after_s": 0.8,
+   "last_try_after_rollback_s": 0.0,
+   "recording_back_s": 0.8,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 611,
+    "student": 90
+   },
+   "escalated": 0,
+   "by_a_student": 90,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 701,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": []
+  },
+  {
+   "phase": "the provider takes 8 seconds",
+   "seconds": 33,
+   "ways": {
+    "front": {
+     "asked": 534,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 8.78,
+     "why": {}
+    },
+    "server": {
+     "asked": 167,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 8.82,
+     "why": {}
+    },
+    "direct": {
+     "asked": 133,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 8.78,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 67,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 8.05,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 67,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 8.04,
+     "why": {}
+    }
+   },
+   "waiting_in_memory": 0,
+   "recording_back_s": 0.8,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 649,
+    "student": 123,
+    "spare": 63
+   },
+   "escalated": 0,
+   "by_a_student": 123,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 772,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": []
+  },
+  {
+   "phase": "a student talks nonsense",
+   "seconds": 6,
+   "ways": {
+    "front": {
+     "asked": 100,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.77,
+     "why": {}
+    },
+    "server": {
+     "asked": 31,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.77,
+     "why": {}
+    },
+    "direct": {
+     "asked": 25,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.77,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 12,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.11,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 12,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.11,
+     "why": {}
+    }
+   },
+   "waiting_in_memory": 0,
+   "rolled_back_because": "replies the app can't read: 4 of the last 50, allowed 0.5%",
+   "rolled_back_after_s": 1.5,
+   "last_try_after_rollback_s": 0.021,
+   "bad_answers": 5,
+   "recording_back_s": 1.3,
+   "rollouts_kept": true,
+   "answered_by": {
+    "student": 22,
+    "server": 133
+   },
+   "escalated": 5,
+   "by_a_student": 22,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 155,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": []
+  },
+  {
+   "phase": "a student is dead",
+   "seconds": 21,
+   "ways": {
+    "front": {
+     "asked": 342,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 2.21,
+     "why": {}
+    },
+    "server": {
+     "asked": 107,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 2.11,
+     "why": {}
+    },
+    "direct": {
+     "asked": 86,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.89,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 43,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.21,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 43,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.2,
+     "why": {}
+    }
+   },
+   "waiting_in_memory": 5,
+   "rolled_back_because": "errors: 5 of the last 50, allowed 1.0%",
+   "rolled_back_after_s": 4.0,
+   "recording_back_s": 1.4,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 500,
+    "student": 35
+   },
+   "escalated": 11,
+   "by_a_student": 35,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 535,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": []
+  },
+  {
+   "phase": "a student can't be reached: every packet is lost",
+   "seconds": 18,
+   "ways": {
+    "front": {
+     "asked": 291,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 2.25,
+     "why": {}
+    },
+    "server": {
+     "asked": 91,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 2.11,
+     "why": {}
+    },
+    "direct": {
+     "asked": 73,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.88,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 36,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.16,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 36,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.14,
+     "why": {}
+    }
+   },
+   "waiting_in_memory": 0,
+   "rolled_back_because": "errors: 5 of the last 50, allowed 1.0%",
+   "rolled_back_after_s": 3.3,
+   "recording_back_s": 0.7,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 436,
+    "student": 18
+   },
+   "escalated": 10,
+   "by_a_student": 18,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 454,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": []
+  },
+  {
+   "phase": "the server's process is killed",
+   "seconds": 18,
+   "ways": {
+    "front": {
+     "asked": 292,
+     "failed": 0,
+     "cut_short": 2,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.1,
+     "slowest_s": 1.11,
+     "why": {}
+    },
+    "server": {
+     "asked": 92,
+     "failed": 35,
+     "cut_short": 1,
+     "last_failure_after_s": 10.1,
+     "nobody_answered_for_s": 6.2,
+     "slowest_s": 4.9,
+     "why": {
+      "no answer (ReadError)": 15,
+      "late: 7.3 s, where 5.1 s is the most": 5,
+      "late: 11.3 s, where 5.1 s is the most": 5,
+      "late: 5.2 s, where 5.1 s is the most": 3
+     }
+    },
+    "direct": {
+     "asked": 73,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.89,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 37,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.14,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 37,
+     "failed": 12,
+     "cut_short": 0,
+     "last_failure_after_s": 5.9,
+     "nobody_answered_for_s": 6.0,
+     "slowest_s": 4.22,
+     "why": {
+      "late: 7.3 s, where 5.1 s is the most": 4,
+      "late: 11.3 s, where 5.1 s is the most": 3,
+      "late: 5.3 s, where 5.1 s is the most": 1,
+      "late: 5.2 s, where 5.1 s is the most": 1
+     }
+    }
+   },
+   "waiting_in_memory": 0,
+   "server_back_s": 11.1,
+   "recording_back_s": 3.8,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 132,
+    "student": 6,
+    "spare": 270
+   },
+   "escalated": 0,
+   "by_a_student": 6,
+   "asked_twice_of_the_provider": 2,
+   "server_answered": 138,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": [
+    {
+     "after_s": -0.55,
+     "seconds": 0.72,
+     "kind": "stream",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "no answer (RemoteProtocolError)"
+    },
+    {
+     "after_s": -0.05,
+     "seconds": 0.22,
+     "kind": "stream",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "no answer (RemoteProtocolError)"
+    }
+   ]
+  },
+  {
+   "phase": "the server's pod is deleted without notice",
+   "seconds": 20,
+   "ways": {
+    "front": {
+     "asked": 321,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 1.77,
+     "why": {}
+    },
+    "server": {
+     "asked": 100,
+     "failed": 35,
+     "cut_short": 0,
+     "last_failure_after_s": 9.4,
+     "nobody_answered_for_s": 6.4,
+     "slowest_s": 4.9,
+     "why": {
+      "no answer (ReadError)": 16,
+      "late: 7.3 s, where 5.1 s is the most": 5,
+      "late: 11.3 s, where 5.1 s is the most": 3,
+      "late: 5.2 s, where 5.1 s is the most": 2
+     }
+    },
+    "direct": {
+     "asked": 80,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.92,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 40,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 1.12,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 40,
+     "failed": 12,
+     "cut_short": 0,
+     "last_failure_after_s": 6.2,
+     "nobody_answered_for_s": 6.0,
+     "slowest_s": 4.23,
+     "why": {
+      "late: 7.3 s, where 5.1 s is the most": 3,
+      "late: 11.3 s, where 5.1 s is the most": 3,
+      "late: 5.2 s, where 5.1 s is the most": 2,
+      "no answer (APIConnectionError)": 1
+     }
+    }
+   },
+   "waiting_in_memory": 0,
+   "server_back_s": 10.7,
+   "recording_back_s": 5.5,
+   "rollouts_kept": true,
+   "answered_by": {
+    "spare": 236,
+    "server": 211,
+    "student": 7
+   },
+   "escalated": 0,
+   "by_a_student": 7,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 218,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": []
+  },
+  {
+   "phase": "the server hangs",
+   "seconds": 45,
+   "ways": {
+    "front": {
+     "asked": 716,
+     "failed": 10,
+     "cut_short": 0,
+     "last_failure_after_s": 2.5,
+     "nobody_answered_for_s": 0.4,
+     "slowest_s": 1.11,
+     "why": {
+      "late: 24.1 s, where 5.1 s is the most": 2,
+      "late: 24.0 s, where 5.1 s is the most": 2,
+      "no answer (RemoteProtocolError)": 1,
+      "late: 23.9 s, where 5.1 s is the most": 1
+     }
+    },
+    "server": {
+     "asked": 224,
+     "failed": 153,
+     "cut_short": 0,
+     "last_failure_after_s": 33.2,
+     "nobody_answered_for_s": 29.8,
+     "slowest_s": 4.87,
+     "why": {
+      "no answer (TimeoutError)": 36,
+      "no answer (ReadError)": 31,
+      "no answer (RemoteProtocolError)": 21,
+      "late: 11.3 s, where 5.1 s is the most": 12
+     }
+    },
+    "direct": {
+     "asked": 179,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.87,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 90,
+     "failed": 1,
+     "cut_short": 0,
+     "last_failure_after_s": 0.3,
+     "nobody_answered_for_s": 0.5,
+     "slowest_s": 0.11,
+     "why": {
+      "late: 23.9 s, where 5.1 s is the most": 1
+     }
+    },
+    "server, with the SDK": {
+     "asked": 90,
+     "failed": 59,
+     "cut_short": 0,
+     "last_failure_after_s": 29.4,
+     "nobody_answered_for_s": 29.5,
+     "slowest_s": 4.24,
+     "why": {
+      "no answer (TimeoutError)": 29,
+      "late: 11.3 s, where 5.1 s is the most": 8,
+      "late: 19.8 s, where 5.1 s is the most": 8,
+      "late: 19.7 s, where 5.1 s is the most": 7
+     }
+    }
+   },
+   "waiting_in_memory": 0,
+   "server_back_s": 35.1,
+   "recording_back_s": 6.0,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 205,
+    "student": 9,
+    "spare": 683
+   },
+   "escalated": 0,
+   "by_a_student": 9,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 214,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": [
+    {
+     "after_s": -0.11,
+     "seconds": 24.26,
+     "kind": "stream",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "no answer (RemoteProtocolError)"
+    },
+    {
+     "after_s": 0.33,
+     "seconds": 23.89,
+     "kind": "task",
+     "task": "hung",
+     "status": 200,
+     "route": "original",
+     "why": "late: 23.9 s, where 5.1 s is the most"
+    },
+    {
+     "after_s": 0.14,
+     "seconds": 24.08,
+     "kind": "focus",
+     "task": "kept",
+     "status": 200,
+     "route": "original",
+     "why": "late: 24.1 s, where 5.1 s is the most"
+    },
+    {
+     "after_s": 0.08,
+     "seconds": 24.14,
+     "kind": "refused",
+     "task": "",
+     "status": 429,
+     "route": "original",
+     "why": "late: 24.1 s, where 5.1 s is the most"
+    },
+    {
+     "after_s": 0.35,
+     "seconds": 23.88,
+     "kind": "chat",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "late: 23.9 s, where 5.1 s is the most"
+    },
+    {
+     "after_s": 0.2,
+     "seconds": 24.02,
+     "kind": "large",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "late: 24.0 s, where 5.1 s is the most"
+    },
+    {
+     "after_s": 1.02,
+     "seconds": 23.22,
+     "kind": "task",
+     "task": "sick",
+     "status": 200,
+     "route": "original",
+     "why": "late: 23.2 s, where 5.1 s is the most"
+    },
+    {
+     "after_s": 2.52,
+     "seconds": 21.72,
+     "kind": "task",
+     "task": "hung",
+     "status": 200,
+     "route": "original",
+     "why": "late: 21.7 s, where 5.1 s is the most"
+    },
+    {
+     "after_s": 0.27,
+     "seconds": 23.97,
+     "kind": "chat",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "late: 24.0 s, where 5.1 s is the most"
+    },
+    {
+     "after_s": 0.45,
+     "seconds": 23.78,
+     "kind": "chat",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "late: 23.8 s, where 5.1 s is the most"
+    },
+    {
+     "after_s": 0.39,
+     "seconds": 24.49,
+     "kind": "stream",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "late: 24.5 s, where 5.1 s is the most"
+    }
+   ]
+  },
+  {
+   "phase": "every packet to and from the server is lost",
+   "seconds": 29,
+   "ways": {
+    "front": {
+     "asked": 468,
+     "failed": 3,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.1,
+     "slowest_s": 1.77,
+     "why": {
+      "no answer (RemoteProtocolError)": 2,
+      "late: 11.5 s, where 5.1 s is the most": 1
+     }
+    },
+    "server": {
+     "asked": 146,
+     "failed": 81,
+     "cut_short": 0,
+     "last_failure_after_s": 15.9,
+     "nobody_answered_for_s": 16.0,
+     "slowest_s": 4.9,
+     "why": {
+      "late: 11.3 s, where 5.1 s is the most": 13,
+      "late: 7.3 s, where 5.1 s is the most": 7,
+      "late: 12.0 s, where 5.1 s is the most": 7,
+      "late: 19.8 s, where 5.1 s is the most": 6
+     }
+    },
+    "direct": {
+     "asked": 117,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.78,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 58,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 1.11,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 58,
+     "failed": 32,
+     "cut_short": 0,
+     "last_failure_after_s": 15.8,
+     "nobody_answered_for_s": 16.0,
+     "slowest_s": 4.24,
+     "why": {
+      "late: 11.3 s, where 5.1 s is the most": 7,
+      "late: 19.5 s, where 5.1 s is the most": 7,
+      "late: 7.3 s, where 5.1 s is the most": 4,
+      "late: 26.6 s, where 5.1 s is the most": 4
+     }
+    }
+   },
+   "waiting_in_memory": 0,
+   "recording_back_s": 5.2,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 222,
+    "student": 13,
+    "spare": 379
+   },
+   "escalated": 0,
+   "by_a_student": 13,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 235,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": [
+    {
+     "after_s": -0.64,
+     "seconds": 11.85,
+     "kind": "stream",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "no answer (RemoteProtocolError)"
+    },
+    {
+     "after_s": -0.14,
+     "seconds": 11.55,
+     "kind": "stream",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "no answer (RemoteProtocolError)"
+    },
+    {
+     "after_s": 0.04,
+     "seconds": 11.46,
+     "kind": "refused",
+     "task": "",
+     "status": 429,
+     "route": "original",
+     "why": "late: 11.5 s, where 5.1 s is the most"
+    }
+   ]
+  },
+  {
+   "phase": "one of the two front pods is killed",
+   "seconds": 26,
+   "ways": {
+    "front": {
+     "asked": 412,
+     "failed": 0,
+     "cut_short": 1,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.1,
+     "slowest_s": 1.06,
+     "why": {}
+    },
+    "server": {
+     "asked": 128,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.96,
+     "why": {}
+    },
+    "direct": {
+     "asked": 103,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 1.0,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 51,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.3,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 51,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.29,
+     "why": {}
+    }
+   },
+   "waiting_in_memory": 0,
+   "recording_back_s": 1.7,
+   "rollouts_kept": true,
+   "answered_by": {
+    "student": 33,
+    "server": 608
+   },
+   "escalated": 0,
+   "by_a_student": 33,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 641,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": [
+    {
+     "after_s": -0.37,
+     "seconds": 0.55,
+     "kind": "stream",
+     "task": "",
+     "status": 200,
+     "route": "original",
+     "why": "no answer (RemoteProtocolError)"
+    }
+   ]
+  },
+  {
+   "phase": "everything is updated at once",
+   "seconds": 36,
+   "ways": {
+    "front": {
+     "asked": 570,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 1.77,
+     "why": {}
+    },
+    "server": {
+     "asked": 178,
+     "failed": 106,
+     "cut_short": 0,
+     "last_failure_after_s": 22.9,
+     "nobody_answered_for_s": 21.2,
+     "slowest_s": 4.91,
+     "why": {
+      "no answer (ReadError)": 31,
+      "no answer (TimeoutError)": 11,
+      "late: 11.3 s, where 5.1 s is the most": 10,
+      "late: 7.3 s, where 5.1 s is the most": 5
+     }
+    },
+    "direct": {
+     "asked": 142,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.87,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 72,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 1.11,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 72,
+     "failed": 43,
+     "cut_short": 0,
+     "last_failure_after_s": 22.8,
+     "nobody_answered_for_s": 21.5,
+     "slowest_s": 4.24,
+     "why": {
+      "late: 11.3 s, where 5.1 s is the most": 6,
+      "late: 19.5 s, where 5.1 s is the most": 6,
+      "no answer (TimeoutError)": 6,
+      "no answer (APIConnectionError)": 5
+     }
+    }
+   },
+   "waiting_in_memory": 0,
+   "update_took_s": 26.3,
+   "recording_back_s": 4.4,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 231,
+    "student": 12,
+    "spare": 500
+   },
+   "escalated": 0,
+   "by_a_student": 12,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 243,
+   "and_not_recorded": 0,
+   "untrue": [],
+   "not_recorded": [],
+   "who_failed": []
+  },
+  {
+   "phase": "the store's disk breaks, and a person repairs it",
+   "seconds": 41,
+   "ways": {
+    "front": {
+     "asked": 651,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 1.11,
+     "why": {}
+    },
+    "server": {
+     "asked": 204,
+     "failed": 38,
+     "cut_short": 0,
+     "last_failure_after_s": 30.2,
+     "nobody_answered_for_s": 7.0,
+     "slowest_s": 4.9,
+     "why": {
+      "no answer (ReadError)": 15,
+      "late: 7.3 s, where 5.1 s is the most": 5,
+      "late: 11.3 s, where 5.1 s is the most": 5,
+      "no answer (TimeoutError)": 4
+     }
+    },
+    "direct": {
+     "asked": 163,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.86,
+     "why": {}
+    },
+    "front, with the SDK": {
+     "asked": 81,
+     "failed": 0,
+     "cut_short": 0,
+     "last_failure_after_s": 0.0,
+     "nobody_answered_for_s": 0.0,
+     "slowest_s": 0.11,
+     "why": {}
+    },
+    "server, with the SDK": {
+     "asked": 81,
+     "failed": 14,
+     "cut_short": 0,
+     "last_failure_after_s": 26.9,
+     "nobody_answered_for_s": 7.0,
+     "slowest_s": 4.24,
+     "why": {
+      "late: 7.3 s, where 5.1 s is the most": 4,
+      "late: 11.3 s, where 5.1 s is the most": 4,
+      "no answer (TimeoutError)": 4,
+      "late: 5.2 s, where 5.1 s is the most": 2
+     }
+    }
+   },
+   "waiting_in_memory": 6,
+   "recording_back_s": 5.1,
+   "rollouts_kept": true,
+   "answered_by": {
+    "server": 688,
+    "student": 43,
+    "spare": 234
+   },
+   "escalated": 0,
+   "by_a_student": 43,
+   "asked_twice_of_the_provider": 0,
+   "server_answered": 731,
+   "and_not_recorded": 537,
+   "untrue": [],
+   "not_recorded": [
+    {
+     "after_s": -1.17,
+     "seconds": 0.11,
+     "kind": "task",
+     "way": "front"
+    },
+    {
+     "after_s": -1.15,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "front, with the SDK"
+    },
+    {
+     "after_s": -1.14,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "server, with the SDK"
+    },
+    {
+     "after_s": -1.04,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "front"
+    },
+    {
+     "after_s": -1.03,
+     "seconds": 0.11,
+     "kind": "task",
+     "way": "server"
+    },
+    {
+     "after_s": -0.98,
+     "seconds": 0.11,
+     "kind": "task",
+     "way": "front"
+    },
+    {
+     "after_s": -1.61,
+     "seconds": 0.77,
+     "kind": "stream",
+     "way": "front"
+    },
+    {
+     "after_s": -0.92,
+     "seconds": 0.11,
+     "kind": "refused",
+     "way": "front"
+    },
+    {
+     "after_s": -0.86,
+     "seconds": 0.11,
+     "kind": "focus",
+     "way": "front"
+    },
+    {
+     "after_s": -0.79,
+     "seconds": 0.11,
+     "kind": "large",
+     "way": "front"
+    },
+    {
+     "after_s": -1.43,
+     "seconds": 0.77,
+     "kind": "stream",
+     "way": "server"
+    },
+    {
+     "after_s": -0.73,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "front"
+    },
+    {
+     "after_s": -0.67,
+     "seconds": 0.11,
+     "kind": "task",
+     "way": "front"
+    },
+    {
+     "after_s": -0.65,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "front, with the SDK"
+    },
+    {
+     "after_s": -0.64,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "server, with the SDK"
+    },
+    {
+     "after_s": -0.63,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "server"
+    },
+    {
+     "after_s": -0.54,
+     "seconds": 0.11,
+     "kind": "chat",
+     "way": "front"
+    },
+    {
+     "after_s": -0.48,
+     "seconds": 0.11,
+     "kind": "task",
+     "way": "front"
+    },
+    {
+     "after_s": -1.11,
+     "seconds": 0.77,
+     "kind": "stream",
+     "way": "front"
+    },
+    {
+     "after_s": -0.43,
+     "seconds": 0.11,
+     "kind": "task",
+     "way": "server"
+    }
+   ],
+   "who_failed": []
+  }
+ ],
+ "earlier_runs": [
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51900082646",
+   "commit": "7c540d1",
+   "result": "stopped after 25 minutes",
+   "why": "the suite's own faults: the stand-ins forgot what they had answered when their pod was replaced"
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51903033237",
+   "commit": "6f4e440",
+   "result": "P7.answered 0.955 and P7.stop_keeps_records 0.914 missed",
+   "why": "the suite counted requests and records at the edge of two faults for the wrong one"
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51904626315",
+   "commit": "4798a29",
+   "result": "all bars met",
+   "took_s": 478,
+   "front_without_retries": {
+    "the server hangs": {
+     "asked": 682,
+     "failed": 60,
+     "cut_short": 0,
+     "last_failure_after_s": 3.6
+    },
+    "every packet to and from the server is lost": {
+     "asked": 418,
+     "failed": 3,
+     "cut_short": 0,
+     "last_failure_after_s": 0.1
+    },
+    "one of the two front pods is killed": {
+     "asked": 349,
+     "failed": 3,
+     "cut_short": 1,
+     "last_failure_after_s": 1.0
+    }
+   },
+   "recording_back_s_at_most": 22.1
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51905987531",
+   "commit": "e18c379",
+   "result": "cancelled",
+   "why": "broken on purpose; the chart's own test was too impatient, so the suite never started the first time"
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51909065134",
+   "commit": "03659cd",
+   "result": "red, as it should be: C1.fail_open 0.981, P7.answered 0.990, P7.answered_sdk 0.991, P7.rollouts_kept 0.9375, P7.recording_back never, P7.stop_keeps_records 0.994",
+   "why": "broken on purpose: the rollouts' diary is written inside the event loop, to a disk that hangs. The last number is one record of 162, asked at the edge of two faults; since then the suite waits 2.5 s between them",
+   "took_s": 500,
+   "front_without_retries": {
+    "the server hangs": {
+     "asked": 677,
+     "failed": 81,
+     "cut_short": 0,
+     "last_failure_after_s": 5.0
+    },
+    "every packet to and from the server is lost": {
+     "asked": 393,
+     "failed": 2,
+     "cut_short": 0,
+     "last_failure_after_s": 0.1
+    },
+    "one of the two front pods is killed": {
+     "asked": 341,
+     "failed": 1,
+     "cut_short": 0,
+     "last_failure_after_s": 0.1
+    }
+   },
+   "recording_back_s_at_most": 999.0
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51910451204",
+   "commit": "18c692d",
+   "result": "never started",
+   "why": "a download failed"
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51911707887",
+   "commit": "3764cd3",
+   "result": "all bars met",
+   "took_s": 488,
+   "front_without_retries": {
+    "the server hangs": {
+     "asked": 680,
+     "failed": 57,
+     "cut_short": 0,
+     "last_failure_after_s": 3.5
+    },
+    "every packet to and from the server is lost": {
+     "asked": 458,
+     "failed": 2,
+     "cut_short": 0,
+     "last_failure_after_s": 0.1
+    },
+    "one of the two front pods is killed": {
+     "asked": 384,
+     "failed": 3,
+     "cut_short": 1,
+     "last_failure_after_s": 0.6
+    }
+   },
+   "recording_back_s_at_most": 16.7
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51913023772",
+   "commit": "4960bc3",
+   "result": "all bars met, in 894 s",
+   "why": "a slow machine: the crowd sent texts about as fast as they could be cleaned. It sends fewer since. When the server hung and was killed, 71 records that still waited in its memory went with it",
+   "took_s": 894,
+   "front_without_retries": {
+    "the server hangs": {
+     "asked": 804,
+     "failed": 70,
+     "cut_short": 0,
+     "last_failure_after_s": 4.3
+    },
+    "every packet to and from the server is lost": {
+     "asked": 570,
+     "failed": 4,
+     "cut_short": 0,
+     "last_failure_after_s": 0.1
+    },
+    "one of the two front pods is killed": {
+     "asked": 480,
+     "failed": 5,
+     "cut_short": 1,
+     "last_failure_after_s": 0.5
+    }
+   },
+   "recording_back_s_at_most": 67.1
+  }
+ ],
+ "images": {
+  "about": "from this run's log, deploy/image/check.sh: size, time until it answers, memory then, time to stop",
+  "text": {
+   "mb": 2600,
+   "answers_after_ms": 8556,
+   "memory_gib": 1.807,
+   "stops_in_ms": 635
+  },
+  "counts": {
+   "mb": 272,
+   "answers_after_ms": 1346,
+   "memory_mib": 66.74,
+   "stops_in_ms": 415
+  }
+ }
+}

@@ -1,0 +1,90 @@
+{
+  "registered": "2026-12-26",
+  "phase": "2",
+  "adds_to": "2026-12-26-phase2-p3-correction.json",
+  "rule": "Never edited: a deviation is a new dated file in this folder. Whatever comes out is published. No bar of the first file moves, and all of them are measured again, because the arithmetic changed.",
+  "about": "The cases a reviewer found missing in the first measurement: few conversations, labels that had already chosen the judge, nearly all answers good, and the number of labels that is asked for. Made-up judges and people whose truth is known; it says nothing about any real judge.",
+  "known_before_this_was_written": "The first score, the reviewer's simulations, and ours on practice seeds with a draft of the new arithmetic. The limits 0.93, 0.04 and 0.05 are those of the first file. The others were set with the practice results in view, so they say that the arithmetic does what we saw it do, and no more.",
+  "measured_by": "backend/tools/measure_judging.py",
+  "seeds": "Practice on root 1 as often as needed. The score is taken once, with root 20261227, on committed code, on the PC it was written on. 4,000 made-up samples per cell.",
+  "the_made_up_world": {
+    "few conversations": "200 labels on 1,000 tasks from 30, 50 or 100 conversations of one size, or from one long run of 150 tasks and 850 tasks that stand alone. Success within a conversation correlates 0.3 or 0.6 and half of the judge's mistakes are shared. The judges 'good' and 'biased' of the first file. One model at 0.50, 0.80 and 0.95; two models at 0.50 and 0.95, the student exactly 3 points worse",
+    "kappa with few conversations": "200 items from 70 or 100 conversations of one size among 1,000 tasks; 50, 80 and 90 in 100 good; true kappa 0.60 and 0.80",
+    "nearly all good": "200 items, 99, 99.5 and 100 in 100 good, a judge that is never wrong and one that is wrong once in 100",
+    "chosen judges": "the best of 1, 5 or 20 judges by kappa on 200 labels, kept when the gate lets it through, then corrected with 200 other labels while the first 200 answers are left out of the list. A lenient one (says yes to 0.99 of the good and 0.40 of the bad answers) at a rate of 0.80, and a middling one (0.95 and 0.25) at 0.50. Conversations of 1 to 8 tasks",
+    "labels asked for": "two equal models and the judge 'good', 1,000 or 3,000 tasks, rates of 0.50 and 0.97, with and without conversations of 1 to 8 tasks, margins of 5, 4 and 3 points. 200 labels say how many it takes; then so many are drawn in a new world"
+  },
+  "bars": [
+    {
+      "id": "P3.few_coverage",
+      "metric": "share of samples whose 95% interval holds the truth, few conversations, in every cell",
+      "op": ">=",
+      "value": 0.93
+    },
+    {
+      "id": "P3.few_wrong_yes",
+      "metric": "share of samples in which a student exactly 3 points worse has the lower end above -3 points, few conversations, in every cell",
+      "op": "<=",
+      "value": 0.04
+    },
+    {
+      "id": "P3.few_not_too_wide",
+      "metric": "mean width against the interval as it was before, few conversations, rate 0.50, in every cell",
+      "op": "<=",
+      "value": 1.1
+    },
+    {
+      "id": "P3.few_kappa_coverage",
+      "metric": "share of samples whose 95% interval of kappa holds the true kappa, in every cell of 'kappa with few conversations'",
+      "op": ">=",
+      "value": 0.93
+    },
+    {
+      "id": "P3.few_gate_060",
+      "metric": "judges with a true kappa of 0.60 that the gate lets through, in the same cells",
+      "op": "<=",
+      "value": 0.05
+    },
+    {
+      "id": "P3.rare_refused",
+      "metric": "judges that are refused where nearly all answers are good, in every cell",
+      "op": "<=",
+      "value": 0.001
+    },
+    {
+      "id": "P3.bad_refused",
+      "metric": "judges with a true kappa of 0.40 that are refused, 200 items, 50, 80 and 90 in 100 good, in every cell: a gate that can never tell is no help",
+      "op": ">=",
+      "value": 0.95
+    },
+    {
+      "id": "P3.fresh_coverage",
+      "metric": "share of samples whose 95% interval holds the truth when a chosen judge is corrected with other labels, in every cell",
+      "op": ">=",
+      "value": 0.93
+    },
+    {
+      "id": "P3.fresh_error",
+      "metric": "mean error of the corrected rate in the same cells, either way",
+      "op": "<=",
+      "value": 0.005
+    },
+    {
+      "id": "P3.asked_enough",
+      "metric": "share of samples in which the number of labels asked for shows the margin, in every cell where a number is named in at least 9 of 10 samples",
+      "op": ">=",
+      "value": 0.7
+    },
+    {
+      "id": "P3.asked_not_too_many",
+      "metric": "the same share, in the same cells",
+      "op": "<=",
+      "value": 0.95
+    }
+  ],
+  "reported_without_bar": [
+    "for few conversations: what the interval did before",
+    "for chosen judges: the error and the coverage when they are corrected with the labels that chose them",
+    "the number of labels asked for, and the cells in which it often says that the list is too short"
+  ]
+}
