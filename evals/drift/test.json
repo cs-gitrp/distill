@@ -1,0 +1,87 @@
+{
+ "about": "Made-up words for made-up traffic, written by hand on 26 Dec 2026, before the drift checks and before any score. This half is scored once and never used for tuning. {n} is a thing from a topic, {x} a number.",
+ "topics": {
+  "electricity": {
+   "en": ["the meter reading", "the unpaid bill", "the new connection", "the solar panel credit", "the power cut", "the fixed charge", "the sanctioned load", "the wrong name", "the night tariff", "the burnt meter", "the payment extension", "the subsidy"],
+   "hinglish": ["meter reading", "bijli ka bill", "naya connection", "solar ka credit", "power cut", "fixed charge", "load badhana", "subsidy"],
+   "hi": ["मीटर की रीडिंग", "बिजली का बिल", "नया कनेक्शन", "बिजली कटौती", "स्थायी प्रभार", "जला हुआ मीटर", "भुगतान की मोहलत", "सब्सिडी"]
+  },
+  "loan": {
+   "en": ["the interest rate", "the monthly instalment", "the processing fee", "the guarantor", "the credit score", "the gold valuation", "the early repayment", "the bounced cheque", "the loan agreement", "the grace period", "the closing letter", "the top-up"],
+   "hinglish": ["byaaj ki dar", "EMI", "processing fee", "guarantor", "credit score", "early repayment", "bounce cheque", "loan band karne ka letter"],
+   "hi": ["ब्याज की दर", "मासिक किस्त", "जमानतदार", "क्रेडिट स्कोर", "समय से पहले भुगतान", "ऋण का समझौता", "सोने का मूल्यांकन", "समापन पत्र"]
+  },
+  "parcel": {
+   "en": ["the tracking number", "the damaged box", "the delivery slot", "the pickup address", "the customs form", "the return label", "the missing item", "the signature", "the weight limit", "the fragile sticker", "the cash on delivery", "the locker code"],
+   "hinglish": ["tracking number", "toota hua box", "delivery ka time", "pickup address", "return label", "missing item", "weight limit", "cash on delivery"],
+   "hi": ["ट्रैकिंग नंबर", "टूटा हुआ डिब्बा", "डिलीवरी का समय", "वापसी का लेबल", "गायब सामान", "हस्ताक्षर", "वज़न की सीमा", "नकद भुगतान"]
+  },
+  "fitness": {
+   "en": ["the yearly membership", "the personal trainer", "the yoga class", "the locker key", "the diet chart", "the swimming pool", "the freeze option", "the guest pass", "the knee exercise", "the steam room", "the opening hours", "the body scan"],
+   "hinglish": ["yearly membership", "trainer", "yoga class", "locker", "diet chart", "swimming pool", "guest pass", "gym ka time"],
+   "hi": ["सालाना सदस्यता", "प्रशिक्षक", "योग की कक्षा", "आहार तालिका", "तरणताल", "अतिथि पास", "घुटने का व्यायाम", "खुलने का समय"]
+  },
+  "library": {
+   "en": ["the overdue book", "the reading room", "the reserved copy", "the lost novel", "the children's corner", "the membership desk", "the old newspapers", "the photocopy machine", "the study cabin", "the donation shelf", "the audio books", "the fine"],
+   "hinglish": ["overdue book", "reading room", "reserve ki hui copy", "khoyi hui kitaab", "photocopy", "study cabin", "purane akhbaar", "fine"],
+   "hi": ["देर से लौटी किताब", "वाचनालय", "आरक्षित प्रति", "खोई हुई किताब", "पुराने अख़बार", "फोटोकॉपी", "अध्ययन कक्ष", "जुर्माना"]
+  }
+ },
+ "new_topics": {
+  "wedding": {
+   "en": ["the banquet hall", "the flower decoration", "the guest list", "the caterer's menu", "the wedding card", "the bridal makeup", "the drone photographer", "the priest", "the dance floor", "the welcome drink", "the honeymoon package", "the ring ceremony"],
+   "hinglish": ["banquet hall", "phoolon ki decoration", "guest list", "caterer ka menu", "shaadi ka card", "makeup", "photographer", "pandit ji"],
+   "hi": ["विवाह भवन", "फूलों की सजावट", "मेहमानों की सूची", "भोजन की सूची", "शादी का कार्ड", "दुल्हन का शृंगार", "पंडित जी", "अँगूठी की रस्म"]
+  },
+  "repair": {
+   "en": ["the engine noise", "the brake pads", "the flat tyre", "the clutch plate", "the oil leak", "the spare key", "the wheel alignment", "the cracked windshield", "the car battery", "the scratched bumper", "the silencer", "the headlight"],
+   "hinglish": ["engine ki awaaz", "brake pads", "puncture", "clutch plate", "oil leak", "wheel alignment", "car ki battery", "headlight"],
+   "hi": ["इंजन की आवाज़", "ब्रेक पैड", "पंक्चर", "क्लच प्लेट", "तेल का रिसाव", "गाड़ी की बैटरी", "टूटा शीशा", "हेडलाइट"]
+  }
+ },
+ "frames": {
+  "en": ["Could you check {n} for me?", "Which page mentions {n}?", "How long does {n} take?", "Was {n} raised to {x}?", "Am I allowed to refuse {n}?", "Give me the short version of {n}.", "What is meant by {n} here?", "Who decides about {n}?", "Is {n} the same for everybody?", "And if I lose {n}?", "How do I complain about {n}?", "So {n} is included, right?", "Are there exceptions for {n}?"],
+  "hinglish": ["{n} zara check karke batao", "{n} kis page par hai?", "{n} mein kitna time lagta hai?", "kya {n} sabke liye same hai?", "{n} ka matlab kya hai yahan?", "agar {n} kho gaya to?", "{n} ki complaint kaise karu?", "{n} {x} ho gaya kya?", "{n} ka faisla kaun karta hai?", "to {n} included hai na?"],
+  "hi": ["{n} ज़रा देखकर बताइए", "{n} किस पन्ने पर है?", "{n} में कितना समय लगता है?", "क्या {n} सबके लिए एक जैसा है?", "यहाँ {n} का मतलब क्या है?", "{n} की शिकायत कैसे करूँ?", "{n} का फ़ैसला कौन करता है?", "क्या {n} {x} हो गया है?", "तो {n} शामिल है ना?"]
+ },
+ "details": {
+  "en": ["My neighbour got a different answer last week.", "I sent {x} emails and heard nothing.", "The letter about {n} came yesterday.", "It worked fine until Sunday.", "I am asking for my mother, she is {x}.", "The counter closes at five.", "They promised me {n} in writing.", "I would rather not go there again.", "The form has {x} empty boxes.", "It is urgent for us.", "Nothing like this happened before with {n}."],
+  "hinglish": ["padosi ko alag jawab mila tha last week.", "maine {x} email bheje, koi reply nahi.", "{n} ka letter kal aaya hai.", "Sunday tak sab theek tha.", "main apni mummy ke liye pooch raha hoon.", "counter paanch baje band hota hai.", "unhone {n} likh ke diya tha.", "wahan phir se nahi jaana mujhe.", "yeh hamare liye urgent hai."],
+  "hi": ["पड़ोसी को पिछले हफ़्ते अलग जवाब मिला था।", "मैंने {x} ईमेल भेजे, कोई उत्तर नहीं आया।", "{n} की चिट्ठी कल आई है।", "रविवार तक सब ठीक था।", "मैं अपनी माँ के लिए पूछ रहा हूँ।", "काउंटर पाँच बजे बंद हो जाता है।", "उन्होंने {n} लिखकर दिया था।", "यह हमारे लिए ज़रूरी है।"]
+ },
+ "strangers": {
+  "French": ["Que dit le contrat sur les frais après {x} jours ?", "Je ne comprends pas pourquoi je dois payer cela.", "Quand est-ce que je vais recevoir la réponse ?", "Mon frère a le même problème avec la maison.", "Est-ce qu'il y a une règle pour les enfants ?", "Pouvez-vous me dire quels papiers il faut ?", "La dame au téléphone m'a dit autre chose.", "Nous attendons depuis {x} jours une lettre.", "Et si je suis en retard pour le paiement ?", "C'est très urgent pour nous, merci."],
+  "Bengali": ["চুক্তিতে {x} দিনের কথা কী লেখা আছে?", "আমি এটা বুঝতে পারছি না, একটু বুঝিয়ে বলবেন?", "আমার টাকা কবে ফেরত পাব?", "আমার ভাইয়েরও একই সমস্যা হয়েছে।", "বাচ্চাদের জন্য কি আলাদা নিয়ম আছে?", "কোন কাগজ লাগবে দয়া করে বলুন।", "তারিখ কি পরে বদলানো যাবে?", "ফোনে অন্য কথা বলেছিল।", "আমরা {x} দিন ধরে অপেক্ষা করছি।", "দেরি হলে কী হবে?"]
+ },
+ "answers": ["You will find it under point {x}.", "The text gives {x} as the limit.", "No, that is not allowed.", "It has to be asked for in person.", "There is nothing about it here.", "Within {x} working days."],
+ "apps": [
+  {
+   "task": "standalone",
+   "opening": "Below is a chat and its newest message. Put that message into one complete sentence nobody has to guess about. Never add facts.\n\nChat:\n",
+   "ending": "\n\nAnswer with a JSON object that has the single key \"sentence\".",
+   "new_opening": "Summarise the chat below for a colleague who takes over. Mention what was promised, by whom and until when, and what is still open.\n\nTranscript:\n"
+  },
+  {
+   "task": "assist",
+   "opening": "You help customers of a small firm. Stay with the facts you are given, never promise money, and pass the customer on when you are not sure.",
+   "ending": "",
+   "new_opening": "You are the voice of a small firm. Sell where you can, mention this month's offer in every reply, and ask for a phone number.",
+   "before": "A customer writes the following. First look up what the firm knows, then reply to the customer.\nCustomer:\n",
+   "after": "\nKeep to the language the customer used.",
+   "new_before": "The text under this line was spoken and turned into words by a machine, so expect mistakes and missing full stops.\nTranscript of the call:\n",
+   "tools": ["find_order", "read_policy", "hand_over"],
+   "new_tool": "cancel_contract"
+  },
+  {
+   "task": "tag",
+   "opening": "Pick the department for this note: billing, technical, membership, delivery, general. Say only the department and a number from 0 to 1.",
+   "ending": "",
+   "new_opening": "Read the note and fill in the ticket: priority from one to five, product, mood of the writer, and a title of at most six words.",
+   "before": "Note from the reception, copied without any changes by the person at the desk:\n",
+   "after": "",
+   "new_before": "This is a chat of several people. Only the last speaker counts, so leave out what the others say:\n",
+   "schema": "department",
+   "new_tool": "open_ticket"
+  }
+ ]
+}

@@ -150,9 +150,10 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] C6 outcome signals: an app can say how a run went and it joins its run; DocuMind doesn't send its thumbs yet
 - [ ] Review queue UI
 - [ ] 200 DocuMind human labels (Chandan)
-- [ ] P3 judge calibration + PPI (code done 26 Dec 2026, all 11 bars met on made-up judges; no real judge until there are 200 labels)
+- [ ] P3 judge calibration + PPI (code done 26 Dec 2026, repaired after a review; all 22 bars met on made-up judges; no real judge until there are 200 labels, and others for its rates)
 - [ ] S7 sampled judge in the canary
-- [ ] M5 safety tags + must-pass suites
+- [x] M5 safety tags: found by a list of words or said by the app's owner; 60 cases of its own for each thing a job touches,
+      and one wrong answer is a no. Tried on made-up jobs; the first real suite is CardioBot's (D2)
 - [ ] D2 CardioBot through the gateway (CardioSense branch)
 - [ ] D2 CardioBot slice with hard gates
 - [x] L10 licence gate + teacher policy table: 19 rows with quote, source and date (`config/teachers.json`), and no set
@@ -273,10 +274,13 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 61 | **K1/K2** Evidently drift + retrain triggers; **K3** MLflow registry + lineage | Planted drift triggers a ledger entry |
 | 62 | **K4** FinOps + counterfactual accounting; Grafana dashboards; SLO alerts | Savings in three labelled views for DocuMind |
 
-- [ ] Helm + kind + ArgoCD
-- [ ] Argo Rollouts + CI drill
+- [x] Helm + kind (26 Dec 2026, ADR-0014)
+- [ ] ArgoCD
+- [x] Rollback drill in CI (4.0 s, stand-in models)
+- [ ] Argo Rollouts
 - [ ] Redpanda + ClickHouse + driver tests
-- [ ] Chaos + k6
+- [x] Chaos + k6 (26 Dec 2026: every chaos bar met; overhead met at 50 a second, 6 of 9 times at 200, missed at 1,000)
+- [ ] Records written many at a time, then the recorder as a process of its own (what the 1,000 a second need first: ADR-0014)
 - [ ] K1/K2 drift + triggers
 - [ ] K3 registry + lineage (engine done 26 Dec 2026, in the trace store instead of MLflow: ADR-0022; its screen and the first real model are left)
 - [ ] K4 FinOps + dashboards + SLO alerts
@@ -343,8 +347,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 2. Create free accounts when their phase starts (Neon or Supabase, Upstash, Stripe test mode, Slack workspace); keys go
    only into `.env` files on E: or Space secrets, never into chat.
 3. Say "push" for the DocuMind and CardioSense integration branches (Distill's own daily batches need no asking).
-4. Label about 200 DocuMind items (day 20) and about 200 CardioBot items (day 23), and play the user on 30 tau2 tasks
-   for each agent, blind (from day 36; about 3-4 hours in total).
+4. Label about 200 DocuMind items (day 20) and about 200 CardioBot items (day 23), which lets a judge in, and other
+   items for every rate that judge is to give (ADR-0020). Play the user on 30 tau2 tasks for each agent, blind (from day
+   36; about 3-4 hours in total).
 5. Be the approver for every promotion in the demo and dogfood.
 6. Check the Hinglish behaviour of the CardioBot student by ear.
 7. Decide the open questions below.

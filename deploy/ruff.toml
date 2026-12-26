@@ -1,0 +1,5 @@
+extend = "../backend/pyproject.toml"
+src = ["chaos", "load"]
+
+[lint.per-file-ignores]
+"**" = ["S101", "S603", "S607"] # these scripts exist to run other programs

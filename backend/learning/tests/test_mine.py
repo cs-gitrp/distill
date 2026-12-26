@@ -90,6 +90,18 @@ def test_purity_counts_missing_calls_as_wrong():
     assert purity({"a": 0, "b": 0, "c": 1, "d": 1}, truth) == 1.0
 
 
+def test_a_request_that_makes_no_sense_has_a_shape_too():
+    for odd in (
+        {"tools": [{"type": "function", "function": {}}, None]},
+        {"tools": 7},
+        {"response_format": "json"},
+        {"response_format": {"type": "json_schema", "json_schema": 1}},
+        {"messages": [None, {"content": [1]}]},
+    ):
+        assert isinstance(shape(odd), str)
+        assert mine([Call(f"r{n}", f"run{n}", odd) for n in range(4)]).slices == ()
+
+
 def test_shape_names_tools_and_schemas():
     tools = [{"type": "function", "function": {"name": n}} for n in ("search", "book")]
     assert shape({"tools": tools}) == "text||book|search"

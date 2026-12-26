@@ -42,6 +42,7 @@ class Entry:
     @classmethod
     def after(cls, last: Entry | None, kind: str, body: dict[str, Any], at: str) -> Entry:
         seq, prev = (last.seq + 1, last.hash) if last else (1, START)
+        body = json.loads(json.dumps(body))  # as it will be read back: a file knows no tuples
         return cls(seq, at, kind, body, prev, digest(seq, at, kind, body, prev))
 
     def line(self) -> str:

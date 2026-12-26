@@ -7,7 +7,8 @@ What it guarantees, whoever calls it:
 - **Deletions stay deleted.** Deleting by user, conversation, source or run removes the rows, rewrites the file so the
   text isn't left in it, and leaves a block, so a record of the same thing arriving later (a retry, an answer that was
   still on its way) is refused. The blocks are in the same file: an old copy of the file knows nothing of deletions made
-  since, so backups of it are not made.
+  since, so backups of it are not made. A deletion happens whole or, when the server is killed in the middle of it, not
+  at all: then whoever asked for it got no answer, and asks again.
 - **Copies can be checked.** `gone` says which records of an exported set may no longer be used, and
   `distill_core.lineage` which models have learned from somebody.
 - **People read tags.** `runs` and `run` hand out the display text only, never the stand-ins made for training.
@@ -55,6 +56,7 @@ CREATE TABLE IF NOT EXISTS outcomes (
 CREATE TABLE IF NOT EXISTS blocked (
     tenant VARCHAR NOT NULL, kind VARCHAR NOT NULL, code VARCHAR NOT NULL, deleted_at DOUBLE NOT NULL);
 ALTER TABLE blocked ADD COLUMN IF NOT EXISTS removed INTEGER;
+ALTER TABLE blocked ADD COLUMN IF NOT EXISTS no BIGINT;
 CREATE TABLE IF NOT EXISTS unclean (since DOUBLE NOT NULL);
 """
 
@@ -129,12 +131,13 @@ class TraceStore:
 
     @contextlib.contextmanager
     def _held(self) -> Iterator[None]:
-        """The store, for one caller at a time. If another program had the file when it was swapped (see `_compact`),
-        the connection is closed since, and is opened again here."""
+        """The store, for one caller at a time. A connection that is of no use any more is opened again here: it was
+        closed when another program had the file while it was swapped (see `_compact`), or the disk failed once, after
+        which DuckDB refuses everything."""
         with self._lock:
             try:
                 self._db.execute("SELECT 1")
-            except duckdb.ConnectionException:
+            except duckdb.Error:
                 if self._over:
                     raise
                 self._reopen()
@@ -230,31 +233,35 @@ class TraceStore:
     # forgetting
 
     def delete(self, tenant: str, kind: str, code: str) -> int:
-        """Remove every record of a user, conversation, source or run, and block it. Returns how many went."""
+        """Remove every record of a user, conversation, source or run, and block it. Returns how many went. Deletions
+        are numbered (`no`), because a clock may be put right between two of them."""
         where = FIND[kind]
         with self._held():
-            blocked = [tenant, kind, code, at := self._clock()]
-            self._db.execute("INSERT INTO blocked (tenant, kind, code, deleted_at) VALUES (?, ?, ?, ?)", blocked)
-            # what became of these runs goes too, and word of it that is still on its way is refused
-            theirs = f"SELECT DISTINCT run_id FROM requests WHERE tenant = ? AND {where} AND run_id IS NOT NULL"  # noqa: S608
-            runs = [r[0] for r in self._db.execute(theirs, [tenant, code]).fetchall()] + [code] * (kind == "run")
-            if runs:
-                late = (
-                    "INSERT INTO blocked (tenant, kind, code, deleted_at) SELECT ?, 'outcome', unnest(?::VARCHAR[]), ?"
-                )
-                self._db.execute(late, [tenant, runs, self._clock()])
-                of_these = "tenant = ? AND run_id IN (SELECT unnest(?::VARCHAR[]))"
-                self._db.execute(f"DELETE FROM outcomes WHERE {of_these}", [tenant, runs])  # noqa: S608
-            removed = self._remove(f"tenant = ? AND {where}", [tenant, code])
-            noted = "UPDATE blocked SET removed = ? WHERE tenant = ? AND kind = ? AND code = ? AND deleted_at = ?"
-            self._db.execute(noted, [removed, tenant, kind, code, at])
+            with self._together():
+                # what became of these runs goes too, and word of it that is still on its way is refused
+                theirs = f"SELECT DISTINCT run_id FROM requests WHERE tenant = ? AND {where} AND run_id IS NOT NULL"  # noqa: S608
+                runs = [r[0] for r in self._db.execute(theirs, [tenant, code]).fetchall()] + [code] * (kind == "run")
+                if runs:
+                    late = """INSERT INTO blocked (tenant, kind, code, deleted_at)
+                        SELECT ?, 'outcome', unnest(?::VARCHAR[]), ?"""
+                    self._db.execute(late, [tenant, runs, self._clock()])
+                    of_these = "tenant = ? AND run_id IN (SELECT unnest(?::VARCHAR[]))"
+                    self._db.execute(f"DELETE FROM outcomes WHERE {of_these}", [tenant, runs])  # noqa: S608
+                removed = self._remove(f"tenant = ? AND {where}", [tenant, code])
+                block = """INSERT INTO blocked (tenant, kind, code, deleted_at, removed, no)
+                    SELECT ?, ?, ?, ?, ?, coalesce(max(no), 0) + 1 FROM blocked"""
+                self._db.execute(block, [tenant, kind, code, self._clock(), removed])
+            self._clean()
             return removed
 
     def purge(self) -> int:
         """Remove everything past its keeping time."""
         with self._held():
-            self._db.execute("DELETE FROM outcomes WHERE told_at < ?", [self._clock() - self._keep_s])
-            return self._remove("started_at < ?", [self._clock() - self._keep_s])
+            with self._together():
+                self._db.execute("DELETE FROM outcomes WHERE told_at < ?", [self._clock() - self._keep_s])
+                removed = self._remove("started_at < ?", [self._clock() - self._keep_s])
+            self._clean()
+            return removed
 
     def gone(self, tenant: str, request_ids: Iterable[str]) -> set[str]:
         """Which of these records may no longer be used: deleted, or past their keeping time. Whoever holds an exported
@@ -277,11 +284,9 @@ class TraceStore:
         found = self._db.execute(f"SELECT request_id FROM requests WHERE {where}", args).fetchall()  # noqa: S608
         ids = [r[0] for r in found]
         if ids:
-            with self._together():
-                for table in ("texts", "sources", "requests"):
-                    self._db.execute(f"DELETE FROM {table} WHERE request_id IN (SELECT unnest(?::VARCHAR[]))", [ids])  # noqa: S608
-                self._db.execute("INSERT INTO unclean VALUES (?)", [self._clock()])
-        self._clean()
+            for table in ("texts", "sources", "requests"):
+                self._db.execute(f"DELETE FROM {table} WHERE request_id IN (SELECT unnest(?::VARCHAR[]))", [ids])  # noqa: S608
+            self._db.execute("INSERT INTO unclean VALUES (?)", [self._clock()])
         return len(ids)
 
     def _clean(self) -> None:
@@ -398,6 +403,82 @@ class TraceStore:
             ORDER BY r.started_at, r.request_id"""  # noqa: S608
         with self._held():
             return self._rows(sql, [tenant, app, self._clock() - self._keep_s])
+
+    def asked(
+        self, tenant: str, app: str, task: str, since: float, until: float, *, most: int = 5_000, each: int = 20
+    ) -> tuple[list[dict[str, Any]], int, int]:
+        """What a task's models were asked after `since` and up to `until`, whichever answered, to compare one time with
+        another. Oldest first and without the text (`requests_of`). Also how many calls there were, and how many of
+        them have a text: only those are in the list.
+
+        More than `most` calls make a sample: a person's day is in it (up to `each` calls) or it isn't. Single calls
+        drawn at random would bring more of the busy days, and look like other people."""
+        sql = """
+            WITH those AS (
+                SELECT r.request_id AS id, r.started_at AS asked_at, r.user_code AS person,
+                    r.conversation_code AS conversation, r.run_id AS run, r.route,
+                    r.request_id IN (SELECT request_id FROM texts WHERE tenant = ? AND side = 'request') AS has_text,
+                    md5(coalesce(r.user_code, r.conversation_code, r.run_id, r.request_id) || '|'
+                        || floor((? - r.started_at) / 86400)::BIGINT) AS their_day
+                FROM requests r
+                WHERE r.tenant = ? AND r.app = ? AND r.task = ? AND r.started_at > ? AND r.started_at <= ?
+                    AND r.started_at >= ? AND r.shadow_of IS NULL AND r.endpoint = 'chat/completions'
+                    AND r.route <> 'cache'),
+            few AS (
+                SELECT *, row_number() OVER (PARTITION BY their_day ORDER BY md5(id)) AS nth FROM those WHERE has_text),
+            counted AS (
+                SELECT *, row_number() OVER (ORDER BY their_day, nth) AS so_far FROM few WHERE nth <= ?)
+            SELECT id, asked_at AS at, person, conversation, run, route, (SELECT count(*) FROM those) AS calls,
+                (SELECT count(*) FROM few) AS with_text
+            FROM counted WHERE so_far <= ? ORDER BY asked_at, id"""
+        oldest = self._clock() - self._keep_s
+        with self._held():
+            rows = self._rows(sql, [tenant, until, tenant, app, task, since, until, oldest, each, most])
+            if not rows:
+                count = """SELECT count(*) FROM requests WHERE tenant = ? AND app = ? AND task = ? AND started_at > ?
+                    AND started_at <= ? AND started_at >= ? AND shadow_of IS NULL AND endpoint = 'chat/completions'
+                    AND route <> 'cache'"""
+                found = self._db.execute(count, [tenant, app, task, since, until, oldest]).fetchone()
+                return [], found[0] if found else 0, 0
+        return rows, rows[0]["calls"], rows[0]["with_text"]
+
+    def requests_of(self, tenant: str, request_ids: list[str]) -> dict[str, str]:
+        """The scrubbed requests that are still there."""
+        sql = """SELECT request_id, train FROM texts
+            WHERE tenant = ? AND side = 'request' AND request_id IN (SELECT unnest(?::VARCHAR[]))"""
+        with self._held():
+            return dict(self._db.execute(sql, [tenant, request_ids]).fetchall())
+
+    def outcomes_between(
+        self, tenant: str, app: str, task: str, since: float, until: float, most: int = 20_000
+    ) -> list[dict[str, Any]]:
+        """What the app told, in that time, of runs with a call of this task."""
+        sql = """
+            SELECT o.run_id AS run, o.kind, o.value, o.told_at AS at, r.person
+            FROM outcomes o JOIN (
+                SELECT run_id, max(user_code) AS person FROM requests
+                WHERE tenant = ? AND app = ? AND task = ? AND shadow_of IS NULL AND started_at >= ? GROUP BY run_id
+            ) r ON r.run_id = o.run_id
+            WHERE o.tenant = ? AND o.app = ? AND o.told_at > ? AND o.told_at <= ? AND o.told_at >= ?
+            ORDER BY md5(coalesce(r.person, o.run_id)), o.run_id, o.kind LIMIT ?"""
+        oldest = self._clock() - self._keep_s
+        with self._held():
+            return self._rows(sql, [tenant, app, task, oldest, tenant, app, since, until, oldest, most])
+
+    def examples(self, tenant: str, app: str, of_each: int = 60, most: int = 2_000) -> list[dict[str, Any]]:
+        """The text of the newest calls of each job the app gave a name, to see what kind of work it is."""
+        sql = f"""
+            SELECT r.request_id AS id, coalesce(r.run_id, r.request_id) AS run, r.task, r.user_code AS person,
+                q.train AS request
+            FROM requests r
+            JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
+            WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ? AND r.status = 200 AND r.completed AND {MAY_TEACH}
+                AND r.endpoint = 'chat/completions' AND r.task IS NOT NULL AND q.train IS NOT NULL
+            QUALIFY row_number() OVER (PARTITION BY r.task ORDER BY r.started_at DESC, r.request_id) <= ?
+            ORDER BY row_number() OVER (PARTITION BY r.task ORDER BY r.started_at DESC, r.request_id), r.task
+            LIMIT ?"""  # noqa: S608
+        with self._held():
+            return self._rows(sql, [tenant, app, self._clock() - self._keep_s, of_each, most])
 
     def outcome(self, tenant: str, app: str, run_id: str) -> dict[str, str]:
         with self._held():

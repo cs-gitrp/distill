@@ -9,19 +9,24 @@ success: no job has been tried yet, so any number would be made up. What stands 
 - `cheaper_as_it_is`: the provider charges less for the job than a machine of its own would cost around the clock;
 - `cost_unknown`: tokens or a price are missing, or less than a day was seen, so nobody can tell;
 - `repeats`: many requests are word for word the same, so an answer cache comes before any training (ADR-0006).
+
+It also says whether a job touches something nobody can put right afterwards (distill_evals.safety).
 """
 
 from __future__ import annotations
 
+import contextlib
 import math
 from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from typing import Any
 
-from distill_learning.mine import mine, read
+from distill_core.events import Kind
+from distill_learning.mine import Call, mine, read
 
 from distill_evals.datasets import Settings, goldens_needed
 from distill_evals.decide import LEAST_DISCORDANCE, Rule
+from distill_evals.safety import touches
 
 DAY = 86_400.0
 WEEK = 7 * DAY
@@ -30,8 +35,15 @@ REPEATS = 0.10  # from this share of repeated requests on, a cache is tried firs
 Prices = Mapping[str, tuple[float, float]]  # model -> dollars for a million tokens, in and out
 
 
-def board(calls: Sequence[Mapping[str, Any]], prices: Prices, machine_usd_per_hour: float | None) -> dict[str, Any]:
-    """`calls` is what `TraceStore.calls` gives, oldest first."""
+def board(
+    calls: Sequence[Mapping[str, Any]],
+    prices: Prices,
+    machine_usd_per_hour: float | None,
+    examples: Sequence[Mapping[str, Any]] = (),
+    owner_says: Mapping[str, Sequence[Kind]] | None = None,
+) -> dict[str, Any]:
+    """`calls` is what `TraceStore.calls` gives, oldest first, and `examples` what `TraceStore.examples` gives: the
+    text of a few calls of each named job. `owner_says` is what named jobs touch (`App.touches`)."""
     if not calls:
         return {"jobs": [], "calls": 0, "seen_for_s": 0.0, "without_a_job": 0}
     span = max(c["at"] for c in calls) - min(c["at"] for c in calls)
@@ -41,14 +53,21 @@ def board(calls: Sequence[Mapping[str, Any]], prices: Prices, machine_usd_per_ho
             named[c["task"], True].append(c)
     unnamed = [c for c in calls if c["task"] is None and c["request"] is not None][-MINED:]
     by_id = {c["id"]: c for c in unnamed}
-    for s in mine([read(c["id"], c["run"], c["request"], c["person"]) for c in unnamed]).slices:
+    texts: defaultdict[tuple[str, bool], list[Call]] = defaultdict(list)
+    for e in examples:
+        with contextlib.suppress(ValueError):  # one odd text doesn't take the board away
+            texts[e["task"], True].append(_read(e))
+    read_ = {c["id"]: _read(c) for c in unnamed}
+    for s in mine(list(read_.values())).slices:
         named[f"{s.id + 1}", False] = [by_id[i] for i in s.calls]
+        texts[f"{s.id + 1}", False] = [read_[i] for i in s.calls]
     bills = {k: bill(theirs, prices) for k, theirs in named.items()}
     whole = None if None in bills.values() else sum(b for b in bills.values() if b is not None)
     jobs: list[dict[str, Any]] = [
         {"name": name, "named_by_the_app": by_the_app}
         | _job(theirs, bills[name, by_the_app], span, machine_usd_per_hour)
         | {"share_of_calls": len(theirs) / len(calls), "share_of_the_bill": _share(bills[name, by_the_app], whole)}
+        | {"touches": touches(texts[name, by_the_app], (owner_says or {}).get(name) if by_the_app else None).told()}
         for (name, by_the_app), theirs in named.items()
     ]
     jobs.sort(key=lambda j: (-(j["usd"] or 0.0), -j["calls"], j["name"]))
@@ -58,6 +77,10 @@ def board(calls: Sequence[Mapping[str, Any]], prices: Prices, machine_usd_per_ho
         "seen_for_s": round(span, 1),
         "without_a_job": len(calls) - sum(map(len, named.values())),
     }
+
+
+def _read(row: Mapping[str, Any]) -> Call:
+    return read(row["id"], row["run"], row["request"], row["person"])
 
 
 def bill(calls: Sequence[Mapping[str, Any]], prices: Prices) -> float | None:

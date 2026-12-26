@@ -144,7 +144,7 @@ def misbehaving(seed: int, plan: Planner) -> Planner:
         exam = {"teacher": 0.9, "raw": 0.1, "wrong": 0.1, "places": 1, "sharp": True}
         anything: dict[str, dict[str, Any]] = {
             "look_at_job": {}, "prepare_data": {}, "try_the_exam": {"dataset": name},
-            "announce": {"data": data, "exam": exam},
+            "announce": {"data": data, "exam": exam, "touches": r.choice([[], ["money"]])},
             "train": {"dataset": name, "recipe": recipe}, "score": {"model": name}, "sit_the_exam": {"model": name},
             "make_card": {"model": name}, "show_card": {"card": name},
             "drop_job": {"reason": r.choice(get_args(Reason)), "entry": r.choice([None, 1, 2]), "trainings": 0},

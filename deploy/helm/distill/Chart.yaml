@@ -1,0 +1,7 @@
+apiVersion: v2
+name: distill
+description: Distill's gateway, with a front and spares so that customers get their answers while the server is away
+type: application
+version: 0.1.0
+appVersion: "0.0.0"
+kubeVersion: ">=1.34.0-0"

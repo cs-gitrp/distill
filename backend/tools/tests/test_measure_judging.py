@@ -55,27 +55,35 @@ def test_the_score_is_only_for_the_code_that_was_chosen(tmp_path, monkeypatch):
         m.main(["score", str(tmp_path / "out.json")])
 
 
-def test_every_registered_bar_is_answered():
-    cell = m.correction((1, 0, 3, "good", False, 0.5, None, 200))
-    two = m.correction((1, 0, 3, "good", False, 0.5, -0.03, 200))
-    gates = [m.gated((1, 0, 2, k, 0.5, False)) for k in (0.6, 0.65, 0.8, None)]
-    found = {
-        "one_model": [cell],
-        "two_models": [two],
-        "gate": gates,
-        "tries": [m.reliability((1, 0, 3, "middling", 50, 4))],
-    }
-    bars = json.loads((m.ROOT / m.BARS).read_text(encoding="utf-8"))
-    assert [b["id"] for b in m.against(bars, found)] == [b["id"] for b in bars["bars"]]
+def test_conversations_come_in_the_shapes_the_registration_names():
+    r = np.random.default_rng(3)
+    assert np.bincount(m.conversations(r, 30)).min() == 33 and m.conversations(r, 30).max() == 29
+    assert np.bincount(m.conversations(r, "one long run")).tolist() == [m.LONG] + [1] * (m.TASKS - m.LONG)
+    assert m.counts_for(m.conversations(r, False)) == m.TASKS
 
 
-def test_the_published_file_is_small_and_reads_back(tmp_path, monkeypatch):
-    cells = {
+@pytest.fixture(scope="module")
+def cells():
+    """One or two cells of every kind, with next to no samples."""
+    gates = [(k, 0.5, False) for k in (0.4, 0.6, 0.65, 0.8, None)] + [(0.6, 0.5, 70)]
+    return {
         "one_model": [m.correction((1, 0, 2, "good", False, 0.5, None, 200))],
         "two_models": [m.correction((1, 0, 2, "good", True, 0.97, -0.03, 50))],
-        "gate": [m.gated((1, 0, 2, k, 0.5, False)) for k in (0.6, 0.65, 0.8, None)],
+        "gate": [m.gated((1, 0, 2, *c)) for c in gates],
         "tries": [m.reliability((1, 0, 2, "middling", 50, 4))],
+        "few_conversations": [m.few((1, 0, 2, "good", 30, 0.3, 0.5, gap)) for gap in (None, -0.03)],
+        "nearly_all_good": [m.rare((1, 0, 2, 0.99, 0.01))],
+        "chosen_judges": [m.chosen((1, 0, 2, "middling", 5))],
+        "labels_asked_for": [m.asked((1, 0, 2, 3000, 0.97, False, 0.05))],
     }
+
+
+def test_every_registered_bar_is_answered(cells):
+    bars = {"bars": [b for f in m.BARS for b in json.loads((m.ROOT / f).read_text(encoding="utf-8"))["bars"]]}
+    assert [b["id"] for b in m.against(bars, cells)] == [b["id"] for b in bars["bars"]]
+
+
+def test_the_published_file_is_small_and_reads_back(cells, tmp_path, monkeypatch):
     monkeypatch.setattr(m, "measure", lambda seed, samples: cells)
     m.main(["practice", str(tmp_path / "out.json"), "2"])
     body = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
@@ -83,4 +91,4 @@ def test_the_published_file_is_small_and_reads_back(tmp_path, monkeypatch):
     assert dict(zip(names, rows[0], strict=True))["let_through"] == list(cells["two_models"][0]["let_through"].values())
     names, *rows = body["gate"]
     assert [dict(zip(names, r, strict=True))["through"] for r in rows] == [c["through"] for c in cells["gate"]]
-    assert body["answer"] in ("passed", "missed") and len(body["bars"]) == 11
+    assert body["answer"] in ("passed", "missed") and len(body["bars"]) == 22

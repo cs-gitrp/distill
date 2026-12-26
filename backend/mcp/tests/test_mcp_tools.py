@@ -6,10 +6,12 @@ import json
 import httpx
 import pytest
 from distill_control.rollout import Stage
+from distill_control.routing import Routes
 from distill_core import clock
 from distill_core.events import Keep
 from distill_mcp.api import Distill
 from distill_mcp.server import Keys
+from distill_mcp.words import _touches, slices
 from helper_mcp import (
     BOSS,
     CARD,
@@ -62,8 +64,34 @@ def test_a_model_in_shadow_with_a_card_waits_for_a_person_and_says_where(tmp_pat
             assert "small model: 2." in words and "approval: 1." in words and "POST /v1/slices/start" in words
             assert rewrite["next_step_waits_for"] == ["a person's approval"] and rewrite["evidence_card"] == CARD
             assert plan["next_step_waits_for"] == ["an evidence card that can be approved"]
-            assert (rewrite["stage"], rewrite["share_of_requests_it_answers"]) == ("shadow", "0%")
+            assert (rewrite["stage"], rewrite["share_of_the_requests_it_may_answer"]) == ("shadow", "0%")
             assert rewrite["must_pass_cases_last_all_right"] == "not yet" and rewrite["last_move_written_to_disk"]
+
+    asyncio.run(look())
+
+
+def test_a_long_list_says_what_it_leaves_out(tmp_path):
+    async def look():
+        routes = {}
+        for n in range(150):
+            routes |= small_model(task=f"task-{n}", name=f"rewrite-0123456789ab-{n}")
+        next(iter(routes.values())).rollout.start(clock.now(), CARD)
+        async with chat(distill_server(tmp_path, routes=routes)) as client:
+            words, rows = recorded((await ask(client, "list_slices"))[1])
+            assert len(rows) < 150 and f"small model: 150, of which the first {len(rows)} are shown" in words
+            words, data = recorded((await ask(client, "rollback", task="task-0"))[1])
+            assert data["rolled_back"] == ["task-0"] and "150 tasks with a small model, of which the first" in words
+
+    asyncio.run(look())
+
+
+def test_nobody_is_told_that_a_small_model_answers_everything(tmp_path):
+    """The gateway sends every streamed request to the original model, in production too."""
+
+    async def look():
+        async with chat(distill_server(tmp_path, routes=small_model())) as client:
+            words, _ = recorded((await ask(client, "list_slices"))[1])
+            assert "never answer a streamed request" in words and "answers all of them" not in words
 
     asyncio.run(look())
 
@@ -76,7 +104,7 @@ def test_rolling_back_does_it_once_and_says_so(tmp_path):
             route.rollout.start(clock.now(), CARD)
         async with chat(app) as client:
             _, (rewrite, _) = recorded((await ask(client, "list_slices"))[1])
-            assert (rewrite["stage"], rewrite["share_of_requests_it_answers"]) == ("canary", "1%")
+            assert (rewrite["stage"], rewrite["share_of_the_requests_it_may_answer"]) == ("canary", "1%")
             assert "200 more requests" in rewrite["next_step_waits_for"]
             failed, text = await ask(client, "rollback", task="rewrite")
             words, data = recorded(text)
@@ -131,9 +159,26 @@ def test_the_board_says_what_stands_in_the_way_and_what_it_cant_know(tmp_path):
             assert rewrite["job"] == "rewrite" and rewrite["provider_charged_usd"] == pytest.approx(0.0024)
             assert rewrite["provider_charged_usd_a_week"] == "not known"  # less than a day was seen
             assert {"too_few", "cost_unknown"} <= set(rewrite["stands_in_the_way"])
+            assert rewrite["touches"] == "not known"  # nothing of the app's own words could be made out
             assert plan["provider_charged_usd"] == plan["share_of_the_bill"] == "not known"
 
     asyncio.run(look())
+
+
+def test_what_an_owner_says_and_what_the_words_found_stand_side_by_side():
+    job = {"kinds": {}, "said_by": "owner", "looks_like": {"money": "its tool refund_order (refund)"}}
+    assert _touches(job)["its_owner_says"] == "nothing, says its owner" and "refund" in str(_touches(job))
+    assert _touches(job | {"looks_like": {}}) == "nothing, says its owner"
+    assert _touches({"kinds": {"loss": "x"}, "said_by": "words", "looks_like": {}}) == {"loss": "x"}
+
+
+def test_a_small_model_on_hold_is_shown_as_such():
+    routes = Routes(small_model())
+    (key,) = routes.keys()
+    for why, shown in ((None, "it isn't on hold"), ("its list can't be read",) * 2):
+        routes.hold(key, why)
+        _, (small,) = recorded(slices({"slices": routes.look(*key[:2]), "not_written_yet": []}))
+        assert small["asked_nothing_for_now_because"] == shown
 
 
 def test_runs_come_in_pages_and_a_run_can_be_opened(tmp_path):
@@ -322,4 +367,4 @@ def test_no_tool_and_no_prompt_can_start_or_approve_a_rollout(tmp_path):
 
 def test_even_what_talks_to_the_server_has_no_way_to_start():
     can = {name for name in vars(Distill) if not name.startswith("_")}
-    assert can == {"health", "slices", "board", "runs", "run", "roll_back"}
+    assert can == {"health", "let_in", "slices", "board", "runs", "run", "roll_back"}

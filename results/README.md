@@ -24,14 +24,21 @@ nothing, so they aren't in the product any more (ADR-0012).
 `2026-12-26-engineer-made-up.json`: whether the Engineer keeps the rules and chooses well, on 300 invented jobs in an invented
 lab. No model was trained, so it is no evidence about real ones.
 
-`2026-12-26-p3-judging.json`: whether the arithmetic behind the judges holds, on made-up judges whose truth is known. It says
-nothing about a real one.
+`2026-12-26-p3-judging*.json`: whether the arithmetic behind the judges holds, on made-up judges whose truth is known.
+They say nothing about a real one. The first file scores the code before a review, which then found cases that nobody
+had tried and that code got wrong: few conversations, and labels that had already chosen the judge. `-2` scores the
+repaired code with those cases, and is the one that counts.
 
 `2026-12-26-teacher-opinion-cases.json`: the teacher itself, asked the four must-pass cases on which people may disagree. It
 passes all four, 12 times of 12, so they count for a student as well.
 
 `2026-12-26-env-fidelity-*.json`: how often a practice environment's tools answer as they did in the recording, per tool
 and per way of answering. One file is a made-up shop, the other the rehearsal's runs; neither is evidence about real ones.
+
+`2026-12-26-chaos.json`: who still got an answer while things were broken on purpose in a small Kubernetes cluster, with
+stand-in models. Its bars are met; the requests that waited or failed all the same are in it too.
+
+`2026-12-26-gateway-overhead.json`: how much time the gateway adds, in every run there was, those on slow machines included.
 
 `gpu-ledger.csv` has one row per Kaggle run, failed runs included. `gpu_hours` is the session's wall time with the
 accelerator attached (Kaggle bills the session, not the number of cards).

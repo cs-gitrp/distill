@@ -314,7 +314,9 @@ Signals into the workflow: `approve(approver, card_hash)`, `reject(reason)`, `pa
 
 ### 5.1 Production
 
-**Planned** (PLAN phase 7).
+**Built:** a Helm chart with one server, spares that take over when it is away, and a front that sends each request to
+whoever is there, tested in kind ([ADR-0014](../../adr/0014-one-server-with-spares.md)). **Planned** (PLAN phase 7): the
+rest of this picture.
 
 ```mermaid
 flowchart TB
@@ -390,7 +392,8 @@ by hand (`tools/kaggle_run.py`). **Planned:** the rest of this table.
 | Redis | Upstash free tier, or in-process when absent (DocuMind R5 pattern) | |
 | Training, OPD, GRPO, vLLM benchmarks | Kaggle T4 notebooks pushed via the Kaggle API with `--accelerator NvidiaTeslaT4` | Temporal activity pushes, polls, downloads (§7.12). Budget §8.13. |
 | Student serving (live) | llama.cpp GGUF on CPU in a free Space | Fine for short-output roles (rewrite, plan, verify). vLLM multi-LoRA is proven in Kaggle benchmark runs, not served live for free. |
-| Kubernetes, Helm, Argo Rollouts, Redpanda, ClickHouse | `kind` cluster in GitHub Actions and Codespaces | A CI job will run the full rollback drill (S8) on every main-branch change. |
+| Kubernetes, Helm | `kind` cluster in GitHub Actions | **Built** (`cluster.yml`): on every change to the server or to `deploy/` it breaks things and measures who still gets an answer. The last run rolled a bad stand-in model back in 4.0 s. |
+| Argo Rollouts, Redpanda, ClickHouse | The same cluster | Planned. |
 | LLM calls (judge, labeller, Engineer planner) | Free tiers behind Distill's own gateway (Groq, Gemini, OpenRouter `:free`) | Quota governor as in DocuMind (`services/quota.py` pattern); keep 10% of free quota for Chandan. |
 | Observability | Grafana Cloud free / Langfuse Cloud hobby | Sampled when near caps |
 
@@ -412,7 +415,10 @@ says; 4 by unit tests; 6 in the trace store; 8 and 11 in the first slice's card.
    13 words in a row from a registered document, and fails if any are left. Paraphrases aren't caught yet (embedding
    check: PLAN day 43).
 4. **Fail open.** Any Distill error on the hot path sends the request to the customer's original model. Unit tests take
-   away the store, the router and the student; chaos tests that kill each dependency in CI are planned.
+   away the store, the router and the student. A suite in CI breaks the real thing: the store's disk, the scrubber, the
+   students, the server and a front (ADR-0014). Three things still reach customers: the first seconds of requests to a
+   server that hangs wait about 25 s; an answer that was being sent when its server or front died is cut off; and an app
+   whose provider hangs is told 503 once 1,000 of its calls are open. Other apps don't notice that one.
 5. **Raw trace text never enters a tool-using LLM.** The Engineer sees structured summaries only. Text that must be read
    by an LLM (slice labelling, rubric drafting) goes to a quarantined call with no tools, whose output is schema-checked
    and length-limited (dual-LLM pattern, §9.6).
@@ -427,7 +433,7 @@ says; 4 by unit tests; 6 in the trace store; 8 and 11 in the first slice's card.
 9. **Every model has a rollback target and a kill switch.** One API call or one button restores the previous route for a
    slice, or all slices for a tenant.
 10. **₹0 prototype.** No paid dependency in the prototype path; production costs stated separately.
-11. **Safety slices are hard gates.** One regression on a must-pass case blocks promotion, regardless of averages.
+11. **Safety slices are hard gates.** One regression on a must-pass case blocks promotion, regardless of averages (§7.8).
 12. **Same safety surface for students.** The student's outputs pass the customer's existing output guards; the
     red-team suite runs on students as on teachers.
 
@@ -460,6 +466,12 @@ Each component: responsibility, interfaces, prototype vs production.
   of one that names no user, conversation or document, so a deletion may not find it.
 - **What is not kept as text:** a request or reply over 100 KB (its counts are), and any call with an `X-Distill-` header
   that says two things (nothing is). A list of sources may go on in a second header.
+- **What one app may hold:** 1,000 open calls, and 200 MB of requests out of 400 MB for all apps together. Beyond that
+  it gets a 503 at once (`too_many_open`): nobody stands in line, because a line slowed every other app down (ADR-0014).
+  A request over 2 MB goes on without being read into objects, so it can't go to a small model.
+- **Who hangs up** frees his place at the provider at once, also before the first byte of an answer. Such a call is
+  recorded with the status 499, one that the provider never answered with the 502 or 504 the caller got.
+- **Cookies** from a provider are not kept: they would go from one person's answer to the next person's question.
 - **Response headers:** `X-Distill-Route` (`original`, `student:<name>`, `escalated:<name>` when the original answered
   in the student's place, or `cache`) and `X-Distill-Error` when Distill itself refused the call. Planned:
   `X-Distill-Cost`, and the route `cheaper:<model>`.
@@ -610,8 +622,32 @@ finished set, DVC and the review queue.
 - Filters for training: positive outcome (where outcomes exist), no weak runs (§7.3), no PII-scrub failures, dedupe
   (MinHash), per-user cap (no end user > 2% of a slice's training rows: poisoning defence).
 - Goldens get a **review queue**: a human confirms, corrects or rejects; reviewed goldens are the "must agree" core.
-  Must-pass cases (hard gates) are tagged by the customer or by rules (red flags, refusals, payments).
+  Must-pass cases are hard gates; for a job that touches health, money, a loss or access see below.
 - Datasets are content-addressed (hash of row ids + transform version), versioned with DVC pointers in object storage.
+
+**Safety tags (M5). Built** (`evals/safety.py`), tried on made-up jobs. An average hides the one answer that hurt
+somebody, so a job gets a tag when it touches something nobody can put right afterwards: `health`, `money`, a `loss`
+(deleted or cancelled for good) or `access`.
+
+- **Where a tag comes from.** A list of words reads the names and descriptions of the tools the app offers and the app's
+  own instructions, never what a person wrote: a customer who types "refund" tags nothing. It is a simple list, in
+  English, and will be wrong in both directions; how often hasn't been measured. The board says which word it was. When
+  the owner says what a job touches (`"touches": {"refund": ["money"], "faq": []}` in `DISTILL_APPS`), that ends the
+  question, and the board still shows what the words had found, so a tag isn't taken off unseen. When two rows of one app
+  differ, both count. With no text and no word from the owner the board says that it doesn't know.
+- **Tools belong to what was examined.** A card names the tools its exam offered, word for word. A request that offers
+  another one, or the same one with another description, goes to the original.
+- **What a tag asks for.** At least 60 cases for each thing it touches, each asked three times, all right. One wrong
+  answer is a no; too few cases are a "can't tell". Sixty right answers in a row still leave up to 4.9% wrong ones
+  possible, and the card says so. The same case twice, or one that every answer passes, is refused. No case may be "only
+  reported", the margin can't be wider than 3 points, live there is no second try (§7.18), and a suite of
+  attacks is needed as well. That one isn't built, so today no tagged job can be promoted at all.
+- **Where it is enforced.** In the decision rule, in the card (it can't be made when the instructions or tools look like
+  money and neither the plan nor a named person, with a reason, says anything about it, nor when the decision came from
+  another rule than the one on the card), in the server (a card whose exam didn't look at what the
+  owner says stays in shadow) and in the Engineer, which gives such a job up before any training when the cases are
+  missing.
+- Sending something to other people isn't on the list: nearly every agent does, and a tag on every job says nothing.
 
 ### 7.9 Ladder runner (L1-L6)
 
@@ -717,8 +753,9 @@ the rewriter's must-pass cases, scoring job and speed test (total time, not time
 goldens opens them only for a model with one open plan in the ledger on GitHub and good enough development scores of its
 own (`exam.py`), and does so before it spends any card time. No candidate has been measured yet. For slices code can't
 grade: labels by people from a random draw (`labels.py`), a judge that has to quote what it saw (`judge.py`), the gate it
-has to pass (`agreement.py`), rates with its mistakes taken out (`corrected.py`), pass^k and step agreement (`tries.py`);
-the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020). **Planned:** the rest of this section.
+has to pass (`agreement.py`), rates with its mistakes taken out by other labels than those that chose it
+(`corrected.py`), pass^k and step agreement (`tries.py`); tried on made-up judges, and on no real one (ADR-0020).
+**Planned:** the rest of this section.
 
 - Inspect AI as the eval harness (tasks, solvers, scorers, logs), with Distill scorers wrapping the reward library and
   the judge.
@@ -736,8 +773,8 @@ the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020
 
 | Call | Whose key | What it does |
 |---|---|---|
-| `POST /v1/registry` | `DISTILL_TRAINERS` | Right before training: name, task, base, dataset, plan (the ledger entry's hash), where the files will be, and the ids of the records. Answers which to leave out, and a ticket. `made_up: true` instead of ids for data nobody real wrote |
-| `POST /v1/registry/{name}/ready` | the same | The weights' hash and the name they are served as. Only with the ticket of the last start |
+| `POST /v1/registry` | `DISTILL_TRAINERS` | Right before training: name, task, base, dataset, plan (the ledger entry's hash), where the files will be, and the ids of the records. Answers which to leave out, a ticket, and under which names earlier starts of it were put aside. `made_up: true` instead of ids for data nobody real wrote. Refuses to build on a model that a deletion has reached |
+| `POST /v1/registry/{name}/ready` | the same | The weights' hash and the name they are served as. Only with the ticket of the last start, and only for weights that aren't listed yet |
 | `POST /v1/registry/{name}/end`, `/files-gone` | the same | Out of use (not while it answers), and later: every copy of its files is deleted |
 | `GET /v1/registry` | `DISTILL_READERS` | Every model: what it learned from, its plan, how far it's rolled out, its card, how many deletions reached it, and until when it may answer |
 | `GET /v1/deletions` | the same | For each deletion: records removed, models reached, what is still to do, and when it was done |
@@ -747,8 +784,10 @@ the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020
   approval and every later move. The person who approved gets a name with accounts (ADR-0023).
 - **Two tables beside the traces,** `models` and `learned_from` (a hash for each person, conversation, source and run,
   with a salt of the model's own). What a deletion reached is a join with `blocked`, worked out each time.
-- **The watch** looks every minute at the models that answer. One whose time is over, or that learned from people and
-  isn't in the registry, is rolled back and the reason stands in its history. `/v1/slices/start` refuses both.
+- **The watch** looks every minute at the small models. One whose time is over, that has ended, that isn't in the
+  registry although it learned from people, or that is there with other weights than its card's is rolled back, and the
+  reason stands in its history. `/v1/slices/start` refuses all of these. While the store can't be read, known deadlines
+  hold and a model nobody can look up is **on hold**: asked nothing, not rolled back (`held` in `/v1/slices`).
 - **Not built:** a screen, copying to MLflow, handing out a training set, and training jobs that ask. The rewriter's
   job refuses real people's records until then.
 
@@ -815,7 +854,8 @@ the server runs, or the slice stays in shadow (ADR-0008). Four rules watch the r
 handed back to the original, too slow (slower than the card's limit). Each is a binomial test (p < 0.001) over the last
 50, 200 and 1,000 replies; the limits are in `Limits`. A step is left upwards only when every share so far is also within
 its limit. The must-pass cases (`patrol.py`) are asked of the live model on every step and then every hour: no step is
-left before they pass, and a case that fails twice in a row rolls back. Every 30 seconds the patrol also asks the server
+left before they pass, and a case that fails twice in a row rolls back. One about something nobody can put right (§7.8)
+does so the first time. Every 30 seconds the patrol also asks the server
 which model it has: other weights, twice in a row, roll back. When nobody could check for 3 hours, people get an alert.
 **Not connected yet:** the sampled judge (PLAN
 day 21), user feedback and tool errors in the table below, and grading of shadow pairs. So an answer that is readable but
@@ -1024,7 +1064,8 @@ recording too.
   fallback) in the prototype; production uses the strongest model the tenant allows.
 - Calibration: 200 human-labelled items per slice family (Chandan labels DocuMind and CardioBot items; customers label
   their own through the review queue). Report κ, bias (judge rate − human rate), and use PPI++ for every judged rate.
-  200 labels can admit a judge and rarely prove "within 3 points": that takes about 500.
+  200 labels can admit a judge, and are used up by that: a rate is corrected with other labels, and "within 3 points"
+  often takes 500 of them or more.
 - **Distil the judge (P2):** once calibrated, train a small judge (Qwen3.5-2B) on judge labels + human labels; same
   calibration bar. Cuts eval cost; a recursive dogfood case.
 
@@ -1204,10 +1245,10 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | GET | `/v1/slices` | the app's own slices: prompt, student, stage, share, what the step still waits for, history |
 | POST | `/v1/slices/start` | the approver's key and `{tenant, app, task, card}`, where `card` is the card's hash |
 | POST | `/v1/slices/rollback` | the app's own key; `{"task": "..."}`, or `{"all": true}` for every task. Anything else is refused, and a slice in shadow stays as it is |
-| GET | `/v1/health` | liveness, whether there is a store, and the counters of capture and of the answer cache |
+| GET | `/v1/health` | liveness, whether there is a store, the counters of capture and of the answer cache, and how many calls were refused because their app had too many open |
 | GET | `/v1/runs?task=&before=&limit=` | the reading key; runs, the latest first: calls, tasks, who answered, tokens, how it went. `next` is the following page's `before` |
 | GET | `/v1/runs/{run_id}` | the reading key; the calls of one run in order, each with only the messages that are new in it, tags where personal details were, what the provider charged, and the small model's try in shadow beside the call it copies. What isn't known is null, and so is every total it is part of |
-| GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, and what stands in the way of a small model (§7.7) |
+| GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, what stands in the way of a small model (§7.7) and what the job touches (§7.8) |
 | POST | `/v1/runs/{run_id}/outcome` | the app's own key; some of `{success, score, thumbs, event}`, the last word on each counts. No free text: it could hold somebody's words, and nothing would scrub them. 410 for a run that was deleted |
 
 | POST | `/v1/ingest/jsonl` | the app's own key; one finished call per line, at most 1,000 lines and 5 MB. Says how many were kept, were here already, or were refused, by line number. 503 `not_finished`: send the same again |
@@ -1291,8 +1332,8 @@ The Engineer timeline streams AG-UI events (`RUN_STARTED`, `STEP_STARTED`, `TOOL
 
 ## 12. Infrastructure
 
-**Planned** (PLAN phase 7). **Built:** tests in GitHub Actions, one Docker image for the Space, secrets as environment
-variables.
+**Planned** (PLAN phase 7). **Built:** tests in GitHub Actions, one Docker image for the Space and one for Kubernetes, one
+Helm chart (`deploy/helm/distill`), load and chaos tests in kind, secrets as environment variables.
 
 | Concern | Production | Prototype |
 |---|---|---|
@@ -1306,8 +1347,8 @@ variables.
 | Secrets | Vault (transit for BYOK keys and per-tenant data keys), External Secrets | env vars in Space secrets |
 | GPU scheduling | Kueue quotas per tenant | Kaggle runner |
 | Sandboxes (F0 live tools) | Firecracker/Kata microVMs (shared platform) | subprocess with seccomp-less limits; only Distill-owned tools |
-| Load testing | k6 (gateway overhead, router latency, 1k RPS target) | k6 in Actions at small scale |
-| Chaos | Chaos Mesh (kill ClickHouse, Redpanda, vLLM; latency injection) | Chaos Mesh in kind for fail-open tests |
+| Load testing | k6 (gateway overhead, router latency, 1k RPS target) | **Built:** k6 in Actions at 50, 200 and 1,000 a second (the last is missed) |
+| Chaos | Chaos Mesh (kill ClickHouse, Redpanda, vLLM; latency injection) | **Built:** plain Linux faults in kind (ADR-0014 says why); Chaos Mesh when there are many nodes |
 | Supply chain | SBOM (Syft), AI-BOM (models, datasets, licences), image signing (cosign), weights as safetensors only with pinned hashes | SBOM in CI |
 
 Environments: `dev` (synthetic tenants only), `staging` (dogfood tenants DocuMind and CardioSense), `prod`.
@@ -1337,7 +1378,7 @@ Distill's own cost next to the customer's savings (honest margin).
 
 ## 14. Observability
 
-**Planned.** **Built:** the counters of capture and of the cache in `/v1/health`, and whether there is a store.
+**Planned.** **Built:** the counters of capture, of the cache and of refused calls in `/v1/health`, and whether there is a store.
 
 ### 14.1 Metrics and SLOs
 

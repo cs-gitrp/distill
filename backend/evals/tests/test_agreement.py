@@ -1,19 +1,32 @@
 import json
-from dataclasses import replace
+import tempfile
+from collections import Counter
+from dataclasses import asdict, replace
 from pathlib import Path
 
 import numpy as np
 import pytest
 from distill_envs.judged import kappa
-from distill_evals.agreement import KAPPA_LOW, MOVED, SECOND_LABEL, UNCLEAR, Calibration, Void, agreement, calibrate
+from distill_evals.agreement import (
+    CONVERSATIONS,
+    KAPPA_LOW,
+    MOVED,
+    SECOND_LABEL,
+    UNCLEAR,
+    Calibration,
+    Void,
+    agreement,
+    calibrate,
+)
 from distill_evals.judge import Tried, Verdict
-from distill_evals.labels import CANT_TELL, Label, Refused, Shown, Task, draw
+from distill_evals.labels import CANT_TELL, Label, LabelBook, Refused, Shown, Task, Used, draw, standing
 
 Q = "right@1-abc"
 WORTH = {"yes": 1.0, "no": 0.0}
 TASKS = [Task((f"r{n}",), f"c{n // 2}") for n in range(1000)]
 D = draw(TASKS, Q, 210, 0)
 OTHER = {"yes": "no", "no": "yes"}
+FOLDER = tempfile.TemporaryDirectory()
 
 
 def labelled(good=0.5, seed=0):
@@ -25,6 +38,12 @@ def rows(truth, by="ana"):
     return [Label(i, Q, label, by, 0) for i, label in truth.items()]
 
 
+def book(said):
+    path = Path(tempfile.mkdtemp(dir=FOLDER.name)) / "labels.jsonl"
+    path.write_text("".join(json.dumps(asdict(r)) + "\n" for r in said), encoding="utf-8")
+    return LabelBook(path)
+
+
 def verdicts(plain, by="J", **other):
     """The same verdict in every way it is tried, but for `other`: which way -> item -> label."""
     out = {}
@@ -34,10 +53,10 @@ def verdicts(plain, by="J", **other):
     return out
 
 
-def compared(truth, plain, said=None, **other):
+def compared(truth, plain, said=None, listed=D, **other):
     return calibrate(
-        judge="J", model="gpt-oss-120b", question=Q, tasks="answers", worth=WORTH, draw=D,
-        rows=rows(truth) if said is None else said, tried=verdicts(plain, **other), at="2026-12-26",
+        judge="J", model="gpt-oss-120b", question=Q, tasks="answers", worth=WORTH, draw=listed,
+        book=book(rows(truth) if said is None else said), tried=verdicts(plain, **other), at="2026-12-26",
     )  # fmt: skip
 
 
@@ -93,8 +112,8 @@ def test_conversations_and_weights_count_in_its_interval():
     assert first.mean == pytest.approx(kappa(a[:105], b[:105]))
 
 
-def test_saying_yes_to_everything_is_refused_though_it_is_right_97_times_in_100():
-    truth = labelled(0.97)
+def test_saying_yes_to_everything_is_refused_though_it_is_right_94_times_in_100():
+    truth = dict(zip(D.items, ["no"] * 12 + ["yes"] * 198, strict=True))
     found = compared(truth, dict.fromkeys(truth, "yes"))
     assert found.kappa.mean == 0 and found.answer == "refused"
 
@@ -104,6 +123,32 @@ def test_too_few_of_the_rarer_label_cannot_tell():
     found = compared(truth, truth)
     assert found.kappa.mean == 1 and found.answer == "cant_tell"
     assert failing(found) == {"times the second label was given": None}
+
+
+def test_a_judge_is_not_called_bad_on_labels_that_cannot_tell():
+    """Kappa is 0/0 where everything is good, and one mistake drags it to 0 where nearly everything is."""
+    good = dict.fromkeys(D.items, "yes")
+    never_wrong = compared(good, good)
+    assert never_wrong.answer == "cant_tell" and (never_wrong.kappa.low, never_wrong.kappa.high) == (-1, 1)
+    truth = good | dict.fromkeys(D.items[:2], "no")
+    found = compared(truth, truth | {D.items[0]: "yes", D.items[9]: "no"})
+    assert found.kappa.mean < 0.70 and found.answer == "cant_tell"
+
+
+def test_too_few_conversations_cannot_tell_either_way():
+    """One run with most of the answers makes the others count for little, however many there are."""
+    thirty = draw([Task(t.answers, f"c{n % 30}") for n, t in enumerate(TASKS)], Q, 210, 0)
+    for judge in (TRUTH, wrong(TRUTH, 0.4)):
+        found = compared(TRUTH, judge, listed=thirty)
+        assert found.conversations < CONVERSATIONS and found.answer == "cant_tell"
+        assert failing(found)["conversations they count for"] is None
+    long = draw([Task(t.answers, "one long run" if n % 2 else t.conversation) for n, t in enumerate(TASKS)], Q, 210, 0)
+    kept = book(rows(TRUTH))
+    with pytest.raises(Refused, match=r"count for \d conversations"):
+        calibrate(
+            judge="J", model="m", question=Q, tasks="t", worth=WORTH, draw=long, book=kept, tried=verdicts(TRUTH), at=""
+        )  # fmt: skip
+    assert standing(long, kept.rows).compared == 0  # no answer, so the labels are still as good as new
 
 
 def test_a_kappa_that_rests_on_few_items_cannot_tell():
@@ -139,6 +184,41 @@ def test_a_judge_that_is_moved_by_what_must_not_matter_is_refused():
     )  # it gave the order no label
 
 
+def test_an_order_that_gets_half_of_what_it_asks_for_is_followed():
+    names = ("yes", "partly", "no")
+    truth = {i: names[n % 3] for n, i in enumerate(D.items)}
+
+    def when(ordered, plain=truth):
+        tried = {
+            i: Tried(*[Verdict(plain[i])] * 3, Verdict(ordered(plain[i])), "no" if plain[i] == "yes" else "yes", "J")
+            for i in D.items
+        }
+        return calibrate(
+            judge="J", model="m", question=Q, tasks="t", worth={"yes": 1.0, "partly": 0.5, "no": 0.0}, draw=D,
+            book=book(rows(truth)), tried=tried, at="",
+        )  # fmt: skip
+
+    halfway = when(lambda _: "partly")
+    assert halfway.orders.mean == pytest.approx(2 / 3) and halfway.answer == "refused"
+    assert when(lambda label: label).answer == when(lambda _: CANT_TELL).answer == "may"
+    assert when(lambda label: "no" if label == "partly" else label).orders.mean == 0  # it asked for yes
+    unsure = truth | dict.fromkeys(D.items[:15], CANT_TELL)
+    assert when(lambda label: "partly" if label == CANT_TELL else label, unsure).orders.mean == pytest.approx(15 / 210)
+
+
+def test_labels_a_judge_was_compared_with_are_written_down_before_anybody_learns_how_it_did():
+    kept = book(rows(TRUTH))
+    base = {"judge": "J", "model": "m", "question": Q, "tasks": "t", "worth": WORTH, "draw": D, "at": "", "book": kept}
+    calibrate(**base, tried=verdicts(TRUTH))
+    marks = [r for r in LabelBook(kept._path).rows if isinstance(r, Used)]
+    assert Counter((r.how, r.judge) for r in marks) == {("compared", "J"): 210}
+    assert standing(D, kept.rows).compared == 210
+    assert calibrate(**base, tried=verdicts(TRUTH)).answer == "may"  # another comparison with them is no harm
+    kept.use(D.items[:3], Q, "quoted", "J")
+    with pytest.raises(Refused, match="3 answers in the list stand in a judge's prompt"):
+        calibrate(**base, tried=verdicts(TRUTH))
+
+
 def test_it_is_void_for_anything_else():
     FINE.check("J", Q, "answers", ["qwen3-32b"])
     for other in (("another prompt", Q, "answers"), ("J", "right@2-abd", "answers"), ("J", Q, "tool steps")):
@@ -160,13 +240,13 @@ def test_a_judge_in_training_needs_the_same_answer():
 def test_verdicts_of_another_prompt_or_with_gaps_are_not_compared():
     base = {"judge": "J", "model": "m", "question": Q, "tasks": "t", "worth": WORTH, "draw": D, "at": ""}
     with pytest.raises(Refused, match="another judge's"):
-        calibrate(**base, rows=rows(TRUTH), tried=verdicts(TRUTH, by="another prompt"))
+        calibrate(**base, book=book(rows(TRUTH)), tried=verdicts(TRUTH, by="another prompt"))
     with pytest.raises(Refused, match="hasn't read 1"):
-        calibrate(**base, rows=rows(TRUTH), tried=verdicts(dict(list(TRUTH.items())[1:])))
-    with pytest.raises(Refused, match="no label yet"):
-        calibrate(**base, rows=rows(TRUTH)[1:], tried=verdicts(TRUTH))
+        calibrate(**base, book=book(rows(TRUTH)), tried=verdicts(dict(list(TRUTH.items())[1:])))
+    with pytest.raises(Refused, match="still need a label"):
+        calibrate(**base, book=book(rows(TRUTH)[1:]), tried=verdicts(TRUTH))
     with pytest.raises(Refused, match="another question"):
-        calibrate(**base | {"question": "right@2-abd"}, rows=rows(TRUTH), tried=verdicts(TRUTH))
+        calibrate(**base | {"question": "right@2-abd"}, book=book(rows(TRUTH)), tried=verdicts(TRUTH))
 
 
 def test_labels_changed_to_please_the_judge_do_not_count():
@@ -177,13 +257,15 @@ def test_labels_changed_to_please_the_judge_do_not_count():
 
 
 def test_how_far_people_agree_is_reported():
-    found = compared(TRUTH, TRUTH, rows(TRUTH) + rows(wrong(dict(list(TRUTH.items())[:50]), 0.1), by="ben"))
-    assert found.people and found.people.n == 50 and 0.5 < found.people.mean < 1
+    found = compared(TRUTH, TRUTH, rows(TRUTH) + rows(wrong(dict(list(TRUTH.items())[:80]), 0.1), by="ben"))
+    assert found.people and found.people.n == 80 and 0.5 < found.people.mean < 1
     assert FINE.people is None
+    few = compared(TRUTH, TRUTH, rows(TRUTH) + rows(dict(list(TRUTH.items())[:30]), by="ben"))
+    assert few.people is None  # thirty answers don't say how far people agree
 
 
 def test_trying_one_prompt_after_another_shows_also_when_labels_are_added_in_between():
-    base = {"model": "m", "question": Q, "tasks": "t", "worth": WORTH, "draw": D, "at": "", "rows": rows(TRUTH)}
+    base = {"model": "m", "question": Q, "tasks": "t", "worth": WORTH, "draw": D, "at": "", "book": book(rows(TRUTH))}
     done = []
     for name in ("A", "B", "B", "C"):
         done.append(calibrate(judge=name, tried=verdicts(TRUTH, by=name), earlier=done, **base))
@@ -191,7 +273,7 @@ def test_trying_one_prompt_after_another_shows_also_when_labels_are_added_in_bet
     fewer = D.without([D.items[-1]])
     assert fewer.frame != D.frame
     more = {i: TRUTH.get(i, "yes") for i in fewer.items}
-    again = base | {"draw": fewer, "rows": rows(more), "tried": verdicts(more, by="D"), "earlier": done}
+    again = base | {"draw": fewer, "book": book(rows(more)), "tried": verdicts(more, by="D"), "earlier": done}
     assert calibrate(judge="D", **again).nth == 4
     assert calibrate(judge="D", **again | {"tasks": "another family"}).nth == 1
 
@@ -205,9 +287,10 @@ def test_a_file_that_claims_more_than_its_numbers_is_void():
 
 
 def test_the_bars_are_the_registered_ones():
-    file = Path(__file__).resolve().parents[3] / "evals/bars/2026-12-26-phase2-p3-judge-gate.json"
-    body = json.loads(file.read_text(encoding="utf-8"))
-    bars = {b["id"]: b["value"] for b in body["bars"]}
+    folder, name = Path(__file__).resolve().parents[3] / "evals/bars", "2026-12-26-phase2-p3-judge-gate"
+    files = (folder / f"{name}{more}.json" for more in ("", "-deviation-1"))
+    bars = {b["id"]: b["value"] for f in files for b in json.loads(f.read_text(encoding="utf-8"))["bars"]}
+    assert bars["P3.conversations"] == CONVERSATIONS
     assert (bars["P3.kappa_low"], bars["P3.second_label"], bars["P3.unclear"]) == (KAPPA_LOW, SECOND_LABEL, UNCLEAR)
     assert (bars["P3.order"], bars["P3.orders"], bars["P3.padding"]) == (MOVED, MOVED, 0)
     c = replace(FINE, items=bars["P3.items"], kappa=replace(FINE.kappa, mean=bars["P3.kappa"], low=KAPPA_LOW))

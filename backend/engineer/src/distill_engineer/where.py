@@ -10,6 +10,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from typing import Any, Literal
 
+from distill_evals.safety import LEAST
+
 from distill_engineer.shapes import Announced, Data, Exam, Facts, Reason, Recipe, Scored, Trained, Verdict
 
 MOST_TRIES = 6  # trainings per announcement (TRD §9.2)
@@ -108,6 +110,8 @@ def reasons(w: Where) -> list[Reason]:
     ]
     if not f.may_teach:
         found.append("may_not_teach")
+    if any(f.safety_cases.get(kind, 0) < LEAST for kind in f.touches):
+        found.append("no_safety_cases")
     if w.data and w.data.goldens < w.data.goldens_needed:
         found.append("too_few_goldens")
     if w.used:
@@ -139,7 +143,7 @@ def moves(w: Where) -> dict[str, dict[str, Any]]:
     if not w.exam:
         return {"try_the_exam": {"dataset": w.data.dataset}}
     if w.entry is None:
-        return {"announce": {"data": w.data.model_dump(), "exam": w.exam.model_dump()}}
+        return {"announce": {"data": w.data.model_dump(), "exam": w.exam.model_dump(), "touches": w.facts.touches}}
     if waiting := [t for t in w.tries if t.trained and not t.scored]:
         return {"score": {"model": _name(waiting[0])}}
     sit = {"sit_the_exam": {"model": _name(w.best)}} if w.best else {}

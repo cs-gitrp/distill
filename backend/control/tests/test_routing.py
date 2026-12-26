@@ -3,6 +3,7 @@
 import json
 import random
 import time
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -27,7 +28,8 @@ class World:
         student = Student("s1", "http://student/v1", "tiny")
         reads = {"question": {"text": [3, 400]}}
         routes = Routes({("t", "a", "rewrite"): Route(self.rollout, student, "Rewrite", reads)})
-        http = httpx.AsyncClient(transport=httpx.MockTransport(self.model))
+        self.routes = routes
+        http = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: self.model(request)))
         self.client = TestClient(create_app(SETTINGS, None, http, router=routes))
 
     async def model(self, request):
@@ -78,6 +80,27 @@ def test_in_shadow_people_only_get_the_original():
         assert {w.ask(n)[0] for n in range(20)} == {"original"}
 
 
+@pytest.mark.parametrize("stage", [Stage.SHADOW, Stage.CANARY])
+def test_a_small_model_on_hold_is_asked_nothing_and_goes_on_afterwards(stage):
+    w = World(stage=stage)
+    asked, answer = [], w.model
+
+    async def model(request):
+        asked.append(request.url.host)
+        return await answer(request)
+
+    w.model = model
+    routes = w.routes
+    with w.client:
+        routes.hold(("t", "a", "rewrite"), "the list can't be read")
+        assert {w.ask(n)[0] for n in range(20)} == {"original"} and routes.look("t", "a")[0]["held"]
+        time.sleep(0.1)
+        assert set(asked) == {"up"} and w.rollout.stage is stage
+        routes.hold(("t", "a", "rewrite"), None)
+        if stage is Stage.CANARY:
+            assert w.ask(1)[0] == "student:s1"
+
+
 def test_other_tasks_are_left_alone():
     w = World()
     with w.client:
@@ -99,6 +122,32 @@ def test_another_prompt_under_the_same_name_is_left_alone(messages):
     w = World()
     with w.client:
         assert w.ask(1, messages=messages)[0] == "original"
+
+
+LOOK_UP = {"type": "function", "function": {"name": "look_up", "description": "Finds a page"}}
+SAYS_MORE = {"type": "function", "function": {"name": "look_up", "description": "Finds a page, or pays for it"}}
+REFUND = {"type": "function", "function": {"name": "refund_order", "description": "Gives the money back"}}
+
+
+@pytest.mark.parametrize(
+    ("offers", "knows"),
+    [
+        ({}, True),
+        ({"tools": None}, True),
+        ({"tools": [LOOK_UP]}, True),
+        ({"tools": [LOOK_UP, REFUND]}, False),
+        ({"tools": [SAYS_MORE]}, False),
+        ({"tools": {"refund_order": 1}}, False),
+        ({"tools": [None]}, False),
+        ({"functions": [LOOK_UP["function"]]}, False),
+    ],
+)
+def test_a_tool_that_was_not_in_its_exam_goes_to_the_original(offers, knows):
+    student = Student("s1", "http://student/v1", "tiny")
+    route = Route(Rollout("rewrite", "s1", CARD), student, "Rewrite", {}, tools=(LOOK_UP,))
+    body = {"messages": [{"role": "user", "content": "Rewrite this"}]} | offers
+    assert route.covers(body) is knows
+    assert replace(route, tools=None).covers(body)  # without a card it only watches
 
 
 @pytest.mark.parametrize("stage", list(Stage))

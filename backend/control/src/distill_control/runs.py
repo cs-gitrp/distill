@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from distill_core.store import TraceStore
+from distill_core.tools import offered
 from distill_evals.board import board
 from distill_gateway.app import SMALL, error, read_within
 from distill_gateway.config import App, Settings, key_digest, need
@@ -45,6 +46,8 @@ def readers_from(env: Mapping[str, str], settings: Settings, name: str = "DISTIL
             raise ValueError(f"an app holds a key of {name}: whoever got hold of the app's key could do that as well")
         if not any((a.tenant, a.name) == (row["tenant"], row["app"]) for a in settings.apps.values()):
             raise ValueError(f"{name} names an app that isn't there: {row['tenant']}/{row['app']}")
+        if key_digest(key) in apps:
+            raise ValueError(f"{name} has one key twice: each app needs a key of its own")
         apps[key_digest(key)] = App(row["tenant"], row["app"], "", "")
     return Settings(apps, settings.code_key)
 
@@ -96,8 +99,12 @@ def add_runs(
         app = reader(request)
         if isinstance(app, Response) or store is None:
             return app  # type: ignore[return-value]
+        says = settings.touches(app.tenant, app.name)
         calls = await run_in_threadpool(store.calls, app.tenant, app.name)
-        return JSONResponse(await run_in_threadpool(board, calls, prices.models, prices.machine_usd_per_hour))
+        texts = await run_in_threadpool(store.examples, app.tenant, app.name)
+        return JSONResponse(
+            await run_in_threadpool(board, calls, prices.models, prices.machine_usd_per_hour, texts, says)
+        )
 
     @api.get("/v1/runs/{run_id:path}", response_model=None)
     async def run(request: Request, run_id: str) -> Response:
@@ -270,7 +277,7 @@ def _call(r: Mapping[str, Any], start: float, prices: Prices, earlier: list[list
             "request": {
                 "repeats": before,  # so many messages stand in an earlier call already, and are left out here
                 "messages": request["messages"][before:],
-                "tools": [t["function"]["name"] for t in request.get("tools", []) if "function" in t],
+                "tools": list(offered(request)),
                 "settings": {k: request[k] for k in SETTINGS if k in request},
             },
             "reply": answer["message"] | {"finish_reason": answer["finish_reason"]},

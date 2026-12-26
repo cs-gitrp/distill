@@ -63,12 +63,12 @@ the sample-size table: proving a 3-point margin with 10% disagreement needs abou
 **3. "What about reward hacking?"** Expected, so it's designed for; no RL has run yet. The training judge and the
 evaluation judge will be different model families, and the eval judge calibrated against human labels (κ ≥ 0.7, and the
 lower end of its interval at least 0.6). Its verdicts never count raw: people's labels take its mistakes out of every
-rate. I simulated the shortcut most people take, correcting only when the judge looks biased, and it let a worse student
-through in up to 99% of runs. Rewards
-will be mostly verifiable (right tool, right arguments, final state, schema), with a length/cost penalty so verbosity
-doesn't pay. Every 50 steps I'll check the dev golden set; if reward rises while dev quality is flat or falling twice,
-training stops and keeps the best checkpoint. And promotion never relies on the training reward: only on goldens and
-live checks.
+rate, and not the labels that chose the judge, since a judge picked for agreeing with those looks better on them than it
+is. I simulated the shortcut most people take, correcting only when the judge looks biased, and it let a worse student
+through in up to 99% of runs. Rewards will be mostly verifiable (right tool, right arguments, final state, schema), with
+a length/cost penalty so verbosity doesn't pay. Every 50 steps I'll check the dev golden set; if reward rises while dev
+quality is flat or falling twice, training stops and keeps the best checkpoint. And promotion never relies on the
+training reward: only on goldens and live checks.
 
 **4. "What if traces contain PII?"** Scrubbed before anything is stored: my own patterns, with check digits for Aadhaar
 and cards, plus an open model (GLiNER) for names in English, Hinglish and Hindi. Two versions: tags for display,
@@ -177,8 +177,8 @@ of full fine-tuning.)
 | tau2 human-played vs simulator gap | *(to fill)* | |
 | BFCL subset: base vs student | *(to fill)* | |
 | Judge κ vs humans per family | *(to fill)* | |
-| Gateway overhead p99 | 7.56 ms with 10 requests at once, a first look on one CI machine; on kind and on the Space *(to fill)* | `2026-12-24-spike-c.json` |
-| Rollback time in the drill | *(to fill)*; so far only simulated replies | |
+| Gateway overhead p99 | 2.9 to 5.7 ms at 50 requests a second on kind. One server carries 100 to 200 a second; 1,000 is missed by far. On the Space *(to fill)* | `2026-12-26-gateway-overhead.json` |
+| Rollback time in the drill | 4.0 s in kind, with stand-in models; with a real one *(to fill)* | `2026-12-26-chaos.json` |
 | PII recall, blind set | 743 of 750 (99.1%); Aadhaar, PAN and cards 225 of 225 | `2026-12-26-c4-second-set.json` |
 | People whose name is also a word, in small letters | 590 of 659 (89.5%): misses its bar of 95% | `2026-12-26-c4-names-that-are-words.json` |
 | The 2B student on a CPU, in 4 bits | reads 37.2 and writes 11.8 tokens a second, on Kaggle's machine | `2026-12-24-spike-a.json` |
@@ -237,6 +237,7 @@ One line per failure: what was tried, what happened, what changed.
 | **PPI** | Prediction-powered inference: correcting a judge's numbers using a small human-graded sample. |
 | **Golden set** | Held-out real jobs with known good answers, used to test, never to train. |
 | **Must-pass case** | A test that must pass every time (safety, money), regardless of averages. |
+| **Safety tag** | A mark on a job that touches health, money, a loss or access. It asks for 60 cases of its own, each right three times out of three. |
 | **Non-inferiority** | Proving "not worse by more than δ", rather than "better". |
 | **δ (margin)** | The most quality we accept losing, set before the test. |
 | **Bootstrap interval** | Resampling the test set many times to see how much the score could vary. |
