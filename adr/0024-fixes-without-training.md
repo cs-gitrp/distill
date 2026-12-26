@@ -1,6 +1,7 @@
 # ADR-0024: Two fixes without training: an existing model, and better instructions
 
-**Status:** accepted, 26 Dec 2026 · rungs 1 and 2 of ADR-0006 · neither has run on a real recording yet
+**Status:** accepted, 26 Dec 2026 · rungs 1 and 2 of ADR-0006 · both checked against the first real recording, neither
+in the ledger yet
 
 ## Context
 
@@ -28,19 +29,31 @@ a third of today's cost it is out. It also needs, by [the list of companies](../
 If no model is left, the rung is `skipped`: an entry in the ledger with the reason for each model and the hash of both
 lists. Those that are left are announced and then asked the development questions, like any other candidate.
 
+Either way the entry fixes what the original needs for a question, its time and its tokens. Rung 2 is compared with
+that same measurement: timed again on a slow day, the original would be easier to beat.
+
 **Rung 2 lets GEPA look for a better frame** for Qwen3.5-2B as it is, in one Kaggle job. gpt-oss-20b, run by us on the
 second card, reads what the small model made of a few chats and writes other instructions. An answer is worth what
 DocuMind's own search finds with it. At most 600 questions and 80 minutes, a fixed seed, training questions only. The
 three best and the app's own words are then asked the development questions, once.
 
+An answer can only be scored when somebody noted which words of the document answer the question. The recording has
+such notes for the conversations that models are judged on, and for 16 of the 448 training ones. So the job starts by
+letting gpt-oss-20b write them for training conversations, asked as in the recording, until 120 questions can be scored.
+
 **Copied text loses.** Five words in a row, or one word that is a name, a number or a code, that fewer than five people
-said and the app didn't. Such instructions score 0 without being tried, aren't repaired, and their words are written
-nowhere. The program that records the result looks again. It doesn't see a sentence said in other words, a short
-number, or a name that is also a common word.
+said and the app didn't. What the small model made of somebody's chat, and the search that DocuMind made of that, count
+as said by that person, because the improving model reads both. Such instructions score 0 without being tried, aren't
+repaired, and their words are written nowhere. The program that records the result looks again. It doesn't see a
+sentence said in other words, a short number, or a name that is also a common word.
 
 **Both rungs have a bar** ([registered](../evals/bars/2026-12-26-phase4-rungs.json) before any run), because the ladder
-stops on it: the margins, must-pass cases, cost and time of the exam, on the differences as measured. A few hundred
-questions can't show three points with certainty, and needn't: a pass here only earns the one look at the goldens.
+stops on it: the margins, must-pass cases, cost and time of the exam, on the differences as measured. The first
+recording has 128 development questions, 85 of them with an exact answer to find: at most 3 and 4 questions behind. That
+can't show three points with certainty, and needn't: a pass here only earns the one look at the goldens. A candidate
+that is truly as good can miss by chance.
+
+**No training is announced before both rungs are on record and neither has passed.** `announce_rewrite.py` checks it.
 
 ## Options
 
@@ -59,14 +72,26 @@ the examples into the instructions. That is the leak we don't want, so ours asks
 
 ## What this says today
 
-The slice's tokens aren't counted yet, but the price list already says something: **the very same gpt-oss-20b costs 0.03
-USD per million tokens in and 0.14 out at DeepInfra, against 0.17 and 0.36 at Groq**
-([OpenRouter, 26 Dec 2026](https://openrouter.ai/openai/gpt-oss-20b)). What stands in the way isn't price or quality.
-It is that another company would see people's questions, and that its terms have to be read. That is for the app's owner to decide, and a small model has to be compared with it honestly.
+The original needs 353 tokens in and 92 out for a question, 59 of these hidden, and answers 95 of 100 questions within
+0.19 seconds (Groq's own timer, 100 development questions, 26 Dec 2026). With that and the price list:
+
+- **Five of twelve offers could cost a third or less.** The very same gpt-oss-20b at DeepInfra, CoreWeave and
+  SiliconFlow, and Llama 3.1 8B at Groq and DeepInfra, all through
+  [OpenRouter](https://openrouter.ai/openai/gpt-oss-20b).
+- **None may be asked yet.** Four are at companies that DocuMind's privacy page doesn't name. The fifth, Llama at Groq,
+  involves only companies it does name, and waits for the owner to accept the model's licence and OpenRouter's terms.
+
+So what stands in the way isn't price, and how good they are is not known. It is a decision of the app's owner, and a
+small model has to be compared with these prices honestly.
+
+**The time bar is the hard one for a small model of ours.** 1.1 times 0.19 is 0.21 seconds. A visible reply is about 33
+tokens long, so one question at a time would need some 155 tokens a second before the prompt is even read. Eight at once
+made 270 together on a T4 in spike A, 34 each. Better instructions don't change that, and neither does training; a
+faster card or smaller weights might.
 
 ## Consequences
 
-- Rung 1 has an answer as soon as the original's tokens are counted. Rung 2 costs one GPU session a slice.
+- Rung 1 costs a hundred questions to the original. Rung 2 costs one GPU session a slice.
 - Instructions belong to one model and one wording of the app. When either changes, the approval ends.
 - The card, the approval and the live must-pass cases carry the new words already. **The golden exam doesn't yet:** its
   job serves a trained model. If instructions pass, it has to serve the untrained one with them, under a plan of its

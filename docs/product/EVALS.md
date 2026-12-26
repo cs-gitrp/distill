@@ -348,8 +348,9 @@ other rows. The lab says whether the Engineer keeps the rules. How real recipes 
 
 ## 12. Cost and latency
 
-**Built:** dated prices (`config/prices.json`) and the scripts that measure the original and the student. **Not measured
-yet.** The first card compares total time only, without the network and on development questions: the student's on the
+**Built:** dated prices (`config/prices.json`) and the scripts that measure the original and the student. **Measured:**
+the original on 100 development questions, 353 tokens in and 92 out, 95% within 0.192 seconds (26 Dec 2026). A student
+has to stay within 0.211. The first card compares total time only, without the network and on development questions: the student's on the
 machine that serves it (`rewrite_serve.py`), the original's by its provider's timer (`measure_original.py`). Both cost
 and time are read at the busiest load whose p95 still meets the bar, and the student pays for the whole machine, not the
 card alone. The bars of 24 Dec say "golden set" for cost and time, and "at the gateway" for time; why this differs is in
@@ -365,8 +366,8 @@ and measuring at the gateway.
 
 ## 13. Baselines to beat (every promoted slice)
 
-The first slice is compared with the first two, and with no rewriting at all. **Built, not run on a real recording:** the
-third and the fourth, as rungs of the ladder on the development questions
+The first slice is compared with the first two, and with no rewriting at all. **Built, no result yet:** the third and the
+fourth, as rungs of the ladder on the development questions
 ([ADR-0024](../../adr/0024-fixes-without-training.md)). **Planned:** the others.
 
 | Baseline | Why |

@@ -43,9 +43,10 @@ touches traffic."
 slice's own token counts and a dated price list, throws out every model that can't cost a third of today's, then asks
 who would see people's questions and what the terms say. Who is left gets the same questions as everybody; if nobody is,
 the logbook has the reason for each. Rung 2 looks for better instructions for the untrained small model. Both are built,
-and neither has run on a real recording. The price list already holds an uncomfortable fact: the same gpt-oss-20b is
-sold elsewhere for 0.03 and 0.14 USD per million tokens, against 0.17 and 0.36 at Groq (26 Dec 2026). Then the reason to
-train isn't price alone: it is that no other company sees the questions. Training should win when the job is narrow and
+and neither has a result yet. The price list already holds an uncomfortable fact: the same gpt-oss-20b is sold elsewhere
+for 0.03 and 0.14 USD per million tokens, against 0.17 and 0.36 at Groq (26 Dec 2026), and 5 of 12 offers could cost a
+third or less. What rules them out is who would see the questions, or terms the owner hasn't accepted. Then the reason
+to train isn't price alone: it is that no other company sees the questions. Training should win when the job is narrow and
 high-volume: a 2-4B model that only does "rewrite this follow-up" may match a large model on that job, can run on a
 cheap GPU or even a CPU, and is yours (no price changes, no rate limits, no data leaving). The answer is to be measured
 per slice, not argued.

@@ -43,7 +43,7 @@ written and off by default. CardioSense and a public result on tau2-bench come l
 
 **Next:** record DocuMind rewriting follow-up questions, train Qwen3.5-2B on it, give it the exam once, and publish the
 answer whatever it is. The cheaper steps come first: is there an existing model that would do, or do better
-instructions for the small one? Both are [built](adr/0024-fixes-without-training.md) and wait for the same recording.
+instructions for the small one? Both are [built](adr/0024-fixes-without-training.md) and come before any training.
 
 ## The 60-second demo (the goal)
 
