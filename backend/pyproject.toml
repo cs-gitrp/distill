@@ -66,5 +66,5 @@ files = ["core/src", "gateway/src", "control/src", "learning/src", "serving/src"
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"
-pythonpath = ["gateway/tests", "harness/tests", "control/tests", "tools"]
+pythonpath = ["gateway/tests", "harness/tests", "control/tests", "envs/tests", "tools"]
 testpaths = ["core/tests", "gateway/tests", "control/tests", "learning/tests", "serving/tests", "sdk-py/tests", "mcp/tests", "evals/tests", "envs/tests", "harness/tests", "tools/tests"]

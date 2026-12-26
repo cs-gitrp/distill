@@ -1,0 +1,74 @@
+"""The real GRPOTrainer with a tiny model. Runs where TRL is installed: `.github/workflows/envs.yml`."""
+
+import json
+
+import pytest
+
+pytest.importorskip("trl")
+
+from distill_envs import for_trl, made_up
+from distill_envs.practice import ready
+from distill_envs.replay import Pool
+from distill_envs.rewards import Recipe, Rewards
+from distill_envs.session import Tools
+from grpo_sketch import train
+from trl import GRPOTrainer
+
+MODEL = "trl-internal-testing/tiny-Qwen3ForCausalLM"
+EPISODES = made_up.unscrubbed(made_up.runs(7)).episodes[1:3]  # a refund, and a question about shipping
+PRACTICE = ready(EPISODES, Tools(made_up.KINDS, Pool(EPISODES, made_up.KINDS)), Rewards(Recipe()))
+
+
+class Scripted(GRPOTrainer):
+    """A tiny model writes nonsense. So what it writes is put in its mouth: the first try of a group does what the
+    teacher did, the others say "Done." at once. All else is TRL: prompts, reading the calls, tools, rewards, the
+    step."""
+
+    seen: list = []  # noqa: RUF012
+    prompts: list = []  # noqa: RUF012
+
+    def _generate_single_turn(self, prompt_ids, images, multimodal_fields, num_generations, has_tool_images=False):
+        texts = [self._tokenizer.decode(ids) for ids in prompt_ids]
+        self.prompts.extend(texts)
+        said = []
+        for n, text in enumerate(texts):
+            e = next(e for e in EPISODES if e.opening[-1]["content"] in text)
+            done = text.count("<tool_response>")
+            first = "<tool_response>" in text or n == 0 or texts[n - 1] != text
+            said.append(self._turn(e, done) if first else "Done.<|im_end|>")
+        ids = [self._tokenizer.encode(s, add_special_tokens=False) for s in said]
+        return ids, None, None
+
+    def _turn(self, e, done):
+        if done == len(e.steps):
+            return f"{e.answer}<|im_end|>"
+        calls = [{"name": c.name, "arguments": json.loads(c.arguments)} for c in e.steps[done].calls]
+        return "\n".join(f"<tool_call>\n{json.dumps(c)}\n</tool_call>" for c in calls) + "<|im_end|>"
+
+    def _calculate_rewards(self, inputs, prompts, completions, completion_ids_list):
+        rewards = super()._calculate_rewards(inputs, prompts, completions, completion_ids_list)
+        self.seen.extend(zip([x["episode"] for x in inputs], rewards[:, 0].tolist(), completions, strict=True))
+        return rewards
+
+
+def test_a_step_of_the_real_trainer(tmp_path):
+    Scripted.seen.clear()
+    train(
+        PRACTICE, MODEL, tmp_path, Scripted, num_generations=2, per_device_train_batch_size=2, max_steps=2,
+        max_completion_length=2048, report_to=[], use_cpu=True, bf16=False, fp16=False, logging_steps=1,
+    )  # fmt: skip
+    assert {e for e, _, _ in Scripted.seen} == {e.id for e in PRACTICE.episodes}
+    by_answer = {c[-1]["content"].strip(): r for _, r, c in Scripted.seen}
+    assert by_answer.pop("Done.") == 0.0
+    assert set(by_answer.values()) == {1.0}
+    # the model was shown each tool exactly as the app declares it
+    for tool in made_up.TOOLS:
+        assert json.dumps(tool, ensure_ascii=False) in Scripted.prompts[0]
+    log = json.loads((tmp_path / "checkpoint-2" / "trainer_state.json").read_text())["log_history"][0]
+    assert log["part/tool_name"] == 0.5
+    assert log["level/F1/mean"] == 1.0
+
+
+def test_the_dataset_adds_no_fields_to_a_message():
+    rows = list(for_trl.dataset(PRACTICE))
+    assert rows == for_trl.rows(PRACTICE)
