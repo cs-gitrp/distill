@@ -1,6 +1,9 @@
 """How a GRPO job uses a slice. `test_trl.py` trains a tiny model with it, and GitHub Actions checks its types against
 TRL's own."""
 
+# TRL's documentation imports from `trl`, which its own type marker doesn't call public
+# pyright: reportPrivateImportUsage=false
+
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
 from typing import Any
