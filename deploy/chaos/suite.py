@@ -5,7 +5,7 @@
 Needs the cluster of kind.yaml with the chart installed, and the disk of disk.sh. First one request is followed from
 the call to its deletion and one model through its start and its stop. Then the crowd arrives (customers.py) and stays
 until the end, and the faults come one by one. Every phase has to prove that its fault was real. The bars are those of
-evals/bars/2026-12-26-phase7-chaos.json; the exit code is 1 when one is missed, or when the run proves nothing.
+evals/bars/2026-12-26-phase7-*.json; the exit code is 1 when one is missed, or when the run proves nothing.
 """
 
 from __future__ import annotations
@@ -36,10 +36,11 @@ from customers import FRONT, OPENING, PATIENCE_S, SERVER, WAYS, Customers, Got, 
 from make_world import OURS, PORTS, TASKS, WORLD, card, model
 
 ROOT = Path(__file__).resolve().parents[2]
-BARS = ROOT / "evals/bars/2026-12-26-phase7-chaos.json"
+BARS = [ROOT / f"evals/bars/2026-12-26-phase7-{name}.json" for name in ("chaos", "silent-server")]
 STORE = Path("/mnt/distill/store")
 NODE = "distill-control-plane"
 HELD = 20.0  # seconds each fault lasts
+HUNG, OUT_OF_REACH = "the server hangs", "every packet to and from the server is lost"
 FOLDER, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 KEYS = json.loads((FOLDER / "keys.json").read_text())
 CODER = Coder(KEYS["code"].encode())
@@ -503,6 +504,29 @@ def pod_deleted() -> None:
         p.recording_is_back()
 
 
+def hung() -> None:
+    with phase(HUNG) as p:
+        old = server()
+        on_node("kill", "-STOP", pid(old["container"]))  # it still takes connections, and says nothing
+        server_is_back(old)
+        p.facts["server_back_s"] = round(time.time() - p.began, 1)
+        p.recording_is_back()
+
+
+def out_of_reach() -> None:
+    with phase(OUT_OF_REACH) as p:
+        ip = server()["ip"]
+        rules = [("FORWARD", way, ip, "-j", "DROP") for way in ("-d", "-s")]
+        for rule in rules:
+            on_node("iptables", "-I", *rule)
+        try:
+            time.sleep(HELD)
+        finally:
+            for rule in rules:
+                on_node("iptables", "-D", *rule)
+        p.recording_is_back()
+
+
 def front_killed() -> None:
     with phase("one of the two front pods is killed") as p:
         old = next(x for x in pods() if x["part"] == "front")
@@ -548,7 +572,7 @@ def broken_disk() -> None:
 
 
 FAULTS = (full_disk, silent_disk, scrubber_killed, no_webhook, slow_provider, nonsense, dead_student, cut_off_student,
-          crash, pod_deleted, front_killed, update, broken_disk)  # fmt: skip
+          crash, pod_deleted, hung, out_of_reach, front_killed, update, broken_disk)  # fmt: skip
 
 
 # the judgement
@@ -587,6 +611,7 @@ def judge(got: list[Got], provider: dict[str, Any], small: dict[str, Any], store
             failed = [g for g in asked if g.ask in bad and g not in cut]
             ways[way] = {
                 "asked": len(asked), "failed": len(failed), "cut_short": len(cut),
+                "last_failure_after_s": round(max((g.at - p.began for g in failed), default=0.0), 1),
                 "nobody_answered_for_s": round(silence(got, bad, way, p.began, p.ended), 1),
                 "slowest_s": round(max((g.seconds for g in asked if g.ask not in bad), default=0.0), 2),
                 "why": dict(Counter(bad[g.ask] for g in failed).most_common(4)),
@@ -607,8 +632,10 @@ def judge(got: list[Got], provider: dict[str, Any], small: dict[str, Any], store
 
 
 def bars(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    def share(way: str, but: str = "") -> float:
-        rows = [f["ways"][way] for f in found if f["phase"] != but]
+    silent = (HUNG, OUT_OF_REACH)
+
+    def share(way: str, *but: str) -> float:
+        rows = [f["ways"][way] for f in found if f["phase"] not in (*silent, *but)]
         return 1 - sum(r["failed"] for r in rows) / sum(r["asked"] for r in rows)
 
     updated = next((f for f in found if "updated" in f["phase"]), {"server_answered": 0, "and_not_recorded": 1})
@@ -617,13 +644,17 @@ def bars(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
         "P7.answered_sdk": share("front, with the SDK"),
         "P7.recording_back": max(f.get("recording_back_s", 999.0) for f in found[1:]),
         "P7.rollouts_kept": sum(f["rollouts_kept"] for f in found) / len(found),
+        "P7.silent_server": max(
+            (f["ways"]["front"]["last_failure_after_s"] for f in found if f["phase"] in silent), default=999.0
+        ),
         "P7.stop_keeps_records": 1 - updated["and_not_recorded"] / max(1, updated["server_answered"]),
     }
     check = {"==": lambda a, b: a == b, "<=": lambda a, b: a <= b}
     return [
         {"id": b["id"], "measured": measured[b["id"]], "bar": f"{b['op']} {b['value']}",
          "passed": check[b["op"]](measured[b["id"]], b["value"])}
-        for b in json.loads(BARS.read_text())["bars"]
+        for file in BARS
+        for b in json.loads(file.read_text())["bars"]
     ]  # fmt: skip
 
 
@@ -670,7 +701,7 @@ if __name__ == "__main__":
         "run": "/".join(os.environ.get(k, "") for k in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY"))
         + f"/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}",
         "where": f"GitHub Actions, {os.cpu_count()} processors, Linux {platform.release()}, one kind node",
-        "rule": BARS.relative_to(ROOT).as_posix(),
+        "rules": [file.relative_to(ROOT).as_posix() for file in BARS],
         "image": json.loads((FOLDER / "values.json").read_text())["image"]["tag"],
         "took_s": round(time.time() - began),
         "passed": all(b["passed"] for b in verdict) and not doubts,
