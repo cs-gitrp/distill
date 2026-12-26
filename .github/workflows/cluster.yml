@@ -73,6 +73,9 @@ jobs:
       - run: bash deploy/image/check.sh distill:counts counts
       - run: bash deploy/chaos/up.sh distill:counts /tmp/world deploy/load/provider.py
       - run: python3 deploy/load/load.py /tmp/world /tmp/load.json
+      - name: What happened to the pods
+        if: always()
+        run: kubectl get pods -n distill; kubectl get events -n distill --sort-by=.lastTimestamp | grep -v Normal | tail -30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: load, path: /tmp/load.json, if-no-files-found: warn }

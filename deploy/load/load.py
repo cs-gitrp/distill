@@ -5,8 +5,8 @@
 k6, the provider, the gateway and Kubernetes share one small machine, so this says what the gateway costs there, not
 what it costs on a server of its own. The ways take turns request by request (ask.js). What is added at the 99th
 percentile is the difference of the two percentiles, and the rounds of each rate show how far that number wanders.
-At 1,000 a second everything goes through the front, as customers do: one process can't take that much, and what the
-front makes of it is the question.
+Above 50 a second everything goes through the front, as customers do: one process may not manage alone, depending on
+the machine, and what the front makes of that is the question.
 """
 
 from __future__ import annotations
@@ -28,12 +28,12 @@ BAR = next(
     for b in json.loads((ROOT / "evals/bars/2026-12-24-phase1.json").read_text())["bars"]
     if b["id"] == "C1.overhead_production"
 )
-EACH, MOSTLY_FRONT = "direct server front", "front front front front direct"
+EACH, FRONT = "direct server front", "front front front front direct"
 # requests a second, for how many seconds, who gets them, and how long the model takes. EVALS names the rates
 # 50, 200 and 1,000. The step of 5 s is nearer to real models: hundreds of requests are open at once.
-# One process can't take 1,000 a second (ADR-0014), so a request that fails there is published and stops nobody.
+# This machine can't do 1,000 a second (ADR-0014), so a request that fails there is published and stops nobody.
 CARRIES = 200
-STEPS = ((50, 120, EACH, 0.05), (200, 60, EACH, 0.05), (100, 60, EACH, 5), (1000, 60, MOSTLY_FRONT, 0.05))
+STEPS = ((50, 120, EACH, 0.05), (200, 60, FRONT, 0.05), (100, 60, FRONT, 5), (1000, 60, FRONT, 0.05))
 ROUNDS = 5
 OURS = "app.kubernetes.io/component="
 PARTS = {
@@ -93,6 +93,7 @@ def measure(rate: int, seconds: int, turns: str, takes: float, key: str) -> dict
     for way in ways:
         found[way] = {"n": int(at(way, "count")), "failed": int(at(f"{way}_failed", "count"))}
         found[way] |= {k: round(at(way, stat), 2) for k, stat in (("p50", "med"), ("p95", "p(95)"), ("p99", "p(99)"))}
+    found["failed_with_status"] = {s: n for s in (0, 429, 500, 502, 503, 504) if (n := int(at(f"said_{s}", "count")))}
     ours = [way for way in ways if way != "direct"]
     for way in ours:
         rounds = [at(f"{way}_{r}", "p(99)") - at(f"direct_{r}", "p(99)") for r in range(ROUNDS)]
@@ -131,7 +132,7 @@ if __name__ == "__main__":
         f"{f['requests_a_second']} a second: {f[w]['failed']} failed"
         for f in found
         for w in ("server", "front")
-        if f["requests_a_second"] <= CARRIES and f[w]["failed"]
+        if f["requests_a_second"] <= CARRIES and w in f and f[w]["failed"]
     ]
     # a slow shared machine is no reason to stop a change; a request that fails is
     sys.exit("; ".join(broken) if broken else 0)

@@ -13,6 +13,8 @@ for (const way of names) {
   took[way] = new Trend(way, true);
   for (let r = 0; r < ROUNDS; r++) took[way + r] = new Trend(`${way}_${r}`, true);
 }
+const SAID = [0, 429, 500, 502, 503, 504]; // 0: no answer at all within a minute
+const why = Object.fromEntries(SAID.map((status) => [status, new Counter(`said_${status}`)]));
 const ALL = (RATE * TURNS.length) / TURNS.filter((way) => way !== "direct").length;
 const failed = Object.fromEntries(names.map((way) => [way, new Counter(`${way}_failed`)]));
 
@@ -48,7 +50,10 @@ export function warm() {
 export default function () {
   const n = exec.scenario.iterationInTest;
   const [way, r] = ask(n);
-  if (r.status !== 200) return failed[way].add(1);
+  if (r.status !== 200) {
+    failed[way].add(1);
+    return (why[r.status] ?? why[500]).add(1);
+  }
   const round = Math.min(ROUNDS - 1, Math.floor((n / (ALL * SECONDS)) * ROUNDS));
   took[way].add(r.timings.duration);
   took[way + round].add(r.timings.duration);
