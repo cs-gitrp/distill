@@ -1,0 +1,614 @@
+{
+ "commit": "a52e0e79e89bcbeebf50624e5b7c8e7e9dc040d5",
+ "half": "practice",
+ "made_up": true,
+ "checks": "sha256:03af09d9ac82993d9e56d114aade85283c44004fc2bf48badf23858ae639fd44",
+ "nothing_drifts": {
+  "slices": 300,
+  "slice_days": 8400,
+  "alerts": 3,
+  "alerts_a_slice_day": 0.000357,
+  "alerts_a_slice_day_95_upper": 0.000923,
+  "rollbacks": 0,
+  "rollbacks_a_slice_day_95_upper": 0.000357,
+  "days_that_look_drifted": 4,
+  "by_check": {
+   "outcomes": 1,
+   "language": 1,
+   "words": 1
+  },
+  "by_people_a_day": {
+   "500": 2,
+   "200": 1
+  },
+  "by_event": {
+   "silent day": 2,
+   "small model takes over": 1
+  },
+  "verdicts_of_looks": {
+   "can't tell": 5011,
+   "ok": 27685,
+   "soft": 4
+  },
+  "in_full": [
+   {
+    "day": 14.75,
+    "verdict": "soft",
+    "checks": [
+     "outcomes"
+    ],
+    "says": "Fewer runs end well: 75%, by what the app says. It was 85%.",
+    "seed": 175,
+    "people": 500,
+    "event": "silent day"
+   },
+   {
+    "day": 11.75,
+    "verdict": "soft",
+    "checks": [
+     "language"
+    ],
+    "says": "56% of what people write is now in English. It was 84%.",
+    "seed": 202,
+    "people": 200,
+    "event": "silent day"
+   },
+   {
+    "day": 7.0,
+    "verdict": "soft",
+    "checks": [
+     "words"
+    ],
+    "says": "17% of people write about things the model has rarely seen. On an ordinary day it was 2%.",
+    "seed": 299,
+    "people": 500,
+    "event": "small model takes over"
+   }
+  ]
+ },
+ "one_person": {
+  "bursts": 200,
+  "that_cause_an_alert": 0,
+  "share_95_upper": 0.0149,
+  "rollbacks": 0,
+  "in_full": []
+ },
+ "planted_at_200_people_a_day": {
+  "length": {
+   "size": 2.0,
+   "found": {
+    "share": 0.985,
+    "low": 0.9568,
+    "high": 0.9969,
+    "of": 200
+   },
+   "hours_until_found_median": 14.9,
+   "verdicts": {
+    "soft": 197,
+    "ok": 3
+   },
+   "checks": {
+    "length": 196,
+    "words": 12
+   }
+  },
+  "language_mix": {
+   "size": 0.3,
+   "found": {
+    "share": 0.995,
+    "low": 0.9725,
+    "high": 0.9999,
+    "of": 200
+   },
+   "hours_until_found_median": 15.9,
+   "verdicts": {
+    "soft": 199,
+    "ok": 1
+   },
+   "checks": {
+    "language": 198,
+    "words": 18
+   }
+  },
+  "topic": {
+   "size": 0.3,
+   "found": {
+    "share": 0.95,
+    "low": 0.91,
+    "high": 0.9758,
+    "of": 200
+   },
+   "hours_until_found_median": 15.5,
+   "verdicts": {
+    "soft": 190,
+    "ok": 10
+   },
+   "checks": {
+    "words": 190
+   }
+  },
+  "outcomes": {
+   "size": 0.2,
+   "found": {
+    "share": 0.945,
+    "low": 0.9037,
+    "high": 0.9722,
+    "of": 200
+   },
+   "hours_until_found_median": 18.4,
+   "verdicts": {
+    "soft": 189,
+    "ok": 11
+   },
+   "checks": {
+    "outcomes": 188,
+    "words": 2
+   }
+  },
+  "new_tool": {
+   "size": 1.0,
+   "found": {
+    "share": 1.0,
+    "low": 0.9817,
+    "high": 1.0,
+    "of": 200
+   },
+   "hours_until_found_median": 4.4,
+   "verdicts": {
+    "hard": 200
+   },
+   "checks": {
+    "tools": 200,
+    "words": 1
+   }
+  },
+  "new_language": {
+   "size": 0.15,
+   "found": {
+    "share": 0.97,
+    "low": 0.9358,
+    "high": 0.9889,
+    "of": 200
+   },
+   "hours_until_found_median": 13.3,
+   "verdicts": {
+    "hard": 194,
+    "ok": 5,
+    "soft": 1
+   },
+   "checks": {
+    "language": 194,
+    "words": 48
+   }
+  },
+  "prompt_inside": {
+   "size": 1.0,
+   "found": {
+    "share": 1.0,
+    "low": 0.9817,
+    "high": 1.0,
+    "of": 200
+   },
+   "hours_until_found_median": 4.4,
+   "verdicts": {
+    "hard": 200
+   },
+   "checks": {
+    "prompt": 200,
+    "words": 104
+   }
+  },
+  "prompt_outside": {
+   "size": 1.0,
+   "found": {
+    "share": 1.0,
+    "low": 0.9817,
+    "high": 1.0,
+    "of": 200
+   },
+   "hours_until_found_median": 15.9,
+   "verdicts": {
+    "soft": 200
+   },
+   "checks": {
+    "prompt": 200
+   }
+  },
+  "slow": {
+   "size": 0.4,
+   "found": {
+    "share": 1.0,
+    "low": 0.9817,
+    "high": 1.0,
+    "of": 200
+   },
+   "hours_until_found_median": 216.0,
+   "verdicts": {
+    "soft": 200
+   },
+   "checks": {
+    "language": 200,
+    "words": 4
+   }
+  }
+ },
+ "fine_without_seeing": {
+  "2 people a day": 0,
+  "silent": 0,
+  "no text": 0
+ },
+ "smallest_found": {
+  "slices_each": 100,
+  "calls_a_day": {
+   "25": 43,
+   "50": 85,
+   "100": 180,
+   "200": 357,
+   "500": 767
+  },
+  "length": {
+   "found_by_people_and_size": {
+    "25": {
+     "1.15": 0.0,
+     "1.3": 0.0,
+     "1.5": 0.0,
+     "2.0": 0.08,
+     "3.0": 0.46
+    },
+    "50": {
+     "1.15": 0.0,
+     "1.3": 0.0,
+     "1.5": 0.01,
+     "2.0": 0.49,
+     "3.0": 0.9
+    },
+    "100": {
+     "1.15": 0.0,
+     "1.3": 0.0,
+     "1.5": 0.06,
+     "2.0": 0.92,
+     "3.0": 0.98
+    },
+    "200": {
+     "1.15": 0.0,
+     "1.3": 0.01,
+     "1.5": 0.31,
+     "2.0": 0.98,
+     "3.0": 1.0
+    },
+    "500": {
+     "1.15": 0.0,
+     "1.3": 0.0,
+     "1.5": 0.28,
+     "2.0": 1.0,
+     "3.0": 1.0
+    }
+   },
+   "smallest_found_in_9_of_10": {
+    "25": null,
+    "50": 3.0,
+    "100": 2.0,
+    "200": 2.0,
+    "500": 2.0
+   }
+  },
+  "language_mix": {
+   "found_by_people_and_size": {
+    "25": {
+     "0.1": 0.0,
+     "0.15": 0.02,
+     "0.2": 0.03,
+     "0.3": 0.13,
+     "0.4": 0.3
+    },
+    "50": {
+     "0.1": 0.01,
+     "0.15": 0.05,
+     "0.2": 0.16,
+     "0.3": 0.56,
+     "0.4": 0.8
+    },
+    "100": {
+     "0.1": 0.05,
+     "0.15": 0.19,
+     "0.2": 0.52,
+     "0.3": 0.91,
+     "0.4": 0.97
+    },
+    "200": {
+     "0.1": 0.14,
+     "0.15": 0.58,
+     "0.2": 0.93,
+     "0.3": 0.99,
+     "0.4": 0.99
+    },
+    "500": {
+     "0.1": 0.33,
+     "0.15": 0.86,
+     "0.2": 0.98,
+     "0.3": 1.0,
+     "0.4": 1.0
+    }
+   },
+   "smallest_found_in_9_of_10": {
+    "25": null,
+    "50": null,
+    "100": 0.3,
+    "200": 0.2,
+    "500": 0.2
+   }
+  },
+  "topic": {
+   "found_by_people_and_size": {
+    "25": {
+     "0.1": 0.0,
+     "0.15": 0.0,
+     "0.2": 0.0,
+     "0.3": 0.0,
+     "0.4": 0.02
+    },
+    "50": {
+     "0.1": 0.0,
+     "0.15": 0.01,
+     "0.2": 0.02,
+     "0.3": 0.15,
+     "0.4": 0.4
+    },
+    "100": {
+     "0.1": 0.01,
+     "0.15": 0.05,
+     "0.2": 0.25,
+     "0.3": 0.71,
+     "0.4": 0.92
+    },
+    "200": {
+     "0.1": 0.02,
+     "0.15": 0.41,
+     "0.2": 0.8,
+     "0.3": 0.97,
+     "0.4": 0.98
+    },
+    "500": {
+     "0.1": 0.25,
+     "0.15": 0.91,
+     "0.2": 0.97,
+     "0.3": 1.0,
+     "0.4": 1.0
+    }
+   },
+   "smallest_found_in_9_of_10": {
+    "25": null,
+    "50": null,
+    "100": 0.4,
+    "200": 0.3,
+    "500": 0.15
+   }
+  },
+  "outcomes": {
+   "found_by_people_and_size": {
+    "25": {
+     "0.1": 0.0,
+     "0.15": 0.01,
+     "0.2": 0.06,
+     "0.3": 0.27,
+     "0.4": 0.56
+    },
+    "50": {
+     "0.1": 0.02,
+     "0.15": 0.16,
+     "0.2": 0.35,
+     "0.3": 0.72,
+     "0.4": 0.92
+    },
+    "100": {
+     "0.1": 0.11,
+     "0.15": 0.35,
+     "0.2": 0.75,
+     "0.3": 0.94,
+     "0.4": 0.99
+    },
+    "200": {
+     "0.1": 0.36,
+     "0.15": 0.76,
+     "0.2": 0.95,
+     "0.3": 0.98,
+     "0.4": 1.0
+    },
+    "500": {
+     "0.1": 0.52,
+     "0.15": 0.96,
+     "0.2": 0.98,
+     "0.3": 1.0,
+     "0.4": 1.0
+    }
+   },
+   "smallest_found_in_9_of_10": {
+    "25": null,
+    "50": 0.4,
+    "100": 0.3,
+    "200": 0.2,
+    "500": 0.15
+   }
+  },
+  "new_language": {
+   "found_by_people_and_size": {
+    "25": {
+     "0.03": 0.0,
+     "0.05": 0.0,
+     "0.08": 0.0,
+     "0.15": 0.01,
+     "0.3": 0.18
+    },
+    "50": {
+     "0.03": 0.0,
+     "0.05": 0.0,
+     "0.08": 0.0,
+     "0.15": 0.14,
+     "0.3": 0.75
+    },
+    "100": {
+     "0.03": 0.0,
+     "0.05": 0.02,
+     "0.08": 0.26,
+     "0.15": 0.77,
+     "0.3": 0.98
+    },
+    "200": {
+     "0.03": 0.03,
+     "0.05": 0.34,
+     "0.08": 0.74,
+     "0.15": 0.99,
+     "0.3": 1.0
+    },
+    "500": {
+     "0.03": 0.01,
+     "0.05": 0.51,
+     "0.08": 0.97,
+     "0.15": 1.0,
+     "0.3": 1.0
+    }
+   },
+   "smallest_found_in_9_of_10": {
+    "25": null,
+    "50": null,
+    "100": 0.3,
+    "200": 0.15,
+    "500": 0.08
+   }
+  }
+ },
+ "smaller_ones_take_longer": {
+  "language_mix": {
+   "size": 0.15,
+   "people_a_day": 100,
+   "found_in_14_days": {
+    "share": 0.94,
+    "low": 0.874,
+    "high": 0.9777,
+    "of": 100
+   },
+   "days_median": 2.8
+  },
+  "topic": {
+   "size": 0.15,
+   "people_a_day": 100,
+   "found_in_14_days": {
+    "share": 1.0,
+    "low": 0.9638,
+    "high": 1.0,
+    "of": 100
+   },
+   "days_median": 4.0
+  },
+  "outcomes": {
+   "size": 0.12,
+   "people_a_day": 100,
+   "found_in_14_days": {
+    "share": 1.0,
+    "low": 0.9638,
+    "high": 1.0,
+    "of": 100
+   },
+   "days_median": 1.8
+  },
+  "length": {
+   "size": 1.3,
+   "people_a_day": 100,
+   "found_in_14_days": {
+    "share": 0.02,
+    "low": 0.0024,
+    "high": 0.0704,
+    "of": 100
+   },
+   "days_median": 7.0
+  }
+ },
+ "a_look_takes": {
+  "calls": [
+   4999,
+   4999
+  ],
+  "seconds": 1.23,
+  "megabytes_at_most": 108
+ },
+ "bars": {
+  "K1.false_alerts": {
+   "value": 0.000923,
+   "op": "<",
+   "bar": 0.0016667,
+   "answer": "passed"
+  },
+  "K1.false_rollbacks": {
+   "value": 0.000357,
+   "op": "<",
+   "bar": 0.0005,
+   "answer": "passed"
+  },
+  "K1.one_person": {
+   "value": 0.0149,
+   "op": "<",
+   "bar": 0.03,
+   "answer": "passed"
+  },
+  "K1.never_fine_without_seeing": {
+   "value": 0,
+   "op": "==",
+   "bar": 0,
+   "answer": "passed"
+  },
+  "K1.found.length": {
+   "value": 0.985,
+   "op": ">=",
+   "bar": 0.9,
+   "answer": "passed"
+  },
+  "K1.found.language_mix": {
+   "value": 0.995,
+   "op": ">=",
+   "bar": 0.9,
+   "answer": "passed"
+  },
+  "K1.found.topic": {
+   "value": 0.95,
+   "op": ">=",
+   "bar": 0.9,
+   "answer": "passed"
+  },
+  "K1.found.outcomes": {
+   "value": 0.945,
+   "op": ">=",
+   "bar": 0.9,
+   "answer": "passed"
+  },
+  "K1.found.new_tool": {
+   "value": 1.0,
+   "op": ">=",
+   "bar": 0.99,
+   "answer": "passed"
+  },
+  "K1.found.new_language": {
+   "value": 0.97,
+   "op": ">=",
+   "bar": 0.95,
+   "answer": "passed"
+  },
+  "K1.found.prompt_inside": {
+   "value": 1.0,
+   "op": ">=",
+   "bar": 0.99,
+   "answer": "passed"
+  },
+  "K1.found.prompt_outside": {
+   "value": 1.0,
+   "op": ">=",
+   "bar": 0.99,
+   "answer": "passed"
+  },
+  "K1.found.slow": {
+   "value": 1.0,
+   "op": ">=",
+   "bar": 0.9,
+   "answer": "passed"
+  }
+ }
+}
