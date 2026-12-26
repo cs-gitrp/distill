@@ -142,6 +142,14 @@ def look_inside(sql: str) -> list[tuple[Any, ...]]:
             return db.execute(sql).fetchall()
 
 
+def in_the_store() -> set[str]:
+    """The code of every request that is recorded. Each has a conversation of its own."""
+    found: list[tuple[str]] = until(
+        lambda: look_inside("SELECT DISTINCT conversation_code FROM requests"), 30, "the store can be read"
+    )
+    return {code for (code,) in found}
+
+
 def pods() -> list[dict[str, Any]]:
     out = []
     for p in json.loads(kubectl("get", "pods", "-n", OURS, "-o", "json"))["items"]:
@@ -223,13 +231,20 @@ def phase(name: str, focus: str = "") -> Iterator[Phase]:
         time.sleep(2.5)
         ask(settled := f"settled-{len(phases)}", settled)
         until(lambda: recorded(settled), 120, "written")
+        kept = in_the_store()
+        p.facts["waiting_in_memory"] = health()["capture"]["waiting"]
     except (AssertionError, httpx.HTTPError) as e:
+        kept = set()
         p.holds(f"the phase before was over ({type(e).__name__}: {e})", False)
     p.fault_at = time.time()
     try:
         yield p
     except Exception as e:
         p.holds(f"went as planned ({type(e).__name__}: {str(e)[:300]})", False)
+    try:  # a fault may cost what still waits in the server's memory, and nothing that was written
+        p.holds("every record that was in the store is still there", kept and kept <= in_the_store())
+    except AssertionError as e:
+        p.holds(str(e), False)
     ips.update({x["ip"]: x["part"] for x in pods()})
     try:
         until(lambda: not (now := slices())["owed"] and as_expected(now), 60, "every rollout where it should be")
@@ -591,7 +606,7 @@ def update() -> None:
 
 def broken_disk() -> None:
     with phase("the store's disk breaks, and a person repairs it") as p:
-        kept, lost = look_inside("SELECT count(*) FROM requests")[0][0], health()["capture"]["failed"]
+        lost = health()["capture"]["failed"]
         disk("break")
         time.sleep(HELD)
         p.holds("records could not be written", health()["capture"]["failed"] > lost)
@@ -601,7 +616,6 @@ def broken_disk() -> None:
         kubectl("scale", "sts/distill-server", "-n", OURS, "--replicas=1")
         kubectl("rollout", "status", "sts/distill-server", "-n", OURS, "--timeout=240s")
         p.recording_is_back()
-        p.holds("what was recorded before is still there", look_inside("SELECT count(*) FROM requests")[0][0] >= kept)
 
 
 FAULTS = (full_disk, silent_disk, scrubber_killed, no_webhook, slow_provider, nonsense, dead_student, cut_off_student,
@@ -731,7 +745,7 @@ if __name__ == "__main__":
     crowd.stop()
     until(lambda: health()["capture"]["waiting"] == 0, 60, "everything is written")
     time.sleep(1)
-    codes = {c for (c,) in until(lambda: look_inside("SELECT conversation_code FROM requests"), 20, "readable")}
+    codes = in_the_store()
     stored = {g.ask for g in crowd.got if CODER.code("conversation", "shop", g.ask) in codes}
     result = judge(crowd.got, by_ask("provider"), by_ask("student-a", "student-b", "student-c"), stored)
     verdict, doubts = bars(result["phases"]), proves_something(result["phases"])
