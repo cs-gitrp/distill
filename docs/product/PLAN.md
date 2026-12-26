@@ -26,9 +26,9 @@ requests) have no date yet.
 ## Branching and release flow
 
 - Monorepo `distill` (public) in two halves (Chandan, 24 Dec 2026): `backend/` (`core/`, `gateway/`, `control/`,
-  `learning/`, `engineer/`, `envs/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `harness/`, `tools/`) and `frontend/` (`web/`, `sdk-ts/`). Shared at the top:
-  `evals/bars/` (pre-registered pass bars), `results/`, `deploy/` (the Space; Helm, kind and Terraform in phase 7),
-  `docs/`, `adr/`.
+  `learning/`, `engineer/`, `envs/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `harness/`, `tools/`) and `frontend/`
+  (`web/`, `sdk-ts/`). Shared at the top: `evals/bars/` (pre-registered pass bars), `results/`, `deploy/` (the Space; Helm,
+  kind and Terraform in phase 7), `docs/`, `adr/`.
 - One short-lived branch per feature (`feat/gateway`, `feat/ladder-sft` ...), daily commits; a PR per feature titled with
   its ID ("C1: gateway"); CI must pass; **merge commits only**.
 - **DocuMind and CardioSense changes** (provider entry, headers, `GUIDE_GROQ_URL`) are made in those repos on their own
@@ -245,9 +245,10 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 55 | **A7** A2A card; **A8** AG-UI stream; **U6** Engineer timeline UI | Timeline updates < 1 s after a step |
 | 56 | Autonomous run on a new DocuMind slice (human only at approval) | **Milestone M5:** ledger shows the whole ladder run by the Engineer |
 
-- [ ] A1 harness + action set: the harness is built and tested (`backend/harness`, ADR-0010), moved forward while the GPU
-      hours were used up; no action set, planner or `SliceState` yet
-- [ ] A3/A4 policies, budgets, approvals: budgets and approvals are in the harness; no policies yet
+- [x] A1 harness + action set for one card (`backend/harness`, `backend/engineer`; ADR-0010, ADR-0017): tried on 300 made-up
+      jobs, [no rule broken](../../results/2026-12-26-engineer-made-up.json)
+- [ ] A1 a lab that starts real Kaggle jobs, after the first real run was done by hand; then the other rungs
+- [ ] A3/A4 policies, budgets, approvals: budgets, approvals and the order of things are in code; no rules per tenant yet
 - [ ] A5 memory + quarantine + injection tests
 - [ ] A2 lifecycle workflow + resume test
 - [ ] A6 MCP server + MCP App
