@@ -27,10 +27,11 @@ from typing import Any
 import numpy as np
 from distill_core.store import DAY
 from distill_evals.drift import Call, Said, Told
-from drift_traffic import DRIFTS, Plan
+from drift_traffic import Plan
 from measure_drift import SIZES, Watched, commit, drift_plan, fingerprint, quiet_plan, share
 
 QUIET_ENOUGH = 1 / 600  # alerts per slice and day
+SMALLER = {"length": 1.3, "language_mix": 0.15, "topic": 0.15, "outcomes": 0.12, "new_language": 0.08}
 BUCKETS = 512
 Columns = dict[str, Any]
 Scores = dict[str, float]  # column -> how far apart, where 1 is the usual limit
@@ -194,7 +195,7 @@ def alerts(looks: Sequence[Mapping[str, Any]], method: str, limits: Mapping[str,
         column.split(",")[0]
         for x in looks
         for column, score in x["says"][method].items()
-        if score >= limits.get(column, 1.0)
+        if score > limits.get(column, 0.9999)
     }
 
 
@@ -205,7 +206,7 @@ def quiet_limits(slices: Sequence[list[dict[str, Any]]], method: str, allowed: i
         for x in looks:
             for column, score in x["says"][method].items():
                 highest[column] = max(highest[column], score)
-    least = {c: h * 1.0001 for c, h in highest.items()}
+    least = dict(highest)
     for percent in range(99, 0, -1):
         limits = {c: h * percent / 100 for c, h in highest.items()}
         if sum(len(alerts(looks, method, limits)) for looks in slices) > allowed:
@@ -216,18 +217,23 @@ def quiet_limits(slices: Sequence[list[dict[str, Any]]], method: str, allowed: i
 
 def main(quiet: int, each: int) -> dict[str, Any]:
     quiet_jobs = [(quiet_plan("practice", n), [float(d) for d in range(1, 29)]) for n in range(quiet)]
-    plans = [drift_plan("practice", n, kind, SIZES[kind], 200) for n in range(each) for kind in DRIFTS]
+    plans = [
+        drift_plan("practice", n, kind, size, people)
+        for n in range(each)
+        for sizes, people in ((SIZES, 200), (SMALLER, 100))
+        for kind, size in sizes.items()
+    ]
     late = [float(d) for d in range(1, 18)]  # 25 of 40 points
     drift_jobs = [(p, late if p.drift == "slow" else [p.from_day + 1]) for p in plans]
     with ProcessPoolExecutor(int(os.environ.get("JOBS", os.cpu_count() or 1))) as pool:
         still = list(pool.map(watch, quiet_jobs))
-        moved = list(pool.map(watch, drift_jobs, chunksize=len(DRIFTS)))
+        moved = list(pool.map(watch, drift_jobs, chunksize=len(SIZES) + len(SMALLER)))
     days = sum(len(x) for x in still)
     allowed = math.floor(days * QUIET_ENOUGH)
     out: dict[str, Any] = {
         "commit": commit(), "half": "practice", "made_up": True, "checks": fingerprint(),
         "slice_days_where_nothing_drifts": days, "alerts_allowed": allowed, "slices_of_each_drift": each,
-        "sizes": SIZES, "methods": {},
+        "sizes_at_200_people_a_day": SIZES, "smaller_at_100_people_a_day": SMALLER, "methods": {},
     }  # fmt: skip
     for method in still[0][0]["says"]:
         usual: dict[str, float] = {}
@@ -238,13 +244,17 @@ def main(quiet: int, each: int) -> dict[str, Any]:
         mine: dict[str, Any] = {"seconds_a_look": round(float(np.mean(seconds)), 3)} if method != "ours" else {}
         for way, limits in ways.items():
             false = Counter(c for looks in still for c in alerts(looks, method, limits))
-            hits = Counter(p.drift for p, looks in zip(plans, moved, strict=True) if alerts(looks, method, limits))
+            hits = Counter(
+                (p.people, str(p.drift)) for p, looks in zip(plans, moved, strict=True) if alerts(looks, method, limits)
+            )
             mine[way] = {
                 "false_alerts": sum(false.values()),
                 "false_alerts_by_column": dict(false),
                 "slices_with_one": sum(bool(alerts(looks, method, limits)) for looks in still),
-                "found": {kind: share(hits[kind], each) for kind in DRIFTS},
-                "found_of_all": round(sum(hits.values()) / len(plans), 4),
+                "found": round(sum(hits[200, kind] for kind in SIZES) / each / len(SIZES), 4),
+                "found_by_kind": {kind: share(hits[200, kind], each) for kind in SIZES},
+                "smaller_found": round(sum(hits[100, kind] for kind in SMALLER) / each / len(SMALLER), 4),
+                "smaller_by_kind": {kind: share(hits[100, kind], each) for kind in SMALLER},
                 "limits": {c: round(x, 3) for c, x in sorted(limits.items())},
             }
         out["methods"][method] = mine
