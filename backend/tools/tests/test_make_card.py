@@ -133,6 +133,7 @@ def test_a_good_student_passes_and_the_page_shows_where_it_was_worse(card):
     assert c["quality"]["n"] == 1000  # the question nobody could answer isn't counted
     assert c["failures"]["count"] == 4 and c["failures"]["shown"][0]["small model looked for"] == "student 0"
     assert c["serves"]["model"] == "rewrite-abc" and c["serves"]["slow_s"] == 0.44
+    assert c["serves"]["words"] is None and "fine-tuned" in c["student"]
     assert (c["must_pass"]["asked"], c["must_pass"]["must"], c["must_pass"]["failed"]) == (38, 36, {})
     assert c["numbers"]["finds the exact answer, first 1"]["student"] == 1.0
 
@@ -152,6 +153,13 @@ def test_one_condition_that_does_not_hold_is_enough(card, more, name, ok):
     c = card(**more)
     assert gate(c, name)["ok"] is ok
     assert c["answer"] == ("cant_tell" if ok is None else "reject")
+
+
+def test_instructions_of_its_own_are_part_of_what_is_approved(card):
+    words = {"opening": "Say it in full:\n", "ending": "\nJSON only"}
+    c = card(**{f: {"model": MODEL | {"words": words}} for f in ("speed.json", "exam.json")})
+    assert c["serves"]["words"] == words and "not trained" in c["student"]
+    assert c["serves"]["opening"].startswith("Rewrite the user's latest message")  # which requests it is for
 
 
 def test_only_the_rare_questions_themselves_show_a_student_that_never_sees_them(card):

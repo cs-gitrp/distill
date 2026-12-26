@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from distill_core import clock
+from distill_core.frames import Frame, Swap
 from distill_core.replies import check_reads
 from distill_evals.card import MADE_UP, NotReady, approvable, fingerprint
 from distill_gateway.app import SMALL, error, read_within
@@ -119,7 +120,11 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
     if not asked:
         raise NotReady("it brings no must-pass cases")
     exact = {"opening": serves["opening"], "ending": serves["ending"]}
-    student = replace(s.student, add=serves["asks"])
+    words = Swap(Frame(**exact), Frame(**serves["words"])) if serves.get("words") else None
+    if words:
+        for case in asked:
+            words.put(case["prompt"])  # raises when the cases aren't in the words that it replaces
+    student = replace(s.student, add=serves["asks"], words=words)
     people = set(card["learned_from"]) != {MADE_UP}
     out = replace(s, student=student, card=print_, slow_s=float(serves["slow_s"]), cases=asked, **exact)
     return replace(out, from_people=people)

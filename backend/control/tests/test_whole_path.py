@@ -156,3 +156,42 @@ def test_the_whole_story(env, models, tmp_path, monkeypatch):
         tables = [t for (t,) in db.execute("SELECT table_name FROM information_schema.tables").fetchall()]
         assert "deposit" not in str([db.table(t).fetchall() for t in tables])
     assert b"deposit" not in (tmp_path / "t.duckdb").read_bytes()
+
+
+def test_a_model_with_its_own_instructions_gets_only_what_they_were_made_for(env, models, tmp_path, monkeypatch):
+    """Its answers are judged, its must-pass cases asked and its slips made good as for any other model. The app's own
+    request is what the original answers, before and after."""
+    world, _ = models
+    monkeypatch.setattr(server, "recorder", helper_jobs.recorder)
+    monkeypatch.setattr(patrol, "LOOK_EVERY_S", 0.05)
+    card = json.loads((tmp_path / "card.json").read_text())
+    card["serves"]["words"] = {"opening": "Say the last message in full", "ending": "\nJSON only"}
+    card["hash"] = digest({k: v for k, v in card.items() if k != "hash"})
+    (tmp_path / "card.json").write_text(json.dumps(card))
+    http = httpx.Client(headers={"Authorization": "Bearer dk"}, timeout=20)
+    asked = {}
+
+    def ask(url, conversation, opening=OPENING):
+        asked[conversation] = f"{opening}: how much, {conversation}? {OPENING}"
+        body = {"model": "big", "messages": [{"role": "user", "content": asked[conversation]}]}
+        ids = {"X-Distill-User": "u", "X-Distill-Conversation": conversation, "X-Distill-Sources": "none"}
+        r = http.post(f"{url}/v1/chat/completions", json=body, headers=ids | {"X-Distill-Task": "rewrite"})
+        assert r.status_code == 200
+        return r.headers["x-distill-route"]
+
+    def got(who):
+        return [b["messages"][0]["content"] for w, b in world.asked if w == who]
+
+    with serve(server.from_environment(env)) as url:
+        start = {"tenant": "documind", "app": "web", "task": "rewrite", "card": card["hash"]}
+        boss = {"Authorization": "Bearer boss"}
+        assert http.post(f"{url}/v1/slices/start", json=start, headers=boss).json()["slices"][0]["share"] == 0.01
+        until(lambda: http.get(f"{url}/v1/slices").json()["slices"][0]["cases_checked"])
+        assert got("small") == ["Say the last message in full\n\nhow much?\nJSON only"]  # the case it must get right
+        mine = next(c for c in map(str, range(3000)) if ask(url, c) == f"student:{MODEL}")
+        assert got("small")[-1] == f"Say the last message in full: how much, {mine}? {OPENING}\nJSON only"
+        assert asked[mine] not in got("big") and len(got("big")) == int(mine)
+        before = len(got("small"))
+        assert ask(url, mine, "Translate the last message") == "original"  # the same person, other words
+        assert ask(url, mine, OPENING.lower()) == "original"
+        assert len(got("small")) == before and got("big")[-1] == asked[mine]

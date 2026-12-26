@@ -237,7 +237,7 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
     share = "share of questions"
     has_to, wrong = blocking(ROOT / CASES), m["must_pass"]["student"]
     opening, ending = frame(ROOT / CASES)
-    documents = by_document(m)
+    documents, words = by_document(m), m["model"].get("words")
 
     def number(q: str, who: str, against: str | None = None, unit: str = share) -> Number:
         return Number(rate[q][who], rate[q][against] if against else None, unit, source)
@@ -252,8 +252,10 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
             asks=m["asks"],
             slow_s=round(RULE.latency * m["original"]["p95_s"], 3),
             cases=CASES,
+            words=words,
         ),
-        student=f"{m['model']['trained_from'].rpartition('/')[2]}, fine-tuned",
+        student=f"{m['model']['trained_from'].rpartition('/')[2]}, "
+        + ("not trained, with instructions of its own" if words else "fine-tuned"),
         original=ORIGINAL.rpartition("/")[2],
         model=m["model"],
         dataset=m["dataset"]["id"],

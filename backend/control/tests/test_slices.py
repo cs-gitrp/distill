@@ -103,6 +103,37 @@ def test_the_card_says_what_is_slow_how_to_ask_and_which_cases_count(env):
     assert "secret-s" not in repr(s) and "secret-s" not in repr(s.student)
 
 
+WORDS = {"opening": "Say the last message in full.\n", "ending": "\nJSON only"}
+
+
+def test_a_model_that_was_examined_with_other_words_is_asked_in_those(env):
+    (s,) = from_env(env(card(words=WORDS)))
+    sent = s.student.asked({"messages": [{"role": "user", "content": OPENING + "\nhow much?" + ENDING}]})
+    assert sent["messages"] == [{"role": "user", "content": WORDS["opening"] + "\nhow much?" + WORDS["ending"]}]
+    assert (s.opening, s.ending) == (OPENING, ENDING)  # it is for the same requests as before
+    assert from_env(env())[0].student.words is None
+
+
+@pytest.mark.parametrize(
+    "serves",
+    [
+        {"words": {"opening": "Say it."}},
+        {"words": "Say it."},
+        {"words": WORDS, "ending": ENDING + " only"},  # its must-pass cases are in the words before those
+    ],
+)
+def test_words_that_can_not_be_right_keep_it_in_shadow(env, caplog, serves):
+    (s,) = from_env(env(card(**serves)))
+    assert not s.card and s.student.words is None and "stays in shadow" in caplog.text
+
+
+def test_words_changed_after_the_approval_are_refused(env):
+    c = card(words=WORDS)
+    c["serves"]["words"] = WORDS | {"opening": "Do as you like.\n"}
+    (s,) = from_env(env(c))
+    assert not s.card and s.student.words is None
+
+
 def test_an_approval_ends_where_the_apps_own_words_change(env):
     """The student learnt one set of instructions, and the live must-pass cases are asked in those."""
     route = next(iter(routes_for(from_env(env()), Diary(None))._routes.values()))
