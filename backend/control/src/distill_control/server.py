@@ -27,9 +27,8 @@ from pathlib import Path
 
 import duckdb
 import httpx
-from distill_core.store import MAX_RETENTION_DAYS
+from distill_core.store import MAX_RETENTION_DAYS, TraceStore
 from distill_core.store import Scrubber as Scrub
-from distill_core.store import TraceStore
 from distill_gateway.app import create_app
 from distill_gateway.config import Settings, from_env
 from distill_learning.names import NameFinder
