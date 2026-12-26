@@ -10,13 +10,13 @@ import json
 import logging
 import re
 from collections import OrderedDict
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
 from typing import Any
 
 from distill_core.store import Scrubbed
 
 from distill_learning.exchange import Unreadable, mended, read_reply, read_request
-from distill_learning.names import ROLES
+from distill_learning.names import LITTLE, NO_NAME, RARELY, is_nobody
 from distill_learning.pii_rules import MONTHS, UNLOCKS, Span, find, mentioned, ordinary, rare, without_overlaps
 from distill_learning.stand_ins import JOINED_ON, TITLES, Known, StandIns, plain, split_name
 
@@ -74,6 +74,18 @@ NOT_POSTAL = re.compile(r"[^\s,]*[.:@][^\s,]*|0x[\da-f]+", re.I)  # an email, IP
 SCHEMA = ("string", "integer", "number", "boolean", "array", "object")
 # Set by the developer or the provider, never typed by a person
 FIXED = {"role", "type", "model", "finish_reason", "id", "tool_call_id"}
+PROTOCOL = {
+    "choices",
+    "message",
+    "messages",
+    "content",
+    "delta",
+    "tool_calls",
+    "function",
+    "arguments",
+    "name",
+    "tools",
+}
 SPEAKERS = {"user", "assistant", "system", "developer"}
 KEY = "a field name"  # checked for numbers and emails, but not read as a sentence
 SPACED = re.compile(r"[^\W_]+(?:[^\w\n]{1,2}[^\W_]+)*")  # "5010 0234-5678", but not numbers from two lines
@@ -99,14 +111,7 @@ ALSO_WORDS = frozenset(
     woods wright young
     """.split()
 )
-LITTLE = frozenset(
-    """
-    you i we he she it they there here the a an this that these those all any each every no not my your his her our
-    their its in on by to of for from at with up down into over under as be if when where who what how
-    van der den von del bin ibn
-    """.split()
-)
-NEVER_ALONE = LITTLE | ROLES | TITLES | MONTHS | set("january february march april may june july august".split())
+NEVER_ALONE = NO_NAME | TITLES | MONTHS | set("january february march april may june july august".split())
 # "the deposit is", but not "the sharma lease"
 USED_AS_A_WORD = re.compile(
     r"\b(?i:a|an|the|each|every|any) ([a-z]{3,})"
@@ -135,11 +140,10 @@ class Scrubber:
 
     def find(self, text: str) -> list[Span]:
         """Everything that would be replaced in one piece of text."""
-        spans: Found = {(text, None): self._find(text, None)}
-        _find_again(spans, self._names)
-        return spans[text, None]
+        return self.look([text])[text, None]
 
-    def _scrub(self, run: str, sides: tuple[dict[str, Any], dict[str, Any]]) -> tuple[Scrubbed, Scrubbed] | None:
+    def look(self, sides: Iterable[Any]) -> Found:
+        """Everything that would be replaced in these texts or JSON values, which belong to one request."""
         spans: Found = {}
 
         def look(text: str, field: str | None) -> str:
@@ -150,7 +154,10 @@ class Scrubber:
         for side in sides:
             _walk(side, look)
         _find_again(spans, self._names)
+        return spans
 
+    def _scrub(self, run: str, sides: tuple[dict[str, Any], dict[str, Any]]) -> tuple[Scrubbed, Scrubbed] | None:
+        spans = self.look(sides)
         people = sorted(v for _, k, v in _values(spans) if k == "PERSON")
         stand_ins = StandIns(self._key, run, people, self._known(run))
         out = []
@@ -340,23 +347,23 @@ def _names_again(values: set[tuple[str | None, str, str]], words_here: set[str],
     - In full ("Rohan Sharma") it is hidden in any capitals and spacing: ROHAN SHARMA, rohan_sharma, rohansharma99.
     - One word of it is hidden in any capitals too (Sharma, SHARMA, sharma), unless it is an ordinary word as well.
       What is written onto its end stays: "Sharmaji", "रोहनने".
-    - Ordinary words are those in `ALSO_WORDS` (Rose, Mark, Will) and any this request itself uses after "a" or "the".
-      They are hidden only where they are written like a name: with a capital in the middle of a sentence ("ask Mark"),
-      or at its start when no little word follows ("Mark said", but not "Mark the page" or "Will you"). In small
-      letters or in capitals throughout ("LAST WILL") they stay.
-    - Months, titles and little words (May, Dr, van) are never hidden alone.
+    - Ordinary words are those in `ALSO_WORDS` (Rose, Mark, Will), in `RARELY` (Found, Return: a name of few people) and
+      any this request itself uses after "a" or "the". They are hidden only where they are written like a name: with a
+      capital in the middle of a sentence ("ask Mark"), or at its start when no little word follows ("Mark said", but
+      not "Mark the page" or "Will you"). In small letters or in capitals throughout ("LAST WILL") they stay.
+    - Months, titles, little words and words nobody is called (May, Dr, van, provider) are never hidden alone.
     - A tool's "name" field is as often the name of a file or a product. Unless the name model sees a person in it, its
       words count as ordinary ones, and those in small letters are left out.
     So a person called only "will", "MARK" or "May" can be missed here; the name model may still find them.
     """
     full, alone = dict[str, set[tuple[str, ...]]](), set[str]()
-    careful = {*words_here, *ALSO_WORDS}
+    careful = {*words_here, *ALSO_WORDS, *RARELY}
     for field, kind, value in values:
         if kind != "PERSON":
             continue
         bare = (split_name(w)[1] for w in re.split(r"[\s_]+", value))
         words = [w for w in bare if plain(w) and plain(w) not in TITLES]
-        if len(words) > 1:
+        if len(words) > 1 and not is_nobody(value):
             parts = tuple(map(plain, words))
             full.setdefault("".join(parts), set()).add(parts)
         unsure = field is not None and _holds(field) == "PERSON" and not finder(value)
@@ -463,7 +470,7 @@ def _walk(
             return _labelled(node, k) or ((field or k) if vague else k)
 
         return {
-            k if k in FIXED else visit(k, KEY): (
+            k if k in FIXED or (envelope and k in PROTOCOL) else visit(k, KEY): (
                 v if k in fixed and isinstance(v, str | None) else _walk(v, visit, named(k), envelope, heads)
             )
             for k, v in node.items()
