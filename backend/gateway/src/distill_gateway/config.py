@@ -60,9 +60,14 @@ class Settings:
     read_timeout_s: float = 120.0
     max_body_bytes: int = 20_000_000
     # of a request, and of its reply. A longer text keeps its counts only: scrubbing it takes too long, and no small
-    # model learns from it. 2,000 of them waiting stay under 400 MB.
+    # model learns from it
     max_captured_bytes: int = 100_000
+    # of a streamed reply. Its wrapping takes 200 bytes and more for each word or two, so this is an answer of some
+    # thousand words. Put together it may be no longer than any other text: the scrubber looks at that
+    max_captured_stream_bytes: int = 2_000_000
     buffer_events: int = 2_000
+    # what capture may hold in memory: records that wait to be written, and replies that are still coming in
+    max_capture_memory: int = 400_000_000
 
     def app_for(self, authorization: str | None) -> App | None:
         scheme, _, key = (authorization or "").partition(" ")

@@ -18,6 +18,7 @@ from .config import App
 
 log = logging.getLogger(__name__)
 BATCH = 100
+BATCH_BYTES = 10_000_000  # one event more than this, so that a batch of long ones doesn't come on top of the memory
 GIVE_UP = 3  # single events that fail one after another: then it is the store, not the events
 
 
@@ -26,12 +27,14 @@ class Sink(Protocol):
 
 
 class Capture:
-    """`put` never blocks and never raises. When the buffer is full the oldest event goes, and is counted."""
+    """`put` never blocks and never raises. When the buffer is full, by number or by weight, the oldest events go, and
+    are counted. Replies that are still coming in weigh too, and may take half of it."""
 
-    def __init__(self, sink: Sink | None, size: int) -> None:
+    def __init__(self, sink: Sink | None, size: int, memory: int = 400_000_000) -> None:
         self._sink = sink
         self._buffer: deque[CaptureEvent] = deque()
-        self._size = size
+        self._size, self._memory = size, memory
+        self._waiting = self._coming = 0  # bytes
         self._wake = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
         self._writing: asyncio.Future[None] | None = None
@@ -41,11 +44,29 @@ class Capture:
     def put(self, event: CaptureEvent) -> None:
         if self._sink is None or event.keep is Keep.OFF:
             return
-        if len(self._buffer) >= self._size:
-            self._buffer.popleft()
+        while self._buffer and (
+            len(self._buffer) >= self._size or self._waiting + self._coming + _weight(event) > self._memory
+        ):
+            self._next()
             self.dropped += 1
         self._buffer.append(event)
+        self._waiting += _weight(event)
         self._wake.set()
+
+    def lift(self, n: int) -> bool:
+        """Whether there is room for so many more bytes of a reply that is coming in. Who gets it puts it down again."""
+        if self._coming + n > self._memory // 2:
+            return False
+        self._coming += n
+        return True
+
+    def put_down(self, n: int) -> None:
+        self._coming -= n
+
+    def _next(self) -> CaptureEvent:
+        event = self._buffer.popleft()
+        self._waiting -= _weight(event)
+        return event
 
     async def in_between[T](self, job: Callable[[], T], wait_s: float) -> T:
         """Do other slow work, such as an import, in the writer's own place while no request waits to be written. So the
@@ -98,7 +119,11 @@ class Capture:
 
     async def _flush(self) -> None:
         assert self._sink is not None  # noqa: S101 - put() keeps the buffer empty without a sink
-        batch = [self._buffer.popleft() for _ in range(min(BATCH, len(self._buffer)))]
+        batch: list[CaptureEvent] = []
+        weight = 0
+        while self._buffer and len(batch) < BATCH and weight < BATCH_BYTES:
+            batch.append(event := self._next())
+            weight += _weight(event)
         if await self._write(batch):
             return
         lost = failures = 0
@@ -131,6 +156,10 @@ class Capture:
             "dropped": self.dropped,
             "failed": self.failed,
         }
+
+
+def _weight(event: CaptureEvent) -> int:
+    return len(event.request_body or b"") + len(event.response_body or b"")
 
 
 class Unclear(ValueError):

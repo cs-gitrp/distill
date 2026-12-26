@@ -460,7 +460,12 @@ Each component: responsibility, interfaces, prototype vs production.
   with `"explicit_content": false` skips both checks:** the text of every call that doesn't ask for less is kept, even
   of one that names no user, conversation or document, so a deletion may not find it.
 - **What is not kept as text:** a request or reply over 100 KB (its counts are), and any call with an `X-Distill-` header
-  that says two things (nothing is). A list of sources may go on in a second header.
+  that says two things (nothing is). A list of sources may go on in a second header. A streamed reply may take 2 MB on
+  the wire, since its wrapping is ten times and more what it says; put together, the 100 KB hold for it too.
+- **When a reply is whole:** when the provider closes it, or when a stream has sent `[DONE]`: client libraries leave at
+  that mark, often before the provider has hung up.
+- **What capture holds in memory:** 400 MB of records that wait to be written and replies that are still coming in (these
+  at most half). Beyond that the oldest records go, and are counted as `dropped`.
 - **Response headers:** `X-Distill-Route` (`original`, `student:<name>`, `escalated:<name>` when the original answered
   in the student's place, or `cache`) and `X-Distill-Error` when Distill itself refused the call. Planned:
   `X-Distill-Cost`, and the route `cheaper:<model>`.

@@ -81,6 +81,13 @@ def test_a_detail_split_across_stream_pieces_is_seen_whole():
     assert "PHONE" in out[1].tags and "43210" not in everything(out)
 
 
+def test_a_stream_may_be_long_but_not_what_it_says():
+    """The gateway measures a stream with its wrapping, which says little about the text inside."""
+    words = [{"content": "one more word "}] * 5_000
+    assert len(stream(*words)) > 200_000 and run(request(user("hi")), stream(*words)) is not None
+    assert Scrubber(names, KEY)("run1", request(user("hi")), stream(*words, *words)) is None
+
+
 def test_tool_calls_are_read_as_data():
     inner = {"id": "9876543210", "type": "Rohan", "to": {"name": "Zed Q", "pan": "ABCPD1234E"}, "n": 9876543210}
     call = {"id": "c1", "type": "function", "function": {"name": "send_sms", "arguments": json.dumps(inner)}}
