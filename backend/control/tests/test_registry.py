@@ -16,6 +16,7 @@ from distill_core.lineage import Lineage
 from distill_core.store import DAY, Scrubbed, TraceStore
 from distill_gateway.config import App, Settings, key_digest
 from distill_gateway.students import Student
+from distill_learning.ask_first import AskFirst, NotAllowed
 from fastapi.testclient import TestClient
 
 NOW = 1_800_000_000.0
@@ -199,6 +200,24 @@ def test_a_look_that_fails_is_made_again(monkeypatch, caplog):
     monkeypatch.setattr(watch, "look", look)
     watch.keep_going(0.001).join(5)
     assert len(looks) == 3 and "a look failed (IOException)" in caplog.text
+
+
+def test_a_training_job_and_the_server_understand_each_other(server):
+    s = server()
+    s.forget("ben")
+
+    def send(url, headers, body):
+        r = s.c.post(url.removeprefix("https://d"), headers=headers, content=body)
+        return r.status_code, r.content
+
+    ask = AskFirst("https://d", "tk", send, pause_s=0)
+    rows, ticket = ask.begin({"train": [{"request_id": "r1"}, {"request_id": "r2"}], "dev": []}, **PLAN)
+    assert rows == {"train": [{"request_id": "r1"}], "dev": []}
+    ask.ready("t1", ticket, "sha256:w", SERVED)
+    ask.begin_made_up(**(PLAN | {"name": "t2"}))
+    assert [(m["name"], m["serves_as"]) for m in s.get("registry")] == [("t1", SERVED), ("t2", None)]
+    with pytest.raises(NotAllowed, match="another name"):
+        ask.begin({"train": [{"request_id": "r1"}]}, **PLAN)
 
 
 def test_the_job_hears_what_to_leave_out(server):
