@@ -102,7 +102,7 @@ button, input { font: inherit; color: inherit; }
 .button {
   display: inline-flex; align-items: center; min-height: 48px; padding: 0.6rem 1.35rem 0.65rem; border: 2px solid var(--ink); border-radius: var(--body);
   background: var(--ink); color: var(--ground); font-size: clamp(1.0625rem, 1.15vw, 1.4rem); font-weight: 700; text-decoration: none; cursor: pointer;
-  transform-origin: 50% 100%; transition: scale 0.45s var(--spring), background-color 0.2s, color 0.2s;
+  transform-origin: 50% 100%; transition: scale 0.45s var(--spring);
 }
 .button.quiet { background: transparent; color: var(--ink); }
 /* stretches under a hand and is pressed flat, like the two */

@@ -68,7 +68,7 @@
   .book { --string: 87vw; }
   .intro { padding-top: 4.6rem; }
   .intro h1 { font-size: 13.4vw; }
-  .intro h1 span:first-child { white-space: normal; width: auto; }
+  .intro h1 span:first-child { white-space: normal; width: auto; line-height: 0.92; }
   .intro h1 span:last-child { font-size: 1.17em; margin-top: 0.1em; }
   .intro h1 i { width: 18px; height: 18px; }
   .words { width: calc(var(--string) - var(--side) - 7vw); }

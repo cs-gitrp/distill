@@ -5,7 +5,7 @@ import data from "@/data/runs.json";
 import { clock, counted, given, length, lines, number, said, spent, stage as look, type Recording, type Run, type Step } from "@/lib/replay";
 import { count, day, tongue } from "@/lib/format";
 import { Money, useMoney } from "../Currency";
-import type { Room } from "@/lib/room";
+import { reach, type Room } from "@/lib/room";
 import { keep } from "../Keep";
 import { big, faces, SCALE, small, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
@@ -111,15 +111,18 @@ export function Replay() {
       const [, eye, white] = b.eye(1);
       // halfway between its eyes and the player on the floor
       if (bill.current) {
-        const half = bill.current.offsetWidth / 2 + 16;
-        bill.current.style.transform = `translate(${Math.min(b.x, innerWidth - half)}px, ${(eye + white + innerHeight - deck.current!.offsetHeight) / 2}px) translate(-50%, -50%)`;
+        const { offsetWidth: w, offsetHeight: h } = bill.current;
+        const [from, to] = [eye + white, innerHeight - deck.current!.offsetHeight];
+        const y = (from + to) / 2;
+        const size = Math.min(1, (reach(b, y, y) * 1.84) / w, ((to - from) * 0.8) / h); // as large as its belly allows
+        bill.current.style.transform = `translate(${Math.min(b.x, innerWidth * 0.974 - (w / 2) * size)}px, ${y}px) translate(-50%, -50%) scale(${size})`;
       }
       if (dt && chapter === "meals" && is === "working") s.big.squash.speed += Math.sin(performance.now() / 85) * dt * 2.6; // it chews
       if (!rain.current || !dt) return;
       const box = words.current!.getBoundingClientRect();
       if (chapter !== "meals") rain.current.clear();
       const over = box.bottom < b.top; // on a phone its words stand over its head
-      const landed = rain.current.step(dt, b, { x: Math.min(box.left + 240, box.right), y: over ? box.bottom + 10 : box.top + box.height * 0.5 }, over ? box.bottom + 8 : undefined);
+      const landed = rain.current.step(dt, b, over ? { x: b.x, y: box.bottom + 10 } : { x: box.right + 30, y: box.bottom - box.height * 0.3 }, over ? box.bottom + 8 : undefined);
       if (landed) {
         s.big.squash.speed += Math.min(0.5, landed * 0.009);
         if (Math.random() < landed * 0.03) b.poke(b.x + (Math.random() - 0.5) * b.r * 0.8, b.top + b.r * 0.12, 0.35);

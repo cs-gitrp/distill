@@ -15,7 +15,7 @@
 /* The evidence, on paper. It slides in front of the two, who look on from beside it. */
 .pages { position: relative; z-index: 1; padding: 14svh 0 16svh; }
 .sheet { width: min(63vw, 66rem); margin-left: calc(var(--side) * 0.55); padding: calc(var(--apart) * 0.9) clamp(1.4rem, 4vw, 4.4rem) var(--apart); border-radius: 0.5rem; }
-.sheet h2 { font-size: var(--lead); font-stretch: 140%; }
+.sheet h2 { font-size: var(--lead); font-stretch: 140%; line-height: 1.02; }
 .lead { margin-top: var(--near); max-width: 34em; font-size: var(--read); }
 .gates { margin-top: var(--next); }
 /* a socket for each condition, the same ones as in the staff of the bar; a bead goes in when it is settled */
@@ -59,7 +59,7 @@
   .words { left: var(--side); right: var(--side); top: 4.6rem; width: auto; }
   .words[data-card] { width: auto; }
   .words h1 { font-size: 13vw; }
-  .words h2 { margin-top: var(--next); font-size: calc(var(--say) * 1.1); }
+  .words h2 { margin-top: var(--next); min-height: 2em; font-size: calc(var(--say) * 1.1); } /* its longest line takes two */
   .words p { margin-top: var(--near); max-width: 36em; }
   .words .act { margin-top: calc(var(--near) * 1.3); }
   .pages { padding: 16svh 0 44svh; }
@@ -68,7 +68,7 @@
   .gates i { width: 1.7rem; height: 1.7rem; grid-row: span 3; align-self: start; }
   .gates em { grid-column: 2; grid-row: auto; text-align: left; margin-top: 0.3rem; max-width: none; }
   .key h2 { top: 4.8rem; font-size: 14.6vw; }
-  .key h2 span:first-child { white-space: normal; }
+  .key h2 span:first-child { white-space: normal; line-height: 0.92; }
   .asks { top: calc(4.8rem + 14.6vw * 2.7 + var(--next)); right: var(--side); width: auto; max-width: 34em; }
 }
 /* a low window: the words scroll in the left half */
