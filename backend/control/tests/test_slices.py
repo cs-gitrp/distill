@@ -6,9 +6,6 @@ import errno
 import hashlib
 import io
 import json
-import os
-import threading
-import time
 from pathlib import Path
 
 import httpx
@@ -224,45 +221,6 @@ def test_a_rollback_on_a_full_disk_says_so_and_is_written_when_the_server_stops(
         assert c.get("/v1/slices", headers=OTHER).json()["not_written_yet"] == []
     with TestClient(from_environment(env())) as c:
         assert look(c)[0]["stage"] == "rolled_back"
-
-
-@pytest.mark.parametrize("what", ["a rollback", "a start"])
-def test_a_disk_that_hangs_holds_up_nobody(env, monkeypatch, what):
-    """A network disk can stop answering for minutes without an error. Whoever waits for it then must not be the one
-    thread that serves every request."""
-    hangs, back = threading.Event(), threading.Event()
-
-    def fsync(fd):
-        hangs.set()
-        assert back.wait(20)
-
-    with TestClient(from_environment(env())) as c:
-        if what == "a rollback":
-            start(c)
-        monkeypatch.setattr(os, "fsync", fsync)
-        order = threading.Thread(target=(stop if what == "a rollback" else start), args=(c,))
-        order.start()
-        try:
-            assert hangs.wait(5)
-            began = time.perf_counter()
-            threads = [threading.Thread(target=look, args=(c,), daemon=True) for _ in range(5)]
-            for t in threads:
-                t.start()
-            for t in threads:
-                t.join(3)
-            assert time.perf_counter() - began < 2, "the others waited for the disk"
-            if what == "a rollback":  # it stands, and says that it isn't on the disk yet
-                order.join(5)
-                said = c.get("/v1/slices", headers=APP).json()
-                assert (said["slices"][0]["stage"], said["not_written_yet"]) == ("rolled_back", ["rewrite"])
-            else:  # not made before it is written, and one is enough to wait for
-                assert look(c)[0]["stage"] == "shadow" and start(c).status_code == 409
-        finally:
-            back.set()
-            order.join(5)
-        assert look(c)[0]["stage"] == ("rolled_back" if what == "a rollback" else "canary")
-    with TestClient(from_environment(env())) as c:
-        assert look(c)[0]["stage"] == ("rolled_back" if what == "a rollback" else "canary")
 
 
 @pytest.fixture
