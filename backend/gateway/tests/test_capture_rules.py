@@ -116,7 +116,7 @@ def test_other_work_waits_for_what_has_just_happened_and_never_runs_beside_it():
     def work(name):
         at_once.append(name)
         assert len(at_once) == 1
-        time.sleep(0.02)
+        time.sleep(0.05)
         done.append(at_once.pop())
         return name
 
@@ -124,24 +124,46 @@ def test_other_work_waits_for_what_has_just_happened_and_never_runs_beside_it():
         capture = Capture(SimpleNamespace(write=lambda events: work(f"{len(events)} live")), 1000)
         await capture.start()
         live = SimpleNamespace(keep=Keep.CONTENT)
-        jobs = [asyncio.create_task(capture.in_between(lambda n=n: work(n))) for n in range(3)]
-        jobs[1].cancel()  # whoever asked for it went away before it began
-        await asyncio.sleep(0.01)  # the first has begun
-        capture.put(live)
-        capture.put(live)
-        assert (await jobs[0], await jobs[2]) == (0, 2)
-        with pytest.raises(ZeroDivisionError):
-            await capture.in_between(lambda: 1 / 0)
-        assert await capture.in_between(lambda: work("after")) == "after"
-        last = asyncio.create_task(capture.in_between(lambda: work("never")))
+        first = asyncio.create_task(capture.in_between(lambda: work("first"), 0.01))  # it has begun by then
         await asyncio.sleep(0)
+        late = asyncio.create_task(capture.in_between(lambda: work("late"), 0.02))
+        second = asyncio.create_task(capture.in_between(lambda: work("second"), 5))
+        await asyncio.sleep(0.02)
         capture.put(live)
+        capture.put(live)
+        assert (await first, await second) == ("first", "second")
+        with pytest.raises(TimeoutError):
+            await late
+        with pytest.raises(ZeroDivisionError):
+            await capture.in_between(lambda: 1 / 0, 5)
+        capture.put(live)
+        last = asyncio.create_task(capture.in_between(lambda: work("last"), 5))
+        await asyncio.sleep(0)
         await capture.stop()
-        with pytest.raises(asyncio.CancelledError):
+        with pytest.raises(TimeoutError):
             await last
 
     asyncio.run(day())
-    assert done == [0, "2 live", 2, "after", "1 live"]
+    assert done == ["first", "2 live", "second", "1 live"]
+
+
+def test_other_work_can_run_out_of_time_at_any_moment_and_the_recorder_goes_on():
+    async def day():
+        sink = MemorySink()
+        capture = Capture(sink, 1000)
+        await capture.start()
+        ran, gave_up = [], 0
+        for n in range(400):
+            capture.put(SimpleNamespace(keep=Keep.CONTENT))
+            try:
+                await capture.in_between(lambda n=n: ran.append(n), (n % 20) / 20_000)
+            except TimeoutError:
+                gave_up += 1
+        assert await capture.in_between(lambda: "still here", 5) == "still here"
+        await capture.stop()
+        assert len(sink.events) == 400 and len(ran) + gave_up == 400
+
+    asyncio.run(day())
 
 
 def test_a_long_text_keeps_its_counts_only(recorded, upstream, make_gateway):

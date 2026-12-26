@@ -14,6 +14,7 @@ same scrubber and store. So a deletion finds it, and what was deleted stays out 
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import time
@@ -145,15 +146,9 @@ def _later(status: int, message: str, kind: str, after_s: int, said: Mapping[str
 
 
 async def _work(capture: Capture, batch: Batch, until: float) -> None:
-    while batch.waiting and batch.failures < GIVE_UP and (left := until - time.monotonic()) > 0:
-        turn = asyncio.ensure_future(capture.in_between(batch.turn))
-        await asyncio.wait({turn}, timeout=left)
-        if not turn.done() and not batch.at_work:  # live calls took all the time there was
-            turn.cancel()
-        await asyncio.wait({turn})
-        if turn.cancelled():  # or the server is being stopped
-            return
-        turn.result()
+    with contextlib.suppress(TimeoutError):  # live calls took all the time there was, or the server is being stopped
+        while batch.waiting and batch.failures < GIVE_UP and (left := until - time.monotonic()) > 0:
+            await capture.in_between(batch.turn, left)
 
 
 class Batch:
@@ -175,7 +170,6 @@ class Batch:
         self.refused: list[tuple[int, str]] = []
         self.kept = self.without_text = self.already_here = self.skipped = 0
         self.not_stored = self.failures = 0  # by the store's fault: all of them, and how many in a row
-        self.at_work = False
 
     @property
     def not_yet(self) -> int:
@@ -224,13 +218,9 @@ class Batch:
     # storing, in the recorder's place
 
     def turn(self) -> None:
-        self.at_work = True
         end = time.monotonic() + TURN_S
-        try:
-            while self.waiting and self.failures < GIVE_UP and time.monotonic() < end:
-                self._store_one(*self.waiting.popleft())
-        finally:
-            self.at_work = False
+        while self.waiting and self.failures < GIVE_UP and time.monotonic() < end:
+            self._store_one(*self.waiting.popleft())
 
     def _store_one(self, n: int, e: CaptureEvent) -> None:
         try:

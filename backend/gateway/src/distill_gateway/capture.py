@@ -46,13 +46,17 @@ class Capture:
         self._buffer.append(event)
         self._wake.set()
 
-    async def in_between[T](self, job: Callable[[], T]) -> T:
+    async def in_between[T](self, job: Callable[[], T], wait_s: float) -> T:
         """Do other slow work, such as an import, in the writer's own place while no request waits to be written. So the
-        two never run side by side, and what has just happened goes first. A caller that stops waiting before the job
-        has begun takes it back."""
+        two never run side by side, and what has just happened goes first. Raises TimeoutError when its turn did not
+        come in time: then it never will. A job that has begun is waited for."""
         done: asyncio.Future[T] = asyncio.get_running_loop().create_future()
-        self._others.append((job, done))
+        self._others.append(mine := (job, done))
         self._wake.set()
+        await asyncio.wait({done}, timeout=wait_s)
+        if mine in self._others:
+            self._others.remove(mine)
+            raise TimeoutError
         return await done
 
     async def start(self) -> None:
@@ -68,20 +72,20 @@ class Capture:
         while self._buffer:
             await self._flush()
         for _, done in self._others:
-            done.cancel()
+            done.set_exception(TimeoutError())
+        self._others.clear()
 
     async def _run(self) -> None:
         while True:
             await self._wake.wait()
             self._wake.clear()
             while self._buffer or self._others:
-                self._writing = asyncio.ensure_future(self._flush() if self._buffer else self._other())
+                # taken out here, not when it starts: until then its caller may still take it back
+                now = self._flush() if self._buffer else self._other(*self._others.popleft())
+                self._writing = asyncio.ensure_future(now)
                 await asyncio.shield(self._writing)  # `stop` ends the waiting, not the writing
 
-    async def _other(self) -> None:
-        job, done = self._others.popleft()
-        if done.cancelled():
-            return
+    async def _other(self, job: Callable[[], Any], done: asyncio.Future[Any]) -> None:
         try:
             result = await asyncio.to_thread(job)
         except Exception as e:
