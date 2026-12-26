@@ -204,7 +204,7 @@ from 10 runs.
 | Reproducibility | Re-run one SFT with the same seed and data | Dev score within 1 point |
 | Quantisation loss | Golden set fp16 vs AWQ vs GGUF | ≤ 1 point drop, else that format isn't shipped |
 | OPD vs SFT at equal GPU budget | Dev + golden | Reported either way (L6 acceptance) |
-| GEPA rung | Dev | Reported either way |
+| Rungs 1 and 2 (an existing model; GEPA) | Dev | Reported either way. The ladder stops at one that passes [its bar](../../evals/bars/2026-12-26-phase4-rungs.json): the exam's margins, must-pass cases, cost and time, on the measured differences without intervals |
 
 ---
 
@@ -353,7 +353,9 @@ and measuring at the gateway.
 
 ## 13. Baselines to beat (every promoted slice)
 
-The first slice is compared with the first two, and with no rewriting at all. **Planned:** the others.
+The first slice is compared with the first two, and with no rewriting at all. **Built, not run on a real recording:** the
+third and the fourth, as rungs of the ladder on the development questions
+([ADR-0024](../../adr/0024-fixes-without-training.md)). **Planned:** the others.
 
 | Baseline | Why |
 |---|---|

@@ -137,14 +137,15 @@ and no screen. **Planned:** M3 and M5, whose hard gate is already in the decisio
 
 ### 5.3 Train: the cheapest-first ladder
 
-**Built:** L9, and the training job of L4 for one slice, rehearsed but not yet run for real. **Planned:** the rest. That
-first slice is trained before rungs 0-2 exist, so its card can't answer "why not a cheaper model?" yet.
+**Built:** L1, L8, L9 and L10, and L7 in part; L2, L3 and the training job of L4 for one slice, rehearsed but not yet run
+for real. **Planned:** L5 and L6. So nothing says yet whether a cheaper model or a better prompt would have done
+([ADR-0024](../../adr/0024-fixes-without-training.md)).
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
 | L1 | **Rung 0: cache** | P1 | Gives an earlier answer again when the same person sends the same request. Not when it is worded differently: what we tried was safe and found 1% of the rewordings, so it was left out (ADR-0012). | False-hit rate < 1% on a paraphrase / near-miss set, for anything that takes other wordings. |
-| L2 | **Rung 1: cheaper existing model** (added in planning) | P0 | Before any training, try the slice on cheaper hosted models. Often the answer to "why not just a cheaper API?" is "we tried it first". | Every ladder run records this rung's result. |
-| L3 | **Rung 2: prompt optimisation (DSPy GEPA)** | P0 | Optimised prompt for a small model, no training. | Runs within a token budget; result in the ledger either way. |
+| L2 | **Rung 1: cheaper existing model** (added in planning) | P0 | Before any training, look at cheaper hosted models: what each would cost on this slice, who would see the questions, what its terms say. Those that are left are tried. Often the answer to "why not just a cheaper API?" is "we looked there first". | Every ladder run records this rung's result. |
+| L3 | **Rung 2: prompt optimisation (GEPA)** | P0 | Better instructions for a small model, no training. Only the app's own words change, and never by copying from somebody's conversation. | Runs within a token budget; result in the ledger either way. |
 | L4 | **Rung 3: SFT (LoRA)** | P0 | Fine-tune a small model on good runs (filtered by outcome, deduped, capped per end user). | Reproducible from dataset hash + config; model card generated. |
 | L5 | **Rung 4: GRPO in an environment** | P0 | RL inside an environment rebuilt from the slice's traces, with verifiable rewards. | Reward on a held-out env split rises and the golden set does not fall; reward-hacking checks pass (TRD §8.6). |
 | L6 | **Rung 5: on-policy distillation** | P1 | The student samples; a teacher grades every token. Uses an open "tutor" model when the frontier teacher gives no token probabilities. | Beats or matches SFT at equal GPU budget on at least one slice, or the ledger records that it didn't. |

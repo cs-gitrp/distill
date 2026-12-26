@@ -92,7 +92,7 @@ flowchart LR
     ENV[Environment builder<br/>replay / simulate / live]
     RW[Reward library + judge]
     TR[Trainer<br/>TRL + Unsloth: SFT, GRPO, OPD]
-    GEPA[Prompt optimiser<br/>DSPy GEPA]
+    GEPA[Prompt optimiser<br/>GEPA]
     EV[Evaluator<br/>Inspect AI, non-inferiority]
   end
 
@@ -391,7 +391,7 @@ by hand (`tools/kaggle_run.py`). **Planned:** the rest of this table.
 | Training, OPD, GRPO, vLLM benchmarks | Kaggle T4 notebooks pushed via the Kaggle API with `--accelerator NvidiaTeslaT4` | Temporal activity pushes, polls, downloads (§7.12). Budget §8.13. |
 | Student serving (live) | llama.cpp GGUF on CPU in a free Space | Fine for short-output roles (rewrite, plan, verify). vLLM multi-LoRA is proven in Kaggle benchmark runs, not served live for free. |
 | Kubernetes, Helm, Argo Rollouts, Redpanda, ClickHouse | `kind` cluster in GitHub Actions and Codespaces | A CI job will run the full rollback drill (S8) on every main-branch change. |
-| LLM calls (judge, labeller, Engineer planner, GEPA reflection) | Free tiers behind Distill's own gateway (Groq, Gemini, OpenRouter `:free`) | Quota governor as in DocuMind (`services/quota.py` pattern); keep 10% of free quota for Chandan. |
+| LLM calls (judge, labeller, Engineer planner) | Free tiers behind Distill's own gateway (Groq, Gemini, OpenRouter `:free`) | Quota governor as in DocuMind (`services/quota.py` pattern); keep 10% of free quota for Chandan. |
 | Observability | Grafana Cloud free / Langfuse Cloud hobby | Sampled when near caps |
 
 ---
@@ -612,17 +612,23 @@ finished set, DVC and the review queue.
 
 ### 7.9 Ladder runner (L1-L6)
 
-**Planned.** Only the SFT rung has code (§7.12). The first slice is trained before rungs 0-2 exist (PLAN phase 4), so
-its card can't say yet whether a cheaper hosted model or a better prompt would have done.
+**Built:** the cache ([ADR-0012](../../adr/0012-the-answer-cache.md)), rungs 1 and 2
+([ADR-0024](../../adr/0024-fixes-without-training.md)) and the SFT job (§7.12). None of the last three has run on a real
+recording, so nothing says yet whether a cheaper hosted model or a better prompt would do. **Planned:** GRPO, OPD, and a
+runner that climbs by itself; today each rung is started by hand.
 
 Order: **cache → cheaper existing model → prompt optimisation → SFT → GRPO → OPD.** Rules:
 
 - Each rung is an experiment with its own pre-registered bar (the slice's δ and cost target).
 - The ladder stops at the first rung that passes on the dev set; that candidate then goes to the golden set once.
 - A rung may be skipped only by a recorded rule (e.g., cache skipped when the slice's exact-repeat rate is < 1%).
-- Rung 1 ("cheaper existing model") tries the slice on hosted open models (e.g. gpt-oss-20b instead of 120b, Qwen3.5-9B
-  on a provider) **before any training**. This is the direct answer to "why not just use a cheaper API": Distill tries
-  it first and keeps the result.
+- Rung 1 ("cheaper existing model") comes **before any training** and is the direct answer to "why not just use a
+  cheaper API". `tools/announce_rungs.py existing` works out who may be asked at all: `config/prices.json` against a
+  third of today's cost, then `config/companies.json` for who may see the questions and what the terms say. Nobody left:
+  `skipped`, with the reason for each. Otherwise they are announced, `tools/ask_hosted.py` asks them the development
+  questions, and the same job scores them as everybody else.
+- Rung 2 is announced only after rung 1 is on record. `announce_rungs.py result` checks that plan, answers and scores
+  belong together, applies the [bar of both rungs](../../evals/bars/2026-12-26-phase4-rungs.json) and writes the entry.
 
 ### 7.10 Environment builder (L7)
 
@@ -965,9 +971,18 @@ See §7.10; the bars are in EVALS §6.
 
 ### 8.8 Prompt optimisation (rung 2)
 
-- `dspy.GEPA` with the slice's reward as the metric, the small model (or a cheaper hosted model) as the task model and a
-  stronger free model as the reflection model. Budget: a fixed number of metric calls per slice (default 600).
-- Output: an optimised system prompt and few-shot set, stored as a "prompt adapter" served by the router like any model.
+**Built** ([ADR-0024](../../adr/0024-fixes-without-training.md)), run only with stand-ins for both models.
+
+- The `gepa` library alone (0.1.4, no dependencies), in one Kaggle job, `learning/kaggle/rewrite_prompt.py`. The small
+  model as it is on one T4; gpt-oss-20b, run by us, reads its mistakes on the other and writes new instructions.
+- The metric is the slice's own: a third each for the right part of the document, the exact answer among the first
+  results, and seeing that an opinion is asked. A reply the app can't read is worth nothing. At most 600 questions.
+- Only the app's words before and after the conversation change. The result is a "prompt adapter": the old and the new
+  pieces, and a hash over all four (`distill_core.frames`). `Student.words` applies it in the gateway, the card carries
+  it as `serves.words`, and a request in other words than the old ones never gets there.
+- Text copied from a conversation makes instructions lose (`distill_learning.copied`): 5 words in a row, or a name or
+  number, that fewer than 5 people said. No few-shot examples from recorded calls, for the same reason.
+- **Not yet:** the golden exam for a candidate of this kind. `rewrite_serve.py` serves a trained model only.
 
 ### 8.9 Router risk model (S4)
 

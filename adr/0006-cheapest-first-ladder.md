@@ -22,5 +22,6 @@ full climb for every promoted slice, which is the answer to "did you need to tra
 ## In phase 1
 
 Only the SFT rung exists. The first slice, DocuMind's follow-up rewriter, goes straight to it, to prove the whole loop
-end to end; rungs 0-2 come in PLAN phase 4. Its card compares the trained model with the untrained one and with no
+end to end; rungs 0-2 come in PLAN phase 4 (built since: [ADR-0012](0012-the-answer-cache.md),
+[ADR-0024](0024-fixes-without-training.md)). Its card compares the trained model with the untrained one and with no
 rewriting, so it can't say yet whether a cheaper hosted model or a better prompt would have been enough.

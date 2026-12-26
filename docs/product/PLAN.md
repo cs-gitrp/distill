@@ -203,8 +203,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 - [x] L1/S5 answer cache for the same request. For other wordings, rules were tried, passed their bar (0 of 771 near-misses
       wrong) and found 3 of 337 rewordings somebody else had written, so they were taken out (ADR-0012)
-- [ ] L2 cheaper-model rung
-- [ ] L3 GEPA rung
+- [ ] L2 cheaper-model rung: built (price, companies and terms first, then the same questions as everybody). Waits for
+      the real recording and its token counts
+- [ ] L3 GEPA rung: built, tried with stand-ins for both models. Waits for the real recording, then one GPU session
 - [ ] L6 tutor
 - [ ] L6 OPD result
 - [ ] OPD on tau2 or second slice

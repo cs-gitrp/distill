@@ -30,7 +30,7 @@ touches traffic."
 | Mining | Nothing yet; later bge-m3, UMAP, HDBSCAN | Grouping calls by the app's own repeated wording; later stable slices, a quarantined labeller, a distillability score with "can't tell" | A first version, not scored |
 | Environments | Adapters for TRL and Prime Intellect's `verifiers`; later tau2's gym | Building environments from recorded runs with fidelity levels F0-F4, each measured per tool, and rewards that can't be farmed | Yes; nothing has been trained in one |
 | Training | TRL, PEFT; later Unsloth, ART as an alternative | The first SFT job and a Kaggle runner; later the ladder, reward library, tutor ladder for closed teachers, stop rules | SFT job written, not run for real |
-| Prompt optimisation | Later DSPy GEPA | Later: using it as a rung with the slice's reward | No |
+| Prompt optimisation | The `gepa` library | Using it as a rung with the slice's own score, changing only the app's words, and a check that throws out text copied from a conversation | Yes; not run for real |
 | Evals | numpy; later Inspect AI, promptfoo, PyRIT, tau2-bench, BFCL | Non-inferiority decision rule, golden builder, evidence card, contamination guard, ledger; later judge calibration with PPI | Yes, no candidate measured yet |
 | Serving | vLLM, llama.cpp; later XGrammar, EAGLE-3 | Handing back to the original when the student fails; later adapters per tenant, cache salts, a risk-controlled router | The hand-back; nothing is served live |
 | Rollout | Nothing yet; later Argo Rollouts, Temporal | Canary per task with statistical stop rules, rollback that survives a restart, a drill with simulated replies | Yes; on the free Space, whose disk is wiped, a restart puts everything back to shadow |
@@ -39,12 +39,16 @@ touches traffic."
 
 ## 3. The hardest questions
 
-**1. "Why not just use a cheaper API model?"** Often you should, and the ladder is designed to check that first: rung 1
-tries cheaper hosted models on the slice before any training, and keeps the result. That rung isn't built yet. My first
-slice goes straight to training, to prove the loop end to end, and its card will compare the trained model with the
-untrained one and with doing nothing. Training should win when the job is narrow and high-volume: a 2-4B model that only
-does "rewrite this follow-up" may match a large model on that job, can run on a cheap GPU or even a CPU, and is yours
-(no price changes, no rate limits, no data leaving). The answer is to be measured per slice, not argued.
+**1. "Why not just use a cheaper API model?"** Often you should, and the ladder checks that first. Rung 1 takes the
+slice's own token counts and a dated price list, throws out every model that can't cost a third of today's, then asks
+who would see people's questions and what the terms say. Who is left gets the same questions as everybody; if nobody is,
+the logbook has the reason for each. Rung 2 looks for better instructions for the untrained small model. Both are built,
+and neither has run on a real recording. The price list already holds an uncomfortable fact: the same gpt-oss-20b is
+sold elsewhere for 0.03 and 0.14 USD per million tokens, against 0.17 and 0.36 at Groq (26 Dec 2026). Then the reason to
+train isn't price alone: it is that no other company sees the questions. Training should win when the job is narrow and
+high-volume: a 2-4B model that only does "rewrite this follow-up" may match a large model on that job, can run on a
+cheap GPU or even a CPU, and is yours (no price changes, no rate limits, no data leaving). The answer is to be measured
+per slice, not argued.
 
 **2. "How do you know the small model is as good?"** I don't yet; no model has been through it. The test has four parts.
 (a) Held-out work: the golden set is the newest calls, from other end users, never trained on. For the first slice those

@@ -87,6 +87,7 @@ the table is refused ([ADR-0016](../../adr/0016-who-may-teach.md)).
 | TRL | Apache-2.0 | SFT; later GRPO, GKD/GOLD (experimental namespace) |
 | PEFT, Transformers (v5 for Qwen3.5) | Apache-2.0 | LoRA |
 | vLLM | Apache-2.0 | serving the student on a T4 (Kaggle jobs) |
+| gepa | MIT | better instructions for the small model, in one Kaggle job; nothing in the workspace needs it |
 | llama.cpp | MIT | the self-hosted teacher; GGUF serving on a CPU |
 | Next.js 16, React 19 | MIT | web app |
 
@@ -100,7 +101,6 @@ Temporal and chDB were tried in spike C only.
 | Unsloth | Apache-2.0 (verify) | memory-efficient training on T4 |
 | OpenPipe ART (alternative GRPO path) | Apache-2.0 | agent RL, credited if used |
 | Prime Intellect `verifiers` | MIT (PyPI classifier; verify repo) | an adapter for our environments, run in GitHub Actions only |
-| DSPy (GEPA) | MIT | prompt optimisation |
 | Inspect AI | MIT | eval harness |
 | promptfoo / PyRIT | MIT / MIT | red team |
 | SGLang | Apache-2.0 | serving alternative |
@@ -135,7 +135,7 @@ requests, spike B). The workflow for GitHub Pages exists. **Planned:** the other
 | Service | Tier | Card needed? | Used for |
 |---|---|---|---|
 | Kaggle | free, ~30 GPU-h/week shared across projects | no | training, benchmarks |
-| Groq, Gemini (AI Studio), OpenRouter `:free` | free | no | judges, labeller, Engineer planner, GEPA reflection, rung 1 |
+| Groq, Gemini (AI Studio), OpenRouter `:free` | free | no | judges, labeller, Engineer planner; rung 1, if one of their models qualifies |
 | Hugging Face (Spaces, private datasets, Hub) | free | no | gateway/API host, CPU serving, snapshots, model hosting |
 | GitHub Pages | free | no | web app |
 | Neon or Supabase | free | no | Postgres |
