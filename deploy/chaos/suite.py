@@ -221,8 +221,11 @@ def phase(name: str, focus: str = "") -> Iterator[Phase]:
         # what was asked before this phase is answered and written before anything is taken away, so that every failure
         # and every lost record is counted where it belongs
         ask(settled := f"settled-{len(phases)}", settled)
-        until(lambda: recorded(settled), 120, "the phase before is over")
-        p.fault_at = time.time()
+        until(lambda: recorded(settled), 120, "written")
+    except (AssertionError, httpx.HTTPError) as e:
+        p.holds(f"the phase before was over ({type(e).__name__}: {e})", False)
+    p.fault_at = time.time()
+    try:
         yield p
     except Exception as e:
         p.holds(f"went as planned ({type(e).__name__}: {str(e)[:300]})", False)
@@ -232,7 +235,11 @@ def phase(name: str, focus: str = "") -> Iterator[Phase]:
         p.facts["rollouts_kept"] = True
     except AssertionError as e:
         p.facts["rollouts_kept"] = False
-        p.holds(f"{e}: { ({t: (s['stage'], s['share']) for t, s in slices().items() if t != 'owed'}) }", False)
+        with contextlib.suppress(httpx.HTTPError):  # the next phase is judged by where things are now
+            now = {t: (s["stage"], s["share"]) for t, s in slices().items() if t != "owed"}
+            e = f"{e}: { ({t: (at, 'not', expected[t]) for t, at in now.items() if at != expected[t]}) }"
+            expected.update(now)
+        p.holds(str(e), False)
 
 
 def as_expected(now: dict[str, Any]) -> bool:
