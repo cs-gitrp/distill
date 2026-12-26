@@ -27,7 +27,9 @@ class Reuse:
 
     seconds: float = 3600.0
     shared: bool = False  # the answers are the same for everybody, so one person may get what another was told
-    reworded: bool = False  # the last message may be worded differently (distill_gateway.wording)
+    # The last message may be worded differently (distill_gateway.wording). Measured on made-up pairs only, so not for
+    # real people yet (ADR-0012).
+    reworded: bool = False
 
 
 @dataclass(frozen=True, slots=True)

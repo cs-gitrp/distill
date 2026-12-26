@@ -26,7 +26,7 @@ from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
 from .answers import as_json, as_stream, counts
-from .cache import Cache, Question
+from .cache import LONGEST_ANSWER, Cache, Question
 from .capture import Capture, Sink, keep_for, links_for, plain_id, told
 from .config import Settings
 from .students import ORIGINAL, Answer, Ask, Plan, Result, Router, Shadows, Student, ask_student, note
@@ -267,6 +267,7 @@ def create_app(
             word: float | None = None
             seen = b""
             whole: bytearray | None = bytearray() if content or asked else None
+            most = max(settings.max_captured_bytes, LONGEST_ANSWER if asked else 0)
             tail = b""
             completed = False
             try:
@@ -281,7 +282,7 @@ def create_app(
                         tail = (tail + chunk)[-USAGE_TAIL:]
                         if whole is not None:
                             whole += chunk
-                            if len(whole) > settings.max_captured_bytes:
+                            if len(whole) > most:
                                 whole = None
                     yield chunk
                 completed = True

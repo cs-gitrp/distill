@@ -77,6 +77,22 @@ def added_ms(before: str) -> dict[str, float]:
     return {"p50": round(statistics.median(took), 3), "p99": round(statistics.quantiles(took, n=100)[-1], 3)}
 
 
+def keep_ms(pieces: int) -> float:
+    """Reading a streamed answer once it is over. Its caller has every word by then."""
+    chunk = {"id": "x" * 40, "object": "chat.completion.chunk", "created": 1, "model": "m" * 20}
+    said = [chunk | {"choices": [{"index": 0, "delta": {"content": " word"}, "finish_reason": None}]}] * pieces
+    said.append(chunk | {"choices": [{"index": 0, "delta": {}, "finish_reason": "stop"}]})
+    reply = b"".join(b"data: " + json.dumps(c).encode() + b"\n\n" for c in said) + b"data: [DONE]\n\n"
+    cache, took = Cache(Coder(b"k" * 32)), []
+    for n in range(50):
+        question = ask(cache, body(f"How do I cancel order {n}?"))
+        started = time.perf_counter()
+        if question:
+            cache.keep(question, reply, True, bool)
+        took.append((time.perf_counter() - started) * 1000)
+    return round(statistics.median(took), 2)
+
+
 def commit() -> str:
     git = ["git", "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"]
     return subprocess.run(git, capture_output=True, text=True, check=True).stdout.strip()
@@ -94,5 +110,6 @@ if __name__ == "__main__":
     out["score"] = score
     sizes = {"1 KB before the question": "x" * 1_000, "90 KB before the question": "x" * 90_000}
     out["a_look_that_finds_nothing_ms"] = {size: added_ms(before) for size, before in sizes.items()}
+    out["keeping_a_streamed_answer_ms"] = {f"{n} pieces": keep_ms(n) for n in (100, 1_000)}
     out["machine"] = {"processors": os.cpu_count(), "system": sys.platform}
     print(json.dumps(out, ensure_ascii=False, indent=1))

@@ -155,6 +155,7 @@ def test_shared_answers_are_for_everybody_in_the_app_but_no_further(desk):
         {"n": 2},
         {"stream": "yes"},  # a provider refuses these, and must get the chance to
         {"stream_options": "yes"},
+        {"stream_options": {"include_usage": True}},
         {"response_format": "json"},
         {"tools": [{"type": "web_search"}]},
         {"web_search_options": {"search_context_size": "low"}},

@@ -8,7 +8,8 @@ Off, unless the app's setup names the task. Then the same request gets the same 
   draw from the model. Shared, one person's bad draw is everybody's, and its speed tells that somebody asked before.
 - **Answered by the original model, whole and readable** (`distill_gateway.answers`). A small model's answers are never
   kept, so a rollback leaves none of them behind.
-- **In memory only**, for a limited time and up to a limited size. A restart forgets everything.
+- **In memory only**, of the one process that also owns the store, for a limited time and up to a limited size. A
+  restart forgets everything.
 - **Never what a deletion could not find again**: the rule for text in the store holds here too. `forget` reaches what
   is kept and also what is still being answered.
 
@@ -41,6 +42,7 @@ log = logging.getLogger(__name__)
 NOT_THE_ANSWER = {"stream", "stream_options", "user", "safety_identifier", "prompt_cache_key"}
 # the provider looks something up, so tomorrow's answer may be another, or files the answer under its own id
 MORE_THAN_AN_ANSWER = ("web_search_options", "search_parameters", "plugins", "store")
+LONGEST_ANSWER = 250_000  # bytes. A stream sends about 250 for each word or two, so this is some thousand of them
 OWN_SIZE = 1_000  # bytes an entry takes besides its answer, about
 GONE = 10_000  # deletions that are remembered, the latest ones
 TIDY_EVERY_S = 60.0
@@ -223,8 +225,9 @@ def _readable(body: bytes) -> dict[str, Any]:
     if any(request.get(name) for name in MORE_THAN_AN_ANSWER) or request.get("n") not in (None, 1):
         raise ValueError("more than one answer in text")
     # Left out of the key, or read below: one the provider would refuse must not get an answer.
-    if not isinstance(request.get("stream") or False, bool):
-        raise ValueError("`stream` is not yes or no")
+    streamed = request.get("stream") or False
+    if not isinstance(streamed, bool) or (request.get("stream_options") and not streamed):
+        raise ValueError("a stream that is none")
     if not all(isinstance(request.get(name) or {}, dict) for name in ("stream_options", "response_format")):
         raise ValueError("options that are not options")
     return request
