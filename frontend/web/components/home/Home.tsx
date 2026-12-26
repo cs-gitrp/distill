@@ -38,7 +38,7 @@ export function Home() {
       </div>
 
       <section data-chapter="you" className={css.you}>
-        <div className={css.held} data-held>
+        <div data-held>
           <h1><span data-words>You are the</span> <span data-words>small one.</span></h1>
           <div className={css.intro} data-words>
             <p>Distill teaches a small AI model one job that a giant does today, and makes it prove itself before it may answer. Go through it yourself. It takes two minutes.</p>
@@ -55,7 +55,7 @@ export function Home() {
       <Hundred {...on("hundred")} />
       <Broken {...on("broken")} />
       <section data-chapter="end" id="end" className={css.end}>
-        <div className={css.held} data-held><div className={css.words} data-words>
+        <div data-held><div className={css.words} data-words>
         <h2><span>That was</span> <span>Distill.</span></h2>
         <p className={css.plain}>
           It does to a real model what you just went through: copy one job, sit an exam whose pass mark was fixed first, take one question in a hundred, and get sent off when its answers break. {told((proof.cards as { answer: Answer }[]).map((c) => c.answer))}
@@ -77,7 +77,7 @@ function Giant({ children, huge }: { children: string; huge?: boolean }) {
   const lines = children.split(/(?<=[.?]) /);
   const n = huge ? children.length : Math.max(...lines.map((l) => l.length));
   return (
-    <h2 className={huge ? css.huge : css.giant} data-short={n < 15 || undefined} style={{ "--n": n } as CSSProperties} aria-live="polite">
+    <h2 className={huge ? css.huge : css.giant} data-short={n < 17 || undefined} style={{ "--n": n } as CSSProperties} aria-live="polite">
       {huge ? <Through>{children}</Through> : lines.map((l, i) => <span key={i}>{l} </span>)}
     </h2>
   );
@@ -87,7 +87,7 @@ function Giant({ children, huge }: { children: string; huge?: boolean }) {
 function Beat({ name, beside, children }: { name: Chapter; beside?: ReactNode; children: ReactNode }) {
   return (
     <section data-chapter={name} id={name}>
-      <div className={css.held} data-held>
+      <div data-held>
         <div className={css.words} data-words>{children}</div>
         {beside}
       </div>
@@ -202,7 +202,7 @@ function Exam({ stage, active }: On) {
     const s = stage.current;
     const no = missed > 0 || (!right && !all[at]!.teacher_fails);
     setMarks((m) => Object.assign([...m], { [at]: m[at] ?? right }));
-    say(all[at]!.teacher_fails ? "Honestly? I get that one wrong." : "Noted.");
+    say(all[at]!.teacher_fails ? "Honestly? I miss that one." : "Noted.");
     if (s) right ? s.small.jump(0.5) : (s.small.no = 0.7);
     setTimeout(() => {
       set(at + 1);
@@ -210,15 +210,15 @@ function Exam({ stage, active }: On) {
       if (at + 1 === all.length) setTimeout(() => jump(no), 500);
     }, all[at]!.teacher_fails ? 2300 : 1100);
   };
-  /** Then you jump: against the bar from below, or just as high as the bar, which settles nothing. */
+  /** Then you jump: against the bar, or only just up to it, which settles nothing. Its words stay in sight. */
   const jump = (no: boolean) => {
     const [s, b] = [stage.current, bar.current];
     if (!s || !b) return;
     const p = pit(s.room(), MARGIN);
     if (!calm()) {
-      const up = s.small.leap(p.stand - (no ? p.y + p.thick * 0.5 : p.y - p.thick * 0.3)) / 2;
+      const up = s.small.leap(p.stand - p.y - p.thick * (no ? 0.42 : 0.5)) / 2;
       setTimeout(() => {
-        b.hit(p.x, no ? -330 : 150);
+        b.hit(p.x, no ? -420 : -110);
         s.small.shut = no ? 1 : 0;
       }, up * 1000 - 30);
     }

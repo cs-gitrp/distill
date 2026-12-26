@@ -7,20 +7,9 @@
 }
 .titles[data-scene="bead"] [data-for="bead"], .titles[data-scene="you"] [data-for="you"], .titles[data-scene="teacher"] [data-for="teacher"] { scale: 1; opacity: 1; transition: scale 0.6s var(--spring), opacity 0.1s; }
 
-/* A chapter is a stretch of the page. Its words don't travel: they stand in their place while the two stand in theirs,
-   go before the two walk on, and the next ones come when they have arrived. */
 .home section { position: relative; min-height: 170svh; }
 .home section:first-of-type { min-height: 130svh; }
 .home section:last-of-type { min-height: 100svh; }
-.held { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.14s; }
-section[data-open] .held { opacity: 1; transition: opacity 0.3s; }
-section[data-open] .held :is(button, a, label, [role="button"]) { pointer-events: auto; }
-@media (prefers-reduced-motion: no-preference) {
-  .held > * > * { translate: 0 22px; transition: translate 0s 0.14s; }
-  section[data-open] .held > * > * { translate: 0; transition: translate 0.7s var(--out); }
-  section[data-open] .held > * > :nth-child(2) { transition-delay: 0.05s; }
-  section[data-open] .held > * > :nth-child(n + 3) { transition-delay: 0.1s; }
-}
 
 /* the column keeps its width whatever it says, so the two don't move with every sentence */
 .words { position: absolute; left: var(--side); top: max(5.2rem, 13svh); width: 43vw; }
@@ -70,6 +59,8 @@ section[id="hundred"] .game > :nth-child(n + 3) { grid-column: 2; }
 .answer [aria-disabled="false"]:focus-visible { rotate: -2deg; scale: 1.06; }
 /* not on a touch screen: there the last tap would leave a word of the next question lit, like a hint */
 @media (hover: hover) { .answer [aria-disabled="false"]:hover { rotate: -2deg; scale: 1.06; } }
+/* a long one runs over two lines like the words around it, and is cut in two there */
+.answer [data-long], .hole[data-put][data-long] { display: inline; line-height: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .answer [aria-disabled="true"] { cursor: default; }
 .answer [data-wrong] { background: var(--slot); color: inherit; text-decoration: line-through; text-decoration-thickness: 0.09em; }
 .answer [data-gone] { background: var(--slot); color: transparent; }
@@ -154,8 +145,6 @@ section[id="hundred"] .game > :nth-child(n + 3) { grid-column: 2; }
 @media (max-height: 560px) {
   .home section { min-height: 0; padding: 4.6rem 0 3rem; }
   .home section:first-of-type { min-height: 100svh; }
-  .held { position: static; opacity: 1; }
-  .held :is(button, a, label, [role="button"]) { pointer-events: auto; }
   .words, section[id] .words, .you h1, .intro, .huge { position: static; width: auto; margin-inline: var(--side); }
   .huge { margin-inline: 0; font-size: min(8vw, 52vw / var(--n)); margin-bottom: 0.6em; }
   .intro { margin-top: var(--next); }

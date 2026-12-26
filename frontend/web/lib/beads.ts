@@ -193,7 +193,7 @@ export type Rod = { left: number; right: number; y: number; half: number };
 
 /** Draws a frame. `width` and `height` are CSS pixels. */
 export type Draw = (time: number, all: Creature[], pointer: Pointer, ground: Rgb, thing?: Thing | null) => void;
-/** Something flat that stands between the two: a picture, where it is, and the shadow it throws on the giant. */
+/** Something flat that stands in front of the two, so that what is written on it can always be read: a picture, where it is, and the shadow it throws on them. */
 export type Thing = { canvas: HTMLCanvasElement; version: number; at: { x: number; y: number; w: number; h: number }; rod: Rod | null };
 
 type Program = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null>; a: number };
@@ -308,7 +308,7 @@ function withBeads(canvas: HTMLCanvasElement, gl: WebGLRenderingContext): Draw {
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     gl.uniform2f(shade.u.uView!, W, H);
     for (const c of all) {
-      if (!c.foot || c.grow < 0.98) continue;
+      if (!c.foot || c.r < 4 || c.grow < 0.98) continue;
       const small = 1 / (1 + (c.foot.high / c.r) * 0.55); // the higher it jumps, the smaller its shadow
       const [rx, ry] = [c.r * 1.2 * small, c.r * 0.17 * small];
       gl.uniform4f(shade.u.uAt!, c.foot.x + c.r * 0.2 + c.foot.high * LIGHT.x, c.foot.y, rx, ry);
@@ -317,7 +317,6 @@ function withBeads(canvas: HTMLCanvasElement, gl: WebGLRenderingContext): Draw {
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     }
     for (const [i, c] of all.entries()) {
-      if (i === 1 && thing) put(thing, W, H);
       if (c.r < 2 || c.x + c.r * 1.4 < 0 || c.x - c.r * 1.4 > W || c.top > H + 40 || c.y + c.r * 1.1 < 0) continue;
       if (!balls.has(c.beads)) balls.set(c.beads, buffer(ball(c.beads)));
       use(bead, balls.get(c.beads)!, 4);
@@ -369,6 +368,7 @@ function withBeads(canvas: HTMLCanvasElement, gl: WebGLRenderingContext): Draw {
         gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       }
     }
+    if (thing) put(thing, W, H);
   };
 }
 

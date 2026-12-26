@@ -2,8 +2,8 @@
 import { useEffect, useRef, type RefObject } from "react";
 import { calm } from "../useStage";
 import type { Stage } from "../stage";
-import { Bar, type Socket } from "./bar";
-import { pit } from "./pit";
+import { Bar, type Mark, type Socket } from "./bar";
+import { pit, type View } from "./pit";
 import css from "./passmark.module.css";
 
 type Props<C extends string> = {
@@ -11,9 +11,11 @@ type Props<C extends string> = {
   /** On screen now: the staff walks in with the two when this turns true, and the bar is set. */
   active: boolean;
   margin: number;
-  worst?: number;
+  view?: View;
   /** One for each question or condition: a bead in the staff. */
   sockets?: Socket[];
+  /** The heights that were reached, in the order of the jumps. */
+  marks?: Mark[];
   /** It is lowered from the giant's height to its own while you watch. Otherwise it hung there first. */
   arrives?: boolean;
   /** Somebody tried to move it. */
@@ -22,8 +24,8 @@ type Props<C extends string> = {
   bar?: RefObject<Bar | null>;
 };
 
-/** The pass mark in the scene, between the two. The page only holds what can be read aloud, and the place to take hold of it. */
-export function PassMark<C extends string>({ stage, active, margin, worst = 0, sockets = [], arrives, onPull, bar }: Props<C>) {
+/** The pass mark in the scene, in front of the two. The page only holds what can be read aloud, and the place to take hold of it. */
+export function PassMark<C extends string>({ stage, active, margin, view, sockets = [], marks = [], arrives, onPull, bar }: Props<C>) {
   const grip = useRef<HTMLDivElement>(null);
   const mine = useRef<Bar | null>(null);
   const from = useRef(0);
@@ -31,21 +33,21 @@ export function PassMark<C extends string>({ stage, active, margin, worst = 0, s
   pulled.current = onPull;
   useEffect(() => {
     if (!mine.current) return;
-    mine.current.sockets = sockets;
+    Object.assign(mine.current, { sockets, marks });
     stage.current?.redraw();
   });
   useEffect(() => {
     const s = stage.current;
     if (!s || !active) return;
     const b = (mine.current = new Bar(`At most ${margin} points behind the giant`, margin, calm() || !arrives));
-    b.sockets = sockets;
+    Object.assign(b, { sockets, marks });
     if (bar) bar.current = b;
     let wait = 0.5;
     let below = true;
     s.thing = b;
     s.props = (dt) => {
       const m = s.room();
-      const p = pit(m, margin, worst);
+      const p = pit(m, margin, view);
       const out = s.away * (m.W - p.staff + p.thick * 2);
       [p.staff, p.end] = [p.staff + out, p.end + out];
       if (s.away < 0.05) wait -= dt;
@@ -75,7 +77,7 @@ export function PassMark<C extends string>({ stage, active, margin, worst = 0, s
       mine.current = null;
       if (bar) bar.current = null;
     };
-  }, [active, stage, margin, worst, arrives]);
+  }, [active, stage, margin, view, arrives]);
 
   const release = () => {
     if (mine.current?.release()) pulled.current?.();

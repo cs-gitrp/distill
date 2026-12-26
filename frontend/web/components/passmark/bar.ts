@@ -17,6 +17,9 @@ const BEAD = { yes: ["#c22a00", "#ff5a1f", "#ffb48a"], no: ["#04061a", "#1b2358"
 
 /** What became of one question or one condition: a bead in the staff. */
 export type Socket = "yes" | "no" | null;
+/** How high somebody jumped, in points from the giant's head, and what is written on its tag. */
+export type Mark = { at: number; says: string; mine?: boolean };
+const PEARL = ["#5a5389", "#c3bedd", "#ffffff"] as const;
 
 export class Bar implements Thing {
   readonly canvas = document.createElement("canvas");
@@ -24,6 +27,9 @@ export class Bar implements Thing {
   at = { x: 0, y: 0, w: 0, h: 0 };
   rod: Thing["rod"] = null;
   sockets: Socket[] = [];
+  marks: Mark[] = [];
+  /** How much of each mark is there already, from 0 to 1. */
+  private grown: number[] = [];
   /** px that somebody pulls it down (or up) now; null when nobody does. */
   held: number | null = null;
   /** Where it is pulled or hit. */
@@ -75,6 +81,7 @@ export class Bar implements Thing {
       this.fall.at = Math.min(1, this.fall.at + this.fall.speed * dt);
       landed = this.fall.at === 1;
     }
+    this.grown = this.marks.map((_, i) => (dt ? Math.min(1, (this.grown[i] ?? 0) + dt / 0.35) : 1));
     if (this.held !== null) this.bend.at = this.held;
     else this.bend.step(dt);
     this.seal.step(dt);
@@ -82,19 +89,20 @@ export class Bar implements Thing {
     return landed;
   }
 
-  /** Draws it, if anything changed. The picture goes between the two bodies. */
+  /** Draws it, if anything changed. */
   draw(p: Pit, W: number, H: number, ground: Rgb, sharp: number) {
     this.rod = { left: p.staff, right: p.end, y: p.zero + (p.y - p.zero) * this.fall.at + this.bend.at * 0.5 + p.thick * 0.45, half: p.thick * 0.5 };
-    const key = [...Object.values(p), W, H, sharp, this.bend.at, this.seal.at, this.fall.at, this.x].map((v) => v.toFixed(2)).join() + this.sockets.join() + ground.map((v) => v.toFixed(2)).join();
+    const key = [...Object.values(p).map(Number), W, H, sharp, this.bend.at, this.seal.at, this.fall.at, this.x, ...this.grown, ...this.marks.map((m) => m.at)].map((v) => v.toFixed(2)).join() + this.sockets.join() + ground.map((v) => v.toFixed(2)).join();
     if (key === this.was) return;
     this.was = key;
     this.version++;
-    const left = Math.max(0, Math.floor(p.staff - p.thick * 1.8));
+    const left = Math.max(0, Math.floor(p.staff - p.thick * (this.marks.length ? 5 : 1.8)));
     this.at = { x: left, y: 0, w: W - left, h: H };
     Object.assign(this.canvas, { width: Math.round(this.at.w * sharp), height: Math.round(H * sharp) });
     const g = this.canvas.getContext("2d")!;
     g.setTransform(sharp, 0, 0, sharp, -left * sharp, 0);
     this.staff(g, p, `rgb(${shadowOf(ground).map((v) => Math.round(v * 255)).join(" ")})`);
+    this.jumps(g, p);
     g.translate(0, (1 - this.fall.at) * (p.zero - p.y)); // it comes down from "as good as the giant"
     this.bar(g, p, sharp);
     this.clamp(g, p);
@@ -102,7 +110,7 @@ export class Bar implements Thing {
 
   /** A square post with a lit front and a dark side. Its blocks are half a point high, as on a surveyor's staff. */
   private staff(g: CanvasRenderingContext2D, p: Pit, shade: string) {
-    const [x, wide, foot, top] = [p.staff, p.thick, p.floor, p.zero - p.k * 0.8];
+    const [x, wide, foot, top] = [p.staff, p.thick, p.floor, p.zero - p.k * p.up];
     g.fillStyle = shade;
     ellipse(g, x + wide * 1.3, foot, wide * 2, wide * 0.24);
     g.fillStyle = UNDER;
@@ -133,6 +141,37 @@ export class Bar implements Thing {
       dot(g, x + r * 0.06, y + r * 0.1, r * 0.82);
       if (s) bead(g, x, y, r * 0.96, BEAD[s]);
     });
+  }
+
+  /** A row of beads from the head to the staff for every height that was reached, and a tag that says how high that was. */
+  private jumps(g: CanvasRenderingContext2D, p: Pit) {
+    const r = p.me * 0.047; // a bead is a bead, on the staff as well as on the two
+    const [from, to] = [p.x + p.me * 0.5, p.staff + p.thick * 0.72 + r];
+    const all = this.marks.map((m, i) => ({ ...m, y: p.zero - m.at * p.k, on: this.grown[i] ?? 0 }));
+    for (const m of all) {
+      const n = Math.floor((from - to) / (r * 2.06));
+      for (let i = 0; i <= n * m.on; i++) bead(g, from - ((from - to) * i) / n, m.y, r, m.mine ? BEAD.yes : PEARL);
+    }
+    if (p.tall) return; // no room for tags: the page says it in words
+    const high = Math.max(24, p.thick * 0.62);
+    // tags that would cover each other move apart; the rows stay where they were measured
+    const tags = all.filter((m) => m.on === 1).sort((a, b) => a.y - b.y).map((m) => ({ ...m, tag: m.y }));
+    for (let k = 0; k < 40; k++)
+      for (const [i, a] of tags.entries()) {
+        const b = tags[i + 1];
+        const over = b ? high * 1.12 - (b.tag - a.tag) : 0;
+        if (over > 0.1) [a.tag, b!.tag] = [a.tag - over / 2, b!.tag + over / 2];
+      }
+    Object.assign(g, { textAlign: "right", textBaseline: "middle", font: `800 ${high * 0.56}px ${this.font}`, fontStretch: "condensed" });
+    for (const m of tags) {
+      const [end, wide] = [p.staff - p.thick * 0.62, g.measureText(m.says).width + high * 0.8];
+      g.fillStyle = AWAY;
+      slab(g, end - wide, m.tag - high / 2 + 2, wide, high, 3);
+      g.fillStyle = m.mine ? "#ff5a1f" : LIT;
+      slab(g, end - wide, m.tag - high / 2, wide, high - 1, 3);
+      g.fillStyle = m.mine ? "#180700" : INK;
+      g.fillText(m.says, end - high * 0.4, m.tag + 1);
+    }
   }
 
   /** The bar with its words, drawn once and shown in slices when it is bent. */

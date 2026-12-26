@@ -33,6 +33,9 @@
   :root { --lead: min(9.4vw, 5.6svh); --say: min(5.5vw, 3svh); --read: clamp(1rem, 2.5vw, 1.5rem); --note: clamp(0.92rem, 2.1vw, 1.2rem); --u: clamp(5px, 0.84svh, 11px); }
 }
 [data-theme="dark"] { --ground: #0a2a20; --ink: #dcf7e6; --focus: #a9b7ff; color-scheme: dark; }
+/* a page of paper keeps its own colours, whatever the ground around it does */
+.sheet { --sheet: #ffffff; --ink: #0d1440; --slot: color-mix(in srgb, var(--ink) 20%, var(--sheet)); background: var(--sheet); color: var(--ink); }
+[data-theme="dark"] .sheet { --sheet: #1c3a30; --ink: #dcf7e6; }
 /* the ground of each chapter: the same colours as in the pages' own poses. The first lines are for before the page has started. */
 html:is([data-chapter="watch"], [data-chapter="end"], [data-chapter="meals"]), html:not([data-chapter]):has([data-chapter="meals"]) { --ground: #ffc6d6; }
 html:is([data-chapter="hundred"], [data-chapter="string"], [data-chapter="beads"]), html:not([data-chapter]):has([data-chapter="string"]) { --ground: #bfe0ff; }
@@ -46,19 +49,42 @@ html[data-theme="dark"]:is([data-chapter="broken"], [data-chapter="key"]) { --gr
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--ground); color: var(--ink); font: 500 1.0625rem/1.42 var(--sans);
+  margin: 0; background: var(--ground); color: var(--ink); font: 500 1.0625rem/1.42 var(--sans); text-wrap: pretty;
   transition: color 0.35s; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
 h1, h2, h3 { font-family: var(--loud); font-weight: 900; font-stretch: 118%; letter-spacing: -0.04em; line-height: 0.9; text-wrap: balance; }
 h2 { font-size: clamp(2.5rem, 6.1vw, 7rem); }
-p { text-wrap: pretty; }
 /* a word that stands between the two: see components/Through.tsx */
 [data-through] { position: relative; display: inline-block; white-space: nowrap; }
 [data-cut="ground"] { display: block; }
 [data-cut="giant"] { position: absolute; inset: 0; color: #ffffff; clip-path: polygon(0 0, 0 0, 0 0); }
 .piece { background: var(--yours); color: #180700; border-radius: var(--cut); padding: 0 0.28em 0.08em; }
+/* A chapter is a stretch of the page. Its words don't travel: they stand in their place while the two stand in theirs, go
+   before the two walk on, and the next ones come when they have arrived. */
+[data-held] { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.14s; }
+[data-open] > [data-held] { opacity: 1; transition: opacity 0.3s; }
+[data-open] > [data-held] :is(button, a, label, input, [role="button"]) { pointer-events: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-held] > * > * { translate: 0 22px; transition: translate 0s 0.14s; }
+  [data-open] > [data-held] > * > * { translate: 0; transition: translate 0.7s var(--out); }
+  [data-open] > [data-held] > * > :nth-child(2) { transition-delay: 0.05s; }
+  [data-open] > [data-held] > * > :nth-child(n + 3) { transition-delay: 0.1s; }
+}
+/* words of a chapter that scrolls, next to its paper: they come when the two have made room */
+[data-arrives] { opacity: 0; transition: opacity 0.14s; }
+[data-open] [data-arrives] { opacity: 1; transition: opacity 0.3s; }
+/* in a window this low, and without scripts, they scroll like paper */
+@media (max-height: 560px) {
+  [data-held] { position: static; opacity: 1; }
+  [data-held] :is(button, a, label, input, [role="button"]) { pointer-events: auto; }
+}
+@media (scripting: none) {
+  [data-arrives] { opacity: 1; }
+  [data-held] { position: static; opacity: 1; pointer-events: auto; }
+  [data-held] > * > * { translate: 0; }
+}
 /* the name of a model stays in one piece */
 .name { white-space: nowrap; }
 a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 2px; }

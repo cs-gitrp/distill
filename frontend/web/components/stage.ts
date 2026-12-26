@@ -38,14 +38,14 @@ export function eyes(b: Who): Box {
   const [mid, wide, y] = [b.x + b.r * aside, b.r * (b.gap * Math.cos(b.turn) + b.eye * 1.2), b.y - b.r * b.up];
   return { left: mid - wide, right: mid + wide, top: y - b.r * b.eye * 1.2, bottom: y + b.r * b.eye * 1.2 };
 }
-/** Nobody stands in front of the giant's eyes: it steps aside, to the left (-1) or the right (1), and if that isn't enough the small one does. */
-export function faces(m: Room, p: Pose, way: 1 | -1): Pose {
+/** Nobody stands in front of the giant's eyes: it steps aside, to the left (-1) or the right (1), and if that isn't enough the small one does, if it `may`. */
+export function faces(m: Room, p: Pose, way: 1 | -1, may = true): Pose {
   let { big: him, small: me } = p;
   const step = m.W * 0.004;
   for (let i = 0; i < 120 && touches(me, eyes(him)); i++) {
     const e = eyes(him);
     if (way > 0 ? e.right < m.W * 0.985 : e.left > m.W * 0.02) him = { ...him, x: him.x + way * step };
-    else if (!m.words.some((w) => touches({ ...me, x: me.x - way * step }, w, 10)) && me.x - me.r > 0 && me.x + me.r < m.W) me = { ...me, x: me.x - way * step };
+    else if (may && !m.words.some((w) => touches({ ...me, x: me.x - way * step }, w, 10)) && me.x - me.r > 0 && me.x + me.r < m.W) me = { ...me, x: me.x - way * step };
     else break;
   }
   return { ...p, big: him, small: me };
@@ -176,7 +176,7 @@ export class Stage<C extends string = string> {
   away = 0;
   /** Called on every frame while its chapter is on screen. */
   acts: Partial<Record<C, (dt: number, time: number) => void>> = {};
-  /** What stands between the two, if anything does. */
+  /** What stands in front of the two, if anything does. */
   thing: Thing | null = null;
   /** Moves that thing on, once the bodies are in their place. */
   props?: (dt: number) => void;
@@ -254,8 +254,15 @@ export class Stage<C extends string = string> {
       s.held = Boolean(held) && getComputedStyle(held!).position === "fixed";
       const now = s.words.filter((e) => e.offsetWidth).map((e) => {
         let [x, y] = [0, 0];
-        for (let p: HTMLElement | null = e; p && p !== held; p = p.offsetParent as HTMLElement | null) [x, y] = [x + p.offsetLeft, y + p.offsetTop];
-        if (!s.held) y -= s.el.offsetTop; // words that scroll: where they are when their chapter begins
+        let pinned = false;
+        for (let p: HTMLElement | null = e; p && p !== held; p = p.offsetParent as HTMLElement | null) {
+          x += p.offsetLeft;
+          if (pinned) continue;
+          y += p.offsetTop;
+          const css = getComputedStyle(p); // words that stay on screen while the page goes by: there they are
+          if (css.position === "sticky" && css.top !== "auto") [y, pinned] = [y - p.offsetTop + parseFloat(css.top), true];
+        }
+        if (!s.held && !pinned) y -= s.el.offsetTop; // words that scroll: where they are when their chapter begins
         return { left: x, top: y, right: x + e.offsetWidth, bottom: y + e.offsetHeight };
       });
       s.boxes = now.map((b, i) => (s.boxes.length === now.length && k < 1 ? (Object.fromEntries((Object.keys(b) as (keyof Box)[]).map((e) => [e, Math.abs(b[e] - s.boxes[i]![e]) < 0.5 ? b[e] : mix(s.boxes[i]![e], b[e], k)])) as Box) : b));

@@ -1,13 +1,16 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { headline, paths, rest } from "@/lib/logbook";
 import { amount, CONDITIONS, limit, PLAIN, points, reading, RULE, verdict, type Card, type standing } from "@/lib/proof";
 import { number } from "@/lib/replay";
 import { count, day } from "@/lib/format";
 import type { Entry } from "@/lib/types";
-import { Room } from "@/lib/room";
-import { big, right, SCALE, small, Spring, type Play } from "../stage";
+import type { Bar, Mark, Socket } from "../passmark/bar";
+import { keep } from "../Keep";
+import { PassMark } from "../passmark/PassMark";
+import { inPit, pit, type View } from "../passmark/pit";
+import { big, faces, halves, SCALE, small, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import css from "./proof.module.css";
 
@@ -17,23 +20,6 @@ const MACHINE = ["slice", "rule", "extra_margin", "places"];
 const WORD = { PROVED: "Cleared.", "NOT GOOD ENOUGH": "Not good enough.", "CAN'T TELL": "Too close to call." } as Record<string, string>;
 type Yes = ReturnType<typeof standing>;
 const when = (at: string) => `${day(at.slice(0, 10))}, ${at.slice(11, 16)} UTC`;
-
-/** The field: height is quality. The giant's head is zero, "as good as the giant"; a point is `k` px. */
-function field(m: Room, worst: number) {
-  const { W, H, tall } = m;
-  if (m.low) {
-    // the words have the left half: the bar rests on a post where they end
-    const { r, you: me, x: giant, me: x } = right(m);
-    const [zero, stand] = [H * 0.27, H - me * 1.86];
-    return { tall, zero, k: Math.min(H * 0.05, (stand - zero) / Math.max(4, worst)), stand, r, me, x: x + W * 0.025, giant, from: W * 0.505 };
-  }
-  const zero = tall ? Math.max(H * 0.5, 400) : H * 0.4; // on a phone the words need the first 400 px
-  const r = tall ? Math.min(W * 0.72, (H - zero) / 1.7) : Math.max(H * 0.66, W * 0.3);
-  const me = Math.min(r / SCALE, tall ? W * 0.19 : H * 0.2); // one bead is one million parameters here too
-  const stand = H - me * 1.86; // the top of the small one's head when it stands
-  const k = Math.min(H * (tall ? 0.034 : 0.046), (stand - zero) / Math.max(4, worst));
-  return { tall, zero, k, stand, r: me * SCALE, me, x: W * (tall ? 0.22 : 0.49), giant: W * (tall ? 0.98 : 0.86), from: 0 };
-}
 
 type Chapter = "jump" | "sheet" | "key";
 const GROUND = {
@@ -45,21 +31,33 @@ const GROUND = {
 export function Proof({ name, plan, card, earlier, yes }: { name: string; plan: Entry | null; card: Card | null; earlier: Card[]; yes: Yes }) {
   const margin = +((card?.rule ?? RULE).margin * 100).toFixed(1);
   const approved = Boolean(yes && !yes.ended);
-  const worst = card ? -Math.min(0, card.quality.low) * 100 : 0;
+  const view = useMemo<View>(() => (card ? { worst: -card.quality.low * 100, best: card.quality.high * 100, tags: true } : { near: 1.06 }), [card]);
   const play = useMemo<Play<Chapter>>(
     () => ({
       ground: GROUND,
       pose(chapter, m) {
-        const { W, H } = m;
-        const f = field(m, worst); // its eyes stay below the bar, or nobody sees it say no
-        if (chapter === "jump") return { big: big(f.giant, f.zero + f.r, f.r, { lid: 0.18, up: Math.min(0.68, 0.84 - (margin * f.k + 26) / f.r), gap: f.tall ? 0.17 : 0.2 }), small: small(f.x, H - f.me * 0.86, f.me) };
-        if (chapter === "sheet") return f.tall ? { big: big(W * 1.9, H * 0.6, f.r), small: small(W * 1.5, H, f.me) } : { big: big(W * 1.06, H * 0.5 + f.r, f.r, { lid: 0.3, gap: 0.17 }), small: small(W * 0.82, H - f.me * 0.7, f.me) };
-        if (f.from) return { big: big(f.giant, H * 0.4 + f.r, f.r, { lid: approved ? 1 : 0.1, tilt: approved ? 0 : -0.2 }), small: small(f.x, H - f.me * 0.86, f.me) };
-        const r = f.tall ? W * 0.6 : Math.max(W * 0.3, H * 0.55);
-        return { big: big(W * (f.tall ? 0.72 : 0.72), H * (f.tall ? 0.66 : 0.46) + r, r, { lid: approved ? 1 : 0.1, tilt: approved ? 0 : -0.2 }), small: small(W * (f.tall ? 0.18 : 0.44), H - (r / SCALE) * 0.86, r / SCALE) };
+        const { W, H, tall } = m;
+        if (chapter === "jump") return faces(m, inPit(pit(m, margin, view)), 1, false);
+        const asks = { lid: approved ? 1 : 0.1, tilt: approved ? 0 : -0.2 };
+        if (chapter === "sheet") {
+          // the giant looks over the edge of the paper, the small one from behind it
+          if (tall) return { big: big(W * 0.6, H * 0.52 + W * 0.7, W * 0.7), small: small(W * 0.24, H * 0.965 - W * 0.19, W * 0.2) };
+          const side = m.right(W * 0.6);
+          const you = Math.min((W - side) * 0.36, H * 0.19);
+          return { big: big(Math.max(W * 0.98, side + you * 2.9), H * 0.22 + you * 3, you * 3, { lid: 0.3, turn: -0.34, up: 0.6 }), small: small(side + you * 0.82, H * 0.965 - you * 0.96, you, { turn: -0.2 }) };
+        }
+        if (m.low) {
+          const p = halves(m);
+          return { ...p, big: { ...p.big, ...asks } };
+        }
+        // it stands in the way, and nothing but a person moves it
+        const r = tall ? Math.min(W * 0.62, (H * 0.965 - m.under()) * 0.75) : Math.min(H * 0.72, W * 0.42);
+        const you = r / SCALE;
+        const top = tall ? m.under() + H * 0.05 : H * 0.36;
+        return faces(m, { big: m.below(big(W * (tall ? 0.72 : 0.78), top + r, r, { ...asks, turn: -0.12 }), 24), small: m.beside(small(W * (tall ? 0.24 : 0.5), H * 0.965 - you * 0.96, you, { turn: 0.2 }), 1, tall ? -W : W * 0.03) }, 1);
       },
     }),
-    [margin, worst, approved],
+    [margin, view, approved],
   );
   const { root, stage, world, chapter, scene } = useStage<Chapter>(play, "jump");
   const v = card && verdict(card);
@@ -70,13 +68,14 @@ export function Proof({ name, plan, card, earlier, yes }: { name: string; plan: 
   return (
     <div ref={root}>
       <World {...world} />
-      <Jump {...{ stage, card, plan, margin, worst, tries: earlier.length, active: scene === "ready" && chapter === "jump" }} />
+      <Jump {...{ stage, card, plan, margin, view, tries: earlier.length, active: scene === "ready" && chapter === "jump" }} sockets={gates.map((g) => (card && g.ok !== null ? (g.ok ? "yes" : "no") : null))} />
 
-      <section data-chapter="sheet" className={css.sheet}>
+      <section data-chapter="sheet" className={css.pages}>
+        <div className={`sheet ${css.sheet}`} data-words>
         <h2>{number(gates.length)} things must hold.</h2>
         <p className={css.lead}>
-          {card ? `${card.student}, instead of ${card.original}, for one job: ` : "A small model instead of gpt-oss-20b, for one job: "}
-          {name.toLowerCase()}.
+          {keep(card ? `${card.student}, instead of ${card.original}, for one job: ` : "A small model instead of gpt-oss-20b, for one job: ")}
+          {keep(name.toLowerCase())}.
         </p>
         <ul className={css.gates}>
           {gates.map((g) => (
@@ -163,6 +162,7 @@ export function Proof({ name, plan, card, earlier, yes }: { name: string; plan: 
             </dl>
           </>
         )}
+        </div>
       </section>
 
       <Key {...{ stage, card, yes, v }} />
@@ -174,69 +174,28 @@ function Linked({ text }: { text: string }) {
   return paths(text).map((p, k) => (p.path ? <a key={k} href={REPO + p.path}>{p.text}</a> : p.text));
 }
 
-/** The tape begins this far to the left of the page, further than any bend reaches, so a pull never moves its print. */
-const START = 400;
-
 type Here = Pick<ReturnType<typeof useStage<Chapter>>, "stage"> & { card: Card | null };
+type JumpProps = Here & { plan: Entry | null; margin: number; view: View; tries: number; active: boolean; sockets: Socket[] };
+const NAMES = { low: "at worst", high: "at best", mean: "measured" } as const;
 
-/** The bar is a tape across the page. It gives when it is pulled, and goes back to exactly where it was. */
-function Jump({ stage, card, plan, margin, worst, tries, active }: Here & { plan: Entry | null; margin: number; worst: number; tries: number; active: boolean }) {
+/** The pass mark, and whoever wants the job below it. With a result it jumps three times: as low as it may really be, as
+ *  high, and as high as was measured. */
+function Jump({ stage, card, plan, margin, view, tries, active, sockets }: JumpProps) {
   const quality = card?.quality;
   const v = card && verdict(card);
   const [said, say] = useState<string | null>(null);
-  const [marks, setMarks] = useState<{ low?: boolean; high?: boolean; mean?: boolean }>(() => ({}));
-  const tape = useRef<SVGPathElement>(null);
-  const box = useRef<HTMLDivElement>(null);
-  const bend = useRef({ x: 0, spring: new Spring(520, 8.5), held: null as number | null, pull: 0 });
+  const [done, setDone] = useState<(keyof typeof NAMES)[]>([]);
+  const bar = useRef<Bar | null>(null);
   const jumped = useRef(false);
-  const print = `at most ${margin} points behind the giant   ·   ${plan ? `sealed ${day(plan.at.slice(0, 10))}` : "fixed before the exam"}   ·   `;
+  const marks = useMemo<Mark[]>(() => (quality ? done.map((k) => ({ at: quality[k] * 100, says: `${points(quality[k])} ${NAMES[k]}`, mine: k === "mean" })) : []), [done, quality]);
 
   useEffect(() => {
     const s = stage.current;
     if (!s) return;
-    const draw = (dt: number) => {
-      const [W, H] = [innerWidth, innerHeight];
-      const f = field(new Room(W, H), worst);
-      const y = f.zero + margin * f.k;
-      box.current?.style.setProperty("--from", `${f.from}px`);
-      box.current?.style.setProperty("--bar", `${y}px`);
-      box.current?.style.setProperty("--zero", `${f.zero}px`);
-      box.current?.style.setProperty("--k", `${f.k}px`);
-      box.current?.style.setProperty("--x", `${f.x}px`);
-      box.current?.style.setProperty("--wide", `${f.me}px`);
-      if (card) {
-        // the lines stay where they were measured; words that would cover each other move apart
-        const { low, mean, high } = card.quality;
-        const room = f.tall ? 25 : 36;
-        box.current?.style.setProperty("--up", `${Math.min(0, (high - mean) * 100 * f.k - room)}px`);
-        box.current?.style.setProperty("--down", `${Math.max(0, room - (mean - low) * 100 * f.k)}px`);
-      }
-      const b = bend.current;
-      if (b.held === null) b.spring.step(dt);
-      else b.spring.at = b.pull;
-      // a head that goes through the tape takes it along for a moment
-      const head = s.small.body.top;
-      if (s.small.hop > 5 && Math.abs(head - y) < 26 && b.held === null) {
-        b.x = s.small.body.x;
-        b.spring.speed = Math.sign(-s.small.rise) * 420;
-      }
-      const d = b.spring.at;
-      const x = Math.min(W - 40, Math.max(40, b.x || W * 0.4));
-      const reach = Math.min(260, W * 0.3);
-      tape.current?.setAttribute("d", `M${-START} ${y} L${Math.min(-20, x - reach * 1.6)} ${y} C${x - reach * 0.7} ${y} ${x - reach * 0.45} ${y + d} ${x} ${y + d} S${x + reach * 0.7} ${y} ${Math.max(W + 20, x + reach * 1.6)} ${y} L${W + 60} ${y}`);
-    };
     s.small.learnt = card ? 0.9 : 0; // orange once it has been trained
-    s.always = draw;
-    draw(0);
-    const again = () => draw(0);
-    addEventListener("resize", again);
-    return () => {
-      removeEventListener("resize", again);
-      delete s.always;
-    };
-  }, [stage, margin, worst, active, card]);
+    s.redraw();
+  }, [stage, active, card]);
 
-  // three jumps: the lowest it may really be, the highest, and the measured middle
   const jump = async () => {
     const s = stage.current;
     if (!s) return;
@@ -244,16 +203,14 @@ function Jump({ stage, card, plan, margin, worst, tries, active }: Here & { plan
       s.small.jump(0.35);
       return say("That was a warm-up. It hasn’t sat the exam.");
     }
-    if (calm()) return setMarks({ low: true, high: true, mean: true });
-    setMarks({});
-    const f = field(new Room(innerWidth, innerHeight), worst);
-    for (const [k, share] of [["low", quality.low], ["high", quality.high], ["mean", quality.mean]] as const) {
-      const up = Math.max(12, f.stand - (f.zero - share * 100 * f.k));
-      const speed = Math.sqrt(2 * 3400 * up);
-      s.small.leap(up);
-      await new Promise((r) => setTimeout(r, (speed / 3400) * 1000));
-      setMarks((m) => ({ ...m, [k]: true }));
-      await new Promise((r) => setTimeout(r, (speed / 3400) * 1000 + 420));
+    if (calm()) return setDone(["low", "high", "mean"]);
+    setDone([]);
+    for (const k of ["low", "high", "mean"] as const) {
+      const p = pit(s.room(), margin, view);
+      const time = s.small.leap(Math.max(12, p.stand - (p.zero - quality[k] * 100 * p.k))) * 1000;
+      await new Promise((r) => setTimeout(r, time / 2));
+      setDone((all) => [...all, k]);
+      await new Promise((r) => setTimeout(r, time / 2 + 420));
     }
   };
   const latest = useRef(jump);
@@ -262,77 +219,42 @@ function Jump({ stage, card, plan, margin, worst, tries, active }: Here & { plan
     if (!active || !quality || jumped.current) return;
     jumped.current = true;
     if (calm()) return void latest.current();
-    const id = setTimeout(() => void latest.current(), 1200);
+    const id = setTimeout(() => void latest.current(), 2000); // first the bar
     return () => clearTimeout(id);
   }, [active, quality]);
 
-  const pull = (e: PointerEvent) => {
-    const b = bend.current;
-    if (b.held === null) return;
-    const d = e.clientY - b.held;
-    b.pull = Math.sign(d) * 130 * (1 - Math.exp(-Math.abs(d) / 150)); // it gives a little, then less and less
-    b.x = e.clientX;
-  };
-  const let_go = () => {
-    const b = bend.current;
-    if (b.held === null) return;
-    const far = Math.abs(b.pull) > 14;
-    b.held = null;
-    if (!far) return;
-    refuse();
-  };
   const refuse = () => {
-    bend.current.spring.speed = 0;
     const s = stage.current;
     if (s) s.big.no = 0.8;
     say(plan ? `No. It was sealed on ${day(plan.at.slice(0, 10))}, before the exam.` : "No. It’s written in the rules. It stays.");
   };
-  const all = marks.low && marks.high && marks.mean;
+  const all = done.length === 3;
   return (
     <section data-chapter="jump" className={css.jump}>
-      <h1><span>The bar</span> <span>goes up first.</span></h1>
-      <div ref={box} className={css.field}>
-        <p className={css.zero}>as good as the giant</p>
-        <svg className={css.tape} aria-hidden="true">
-          <path ref={tape} id="tape" onPointerDown={(e) => {
-            bend.current.held = e.clientY;
-            bend.current.pull = 0;
-            bend.current.x = e.clientX;
-            e.currentTarget.setPointerCapture(e.pointerId);
-          }} onPointerMove={pull} onPointerUp={let_go} onPointerCancel={let_go} />
-          <text dy="0.34em"><textPath href="#tape" startOffset={START - 40}>{print.repeat(12)}</textPath></text>
-        </svg>
-        {quality && (
-          <div className={css.marks} role="img" aria-label={`The small one is ${points(quality.mean)} points against the giant, somewhere between ${points(quality.low)} and ${points(quality.high)}. The bar is at ${points(-margin / 100)}.`}>
-            <i data-on={all || undefined} data-tone={v!.tone} style={{ top: `calc(var(--zero) - ${quality.high * 100} * var(--k))`, height: `calc(${(quality.high - quality.low) * 100} * var(--k))` }} />
-            {(["low", "high", "mean"] as const).map((k) => (
-              <span key={k} data-on={marks[k] || undefined} data-is={k} style={{ top: `calc(var(--zero) - ${quality[k] * 100} * var(--k))` }}>
-                <b>{points(quality[k])} <small>{k === "low" ? "at worst" : k === "high" ? "at best" : "measured"}</small></b>
-              </span>
-            ))}
-          </div>
-        )}
-      </div>
-      <div className={css.says}>
-        <h2 aria-live="polite">{said ?? (v ? (all ? WORD[v.word] : "Watch.") : tries ? "The next one hasn’t jumped yet." : "Nobody has jumped yet.")}</h2>
-        <p>
-          {v && card
-            ? all && `${v.says} Measured on ${count(card.quality.n)} questions it had never seen, ${when(card.measured_at)}.`
-            : `To take over a job, the small one may be at most ${margin} points worse than the giant, and it has to be 95% sure. A point is one right answer in a hundred. Go on, pull the bar.`}
-        </p>
-        <p className={css.act}>
-          <button className="button" onClick={() => void jump()}>{card ? "Jump again" : "Make it jump"}</button>
-          <button
-            className="button quiet"
-            onClick={() => {
-              Object.assign(bend.current, { x: innerWidth * 0.4, held: null });
-              if (!calm()) bend.current.spring.at = 110;
-              refuse();
-            }}
-          >
-            Pull the bar
-          </button>
-        </p>
+      <div data-held>
+        <div className={css.words} data-words data-card={Boolean(card) || undefined}>
+          <h1><span>The bar</span> <span>goes up first.</span></h1>
+          <h2 aria-live="polite">{said ?? (v ? (all ? WORD[v.word] : "Watch.") : tries ? "The next one hasn’t jumped yet." : "Nobody has jumped yet.")}</h2>
+          {quality && all && <p className={css.measured}><b>{points(quality.mean)}</b> points against the giant, somewhere between {points(quality.low)} and {points(quality.high)}.</p>}
+          <p>
+            {v && card
+              ? all && `${v.says} Measured on ${count(card.quality.n)} questions it had never seen, ${when(card.measured_at)}.`
+              : `To take over a job, the small one may be at most ${margin} points worse than the giant, and it has to be 95% sure. A point is one right answer in a hundred. Go on, pull the bar.`}
+          </p>
+          <p className={css.act}>
+            <button className="button" onClick={() => void jump()}>{card ? "Jump again" : "Make it jump"}</button>
+            <button
+              className="button quiet"
+              onClick={() => {
+                if (!calm()) bar.current?.hit(innerWidth * 0.7, 900);
+                refuse();
+              }}
+            >
+              Pull the bar
+            </button>
+          </p>
+        </div>
+        <PassMark stage={stage} active={active} margin={margin} view={view} sockets={sockets} marks={marks} arrives bar={bar} onPull={refuse} />
       </div>
     </section>
   );
@@ -351,7 +273,9 @@ function Key({ stage, card, yes, v }: Here & { yes: Yes; v: ReturnType<typeof ve
         : "It passed. Now it waits for one person, who holds the key. Visitors can look, not turn.";
   return (
     <section data-chapter="key" className={css.key}>
-      <h2><span>Then a person</span> <span>says yes.</span></h2>
+      <div data-held>
+      <h2 data-words><span>Then a person</span> <span>says yes.</span></h2>
+      <div className={css.asks} data-words>
       <p className={css.lead} role="status" key={tried} data-again={tried > 0 || undefined}>{why}</p>
       {!yes && (
         <p>
@@ -371,6 +295,8 @@ function Key({ stage, card, yes, v }: Here & { yes: Yes; v: ReturnType<typeof ve
         </p>
       )}
       {card && <p className={css.print}>The key fits this sheet only: {card.hash.replace("sha256:", "").slice(0, 16)}. Change one number on it and the yes is void.</p>}
+      </div>
+      </div>
     </section>
   );
 }

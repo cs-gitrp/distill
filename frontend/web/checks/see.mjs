@@ -1,7 +1,7 @@
 // What is really behind every word on the screen, at this very moment. It freezes the page, takes a picture without the
 // letters, and looks at the pixels where the letters were. A word has to stand on one flat colour it can be read on: not
-// on a creature, a bead, another word or the menu. Only an element marked `data-through` may touch a body: a display
-// word that passes behind one of the two on purpose. It is still measured for contrast.
+// on a creature, a bead, another word or the menu. Only display words that touch a body on purpose may: `data-through`
+// passes between the two, `data-on-body` is written on one. They are still measured for contrast.
 
 /** Lets a check stop time: animation frames wait and CSS animations pause while it looks. */
 export const stoppable = (page) =>
@@ -40,32 +40,39 @@ export async function see(page, lab, { low = false } = {}) {
     const cuts = (e) => {
       const all = [];
       for (let p = e; p; p = p.parentElement) {
-        const m = getComputedStyle(p).clipPath.match(/^polygon\((?:(evenodd|nonzero),)?(.*)\)$/);
+        const { clipPath } = getComputedStyle(p);
+        const side = clipPath.match(/^inset\((.*?)\)$/)?.[1].split(" ");
+        if (side && p.clientWidth > 1) {
+          const b = p.getBoundingClientRect();
+          const [t, r, d, l] = [0, 1, 2, 3].map((i) => { const v = side[i] ?? side[i - 2] ?? side[0]; return v.endsWith("%") ? (parseFloat(v) / 100) * (i % 2 ? b.width : b.height) : parseFloat(v); });
+          all.push({ rule: "nonzero", points: [[b.left + l, b.top + t], [b.right - r, b.top + t], [b.right - r, b.bottom - d], [b.left + l, b.bottom - d]] });
+        }
+        const m = clipPath.match(/^polygon\((?:(evenodd|nonzero),)?(.*)\)$/);
         const box = m && p.getBoundingClientRect();
         if (m) all.push({ rule: m[1] ?? "nonzero", points: m[2].split(",").map((q) => q.trim().split(" ").map(parseFloat)).map(([x, y]) => [x + box.left, y + box.top]) });
       }
       return all;
     };
-    // the menu's own ground lies over a page that scrolls under it
-    const plates = [...document.querySelectorAll(".head, .head [data-plate]")].filter((e) => !/, 0\)$|transparent/.test(getComputedStyle(e).backgroundColor)).map((e) => e.getBoundingClientRect());
+    // what has a ground of its own (the menu, a table) lies over a page that scrolls under it
+    const plates = [...document.querySelectorAll(".head, [data-plate]")].filter((e) => shown(e) > 0.97 && !/, 0\)$|transparent/.test(getComputedStyle(e).backgroundColor)).map((e) => ({ e, r: e.getBoundingClientRect() }));
     const walk = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const range = document.createRange();
     for (let n; (n = walk.nextNode()); ) {
       const e = n.parentElement;
-      if (!n.data.trim() || e.closest("script, style, noscript, svg, .skip, option, nextjs-portal, [data-may-overflow]") || shown(e) < 0.35 || fading(e)) continue;
+      if (!n.data.trim() || e.closest("script, style, noscript, svg, .skip, option, nextjs-portal, [data-may-overflow]") || shown(e) < 0.35 || e.clientWidth === 1 || fading(e)) continue;
       const s = getComputedStyle(e);
       const block = e.closest("p, h1, h2, h3, li, dt, dd, button, a, legend, label, summary, th, td") ?? e;
       range.selectNodeContents(n);
       for (const r of range.getClientRects()) {
         const [left, right, top, bottom] = [Math.max(0, r.left), Math.min(innerWidth, r.right), Math.max(0, r.top), Math.min(innerHeight, r.bottom)];
         if (right - left < 4 || bottom - top < r.height * 0.6) continue;
-        if (!e.closest(".head") && plates.some((p) => left < p.right && right > p.left && top < p.bottom && bottom > p.top)) continue;
+        if (plates.some((p) => !p.e.contains(e) && !e.closest(".head") && left < p.r.right && right > p.r.left && top < p.r.bottom && bottom > p.r.top)) continue;
         const size = parseFloat(s.fontSize);
         lines.push({
           text: n.data.trim().slice(0, 34), left, right, size,
           // the letters, not the air above and below them
           top: Math.max(0, r.top + (r.height - size) / 2 + size * 0.2), bottom: Math.min(innerHeight, r.bottom - (r.height - size) / 2 - size * 0.16),
-          colour: s.webkitTextFillColor, alpha: shown(e), big: size >= 24 || (size >= 18.6 && +s.fontWeight >= 700), through: Boolean(e.closest("[data-through]")), cuts: cuts(e),
+          colour: s.webkitTextFillColor, alpha: shown(e), big: size >= 24 || (size >= 18.6 && +s.fontWeight >= 700), through: Boolean(e.closest("[data-through], [data-on-body]")), cuts: cuts(e),
           block: (block.id0 ??= `b${Math.random()}`), head: Boolean(e.closest(".head")), moving: Boolean(e.closest("[data-pill]")),
         });
       }
@@ -137,7 +144,8 @@ export async function see(page, lab, { low = false } = {}) {
       const ink = l.colour.match(/[\d.]+/g).map(Number);
       const alpha = (ink[3] ?? 1) * l.alpha;
       const own = lum(...ink.slice(0, 3).map((v, i) => v * alpha + main[i] * (1 - alpha)));
-      const worst = all.map((p) => ratio(own, lum(...p))).sort((a, b) => a - b)[Math.floor(all.length * 0.08)];
+      // a body is made of beads, each with a spot of light: there most of the ground counts, elsewhere nearly all of it
+      const worst = all.map((p) => ratio(own, lum(...p))).sort((a, b) => a - b)[Math.floor(all.length * (l.through ? 0.3 : 0.08))];
       const need = l.big ? 3 : 4.5;
       if (worst < need - 0.05 && !l.moving) out.push(`hard to read (${worst.toFixed(1)}:1): "${l.text}"`);
       else if (flat < 0.88 && !l.through && !l.moving) out.push(`something behind it (${Math.round((1 - flat) * 100)}%): "${l.text}"`);

@@ -86,7 +86,7 @@ export function Task({ c, once, onStuck, onPick }: Props) {
           return (
             <span
               key={i} role="button" tabIndex={shut ? -1 : 0} aria-disabled={shut} ref={(el) => void (el && words.current.set(w, el))}
-              data-gone={put === w || undefined} data-wrong={wrong === w || undefined} data-hint={(hint && w === c.right) || undefined}
+              data-gone={put === w || undefined} data-wrong={wrong === w || undefined} data-hint={(hint && w === c.right) || undefined} data-long={w.length > 24 || undefined}
               aria-description={hint && w === c.right ? "The giant is looking at this one" : undefined} onClick={() => void choose(w)}
               onKeyDown={(e) => {
                 if (e.key !== "Enter" && e.key !== " ") return;
@@ -101,7 +101,7 @@ export function Task({ c, once, onStuck, onPick }: Props) {
       </p>
       <p className={css.message} aria-live="polite">
         {before}
-        <span ref={hole} className={css.hole} data-put={put ? "" : undefined}>{put ?? vague}</span>
+        <span ref={hole} className={css.hole} data-put={put ? "" : undefined} data-long={(put?.length ?? 0) > 24 || undefined}>{put ?? vague}</span>
         {after}
       </p>
     </div>
