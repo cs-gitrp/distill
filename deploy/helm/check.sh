@@ -5,7 +5,11 @@ here=$(cd "$(dirname "$0")" && pwd) chart=distill
 more=${1:-$here/example.yaml}
 cd "$here"
 helm lint --strict $chart -f "$more"
-helm template distill $chart -f "$more" | kubeconform -strict -summary -kubernetes-version 1.37.0
+schemas=$(mktemp -d) # they come from GitHub one by one, and now and then one doesn't
+for try in 1 2 3 4 5; do
+  helm template distill $chart -f "$more" | kubeconform -strict -summary -cache "$schemas" -kubernetes-version 1.37.0 && break
+  [ $try -lt 5 ] && sleep $((try * 3)) || exit 1
+done
 
 refused() { # what it is, a piece of the reason, the values
   local what=$1 why=$2
