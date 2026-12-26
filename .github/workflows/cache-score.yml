@@ -1,0 +1,43 @@
+name: Cache score
+
+# The practice half, on every change to what it depends on.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - evals/cache/**
+      - backend/gateway/src/distill_gateway/wording.py
+      - backend/evals/src/distill_evals/cache_*.py
+      - backend/tools/score_cache.py
+      - .github/workflows/cache-score.yml
+
+permissions:
+  contents: read
+
+jobs:
+  practice:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { id: e5, model: intfloat/multilingual-e5-small, revision: 614241f622f53c4eeff9890bdc4f31cfecc418b3 }
+          - {
+              id: minilm,
+              model: sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2,
+              revision: e8f8c211226b894fcb81acc59f3b34ba3efd5f42,
+            }
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash # turns on pipefail, so a crash before `tee` fails the job
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked && uv pip install --torch-backend cpu torch sentence-transformers==6.3.0
+      - run: uv run --no-sync python tools/score_cache.py practice ${{ matrix.model }} ${{ matrix.revision }} | tee score.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: cache-practice-${{ matrix.id }}
+          path: backend/score.json
