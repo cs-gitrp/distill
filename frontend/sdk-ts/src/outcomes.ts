@@ -29,7 +29,7 @@ export class Outcomes {
     if (this.#waiting.length < HELD) this.#waiting.push({ run, said });
     else this.warn(`distill: an outcome was dropped, ${HELD} are waiting already`);
     // Cloudflare ends whatever a request has left running, its timers too. Then the next one takes over
-    if (!this.#sender || Date.now() - this.#sender.since > 2 * this.timeoutMs + 1_000) {
+    if (!this.#sender || Date.now() - this.#sender.since > this.timeoutMs + 1_000) {
       const sender: Sender = { since: Date.now(), stop: new AbortController(), done: Promise.resolve() };
       this.#sender = sender;
       sender.done = this.#send(sender);

@@ -166,7 +166,7 @@ test("a sender that was stopped in the middle, as Cloudflare does, is replaced",
   await new Promise((go) => real(go, 10));
   globalThis.setTimeout = real;
   hangs = false;
-  await new Promise((go) => setTimeout(go, 1_150));
+  await new Promise((go) => setTimeout(go, 1_100));
   distill.outcome("c", { success: true });
   await distill.flush();
   assert.deepEqual(asked.map((url) => url.split("/")[5]), ["a", "b", "c"]);

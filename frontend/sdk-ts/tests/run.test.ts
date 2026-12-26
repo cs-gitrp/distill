@@ -244,6 +244,9 @@ test("text is only offered when it can be found again", () => {
     assert.deepEqual(Object.keys(headers), ["X-Distill-Run", "X-Distill-Task"]);
     assert.match(warned.pop()!, /the ids of a run .*keeps no text of it/);
   }
+  const broken = { get user() { throw new Error("the database is gone"); } };
+  assert.equal(distill.run(Object.create(null), broken as object, () => 7), 7); // the app's work goes on
+  assert.equal(warned.length, 1);
   assert.equal(distill.run("t", { sources: [] }, (run) => run.headers["X-Distill-Sources"]), "none");
 });
 

@@ -1,21 +1,9 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { type Around, type Fetch, labelled, send } from "./fetch.js";
-import { type Id, shown, whose } from "./headers.js";
+import { type About, type Id, saidOf } from "./headers.js";
 import { Outcomes } from "./outcomes.js";
 
-export type { Id };
-
-/** What a run is about. Text is only kept when it can be found again to be deleted, so a run has to name its user, its
- * conversation and its sources. Without one of them the server keeps counts only, unless the app is set up there to
- * keep more. */
-export interface About {
-  user?: Id | null | undefined;
-  conversation?: Id | null | undefined;
-  /** Ids of the documents that were used. An empty list says that none was; leave it out when you don't know. */
-  sources?: Id | Iterable<Id> | null | undefined;
-  /** Nothing is kept, not even counts, also in the runs that start inside this one. */
-  private?: boolean | undefined;
-}
+export type { About, Id };
 
 export interface Outcome {
   success?: boolean | null | undefined;
@@ -112,9 +100,9 @@ export class Distill {
     const [who, work] = typeof a === "function" ? [{}, a] : [a, b!];
     const hidden = Boolean(who?.private) || (current.getStore()?.private ?? false);
     const id = (hidden ? PRIVATE : "") + crypto.randomUUID().replaceAll("-", "");
-    const [ids, trouble] = whose(who?.user, who?.conversation, who?.sources);
+    const [said, trouble] = saidOf(task, who ?? {});
     if (trouble) this.#warn(`distill: the ids of a run ${trouble}, so the server keeps no text of it`);
-    const headers: Record<string, string> = { "X-Distill-Run": id, "X-Distill-Task": shown(task), ...ids };
+    const headers: Record<string, string> = { "X-Distill-Run": id, ...said };
     if (hidden) headers["X-Distill-Capture"] = "off";
     const run: Run = {
       id,
