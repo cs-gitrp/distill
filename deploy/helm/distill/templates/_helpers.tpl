@@ -91,3 +91,21 @@ securityContext:
 {{- if and .card (not $.Values.cards.configMap) }}{{ fail (printf "slice %s has a card, and cards.configMap doesn't say where it is" .task) }}{{ end -}}
 {{- end -}}
 {{- end }}
+
+{{/* Both only ask whether it answers at all. A store that is full, broken or slow is no reason to stop a gateway that
+works: /v1/health says "ok" all the same, and what is not recorded is counted there. One that hangs gets nothing new
+after about four seconds, which costs nothing when it was only busy, and is killed after about 25. It is not asked to
+stop first: it wouldn't hear that. */}}
+{{- define "distill.probes" -}}
+readinessProbe:
+  httpGet: {path: /v1/health, port: http}
+  periodSeconds: 1
+  timeoutSeconds: 1
+  failureThreshold: 3
+livenessProbe:
+  httpGet: {path: /v1/health, port: http}
+  periodSeconds: 5
+  timeoutSeconds: 5
+  failureThreshold: 4
+  terminationGracePeriodSeconds: 3
+{{- end }}

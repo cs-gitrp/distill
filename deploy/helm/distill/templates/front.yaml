@@ -28,9 +28,12 @@ data:
         # after three failures it is left alone for two seconds, then tried again; what is over its share goes to a spare
         server {{ $name }}-server:8080 max_fails=3 fail_timeout=2s max_conns={{ max 1 (div .Values.front.serverTakes .Values.front.replicas) }};
         server {{ $name }}-spare:8080 backup max_fails=0;
-        keepalive 64;
+        keepalive 0;  # a new connection for each request: an open one would still lead to a server that hangs
       }
-      upstream server { server {{ $name }}-server:8080 max_fails=0; }
+      upstream server {
+        server {{ $name }}-server:8080 max_fails=0;
+        keepalive 0;
+      }
 
       server {
         listen 8080;
@@ -44,6 +47,7 @@ data:
         proxy_set_header Connection "";
         proxy_buffering off;  # a streamed answer goes out word by word
         proxy_connect_timeout 1s;
+        proxy_socket_keepalive on;  # who waits for an answer hears within 11 s that the other machine is gone (sysctls)
         proxy_read_timeout 1h;  # how long a model may think is for the gateway to say
 
         location / {
@@ -96,6 +100,11 @@ spec:
         {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{ end }}
     spec:
       {{- include "distill.podSecurity" (dict "user" 101) | nindent 6 }}
+        sysctls:
+          - {name: net.ipv4.ip_local_port_range, value: "10240 65535"}  # a closed connection holds its port for 60 s
+          - {name: net.ipv4.tcp_keepalive_time, value: "5"}
+          - {name: net.ipv4.tcp_keepalive_intvl, value: "2"}
+          - {name: net.ipv4.tcp_keepalive_probes, value: "3"}
       terminationGracePeriodSeconds: {{ add .Values.server.stop.requests 15 }}
       topologySpreadConstraints:
         - maxSkew: 1

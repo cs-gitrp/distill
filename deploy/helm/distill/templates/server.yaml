@@ -51,23 +51,12 @@ spec:
             {{- end }}
             - {name: UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN, value: {{ $stop.requests | quote }}}
             - {name: OMP_NUM_THREADS, value: {{ .Values.server.scrubberThreads | quote }}}
-          # All three only ask whether it answers at all. A store that is full, broken or slow is no reason to stop a
-          # gateway that works: /v1/health says "ok" all the same, and what is not recorded is counted there.
           startupProbe:
             httpGet: {path: /v1/health, port: http}
             periodSeconds: 1
             timeoutSeconds: 5
             failureThreshold: 300  # it loads the name finder, and waits 30 s for a store that is still in use
-          readinessProbe:
-            httpGet: {path: /v1/health, port: http}
-            periodSeconds: 5
-            timeoutSeconds: 5
-            failureThreshold: 2
-          livenessProbe:
-            httpGet: {path: /v1/health, port: http}
-            periodSeconds: 10
-            timeoutSeconds: 10
-            failureThreshold: 6
+          {{- include "distill.probes" . | nindent 10 }}
           resources: {{- toYaml .Values.server.resources | nindent 12 }}
           volumeMounts:
             - {name: data, mountPath: /data}
