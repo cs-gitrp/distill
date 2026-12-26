@@ -1,8 +1,10 @@
 """List the common English words that nobody is called, or few people. Makes `distill_learning/ordinary_words.txt`.
 
-    python -I tools/ordinary_words.py <american-english-small> <given.tsv> <family.tsv> <indians.tsv> <census> > <out>
+    python -I tools/ordinary_words.py <american-english-small> <given.tsv> <family.tsv> <indians.tsv> <census> \\
+        <american-english> > <out>
 
-- The words: SCOWL's small American list, from Debian's `wamerican-small` 2020.12.07 (licence in the output's header).
+- The words: SCOWL's small American list, from Debian's `wamerican-small` 2020.12.07 (licence in the output's header),
+  and its normal one, from `wamerican`, for words that are less common ("homeowner", "lessee").
 - The names: Wikidata (CC0), asked through qlever.dev on 26 Dec 2026. How many people have each given name and each
   family name, and the English names of 92,277 people from India, because "Lucky", "Sunny" and "Happy" are rare as
   names elsewhere. Of the last only how often a word comes first or later in a name is used. No name is written out.
@@ -38,7 +40,7 @@ def counts(path: str) -> Counter[str]:
 
 def main() -> None:
     lines = Path(sys.argv[1]).read_text(encoding="utf-8").split("\n")
-    words = sorted({w for w in lines if re.fullmatch(r"[a-z]{3,}", w)})
+    small = {w for w in lines if re.fullmatch(r"[a-z]{3,}", w)}
     given, family = counts(sys.argv[2]), counts(sys.argv[3])
     first, later = Counter[str](), Counter[str]()
     for line in Path(sys.argv[4]).read_text(encoding="utf-8").splitlines():
@@ -51,8 +53,13 @@ def main() -> None:
         for f in ("all.last", "female.first", "male.first")
     )
     called, anybody = women | men, women | men | last
-    nobody, rarely = [], []
-    for w in words:
+    more = {w for w in Path(sys.argv[6]).read_text(encoding="utf-8").split("\n") if re.fullmatch(r"[a-z]{3,}", w)}
+    nobody, rarely, less_common = list[str](), list[str](), list[str]()
+    for w in sorted(small | more):
+        if w not in small:
+            if given[w] < 100 and first[w] < 2 and later[w] < 5 and w not in called:
+                less_common.append(w)
+            continue
         if given[w] <= 2 and family[w] <= 20 and not first[w] and later[w] <= 2 and w not in anybody:
             nobody.append(w)
         elif given[w] < 100 and first[w] < 2 and later[w] < 5 and w not in called:
@@ -60,6 +67,7 @@ def main() -> None:
     print(HEADER)
     print("\n[nobody is called this]", *nobody, sep="\n")
     print("\n[a family name, or rarely a first name]", *rarely, sep="\n")
+    print("\n[less common, and at most rarely a first name]", *less_common, sep="\n")
 
 
 if __name__ == "__main__":

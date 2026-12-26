@@ -23,6 +23,11 @@ Honey are English words and people in India, often written in small letters.
   misses many of them in small letters. "Baby", a first name in Kerala, is no longer on the list of words for people in
   general; "a baby" and "my baby" still are.
 - The chat format's own field names are never looked at.
+- **A description is no name** (added the same day, after the real recording): "senior leadership", "the second one",
+  "children under 6". It is in small letters, made of words that few people are called (23,508 less common words are on
+  the list for this rule only), and has several of them or stands after "a" or "the". A word alone is left to the model:
+  "young called me" may be about somebody. The little words of Hindi and its words for people in general are on the list
+  of roles.
 
 ## Compared
 
@@ -43,15 +48,33 @@ it was not made from: 0.67% of Americans had a family name on it (Fields, Heard,
 added. Of 30,055 names from two public Indian lists, 32 begin with a word on today's list; nearly all are entries like
 "unknown" or "name", and three or four are people (Shanty, Pram).
 
+**On the real recording** (1,614 calls about public documents, written by gpt-oss-20b as teacher and as the people who
+ask) the list alone was not enough. The model calls every housekeeper and tax preparer a person, and 217 calls, one in
+seven, had a word replaced that is nobody's name. Both fixes were compared on it, on the same practice halves, and on
+the names of 92,271 people from India:
+
+| | Calls with an ordinary word replaced (of 1,614) | App's own wording changed | Real people hidden (of 54 mentions) | People missed in the practice halves (of 1,200) | First names from India, alone and in small letters, taken for a word | American family names, the same |
+|---|---|---|---|---|---|---|
+| The list alone | 217 | 9 | 54 | 8 | 0.09% | 0.05% |
+| Everything in small letters made of words few people are called | 82 | 0 | 54 | 8 | 0.35% | 10% |
+| **The same, but a word alone only after "a" or "the"** | 76 | 0 | 54 | 8 | 0.09% | 0.05% |
+
+The second fix hides more people than the first and garbles less, because it also knows "Older adults" at the start of a
+sentence. We looked through every word that stayed in the 1,614 calls and is a common first name somewhere: a hurricane, a
+holiday, cities and months, no person.
+
 ## Alternatives
 
-- *A larger word list* (58,000 words instead of 36,000): 395 replaced instead of 417. Not worth the size.
+- *A larger word list* for everything: 395 replaced instead of 417 in the rehearsal. Not worth the size there. For
+  descriptions only it was: 99 calls touched without it, 76 with it.
+- *Asking the model for jobs and groups as well,* and dropping what it calls a person less surely than a job. Not tried:
+  it changes what the model says about people, too.
 - *A higher threshold for the model.* Loses real people first: it is no surer of "lucky bisht" than of "Provider".
 - *Raising the limit of 1%.* No.
 
 ## What it costs
 
-- 378 "names" in 534 calls are still mostly not people: White House, radon, Medicare. They garble the text a little,
-  and the same way in question and answer. No detail leaks by it.
+- One call in twenty of the real recording still has a word replaced that is no name, mostly abbreviations (PDP, MAGI),
+  "tax preparer", and Hindi words. They garble the text, the same way in question and answer. No detail leaks by it.
 - Somebody whose whole name is a word on the list is not hidden. We know of three or four such names in 30,055.
 - The rules for introductions know English and Hindi in Latin letters.
