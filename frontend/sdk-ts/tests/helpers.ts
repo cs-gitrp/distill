@@ -22,7 +22,7 @@ export async function fakeServer(answer: { status?: number; takesMs?: number; he
     request.on("end", () => {
       asked.push({ method: request.method!, path: request.url!, headers: request.headers, body });
       const reply = () => response.writeHead(answer.status ?? 200, answer.headers).end("{}");
-      if (answer.takesMs) setTimeout(reply, answer.takesMs);
+      if (answer.takesMs) setTimeout(reply, answer.takesMs).unref();
       else reply();
     });
   });
