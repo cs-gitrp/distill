@@ -32,7 +32,7 @@ from distill_core.store import DAY
 from distill_evals import drift
 from distill_evals.cache_score import most
 from distill_evals.drift import Call, Learnt, Report, Said, look, read
-from drift_traffic import DRIFTS, FOLDER, START, Plan, Traffic
+from drift_traffic import DRIFTS, FOLDER, START, Plan, Row, Traffic
 
 EVERY = 0.25  # days between two looks
 PEOPLE = (40, 100, 200, 500)
@@ -68,15 +68,17 @@ class Watched:
         self.learnt = learnt_from(plan.half, plan.seed, plan.people, plan.app, plan.named)
         self._known: dict[int, tuple[Call, Said]] = {}
 
+    def known(self, r: Row) -> tuple[Call, Said] | None:
+        if r.id not in self._known and (c := read(self.t.asked(r), self.t.cut)):
+            self._known[r.id] = c, self.learnt.own_words(c)
+        return self._known.get(r.id)
+
     def at(self, days: float, kept_text: bool = True) -> Report:
         """The report of a look that many days after the time the model learnt from."""
         now = self.t.until + days * DAY
         since = max(self.t.until, now - 7 * DAY)
         rows, part = self.t.between(since, now)
-        for r in rows:
-            if r.id not in self._known and (c := read(self.t.asked(r), self.t.cut)):
-                self._known[r.id] = c, self.learnt.own_words(c)
-        pairs = [self._known[r.id] for r in rows if r.id in self._known]
+        pairs = [p for r in rows if (p := self.known(r))]
         calls, said = [c for c, _ in pairs], [s for _, s in pairs]
         return look(self.learnt, calls, now, self.t.told(since, now), said, kept_text, part)
 

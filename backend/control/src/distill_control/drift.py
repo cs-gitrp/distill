@@ -4,8 +4,8 @@ K2). What counts as drift is in `distill_evals.drift`.
 - `hard`, something the model has never seen: the slice goes back to the original model at once, by the same rollback as
   any other breach.
 - `soft`, the calls look different: a request for a new ladder run is written to the experiment ledger, once for each
-  check and model. Whoever plans the next run finds it there. Nothing is trained or let in by it. After a `hard` one it
-  is written too, as the slice needs a new model then.
+  check and model, and again after 4 weeks in which nobody did anything about it. Whoever plans the next run finds it
+  there. Nothing is trained or let in by it. After a `hard` one it is written too, as the slice needs a new model then.
 - Nobody can tell for a week: people hear of it once. A watch that sees nothing must not look like one that finds
   nothing.
 
@@ -18,6 +18,7 @@ What leaves this module (ledger, alerts, logs) holds counts and the app's own na
 from __future__ import annotations
 
 import logging
+import math
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict
@@ -39,6 +40,7 @@ log = logging.getLogger(__name__)
 FIRST_LOOK_S = 600.0
 LOOK_EVERY_S = 6 * 3600.0
 BLIND_S = 7 * DAY
+ASK_AGAIN_S = 28 * DAY
 BATCH = 100  # texts read at a time, so that nobody waits for the store
 Tell = Callable[[str, str], object]  # the slice, and what to say of it
 
@@ -56,7 +58,7 @@ class Drift:
         self._slices = [s for s in slices if s.learnt]
         self._routes, self._store, self._ledger, self._tell = routes, store, ledger, tell
         self._helper = helper or (lambda: Apart(jobs))
-        self._asked: dict[tuple[str, str], set[str]] = {}  # checks a new run was asked for, by slice and model
+        self._asked: dict[tuple[str, str, str], float] = {}  # when a run was asked for: slice, model, check
         self._owed: list[dict[str, Any]] = []  # requests that aren't in the ledger yet
         self._blind: dict[str, float] = {}  # since when nobody can tell
         self._said_blind: set[str] = set()
@@ -117,20 +119,22 @@ class Drift:
         back = report.verdict == "hard" and self._routes.roll_back(s.key, at, f"its calls have changed. {report.says}")
         if report.verdict not in ("soft", "hard"):
             return
-        mine = self._asked.setdefault((s.name, s.student.model), set())
-        new = [f for f in report.drifted if f.check not in mine | self._in_the_ledger(s)]
+        asked = self._in_the_ledger(s)
+        asked |= {c: t for (name, model, c), t in self._asked.items() if (name, model) == (s.name, s.student.model)}
+        new = [f for f in report.drifted if at - asked.get(f.check, -math.inf) >= ASK_AGAIN_S]
         if not new:
             return
-        mine |= {f.check for f in new}
+        self._asked |= {(s.name, s.student.model, f.check): at for f in new}
         log.warning("%s: %s drift (%s)", s.name, report.verdict, ", ".join(f.check for f in new))
         self._owed.append(_wanted(s, report, new))
         self._write()
         if self._tell and not back:  # a rollback tells people itself
             self._tell(s.name, f"{s.name}: its calls have changed. {report.says} It is time for a new ladder run.")
 
-    def _in_the_ledger(self, s: Slice) -> set[str]:
-        """Checks a new run was asked for before this server started."""
-        return {c for e in self._entries() if _about(e.body, s) for c in e.body["checks"]}
+    def _in_the_ledger(self, s: Slice) -> dict[str, float]:
+        """Checks a new run was asked for, maybe before this server started, and when. The last time counts."""
+        mine = [e.body for e in self._entries() if _about(e.body, s)]
+        return {c: float(b.get("looked_at") or 0) for b in mine for c in b.get("checks") or ()}
 
     def _entries(self) -> list[Entry]:
         try:

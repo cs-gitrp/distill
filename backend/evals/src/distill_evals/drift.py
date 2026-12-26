@@ -30,6 +30,7 @@ import zlib
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from functools import cached_property
 from typing import Any, Literal
 
 import numpy as np
@@ -47,11 +48,12 @@ LARGE = 0.30  # a check that would have missed even this much has seen nothing
 SEVERAL = 3  # people; what the app does for so many is no slip of a test
 MANY, SHARE = 10, 0.05  # people, and share of them: a language is something users choose
 PIECE = 4  # words in a row
-FEW = 5  # pieces: one replaced name changes four, so it takes more to be other instructions
+FEW = 6  # pieces, and a fifth of them all: a name that is scrubbed by now and wasn't then changes up to five
+NEARLY_ALL = 0.95
 LEAST_SPREAD = 0.075  # that of a share of 1 in 12: with fewer, chance has a longer tail than Student's t knows of
 FOLDS = 4
 RARE = 0.005  # a word fewer than 1 in 200 used is one the model has rarely seen
-KEPT = 2_000  # letters at each end of a text that are looked at
+KEPT = 5_000  # letters at each end of a text that are looked at
 
 Answer = Literal["ok", "drifted", "can't tell"]
 Verdict = Literal["ok", "soft", "hard", "can't tell"]
@@ -76,6 +78,10 @@ SMALL_WORDS = {
         "Indonesian": "yang dan di ke dari untuk dengan ini itu tidak apa bagaimana kapan saya kami ada bisa adalah",
     }.items()
 }
+DATES = frozenset(
+    "january february march april may june july august september october november december monday tuesday wednesday "
+    "thursday friday saturday sunday".split()
+)
 SCRIPTS = {"DEVANAGARI": "Hindi", "CJK": "Chinese", "HIRAGANA": "Japanese", "KATAKANA": "Japanese", "HANGUL": "Korean"}
 
 
@@ -96,6 +102,7 @@ class Call:
     inside: bool  # it is the slice's, so it is one the small model gets
     size: int  # letters around and between the app's own words
     text: str = field(repr=False)
+    cut: bool  # no telling the app's words in it: its middle was left out, or it begins like no call of the slice
     tools: frozenset[str]
     shape: str  # of the answer that is asked for
 
@@ -159,7 +166,7 @@ def read(row: Mapping[str, Any], cut: Cut) -> Call | None:
     if fits:
         messages[0] = (messages[0][0], first[len(cut.opening) : len(first) - len(cut.ending)])
     person = row.get("person")
-    asked = "\n".join(_ends(text) for role, text in messages if role not in ("assistant", "tool"))
+    asked = "\n".join(text for role, text in messages if role not in ("assistant", "tool"))
     return Call(
         at=float(row["at"]),
         who=str(person or row.get("conversation") or row.get("run") or row["id"]),
@@ -167,6 +174,7 @@ def read(row: Mapping[str, Any], cut: Cut) -> Call | None:
         inside=fits or row.get("route") in (f"student:{cut.model}", f"escalated:{cut.model}"),
         size=sum(len(text) for _, text in messages),
         text=_ends(asked),
+        cut=len(asked) > 2 * KEPT or not fits,
         tools=frozenset(str(t)[:64] for t in tools),
         shape=shape[:80],
     )
@@ -191,6 +199,15 @@ def _text(content: Any) -> str:
 
 def _ends(text: str) -> str:
     return text if len(text) <= 2 * KEPT else f"{text[:KEPT]}\n{text[-KEPT:]}"
+
+
+def _plain(text: str) -> list[str]:
+    """Its words. Numbers and dates are all the same one: an app that writes today's date into its prompt says something
+    new every day."""
+    return [
+        w if w.isalpha() and w not in DATES else "0" if w in DATES or any(c.isdigit() for c in w) else w
+        for w in words_of(text)
+    ]
 
 
 def language(text: str) -> str:
@@ -372,10 +389,10 @@ class Learnt:
         self.until, self.whole, self.outcomes, self.part = until, whole, list(outcomes), part
         self.task = list(calls)
         self.calls = [c for c in calls if c.inside]
-        sample = _one_each(self.calls)
-        pieces = [_pieces(c.text) for c in sample]
-        self.always = frozenset.intersection(*pieces) if len(pieces) >= LEAST_PEOPLE else frozenset()
+        self.uncut = [c for c in self.calls if not c.cut]
+        pieces = [_pieces(c.text) for c in _one_each(self.uncut)]
         self.seen = frozenset().union(*pieces)
+        self.always = self._always(pieces)
         self.units = Units.of_calls(self.calls, until)
         self.said = [self.own_words(c) for c in self.calls]
         self.sizes = np.sort(np.array([c.size for c in self.calls], dtype=np.float64))
@@ -387,16 +404,47 @@ class Learnt:
     def enough(self) -> bool:
         return self.units.people >= LEAST_PEOPLE and self.units.days >= LEAST_DAYS
 
+    def _always(self, pieces: Sequence[frozenset[str]]) -> frozenset[str]:
+        """What the app writes into every call, apart from the words the slice is known by."""
+        if len(pieces) < LEAST_PEOPLE:
+            return frozenset()
+        always, without = frozenset.intersection(*pieces), defaultdict[str, set[str]](set)
+        for c in self.uncut if always else ():
+            for p in always - _pieces(c.text):
+                without[p].add(c.who)
+        return frozenset(p for p in always if len(without[p]) < SEVERAL)
+
+    def never_had(self, pieces: Iterable[str]) -> frozenset[str]:
+        """Those of the pieces that next to nobody's calls had, on no day. None at all when the app is known to write
+        something else every day, like the news."""
+        new = frozenset(pieces) - self.seen
+        if len(new) < FEW or self._changes_daily:
+            return frozenset()
+        had = defaultdict[str, set[str]](set)
+        for c in self.uncut:
+            for p in new & _pieces(c.text):
+                had[p].add(c.who)
+        return frozenset(p for p in new if len(had[p]) < SEVERAL)
+
+    @cached_property
+    def _changes_daily(self) -> bool:
+        by = defaultdict[int, list[Call]](list)
+        for c in self.uncut:
+            by[int((self.until - c.at) // DAY)].append(c)
+        days = [[_pieces(c.text) for c in _one_each(calls, 40)] for calls in by.values()]
+        on = Counter(p for day in days for p in frozenset().union(*day))
+        return any(sum(on[p] == 1 for p in _shared(day)) >= FEW for day in days if len(day) >= LEAST_PEOPLE)
+
     def own_words(self, c: Call) -> tuple[str, frozenset[str]]:
         """The language and the words of a call, without what the app writes around every question."""
-        w = words_of(c.text)
+        w = _plain(c.text)
         if self.always:
             app = [False] * len(w)
             for i in range(len(w) - PIECE + 1):
                 if " ".join(w[i : i + PIECE]) in self.always:
                     app[i : i + PIECE] = [True] * PIECE
             w = [x for x, theirs in zip(w, app, strict=True) if not theirs]
-        return language(" ".join(w)), frozenset(w)
+        return language(" ".join(w)), frozenset(w) - {"0"}
 
     def _unlike(self) -> tuple[Floats, Floats]:
         """Each of the model's own days read as if it were today, to know what an ordinary day looks like."""
@@ -417,8 +465,13 @@ def _one_each(calls: Sequence[Call], most: int = 200) -> list[Call]:
 
 
 def _pieces(text: str) -> frozenset[str]:
-    w = words_of(text)
+    w = _plain(text)
     return frozenset(" ".join(w[i : i + PIECE]) for i in range(len(w) - PIECE + 1))
+
+
+def _shared(pieces: Sequence[frozenset[str]]) -> list[str]:
+    count = Counter(p for ps in pieces for p in ps)
+    return [p for p, n in count.items() if n >= NEARLY_ALL * len(pieces)]
 
 
 # looking
@@ -611,11 +664,9 @@ def _tools(learnt: Learnt, w: Window, whole_days: float) -> Finding:
     now = Counter(t for c in w.calls for t in c.tools)
     for tool, n in now.most_common():
         whose = {c.who for c in w.calls if tool in c.tools}
-        if tool not in before and learnt.whole and learnt.calls and _no_slip(len(whose), n, len(w.calls)):
+        if tool not in before and learnt.whole and learnt.calls and _no_slip(len(whose), n):
             says = f"The app now offers the tool {_named(tool)}. The model has never seen it."
-            share = n / len(w.calls)
-            sides = _sides(learnt.units, w)
-            return Finding("tools", "drifted", says, 0.0, share, share, None, **sides, never_seen=True)
+            return _new("tools", says, n / len(w.calls), _sides(learnt.units, w))
     questions: list[Question] = []
     for tool, _ in (before + now).most_common(20):
 
@@ -628,9 +679,15 @@ def _tools(learnt: Learnt, w: Window, whole_days: float) -> Finding:
     return _ask("tools", learnt, w, whole_days, questions, fine)
 
 
-def _no_slip(people: int, calls: int, of: int) -> bool:
-    """Several people, or, in an app that says "robot" for everybody, a fair share of the calls."""
-    return people >= SEVERAL or (calls >= LEAST_PEOPLE and calls >= SHARE * of)
+def _no_slip(people: int, calls: int) -> bool:
+    """Several people, or many calls in an app that says "robot" for everybody."""
+    return people >= SEVERAL or calls >= LEAST_PEOPLE
+
+
+def _new(check: str, says: str, share: float, sides: Mapping[str, Any]) -> Finding:
+    """Something the app does that it never did. While it is in few of the calls, a trial maybe, it is told and the
+    model stays: that is no reason to take it from everybody."""
+    return Finding(check, "drifted", says, 0.0, share, share, None, **sides, never_seen=share >= SHARE)
 
 
 def _named(tool: str) -> str:
@@ -651,19 +708,20 @@ def _prompt(learnt: Learnt, w: Window, whole_days: float) -> Finding:
         return Finding("prompt", "can't tell", "Nobody sent anything.", **sides)
     shapes = {c.shape for c in learnt.calls}
     other = [c for c in w.calls if c.shape not in shapes]
-    if learnt.whole and _no_slip(len({c.who for c in other}), len(other), len(w.calls)):
+    if learnt.whole and _no_slip(len({c.who for c in other}), len(other)):
         says = "The app now asks for the answer in another form than the model learnt."
-        share = len(other) / len(w.calls)
-        return Finding("prompt", "drifted", says, 0.0, share, share, None, **sides, never_seen=True)
-    sample = _one_each(w.calls)
+        return _new("prompt", says, len(other) / len(w.calls), sides)
+    sample = _one_each([c for c in w.calls if not c.cut])
+    if not sample or 2 * len(learnt.uncut) < len(learnt.calls):
+        return Finding("prompt", "can't tell", "In most of these texts the app's own words can't be found.", **sides)
+    says = "The app writes other instructions around the question than the model learnt."
     pieces = [_pieces(c.text) for c in sample]
-    without = sum(len(learnt.always - p) >= FEW for p in pieces)
-    count = Counter(p for ps in pieces for p in ps - learnt.seen)
-    added = sum(n >= 0.8 * len(sample) for n in count.values()) if len(sample) >= SEVERAL else 0
-    if learnt.whole and (_no_slip(without, without, len(sample)) or added >= FEW):
-        share = without / len(sample) if without else 1.0
-        says = "The app writes other instructions around the question than the model learnt."
-        return Finding("prompt", "drifted", says, 0.0, share, share, None, **sides, never_seen=True)
+    without = sum(len(learnt.always - p) >= max(FEW, len(learnt.always) / 5) for p in pieces)
+    if learnt.whole and _no_slip(without, without):
+        return _new("prompt", says, without / len(sample), sides)
+    # words that were only added: people may all paste the same thing, so it takes nearly everybody, and many of them
+    if learnt.whole and sum(c.named for c in sample) >= LEAST_PEOPLE and len(learnt.never_had(_shared(pieces))) >= FEW:
+        return _new("prompt", says, 1.0, sides)
     return Finding("prompt", "ok", "The app gives the same instructions as before.", **sides)
 
 

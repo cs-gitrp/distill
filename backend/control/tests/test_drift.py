@@ -185,15 +185,34 @@ def test_a_change_asks_for_one_ladder_run_however_often_it_is_seen(world):
     assert len(w.said) == 1 and "time for a new ladder run" in w.said[0][1]
 
 
-def test_a_second_kind_of_drift_is_asked_for_apart(world):
+@pytest.mark.parametrize(
+    ("before", "again"),
+    [
+        ({"checks": ["length"]}, True),
+        ({"checks": ["length", "words"], "looked_at": -27}, False),
+        ({"looked_at": -29}, True),
+        ({"model": "another-one"}, True),
+        ({"trigger": "disagreement"}, True),
+        ({"checks": None, "looked_at": None}, True),
+    ],
+    ids=["another check", "4 weeks aren't over", "nobody did it", "another model", "another reason", "by hand"],
+)
+def test_what_was_asked_for_already(tmp_path, world, before, again):
     w = world(plan("topic", 0.6))
-    w.ledger.write_text("")
+    asked = {
+        "decision": "a run",
+        "why": "it changed",
+        "trigger": "drift",
+        "slice": "t/sort",
+        "app": "web",
+        "model": MODEL,
+    } | before
+    asked = {"checks": ["words"]} | asked
+    if (days := before.get("looked_at", -1)) is not None:
+        asked["looked_at"] = w.now + days * DAY
+    append(w.ledger, "decision", asked)
     w.round()
-    first = w.wanted[0].body
-    w.ledger.unlink()
-    append(w.ledger, "decision", first | {"checks": ["length"]})
-    w.round()
-    assert [e.body["checks"] for e in w.wanted] == [["length"], ["words"]]
+    assert len(read(w.ledger)) == 1 + again
 
 
 def test_what_people_wrote_is_in_no_ledger_alert_or_log(world, caplog):
