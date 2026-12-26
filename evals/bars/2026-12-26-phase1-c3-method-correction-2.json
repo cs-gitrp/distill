@@ -1,0 +1,11 @@
+{
+  "registered": "2026-12-26",
+  "phase": "1",
+  "corrects": "2026-12-24-phase1-c3-method.json",
+  "bar": "C3.stitch",
+  "what": "The 300 runs that are scored once come from a second recording, made after the recorder was repaired and with another seed for the conversations. All runs of the first recording (26 Dec 2026, 397 runs of the research agent) are for development, and none of them is ever scored for the bar.",
+  "why": "The recorder kept no text of 30 of the 462 answers in the first recording: it measured a reply by its raw stream, which takes about 200 bytes for each word or two, and let go of everything over 100,000. A run with such an answer can't be put together from what is left, so the bar could not have been met however good the stitcher is.",
+  "known_before_this_was_written": "The score of the 60 development runs, before (39 exact) and after the first repairs of the stitcher (53). Of the later runs nobody has read a call or seen a score. Which of their calls had been joined to a development run was printed once, as run ids, kinds of step and times.",
+  "scored_runs": "In the second recording: the first 60 runs of the research agent are skipped, as before, and the next 300 are scored once. The stitcher is frozen in a commit before that recording is opened.",
+  "unchanged": "The bar (0.98), what makes a run exact, what is hidden from the stitcher, and that fewer than 300 runs leave the bar undecided."
+}

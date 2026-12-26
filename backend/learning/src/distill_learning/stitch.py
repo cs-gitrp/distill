@@ -3,12 +3,20 @@
 - **A conversation that continues.** If the messages start with an earlier call's messages and reply, tool results after
   that mean the same run, and a new user message means a new one.
 - **Text that travels.** Agents built as a chain of separate prompts, such as DocuMind's, never repeat their messages,
-  but each step carries something from the ones before. Two things are proof: a sentence an earlier reply made up, and
-  nearly everything variable the run was opened with (the question). Among runs with proof, one that hasn't had this
-  step yet goes first.
-- **What proves nothing.** The app's own wording (lines that most openings of that step share), a sentence many runs
-  got as a reply, and passages of a document: two people asking about one document get the same ones. That is why the
-  opening has to come back nearly whole, not in part.
+  but each step carries something from the ones before. From strong to weak: a sentence an earlier reply made up; the
+  whole last reply; nearly everything variable the run was opened with (the question). A sentence that a reply only
+  copied from its own prompt says little, since the same document may be in somebody else's prompt: it counts where the
+  app itself puts it forward ("Question: ...").
+- **The same material, soon after.** "I can't find this in the document" is a sentence many runs get, so the step that
+  checks it carries nothing of its own run's. But it quotes the very passages the answer was written from. A step the
+  run hasn't had yet, on nearly all the same lines as its last one, belongs to it. So does a second look: the first
+  prompt once more, every line of it, with some more to say. Material decides between runs with equal proof.
+- **Time.** An agent's next step follows its last reply at once. After two minutes only a whole reply that comes back,
+  or the opening, is still proof: a lone sentence turns up in somebody's document sooner or later.
+- **What proves nothing.** The app's own wording (lines that most prompts of that step share; they aren't looked at, in
+  case a model repeats its instructions and so makes them look like something it said), a sentence many runs got as a
+  reply, and passages of a document: two people asking about one document get the same ones. That is why the opening has
+  to come back nearly whole, not in part.
 - **Quoted conversations.** An earlier exchange given as background ("user: ... assistant: ...", or older messages) is
   the past. It proves nothing, and a run whose reply is in it is over.
 
@@ -34,16 +42,21 @@ from distill_learning.exchange import Unreadable, read_reply, read_request
 GAP_S = 1800.0
 SHINGLE = 3  # words
 MOST = 0.8  # of a piece's shingles must be in the prompt
+SOON_S = 120.0  # an agent goes on this soon after a reply, also on a machine that has much to do
+MATERIAL = 6  # lines that two prompts must have in common, at least, to be about the same material
 MAX_WORDS = 20_000  # per call
 COMMON = 3  # a sentence this many runs got as a reply says nothing; a step opened this often has a known template
 NOVEL = 3  # new shingles a sentence needs to be recognised by its words
-LEARN = 30  # openings of a step that are looked at to tell its template
+LONG = 8  # new shingles, so ten words: what a reply has to have made up to be known by it long after
+LEARN = 30  # prompts of a step that are looked at to tell its template
 REMEMBERED_PIECES = 50_000
 REMEMBERED_STEPS = 1_000  # in a chat app nearly every conversation looks like a step of its own
 REMEMBERED_REQUESTS = 10_000
 WORD = re.compile(r"[\w\u0900-\u097f]+")
 CITATION = re.compile(r"\[\d+\]")
+DIGIT = re.compile(r"\d")
 LABEL = re.compile(r"^[\W_]*(?:\w+[ _]){0,2}\w+:\s+")  # "Question: ", "Latest message: "
+QUOTED = re.compile(r"""^\W{0,3}["'\u201c].*["'\u201d]\W{0,3}$""")
 SPEAKER = re.compile(r"^\W*(user|human|customer|person|assistant|ai|bot|agent)\W*:", re.I)
 SENTENCE = re.compile(r"(?<=[.!?\u0964])\s+")
 
@@ -55,15 +68,23 @@ class Piece:
     """One line of a prompt, or one sentence of a reply."""
 
     line: int
-    words: Hashes  # its shingles, without those a reply copied from its own prompt
+    words: Hashes  # its shingles
+    new: Hashes  # those its own prompt doesn't have
     size: int
+    bare: int = 0  # a line without its numbers and random marks. 0 when too little is left to know it by
+
+    @property
+    def copied(self) -> bool:
+        """A sentence that a reply took from its own prompt, for the most part."""
+        return 2 * len(self.new) < self.size
 
 
 @dataclass(slots=True)
 class Call:
     step: int  # which of the agent's prompts this is: the first words of its first and last message
-    prompt: Hashes  # every shingle of the prompt, without quoted conversations
-    lines: Hashes  # every line of it, likewise
+    prompt: Hashes  # every shingle of the prompt, without quoted conversations and the app's own lines
+    lines: Hashes  # every line and sentence of it, likewise
+    given: Hashes  # those behind a label ("Question: ..."), or between quotation marks
     past: Hashes  # shingles of the quoted conversations
     whole: int  # the exact prompt, to recognise a retry
     history: list[int]  # hash of the conversation up to each message
@@ -71,6 +92,7 @@ class Call:
     after: int  # hash of the conversation with the reply
     said: list[Piece]
     asked: list[Piece]
+    labels: Hashes  # "Question", "Latest message": what lines of the prompt begin with
 
 
 @dataclass(slots=True)
@@ -83,28 +105,40 @@ class Run:
     steps: set[int] = field(default_factory=set)
     opening: list[Piece] = field(default_factory=list)
     said: list[Piece] = field(default_factory=list)
+    last: list[Piece] = field(default_factory=list)  # its last reply
+    material: Hashes = frozenset()  # what its last prompt held, without the app's own lines
 
 
 @dataclass(slots=True)
 class Template:
-    """Which lines of an opening prompt are the app's own: those that most openings of the step share."""
+    """Which lines and labels of a prompt are the app's own: those that most prompts of the step share."""
 
     seen: int = 0
     lines: Counter[int] = field(default_factory=Counter)
+    labels: Counter[int] = field(default_factory=Counter)
 
     @property
     def known(self) -> bool:
         return self.seen >= COMMON
 
-    def learn(self, pieces: Iterable[Piece]) -> None:
+    def learn(self, call: Call) -> None:
         if self.seen < LEARN:
             self.seen += 1
-            self.lines.update({p.line for p in pieces})
+            self.lines.update({p.line for p in call.asked})
+            self.labels.update(call.labels)
             if self.seen == LEARN:
-                self.lines = Counter({k: n for k, n in self.lines.items() if n >= LEARN / 2})
+                self.lines, self.labels = (
+                    Counter({k: n for k, n in c.items() if n >= LEARN / 2}) for c in (self.lines, self.labels)
+                )
 
-    def __contains__(self, p: Piece) -> bool:
-        return self.known and self.lines[p.line] >= max(2, self.seen / 2)
+    def says(self, line: int) -> bool:
+        return self._own(self.lines[line])
+
+    def names(self, label: int) -> bool:
+        return self._own(self.labels[label])
+
+    def _own(self, seen: int) -> bool:
+        return self.known and seen >= max(2, self.seen / 2)
 
 
 class Stitcher:
@@ -132,15 +166,18 @@ class Stitcher:
             if not self._runs[place]:
                 del self._runs[place]
         runs = self._runs.setdefault(where, [])
-        run = self._match(call, runs)
+        template = self._templates.setdefault(call.step, Template())
+        self._templates.move_to_end(call.step)
+        while len(self._templates) > REMEMBERED_STEPS:
+            self._templates.popitem(last=False)
+        material = frozenset(p.bare for p in call.asked if p.bare and not template.says(p.line))
+        run = self._match(call, runs, material, e.at)
+        template.learn(call)
         if run is None:
             run = Run(id="s_" + e.request_id, opened_by=call.step, last_at=ended)
             runs.append(run)
             run.opening = call.asked
-            self._templates.setdefault(call.step, Template()).learn(call.asked)
-            self._templates.move_to_end(call.step)
-            while len(self._templates) > REMEMBERED_STEPS:
-                self._templates.popitem(last=False)
+        run.material = material
         run.last_at = max(run.last_at, ended)
         run.histories.add(call.after)
         run.prompts.add(call.whole)
@@ -148,7 +185,7 @@ class Stitcher:
         self._add(run, call.said)
         return run.id
 
-    def _match(self, call: Call, runs: list[Run]) -> Run | None:
+    def _match(self, call: Call, runs: list[Run], material: Hashes, at_s: float) -> Run | None:
         newest_first = sorted(runs, key=lambda r: -r.last_at)
         for run in newest_first:
             if call.whole in run.prompts:  # sent again after an error or a poor answer
@@ -157,38 +194,61 @@ class Stitcher:
             for run in newest_first:
                 if call.history[at] in run.histories:
                     return run if at == len(call.history) - 1 - call.tools_after else None
-        best, found = (0, False, 0.0), None
+        best, found = (0, False, False, 0.0), None
         for run in newest_first:
+            soon, new = 0 <= at_s - run.last_at <= SOON_S, call.step not in run.steps
+            if soon and not new and _second_look(material, run.material):
+                return run
             if run.opened_by == call.step or any(self._quoted(p, call) for p in run.said):
                 continue
-            proof, score = self._score(call, run)
-            rank = (proof, call.step not in run.steps, score)
+            proof, score = self._score(call, run, soon, new)
+            if soon and new and _same_material(material, run.material):
+                proof, score = max(proof, 2), score + len(material & run.material) / len(material | run.material)
+            rank = (proof, soon, new, score)
             if proof and rank > best:
                 best, found = rank, run
         return found
 
-    def _score(self, call: Call, run: Run) -> tuple[int, float]:
-        """How sure it is that this prompt came out of the run (0 to 2), and how much of the run is in it."""
-        said = sum(p.size for p in run.said if self._in(p, call) and len(self._shared.get(p.line, ())) < COMMON)
+    def _score(self, call: Call, run: Run, soon: bool, new: bool) -> tuple[int, float]:
+        """How sure it is that this prompt came out of the run (0 to 3), and how much of the run is in it."""
+        came = {p.line: p for p in run.said if self._in(p, call) and self._is_its_own(p)}
+        made_up = sum(p.size for p in came.values() if not p.copied)
+        size = sum(p.size for p in came.values())
+        last = [p for p in run.last if self._is_its_own(p)]
+        again = last and sum(p.size for p in last if self._in(p, call)) >= MOST * sum(p.size for p in last)
         template = self._templates.get(run.opened_by) or Template()
-        own = [p for p in run.opening if p not in template]
+        own = [p for p in run.opening if not template.says(p.line)]
         here = sum(p.size for p in own if self._in(p, call))
         back = here / max(1, sum(p.size for p in own))
-        if said or back >= MOST:
-            return 2, said + back
+        if soon and (made_up or (new and (again or back >= MOST))):
+            return 3, size
+        if again and made_up >= LONG:  # a sentence alone may turn up elsewhere by chance, the more so as time goes by
+            return 3, size
+        if back >= MOST or (again and soon):
+            return 2, back + bool(again)  # as shares: an opening may be a long page that others opened with too
+        # somebody else may have copied a sentence of the same document, so it has to be what the app asks about
+        if soon and (given := sum(p.size for p in came.values() if p.line in call.given)):
+            return 1, given
         # the first runs of an app: its template isn't known yet, so a line that comes back has to do
         return (1, here) if here >= NOVEL and not template.known else (0, 0.0)
 
+    def _is_its_own(self, p: Piece) -> bool:
+        return len(self._shared.get(p.line, ())) < COMMON
+
     @staticmethod
     def _in(p: Piece, call: Call) -> bool:
-        return p.line in call.lines or (len(p.words) >= NOVEL and len(p.words & call.prompt) >= MOST * len(p.words))
+        """The very same line or sentence, or most of its words, also of those that weren't in its own prompt: the rest
+        may be there because the same document is."""
+        most = (len(x) >= NOVEL and len(x & call.prompt) >= MOST * len(x) for x in (p.words, p.new))
+        return p.line in call.lines or all(most)
 
     @staticmethod
     def _quoted(p: Piece, call: Call) -> bool:
         return len(p.words) >= NOVEL and len(p.words & call.past) >= MOST * len(p.words)
 
     def _add(self, run: Run, said: Iterable[Piece]) -> None:
-        for p in said:
+        run.last = [*said]
+        for p in run.last:
             run.said.append(p)
             runs = self._shared.setdefault(p.line, set())
             if len(runs) < COMMON:
@@ -207,23 +267,39 @@ class Stitcher:
         return frozenset(self._hash(" ".join(words[i : i + SHINGLE])) for i in range(len(words) - SHINGLE + 1))
 
     def _asked(self, text: str) -> list[Piece]:
-        found = ((self._line(line), self._shingles(LABEL.sub("", line))) for line in text.splitlines())
-        return [Piece(at, s, max(1, len(s))) for at, s in found if at]
+        found = ((self._line(x), self._shingles(LABEL.sub("", x)), self._bare(x)) for x in text.splitlines())
+        return [Piece(at, s, s, max(1, len(s)), bare) for at, s, bare in found if at]
 
     def _said(self, text: str, own_prompt: Hashes) -> list[Piece]:
-        sentences = [x for t in _texts(text) for line in t.splitlines() for x in SENTENCE.split(line)]
-        return [Piece(self._line(x), s - own_prompt, len(s)) for x in sentences if (s := self._shingles(x))]
+        found = ((self._line(x), s) for t in _texts(text) for x in _sentences(t) if (s := self._shingles(x)))
+        return [Piece(at, s, s - own_prompt, len(s)) for at, s in found]
 
     def _line(self, line: str) -> int:
         """The words of a line without its label, so "Question: why?" and "Latest message: why?" are the same."""
         words = WORD.findall(LABEL.sub("", CITATION.sub(" ", line)))
         return self._hash(" ".join(words).lower()) if words else 0
 
+    def _bare(self, line: str) -> int:
+        words = [w for w in WORD.findall(line) if not DIGIT.search(w)]
+        return self._hash("bare " + " ".join(words).lower()) if len(words) > NOVEL else 0
+
+    def _label(self, line: str) -> int:
+        found = LABEL.match(line)
+        return self._hash(" ".join(WORD.findall(found[0])).lower()) if found else 0
+
+    def _gives(self, line: str, template: Template) -> bool:
+        if QUOTED.match(line):
+            return True
+        return (label := self._label(line)) != 0 and (template.names(label) or not template.known)
+
     def _read(self, request: bytes, reply: bytes) -> Call:
         messages = read_request(request)["messages"]
         answer = read_reply(reply)["choices"][0]["message"]
         texts = [_text(m) for m in messages]
-        now, past = _present(messages)
+        step = self._hash("|".join(_begins(t) for t in (texts[0], texts[-1])))
+        template = self._templates.get(step) or Template()
+        now, past = _present(messages, lambda line: template.names(self._label(line)) if template.known else None)
+        theirs = ["\n".join(x for x in t.splitlines() if not template.says(self._line(x))) for t in now]
         chain, history = 0, []
         for m in messages:
             chain = self._hash(f"{chain}|{_same(m)}")
@@ -234,10 +310,12 @@ class Stitcher:
         empty: Hashes = frozenset()
         everything = empty.union(*(self._shingles(t) for t in texts))
         said = [_text(answer), *(c["function"]["arguments"] for c in answer.get("tool_calls", []))]
+        given = [x for t in theirs for line in t.splitlines() if self._gives(line, template) for x in _sentences(line)]
         return Call(
-            step=self._hash("|".join(" ".join(WORD.findall(t)[:6]).lower() for t in (texts[0], texts[-1]))),
-            prompt=empty.union(*(self._shingles(t) for t in now)),
-            lines=frozenset(self._line(line) for t in now for line in t.splitlines()) - {0},
+            step=step,
+            prompt=empty.union(*(self._shingles(t) for t in theirs)),
+            lines=frozenset(self._line(x) for t in theirs for x in (*t.splitlines(), *_sentences(t))) - {0},
+            given=frozenset(map(self._line, given)) - {0},
             past=empty.union(*(self._shingles(t) for t in past)),
             whole=chain,
             history=history,
@@ -245,7 +323,19 @@ class Stitcher:
             after=self._hash(f"{chain}|{_same(answer)}"),
             said=[p for t in said for p in self._said(t, everything)],
             asked=[p for t in now for p in self._asked(t)],
+            labels=frozenset(self._label(line) for t in now for line in t.splitlines()) - {0},
         )
+
+
+def _begins(text: str) -> str:
+    """The first words of a prompt's first line, without those with a digit: page numbers, dates and the random marks
+    that some apps put around what they quote are other ones every time."""
+    first = next((line for line in text.splitlines() if WORD.search(line)), "")
+    return " ".join([w for w in WORD.findall(first) if not DIGIT.search(w)][:6]).lower()
+
+
+def _sentences(text: str) -> list[str]:
+    return [x for line in text.splitlines() for x in SENTENCE.split(line)]
 
 
 def _text(message: dict[str, Any]) -> str:
@@ -253,8 +343,18 @@ def _text(message: dict[str, Any]) -> str:
     return content if isinstance(content, str) else "\n".join(p["text"] for p in content)
 
 
-def _present(messages: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
-    """The texts that ask for something now, and those that only tell what was said before."""
+def _same_material(a: Hashes, b: Hashes) -> bool:
+    return len(a & b) >= max(MATERIAL, MOST * min(len(a), len(b)))
+
+
+def _second_look(now: Hashes, before: Hashes) -> bool:
+    """Everything that was there, and more. The same prompt with nothing new is somebody who asks again."""
+    return len(before) >= MATERIAL and before <= now and len(now - before) >= 2
+
+
+def _present(messages: list[dict[str, Any]], apps_own: Callable[[str], bool | None]) -> tuple[list[str], list[str]]:
+    """The texts that ask for something now, and those that only tell what was said before. `apps_own`: whether the app
+    begins this line itself, as in "Latest message: ...". None as long as its prompt isn't known."""
     last = max((i for i, m in enumerate(messages) if m["role"] == "user"), default=len(messages) - 1)
     now, past = [], []
     for i, m in enumerate(messages):
@@ -266,9 +366,12 @@ def _present(messages: list[dict[str, Any]]) -> tuple[list[str], list[str]]:
         if len(speakers) < 2:
             now.append("\n".join(lines))
             continue
-        # the last thing said may be longer than its first line; after an empty line or a label it is the prompt again
+        # the last thing said may be a long answer with empty lines and labels of its own: only the app's label ends it.
+        # In a prompt we don't know yet, an empty line or any label has to do
         after = range(speakers[-1] + 1, len(lines))
-        end = next((n for n in after if not lines[n].strip() or LABEL.match(lines[n])), len(lines))
+        end = next((n for n in after if apps_own(lines[n])), None)
+        if end is None:
+            end = next((n for n in after if not lines[n].strip() or LABEL.match(lines[n])), len(lines))
         past.append("\n".join(SPEAKER.sub("", line) for line in lines[speakers[0] : end]))
         now.append("\n".join(lines[: speakers[0]] + lines[end:]))
     return now, past

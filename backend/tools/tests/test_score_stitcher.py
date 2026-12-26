@@ -56,6 +56,8 @@ def test_the_first_sixty_runs_are_for_development_and_the_rest_are_not_enough():
     dev, test = score(rows, "dev"), score(rows, "test")
     assert (dev["runs"], dev["exact"], dev["enough"]) == (60, 60, True)
     assert (test["runs"], test["enough"]) == (10, False)
+    every = score(rows, "all")
+    assert (every["runs"], every["exact"], every["enough"], every["wrong_and_a_text_was_lost"]) == (70, 70, True, 0)
 
 
 def test_a_missing_or_foreign_call_makes_a_run_wrong():
