@@ -34,10 +34,11 @@ RUN /app/bin/python -m compileall -q /code
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS base
 # Uvicorn closes a connection that was unused for 5 s. A request sent in that moment gets no answer, and 5 s is also how
-# long the OpenAI library keeps one; load balancers keep them for 60 s. So the server is the last to let go.
+# long the OpenAI library keeps one; load balancers keep them for 60 s. So the server is the last to let go. And headers
+# over 16 KB, such as a long list of sources, were refused when they came in more than one piece.
 ENV PYTHONPATH=/code PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
     UVICORN_HOST=0.0.0.0 UVICORN_PORT=8080 UVICORN_ACCESS_LOG=false UVICORN_SERVER_HEADER=false \
-    UVICORN_TIMEOUT_KEEP_ALIVE=75
+    UVICORN_TIMEOUT_KEEP_ALIVE=75 UVICORN_H11_MAX_INCOMPLETE_EVENT_SIZE=131072
 EXPOSE 8080
 ENTRYPOINT ["/app/bin/python", "-m", "uvicorn"]
 CMD ["--factory", "distill_control.server:from_environment"]

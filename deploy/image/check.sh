@@ -21,6 +21,14 @@ echo "size: $(docker image inspect -f '{{.Size}}' "$image" | awk '{print int($1/
 for tool in sh bash apt pip uv gcc curl; do # none of these may be inside
   docker run --rm --entrypoint $tool "$image" --version >/dev/null 2>&1 && { echo "$tool is in the image"; exit 1; }
 done
+# a call that names 1,400 documents, in two pieces as a network may deliver it: 16 KB is the most by default
+exec 3<>/dev/tcp/127.0.0.1/8080
+printf 'GET /v1/health HTTP/1.1\r\nHost: x\r\nX-Distill-Sources: %s' "$(printf 'document-%04d,' $(seq 1400))" >&3
+sleep 0.5
+printf 'end\r\n\r\n' >&3
+read -r -t 10 said <&3
+exec 3>&-
+[[ $said == *" 200 "* ]] || { echo "long headers are refused: $said"; exit 1; }
 began=$(date +%s%N)
 docker stop -t 30 distill-check >/dev/null
 [ "$(docker inspect -f '{{.State.ExitCode}}' distill-check)" = 0 ] || { echo "a stop did not end well"; exit 1; }
