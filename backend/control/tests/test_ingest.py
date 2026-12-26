@@ -191,7 +191,10 @@ def test_an_older_history_and_live_calls_do_not_end_each_others_runs():
     assert find(e(5e6 - 1e5 + 5, "import", tool=True)) == begun_again
 
 
-@pytest.mark.parametrize(("kind", "raw"), [("user", "Räu%20me@x.org"), ("conversation", "c 1"), ("source", "a,b.pdf")])
+@pytest.mark.parametrize(
+    ("kind", "raw"),
+    [("user", "Räu%20me@x.org"), ("source", "a%2520b.pdf"), ("conversation", "c 1"), ("source", "a,b.pdf")],
+)
 def test_what_was_forgotten_stays_out_however_often_it_is_sent(db, kind, raw):
     theirs = {"sources": ["d2", raw]} if kind == "source" else {kind: raw}
     history = [call(1, "a peculiar hamster", **theirs), call(2, user="u2", conversation="c2")]

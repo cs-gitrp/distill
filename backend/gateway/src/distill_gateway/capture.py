@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import unicodedata
 from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, Protocol
@@ -133,7 +134,7 @@ class Capture:
 
 
 class Unclear(ValueError):
-    """A header that says two things."""
+    """A header that says two things, or an id in letters nobody can read for sure."""
 
 
 def told(headers: Iterable[tuple[str, str]]) -> dict[str, str]:
@@ -150,9 +151,17 @@ def told(headers: Iterable[tuple[str, str]]) -> dict[str, str]:
 
 
 def plain_id(raw: str) -> str:
-    """An id as its records are filed. Headers only carry ASCII safely, so an app sends other letters percent-encoded;
-    a deletion may name the same id either way, and must find the same records."""
-    return unquote(raw).strip()
+    """An id as its records are filed. Headers only carry ASCII safely, so an app sends other letters percent-encoded.
+    A deletion may name the same id either way, and must find the same records. A name can also have such a code of its
+    own, like the file `report%20final.pdf`, and nobody can tell the two apart. So it is read until no code is left:
+    then every way of writing it ends in the same place."""
+    try:
+        while (read := unquote(raw, errors="strict")) != raw:
+            raw = read
+        raw.encode()  # half an emoji
+    except UnicodeError as e:  # "M%FCller" is in an old encoding, and Möller would look the same to us
+        raise Unclear("an id") from e
+    return unicodedata.normalize("NFC", raw).strip()  # é can be one letter or two
 
 
 def _header_id(raw: str | None) -> str:
