@@ -12,6 +12,7 @@ import multiprocessing
 import signal
 import threading
 from collections.abc import Callable, Mapping
+from multiprocessing.connection import wait
 from multiprocessing.context import SpawnProcess
 from typing import Any, Protocol
 
@@ -64,7 +65,7 @@ class Apart:
                     self._end()
                     self._helper, self._pipe = self._new()
                 self._pipe.send((job, args))
-                return _answer(self._pipe, self._limit_s)
+                return _answer(self._pipe, self._helper, self._limit_s)
             except Failed as e:  # it said so itself, and goes on
                 log.warning("not kept: %s failed (%s)", job, e)
             except (OSError, EOFError, RuntimeError) as e:
@@ -81,7 +82,7 @@ class Apart:
         helper.start()
         theirs.close()
         try:
-            _answer(ours, self._start_s)
+            _answer(ours, helper, self._start_s)
         except (OSError, EOFError, RuntimeError) as e:
             helper.kill()
             ours.close()
@@ -98,9 +99,12 @@ class Failed(RuntimeError):
     """The helper is well, and could not do this."""
 
 
-def _answer(pipe: Pipe, limit_s: float) -> Any:
-    if not pipe.poll(limit_s):
+def _answer(pipe: Any, helper: SpawnProcess, limit_s: float) -> Any:
+    # the process too: one that dies while it starts leaves its end of the pipe open on Windows
+    if not wait([pipe, helper.sentinel], limit_s):
         raise TimeoutError(f"no answer in {limit_s:.0f} s")
+    if not pipe.poll(0):
+        raise EOFError
     went_well, value = pipe.recv()
     if not went_well:
         raise Failed(value)
