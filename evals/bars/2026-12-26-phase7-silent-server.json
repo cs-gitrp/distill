@@ -1,0 +1,22 @@
+{
+  "registered": "2026-12-26",
+  "phase": "7",
+  "source": "docs/product/EVALS.md section 2 (fail-open); adr/0014",
+  "rule": "Written before any result exists. Never edited: a deviation is a new dated file in this folder. A miss is published.",
+  "adds_to": "2026-12-26-phase7-chaos.json, which names faults where something breaks or dies. Here the server is there and says nothing: its process hangs, or every packet to and from it is lost. Nobody can tell that from a model that thinks for long until some time has passed, so the requests sent before that wait, and the share that succeeds can't be 1. These two phases are judged here; the shares of the first file (P7.answered, P7.answered_sdk) leave them out, its other bars don't.",
+  "bars": [
+    {
+      "id": "P7.silent_server",
+      "evals": "2",
+      "metric": "seconds from the start of the fault until the last request to the front that failed was sent",
+      "op": "<=",
+      "value": 10,
+      "unit": "s",
+      "measured_on": "the slower of the two faults, 16 requests a second, no retries. Succeeds and fails mean what they mean in the first file"
+    }
+  ],
+  "measured_without_a_bar": [
+    "how many requests of the first seconds failed or came late, and how late",
+    "how long until the hanging process was replaced"
+  ]
+}
