@@ -4,6 +4,7 @@ uvicorn --factory distill_control.server:from_environment
 
 DISTILL_APPS, DISTILL_CODE_KEY   who may call, and the key codes are made with (see distill_gateway.config)
 DISTILL_DB                       the trace store's file; without it requests pass through and nothing is recorded
+DISTILL_KEEP_DAYS                how long a record is kept: 90 days, or fewer. More is refused
 DISTILL_KEEP_TEXT=1              also keep scrubbed text. Starts a second process with the name finder (torch and
                                  gliner), and refuses to start without it. Otherwise only counts, timings and codes are
                                  stored.
@@ -26,6 +27,7 @@ from pathlib import Path
 
 import duckdb
 import httpx
+from distill_core.store import MAX_RETENTION_DAYS
 from distill_core.store import Scrubber as Scrub
 from distill_core.store import TraceStore
 from distill_gateway.app import create_app
@@ -57,13 +59,14 @@ def build(
     diary: Diary | None = None,
     helper: Apart | None = None,
     wait_for_store_s: float = WAIT_FOR_STORE_S,
+    keep_days: float = MAX_RETENTION_DAYS,
 ) -> FastAPI:
     """`helper` scrubs in a process of its own; `names` alone does it in this one, for tests."""
     routes = routes or Routes({})
     if approver_key and settings.app_for(f"Bearer {approver_key}"):
         raise ValueError("an app holds the approver's key, so it could approve itself")
     scrub = helper.scrub if helper else Scrubber(names, settings.code_key) if names else None
-    store = open_store(db, scrub, wait_for_store_s) if db else None
+    store = open_store(db, scrub, wait_for_store_s, keep_days) if db else None
     last = [diary.catch_up if diary else None, store.close if store else None, helper.close if helper else None]
     stop = partial(put_away, [job for job in last if job])
     if store:
@@ -76,14 +79,14 @@ def build(
     return api
 
 
-def open_store(db: str, scrub: Scrub | None, wait_s: float) -> TraceStore | None:
+def open_store(db: str, scrub: Scrub | None, wait_s: float, keep_days: float = MAX_RETENTION_DAYS) -> TraceStore | None:
     """None when the file is damaged or stays in use. Requests pass all the same, deletions are answered with "send it
     again", and `/v1/health` says that there is no store. A new file never takes its place: what was deleted is written
     in the old one."""
     end = time.monotonic() + wait_s
     while True:
         try:
-            return TraceStore(db, scrub)
+            return TraceStore(db, scrub, keep_days)
         except (duckdb.Error, OSError) as e:
             if time.monotonic() >= end:
                 log.error("the trace store can't be opened (%s): nothing is recorded until a restart", type(e).__name__)
@@ -138,6 +141,7 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
         approver_key=_set(env, "DISTILL_APPROVER_KEY"),
         diary=diary,
         helper=Apart(partial(recorder, settings.code_key)) if keep_text else None,
+        keep_days=float(_set(env, "DISTILL_KEEP_DAYS") or MAX_RETENTION_DAYS),
     )
 
 

@@ -8,7 +8,8 @@ import duckdb
 import httpx
 import pytest
 from distill_control.server import build, from_environment, keep_purging, put_away
-from distill_core.events import Keep
+from distill_core.events import CaptureEvent, Keep
+from distill_core.store import DAY, TraceStore
 from distill_gateway.config import App, Settings, key_digest
 from fastapi.testclient import TestClient
 
@@ -117,6 +118,29 @@ def test_nothing_is_recorded_unless_a_store_is_named():
         assert c.get("/v1/health").json()["ok"]
         r = c.post("/v1/forget", headers={"Authorization": "Bearer dk"}, json={"kind": "user", "id": "u"})
         assert r.status_code == 503
+
+
+def test_records_can_be_kept_shorter_and_never_longer(tmp_path):
+    db = str(tmp_path / "t.duckdb")
+    env = {"DISTILL_CODE_KEY": "x" * 32, "DISTILL_DB": db}
+    month_ago = TraceStore(db, clock=lambda: time.time() - 31 * DAY)
+    old = CaptureEvent(
+        "r1", "t", "a", time.time() - 31 * DAY, "e", "m", "original", 200, False, True, 1, 1, 1, 1, Keep.METADATA
+    )
+    month_ago.write([old])
+    month_ago.close()
+
+    def left():
+        with duckdb.connect(db, read_only=True) as c:
+            return c.execute("SELECT count(*) FROM requests").fetchone()[0]
+
+    for days, kept in (("", 1), ("30", 0)):
+        with TestClient(from_environment(env | {"DISTILL_KEEP_DAYS": days})):
+            time.sleep(0.3)  # purging runs beside the server, at once
+        assert left() == kept
+    for days in ("91", "0", "nan"):
+        with pytest.raises(ValueError):
+            from_environment(env | {"DISTILL_KEEP_DAYS": days})
 
 
 def test_a_damaged_store_stops_the_recording_and_not_the_requests(server, tmp_path):
