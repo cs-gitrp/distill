@@ -63,8 +63,9 @@ spare:
 front:
   replicas: 2
   # Requests at the server at once, from all fronts together. More than that go to a spare, unrecorded, instead of
-  # waiting in line. One server answers 100 a second on a slow machine (ADR-0014), so: 100 for every second a model takes.
-  serverTakes: 300
+  # waiting in line. One server answers 100 a second on a slow machine (ADR-0014), so 100 is right for models that take
+  # a second. With slower ones raise it by 100 for every second, or part of the traffic is not recorded.
+  serverTakes: 100
   image: docker.io/nginxinc/nginx-unprivileged:1.30-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
   resources:
     requests: {cpu: 100m, memory: 32Mi}
