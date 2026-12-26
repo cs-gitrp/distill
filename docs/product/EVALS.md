@@ -177,7 +177,12 @@ signature applied to models.
 
 ## 6. Environment fidelity
 
-**Planned** (PLAN phase 3).
+**Built** (`tools/measure_fidelity.py`), and measured on two sets that prove only the machinery: a
+[made-up shop](../../results/2026-12-26-env-fidelity-made-up.json), where a stock count that changes by the hour was
+closed as it should be, and the [rehearsal's DocuMind runs](../../results/2026-12-26-env-fidelity-rehearsal.json): 8 of 8
+replayed the same, 2 more were left out because they never searched. **Not measured yet:** a simulated tool, and
+anything on real runs. The bars also ask that whole answers agree (F0 and F1 95%, F2 90%, F3 80%), on at least 30 calls
+from 10 runs.
 
 | Metric | Ground truth | Pass bar |
 |---|---|---|
