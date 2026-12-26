@@ -54,7 +54,8 @@ class Routes:
 
     def __init__(self, routes: Mapping[Key, Route]) -> None:
         self._routes = dict(routes)
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()  # every request waits for it, so nothing slow is done under it
+        self._starting = threading.Lock()
 
     def __call__(self, ask: Ask) -> Plan:
         route = self._routes.get((ask.app.tenant, ask.app.name, ask.task or ""))
@@ -76,8 +77,19 @@ class Routes:
             return {k: r for k, r in self._routes.items() if r.rollout.stage in LIVE}
 
     def start(self, key: Key, at: float, card: str) -> None:
-        with self._lock:
-            self._routes[key].rollout.start(at, card)
+        """Takes as long as the disk needs to write it down, so it is not for the thread that serves requests."""
+        if not self._starting.acquire(blocking=False):  # nor may many of them pile up behind a disk that hangs
+            raise ValueError("another rollout is just being started")
+        try:
+            rollout = self._routes[key].rollout
+            with self._lock:
+                first = rollout.first_move(at, card)
+            if rollout.tell:
+                rollout.tell(first)
+            with self._lock:
+                rollout.begin(first)
+        finally:
+            self._starting.release()
 
     def roll_back(self, key: Key, at: float, why: str) -> bool:
         """Whether there was anything to take back. A model in shadow answers nobody, and goes on watching."""
