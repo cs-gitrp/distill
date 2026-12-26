@@ -2,7 +2,7 @@
 
 import hashlib
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 import announce_rungs
 import make_card
@@ -25,7 +25,12 @@ DATASET = {
 WHO = {"raw": 0.2, "wrong": 0.4, "meant": 0.95, "teacher": 0.6}
 SHARP = {"part": "dev", "dataset": "sha256:d"}
 SHARP |= {"all": {"about_the_subject": WHO} | {f"in_first_{k}": WHO for k in (1, 3, 5)}}
-ORIGINAL = {"model": make_card.ORIGINAL, "p95_s": 0.5, "tokens": {"in": 500, "out": 150, "thinking": 100}}
+ORIGINAL = {
+    "dataset": "sha256:d",
+    "model": make_card.ORIGINAL,
+    "p95_s": 0.5,
+    "tokens": {"in": 500, "out": 150, "thinking": 100},
+}
 APP = Frame(*frame(make_card.ROOT / make_card.CASES))
 PRICES = {"models": [make_card.prices_now()["original"]], "offers": []}
 CHEAP = {"model": "tiny", "provider": "Groq", "in": 0.01, "out": 0.02, "seen": "x", "source": "x"}
@@ -106,6 +111,12 @@ def test_an_original_whose_thinking_was_not_counted_is_measured_again(lists):
         announce_rungs.rung_1(DATASET, SHARP, ORIGINAL | {"tokens": {"in": 1, "out": 1, "thinking": None}}, [])
 
 
+def test_an_original_that_was_timed_on_other_questions_does_not_count(lists):
+    lists()
+    with pytest.raises(NotReady, match="other questions"):
+        announce_rungs.rung_1(DATASET, SHARP, ORIGINAL | {"dataset": "sha256:rehearsal"}, [])
+
+
 def test_the_search_is_announced_after_rung_1_and_opens_no_goldens(lists):
     with pytest.raises(NotReady, match="rung 1 comes first, and the ledger has it as: nothing"):
         announce_rungs.rung_2(DATASET, SHARP, [])
@@ -166,6 +177,17 @@ TALK = Dialogue(
 WORDS = Swap(APP, put_back({"opening": "Say the last message in full.", "ending": "Reply with JSON."}, APP))
 
 
+TALK = replace(TALK, meant="Since when is Quellenhof let?")
+TRY = {
+    "words": "sha256:y", "questions": ["r"], "scores": [1.0], "faults": {}, "shown": True, "searched": ["since when"],
+    "new": {"opening": "Say it.", "ending": "JSON"}, "replies": ['{"question": "Since when is Zanzibar let?"}'],
+}  # fmt: skip
+
+
+def swapped(opening):
+    return Swap(APP, put_back({"opening": opening, "ending": "JSON"}, APP))
+
+
 def scored(i, finds):
     """`finds`: name -> one question in how many goes wrong."""
     right = {w: not every or i % every != 0 for w, every in finds.items()}
@@ -181,7 +203,7 @@ def tried(tmp_path, lists):
     book = skipped(lists)
     book = after(book, "preregister", announce_rungs.rung_2(DATASET, SHARP, book))
 
-    def made(finds=None, words=WORDS, cases=None, loads=((1, 0.2, 5.0), (8, 0.4, 8.0)), **more):
+    def made(finds=None, words=WORDS, cases=None, loads=((1, 0.2, 5.0), (8, 0.4, 8.0)), notes=(), tries=(), **more):
         finds = {"teacher": 0} | (finds or {"as_it_is": 5, "words-1": 50})
         lines = {
             f"must-pass-{n}.jsonl": [{"request_id": k, "text": v} for k, v in (cases or good_replies()).items()]
@@ -194,7 +216,8 @@ def tried(tmp_path, lists):
             "run_id": "d1-0-1",
             "prompt": [{"role": "user", "content": f"{APP.opening}Pelikan{APP.ending}"}],
         }
-        lines |= {"train.jsonl": [turn], "dialogues.jsonl": [asdict(TALK)]}
+        lines |= {"train.jsonl": [turn], "dialogues.jsonl": [asdict(replace(TALK, meant="", answer=""))]}
+        lines |= {"notes.jsonl": notes or [asdict(TALK)], "tries.jsonl": tries}
         text = {n: "".join(json.dumps(x) + "\n" for x in rows) for n, rows in lines.items()}
         steps = [{"in_flight": n, "p95_s": p, "questions_per_s": q} for n, p, q in loads]
         candidates = {
@@ -205,6 +228,8 @@ def tried(tmp_path, lists):
             for n in finds if n != "teacher"
         }  # fmt: skip
         rung = {"rung": 2, "plan": book[-1].hash, "rehearsal": False, "dataset": "sha256:d", "candidates": candidates}
+        rung |= {"loads_asked": [n for n, _, _ in loads], "minutes": 90.0, "search": {"thrown_away_for_copied_text": 2}}
+        rung |= {n: sha(text[f"{n}.jsonl"]) for n in ("notes", "tries")}
         about = {"part": "dev", "dataset": "sha256:d", "scores": sha(text["dev-scores.jsonl"])}
         about |= {"answers": {n: f"sha256:{n}" for n in candidates}}
         whole = {
@@ -243,6 +268,8 @@ def test_better_instructions_that_hold_every_condition_pass(tried):
         ({"cases": good_replies() | {"negation-1": "not json"}}, "words-1", "passed"),  # only reported
         ({"loads": ((1, 0.7, 5.0),)}, "words-1", "missed"),
         ({"loads": ((1, 0.2, 0.5),)}, "words-1", "missed"),  # quick, and dearer than the original
+        ({"rung.json": {"loads_asked": [1, 8, 32]}}, "words-1", "undecided"),  # no time was left for the last load
+        ({"rung.json": {"loads_asked": [1, 8, 32]}, "finds": {"as_it_is": 5}}, "as_it_is", "missed"),
     ],
 )
 def test_what_the_rung_comes_to(tried, more, chosen, said):
@@ -265,11 +292,34 @@ def test_what_the_rung_comes_to(tried, more, chosen, said):
             "breaks a rule",
         ),
         ({"words": Swap(Frame("Else", ""), WORDS.new)}, "other words than DocuMind's"),
+        ({"rung.json": {"notes": "sha256:x"}}, "notes.jsonl is that of another search"),
+        ({"rung.json": {"tries": "sha256:x"}}, "tries.jsonl is that of another search"),
+        ({"words": swapped("As in Quellenhof.")}, "breaks a rule"),  # in a note, and in no recorded conversation
+        ({"words": swapped("As in Zanzibar."), "tries": [TRY]}, "breaks a rule"),  # in a reply it was shown
+        ({"original.json": {"dataset": "sha256:x"}}, "original was timed on other questions"),
     ],
 )
 def test_what_does_not_belong_together_or_copies_somebody_is_refused(tried, more, why):
     with pytest.raises(NotReady, match=why):
         announce_rungs.judged(*tried(**more))
+
+
+def test_what_was_to_be_reported_without_a_bar_is(tried):
+    """The bar file names it: how often an asked-for opinion is seen, what was thrown away, what the cards cost."""
+    files, plan = tried()
+    made = announce_rungs.judged(files, plan)
+    assert made["card_hours"] == 1.5 and made["search"]["thrown_away_for_copied_text"] == 2
+    assert made["candidates"]["words-1"]["sees_opinions"] is None  # nobody in this made-up set asks for one
+    (files.path("dev-scores.jsonl")).write_text(
+        "".join(json.dumps(r | {"lean": "opinion"}) + "\n" for r in files.many("dev-scores.jsonl")), encoding="utf-8"
+    )
+    summary = files.one("dev-summary.json") | {"scores": sha(files.path("dev-scores.jsonl").read_text("utf-8"))}
+    files.path("dev-summary.json").write_text(json.dumps(summary), encoding="utf-8")
+    made = announce_rungs.judged(files, plan)
+    assert made["candidates"]["words-1"]["sees_opinions"] == (0.0, 100) == made["original"]["sees_opinions"]
+    said = announce_rungs.result(made, plan, "results/x.json")["metrics"]
+    assert said["sees_opinions"] == {"original": (0.0, 100), "words-1": (0.0, 100), "as_it_is": (0.0, 100)}
+    assert said["card_hours"] == 1.5
 
 
 def test_scores_for_some_of_the_questions_are_refused(tried, monkeypatch):

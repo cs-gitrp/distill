@@ -10,6 +10,7 @@ said is never touched (`distill_core.frames`).
 
 from __future__ import annotations
 
+import json
 import random
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -19,11 +20,12 @@ from distill_core.frames import Frame, OtherWords, Swap
 from distill_core.replies import fits
 
 from distill_learning.copied import Said
-from distill_learning.dialogues import Dialogue
-from distill_learning.rewrite import READS
+from distill_learning.dialogues import Dialogue, annotate
+from distill_learning.rewrite import READS, latest_message
 
 LONGEST = 4000  # letters in both pieces together: they are paid for with every question
 PIECES = ("opening", "ending")
+NOTED_AT_ONCE = 16  # conversations between two counts of the questions that can be scored
 SHAPE = '{"question": "...", "asks_for_opinion": true or false}'
 ASKED = """A small language model helps an app that answers questions about a document. It reads the chat so far and
 turns the person's latest message into one complete question, which is then used to search the document. It gets a
@@ -69,7 +71,8 @@ class Question:
 
     @property
     def typed(self) -> str:
-        return self.talk.followups()[self.turn][1]
+        """The latest message as the model gets it: the scrubber may have replaced a name in it since the recording."""
+        return latest_message(json.dumps({"messages": self.prompt}))
 
     @property
     def lean(self) -> str:
@@ -78,11 +81,15 @@ class Question:
 
 def questions(rows: Iterable[Mapping[str, Any]], talks: Mapping[str, Dialogue], app: Frame) -> list[Question]:
     """The training rows an answer can be judged on: last questions with a note of the words that answer them."""
+    return [q for q in _last(rows, talks, app) if q.talk.answer]
+
+
+def _last(rows: Iterable[Mapping[str, Any]], talks: Mapping[str, Dialogue], app: Frame) -> list[Question]:
     out = []
     for r in rows:
         name, _, turn = r["run_id"].rpartition("-")
         talk, at = talks[name], int(turn) - 1
-        if at != len(talk.leans) - 1 or not talk.answer:
+        if at != len(talk.leans) - 1:
             continue
         try:
             between = app.between(r["prompt"][0]["content"])
@@ -90,6 +97,29 @@ def questions(rows: Iterable[Mapping[str, Any]], talks: Mapping[str, Dialogue], 
             continue
         out.append(Question(r["request_id"], r["prompt"], between, talk, at))
     return out
+
+
+def with_notes(
+    rows: Sequence[Mapping[str, Any]],
+    talks: Mapping[str, Dialogue],
+    app: Frame,
+    complete: Callable[[str], str],
+    can_tell: Callable[[Question], bool],
+    enough: int,
+    seed: int,
+    at_once: int,
+) -> tuple[list[Question], dict[str, Dialogue]]:
+    """(the training questions a search can be scored on, all conversations with their notes).
+
+    A recording has notes only for the conversations that models are judged on. So the model that wrote the chats notes
+    training ones too, in an order the seed fixes, until there are `enough` questions or no more conversations."""
+    now = dict(talks)
+    todo = [q.talk.id for q in _last(rows, now, app) if not q.talk.meant]
+    random.Random(seed).shuffle(todo)  # noqa: S311 (not for secrets)
+    while len(have := [q for q in questions(rows, now, app) if can_tell(q)]) < enough and todo:
+        some, todo = todo[:NOTED_AT_ONCE], todo[NOTED_AT_ONCE:]
+        now |= {d.id: d for d in annotate(complete, [now[t] for t in some], at_once)}
+    return have, now
 
 
 def split(rows: Sequence[Question], choose: int, seed: int) -> tuple[list[Question], list[Question]]:
@@ -113,6 +143,19 @@ def seen_by_it(rows: Iterable[Mapping[str, Any]], talks: Mapping[str, Dialogue])
         said = [m["content"] for m in (*r["prompt"], *r.get("completion", ()))]
         out += [(talk.person, text) for text in (*said, talk.meant, talk.answer) if text]
     return out
+
+
+def show_again(said: Said, notes: Iterable[Mapping[str, Any]], person: Mapping[str, str]) -> None:
+    """What the improving model was shown besides the chats, as `Trial` writes it down. `person`: question -> who."""
+    for n in notes:
+        if n.get("shown"):
+            for q, *texts in zip(n["questions"], n["replies"], n["searched"], strict=True):
+                for text in texts:
+                    said.show(person[q], text, list(n["new"].values()))
+
+
+def who_asked(rows: Iterable[Mapping[str, Any]], talks: Mapping[str, Dialogue]) -> dict[str, str]:
+    return {r["request_id"]: talks[r["run_id"].rpartition("-")[0]].person for r in rows}
 
 
 def given(app: Frame) -> list[str]:
@@ -222,9 +265,13 @@ class Trial:
             found = self._look(batch, replies)
             scores = [worth(r, f) for r, f in zip(replies, found, strict=True)]
             told = [feedback(q, r, f) for q, r, f in zip(batch, replies, found, strict=True)]
-        row = {"words": swap.hash, "questions": [q.id for q in batch], "scores": scores, "faults": wrong}
-        # words that were copied are written down nowhere
-        self._note(row if wrong else row | {"new": pieces(swap.new), "replies": replies})
+        row: dict[str, Any] = {"words": swap.hash, "questions": [q.id for q in batch], "scores": scores}
+        row["faults"] = wrong
+        if not wrong:  # words that were copied are written down nowhere
+            row |= {"new": pieces(swap.new), "replies": replies, "searched": [f.searched for f in found]}
+            row["shown"] = capture_traces
+        show_again(self._said, [row], {q.id: q.talk.person for q in batch})
+        self._note(row)
         seen = [
             {"The chat": q.between, "The small model's reply": r, "What came of it": t}
             for q, r, t in zip(batch, replies, told, strict=True)

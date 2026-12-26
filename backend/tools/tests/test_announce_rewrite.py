@@ -2,7 +2,7 @@ import announce_rewrite
 import make_card
 import pytest
 from distill_evals.card import NotReady
-from distill_evals.ledger import NEEDED
+from distill_evals.ledger import NEEDED, Entry
 
 DATASET = {"id": "sha256:d", "teacher": "gpt-oss-20b-Q8_0.gguf", "rows": {"train": 1800, "dev": 250, "golden": 1100}}
 DATASET |= {"teacher_reply_unusable": {"train": 55, "dev": 3}}
@@ -41,6 +41,37 @@ def test_the_entry_has_what_the_ledger_and_the_card_ask_for():
     assert (make_card.ROOT / announce_rewrite.ADDED).is_file() and "1745 calls to learn from" in body["data"]
     assert "above -3 points" in body["bar"] and "all 36 must-pass cases" in body["bar"]
     assert body["cases"].startswith("sha256:") and body["prices"]["original"]["model"] == make_card.ORIGINAL
+
+
+def climbed(*rungs):
+    """A ledger with these rungs in it: (which, how it came out, or None while it is open)."""
+    book, on = [], {"slice": "documind/rewrite", "on": {"dataset": "sha256:d"}}
+    for rung, how in rungs:
+        body = on | {"rung": rung, "decision": "x", "why": "x"} | {k: "x" for k in NEEDED["preregister"]}
+        kind = "decision" if how == "skipped" else "preregister"
+        book.append(Entry.after(book[-1] if book else None, kind, body | {"outcome": how}, "2026-12-26T12:00:00Z"))
+        if how and how != "skipped":
+            result = {"of": book[-1].seq, "outcome": how, "metrics": {"a": 1}, "evidence": ["x"]}
+            book.append(Entry.after(book[-1], "result", result, "2026-12-26T12:00:00Z"))
+    return book
+
+
+@pytest.mark.parametrize(
+    ("rungs", "why"),
+    [
+        ([], "rung 1 .an existing cheaper model. is not in the ledger"),
+        ([(1, None)], "rung 1 .an existing cheaper model. is still open"),
+        ([(1, "skipped")], "rung 2 .better instructions. is not in the ledger"),
+        ([(1, "missed"), (2, None)], "rung 2 .better instructions. is still open"),
+        ([(1, "skipped"), (2, "passed")], "rung 2 .better instructions. passed: its candidate sits the exam first"),
+        ([(1, "passed"), (2, "missed")], "rung 1 .an existing cheaper model. passed"),
+    ],
+)
+def test_no_training_is_announced_before_the_cheaper_ways_are_on_record(rungs, why):
+    with pytest.raises(NotReady, match=why):
+        announce_rewrite.climbed_to_training(climbed(*rungs), "sha256:d")
+    for done in ("missed", "undecided"):
+        announce_rewrite.climbed_to_training(climbed((1, "skipped"), (2, done)), "sha256:d")
 
 
 def test_nothing_is_announced_for_what_nobody_may_have_taught():

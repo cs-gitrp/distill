@@ -17,7 +17,7 @@ from __future__ import annotations
 
 import unicodedata
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
 from distill_learning.names import NOBODY, RARELY
@@ -49,6 +49,14 @@ def runs(text: str) -> set[str]:
     return {" ".join(w[i : i + RUN]) for i in range(len(w) - RUN + 1)}
 
 
+def _long(text: str) -> set[str]:
+    return {w for w in words(text) if len(w) >= SHORT}
+
+
+def _pieces(texts: Iterable[str]) -> set[str]:
+    return {piece for t in texts for piece in runs(t) | _long(t)}
+
+
 @dataclass(frozen=True, slots=True)
 class Copied:
     """How much was copied. The pieces themselves are never written anywhere: they may be somebody's."""
@@ -68,16 +76,24 @@ class Said:
         by: defaultdict[str, list[str]] = defaultdict(list)
         for person, text in texts:
             by[person].append(" ".join(words(text)))
-        self._by = [f" {' | '.join(said)} " for said in by.values()]
+        self._by = {person: f" {' | '.join(said)} " for person, said in by.items()}
+        self._shown: defaultdict[str, set[str]] = defaultdict(set)  # piece -> whose chat it was made from
         given = list(given)
         self._given_words = {w for text in given for w in words(text)}
         self._given_runs = {r for text in given for r in runs(text)}
 
+    def show(self, person: str, text: str, own: Sequence[str]) -> None:
+        """The improving model was shown this as well, which another model made of what `person` said: a reply, or what
+        was searched for in the end. Words of the instructions that model was given (`own`) come from nobody."""
+        new = _pieces([text]) - _pieces(own)
+        for piece in new:
+            self._shown[piece].add(person)
+
     def in_(self, *texts: str) -> Copied:
         some = {r for t in texts for r in runs(t)} - self._given_runs
-        single = {w for t in texts for w in words(t) if len(w) >= SHORT} - self._given_words - NOBODY - RARELY
+        single = {w for t in texts for w in _long(t)} - self._given_words - NOBODY - RARELY
         return Copied(sum(map(self._of_few, some)), sum(map(self._of_few, single)))
 
     def _of_few(self, piece: str) -> bool:
-        people = sum(f" {piece} " in said for said in self._by)
-        return 0 < people < MANY
+        people = {person for person, said in self._by.items() if f" {piece} " in said} | self._shown.get(piece, set())
+        return 0 < len(people) < MANY

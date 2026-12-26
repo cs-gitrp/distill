@@ -7,8 +7,8 @@
 `dev-summary.json` is rewrite_score.py on the development questions with nobody's answers but the original's, and
 `original.json` comes from measure_original.py. `existing` works out from prices, companies and terms which models may
 be asked at all; when none may, the rung is skipped, and the entry says why for each. The folders of a `result` are
-those with dataset.json, train.jsonl, dialogues.jsonl, original.json, rung.json, and the dev-* scores of the
-candidates. Without --write the entry is only shown.
+those with dataset.json, train.jsonl, dialogues.jsonl, original.json, rung.json with everything beside it, and the
+dev-* scores of the candidates. Without --write the entry is only shown.
 """
 
 from __future__ import annotations
@@ -36,12 +36,13 @@ from distill_evals.rungs import (
     outcome,
     plan_of,
     rates,
+    sees_opinions,
     standing,
 )
 from distill_learning.copied import Said
 from distill_learning.dialogues import Dialogue
 from distill_learning.must_pass import blocking, failures, frame
-from distill_learning.prompt_search import faults, given, seen_by_it
+from distill_learning.prompt_search import faults, given, seen_by_it, show_again, who_asked
 from ledger import record
 from make_card import (
     CASES,
@@ -65,6 +66,7 @@ SEARCH = {
     "small_model": "Qwen/Qwen3.5-2B, not trained",
     "improving_model": "gpt-oss-20b, run by us",
     "questions_asked_at_most": 600,
+    "questions_with_notes": 120,
     "choosing_questions": 40,
     "at_a_time": 5,
     "finalists": 3,
@@ -99,6 +101,11 @@ def _start(dataset: Mapping[str, Any], summary: Mapping[str, Any], book: Sequenc
     }
 
 
+def _timed_on(original: Body, dataset: str) -> None:
+    if original.get("dataset") != dataset:
+        raise NotReady("the original was timed on other questions than these: measure it again")
+
+
 def _planned(body: Body) -> Body:
     """The conditions, the same for both rungs."""
     k = body["places"]
@@ -125,6 +132,7 @@ def rung_1(
     body = _start(dataset, summary, book, EXISTING)
     if original["model"] != ORIGINAL or original["tokens"].get("thinking") is None:
         raise NotReady("original.json doesn't say how much of the original's replies nobody reads: measure it again")
+    _timed_on(original, dataset["id"])
     prices = _of(PRICES)
     provider = prices_now()["original"]["provider"]
     found = existing(prices, _of(COMPANIES), APP, original["tokens"], (ORIGINAL, provider), RULE.cost)
@@ -206,13 +214,19 @@ def _belongs(files: Found, plan: Entry, rung: Body, summary: Body) -> None:
             raise NotReady(f"the scores of {name} are those of other answers")
         if fingerprint(files.path(f"must-pass-{name}.jsonl")) != c["must_pass"]:
             raise NotReady(f"must-pass-{name}.jsonl is that of another candidate")
+    for name in ("notes", "tries") if plan.body["rung"] == INSTRUCTIONS else ():
+        if fingerprint(files.path(f"{name}.jsonl")) != rung[name]:
+            raise NotReady(f"{name}.jsonl is that of another search")
 
 
 def _nothing_copied(files: Found, candidates: Mapping[str, Body]) -> None:
-    """Looked at again here, because what comes out is published."""
-    app = Frame(*frame(ROOT / CASES))
-    talks = {d["id"]: Dialogue(**d) for d in files.many("dialogues.jsonl")}
-    said = Said(seen_by_it(files.many("train.jsonl"), talks), given(app))
+    """Looked at again here, because what comes out is published: everything that the improving model was shown."""
+    if not any(c.get("words") for c in candidates.values()):
+        return
+    app, train = Frame(*frame(ROOT / CASES)), files.many("train.jsonl")
+    talks = {d["id"]: Dialogue(**d) for name in ("dialogues.jsonl", "notes.jsonl") for d in files.many(name)}
+    said = Said(seen_by_it(train, talks), given(app))
+    show_again(said, files.many("tries.jsonl"), who_asked(train, talks))
     for name, c in candidates.items():
         if not c.get("words"):
             continue
@@ -223,7 +237,9 @@ def _nothing_copied(files: Found, candidates: Mapping[str, Body]) -> None:
             raise NotReady(f"{name} breaks a rule and can't be a finalist: {wrong}")
 
 
-def _cost_and_time(c: Mapping[str, Any], plan: Entry, original: Body) -> Body:
+def _cost_and_time(c: Mapping[str, Any], plan: Entry, original: Body, loads: Sequence[int] = ()) -> Body:
+    """Against today's model. None when the job had no time left for all of its `loads`: which one is the busiest that
+    is still quick enough, nobody knows then."""
     price, machine = plan.body["prices"]["original"], plan.body["prices"]["machine"]
     if hosted := c.get("hosted"):
         paid = next(
@@ -234,6 +250,8 @@ def _cost_and_time(c: Mapping[str, Any], plan: Entry, original: Body) -> Body:
             for t, p in ((original["tokens"], price), (hosted["tokens"], paid))
         )
         return {"cost": new / old, "time": hosted["p95_s"] / original["p95_s"], "read_at": hosted}
+    if [x["in_flight"] for x in c["loads"]] != list(loads):
+        return {"cost": None, "time": None, "read_at": None}
     load = running_at(c["loads"], RULE.latency * original["p95_s"])
     usd = costs(load["questions_per_s"], original["tokens"], price, machine["usd_per_hour"])
     return {"cost": usd["ratio"], "time": load["p95_s"] / original["p95_s"], "read_at": load}
@@ -247,6 +265,7 @@ def judged(files: Found, plan: Entry) -> Body:
     taught_by(dataset)
     learned_from(dataset)
     _belongs(files, plan, rung, summary)
+    _timed_on(original, dataset["id"])
     _nothing_copied(files, rung["candidates"])
     rows, k = files.many("dev-scores.jsonl"), plan.body["places"]
     if len(rows) != plan.body["on"]["questions"]:
@@ -257,12 +276,13 @@ def judged(files: Found, plan: Entry) -> Body:
     for name, c in rung["candidates"].items():
         said = {r["request_id"]: r["text"] for r in files.many(f"must-pass-{name}.jsonl")}
         wrong = failures(ROOT / CASES, said)
-        mine, paid = rates(rows, name, k), _cost_and_time(c, plan, original)
+        mine, paid = rates(rows, name, k), _cost_and_time(c, plan, original, rung.get("loads_asked", ()))
         right = [case not in wrong for case in has_to]
         gates[name] = on_development(mine, teacher, right, paid["cost"], paid["time"], RULE, EXTRA_MARGIN)
         shown[name] = {
             "model": c["model"], "words": c.get("words"), "outcome": outcome(gates[name]), "rates": mine,
-            "conditions": [asdict(g) for g in gates[name]], "must_pass_failed": wrong, **paid,
+            "sees_opinions": sees_opinions(rows, name), "conditions": [asdict(g) for g in gates[name]],
+            "must_pass_failed": wrong, **paid,
         }  # fmt: skip
     chosen = best(gates)
     return {
@@ -272,9 +292,10 @@ def judged(files: Found, plan: Entry) -> Body:
         "chosen": chosen,
         "outcome": outcome(gates[chosen]),
         "places": k,
-        "original": {"rates": teacher, "measured": original},
+        "original": {"rates": teacher, "sees_opinions": sees_opinions(rows, "teacher"), "measured": original},
         "candidates": shown,
         "search": rung.get("search"),
+        "card_hours": round(rung["minutes"] / 60, 2) if "minutes" in rung else None,
         "dataset": dataset,
         "made_with": {"distill": summary.get("distill"), "documind": summary.get("documind")},
     }
@@ -291,6 +312,11 @@ def result(made: Body, plan: Entry, where: str) -> Body:
             "conditions": c["conditions"],
             "original": made["original"]["rates"],
             "every candidate": {n: x["rates"] for n, x in made["candidates"].items()},
+            "sees_opinions": {
+                n: x["sees_opinions"] for n, x in ({"original": made["original"]} | made["candidates"]).items()
+            },
+            "search": made["search"],
+            "card_hours": made["card_hours"],
         },
         "evidence": [where, BARS],
     }

@@ -7,7 +7,7 @@ import pytest
 from distill_evals.decide import Rule
 from distill_evals.exam import Closed, plan_for
 from distill_evals.ledger import append, read
-from distill_evals.rungs import best, existing, on_development, outcome, plan_of, rates, standing
+from distill_evals.rungs import best, existing, on_development, outcome, plan_of, rates, sees_opinions, standing
 
 CONFIG = Path(__file__).resolve().parents[3] / "config"
 TOKENS = {"in": 500, "out": 150, "thinking": 100}
@@ -144,6 +144,24 @@ def test_one_that_passes_stands_before_a_better_one_that_does_not():
     assert best(tried) == "words-3"
     assert best({k: tried[k] for k in ("words-1",)}) == "words-1"
     assert best({"words-1": tried["words-2"], "words-2": tried["words-2"]}) == "words-1"
+
+
+def test_of_those_that_do_not_pass_the_exact_answer_decides_as_registered():
+    """The bar file knows two kinds, those that pass and those that don't. What could not be measured is no merit."""
+    tried = {
+        "as_it_is": judged({"exact": (0.66, 100)}, cost=None),
+        "words-1": judged({"exact": (0.68, 100)}, time=3.0),
+    }
+    assert [outcome(tried[k]) for k in tried] == ["undecided", "missed"]
+    assert best(tried) == "words-1"
+
+
+def test_how_often_a_question_that_asks_for_an_opinion_is_seen():
+    """A model that never sees one is right on nine in ten: most questions ask for none. So it is told by itself."""
+    rows = [row(i, never=(True, 1, False), always=(True, 1, True)) for i in range(50)]
+    assert rates(rows, "never", 1)["opinion"][0] == 0.8
+    assert sees_opinions(rows, "never") == (0.0, 10) and sees_opinions(rows, "always") == (1.0, 10)
+    assert sees_opinions([r for r in rows if r["lean"] != "opinion"], "always") is None
 
 
 PLAN = {k: "x" for k in ("experiment", "hypothesis", "data", "eval", "bar", "decision_rule")}

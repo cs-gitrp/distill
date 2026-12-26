@@ -124,6 +124,8 @@ def belongs(jobs: Jobs, plan: Entry) -> None:
             raise NotReady(f"{part}-summary.json is about other questions")
         if summary["scores"] != fingerprint(jobs.files[f"{part}-scores.jsonl"]):
             raise NotReady(f"{part}-scores.jsonl belongs to another summary")
+    if jobs.one("original.json").get("dataset") != dataset["id"]:
+        raise NotReady("the original was timed on other questions than these: measure it again")
     if jobs.one("golden-summary.json")["answers"]["student"] != exam["answers"]["golden-student"]:
         raise NotReady("the golden scores are those of another model")
     for who in ("student", "untrained"):

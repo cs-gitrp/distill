@@ -59,3 +59,23 @@ def test_two_conversations_do_not_make_one_sentence():
 def test_the_pieces_are_counted_and_never_told():
     found = said(TALK).in_("Pooja Nair: can the landlord keep the deposit")
     assert found and "ooja" not in repr(found)
+
+
+def test_what_a_model_made_of_a_chat_and_showed_is_somebodys_too():
+    """The small model's reply and its translation are shown to the improving model as well: a name that the chat has in
+    Hindi letters, or a sentence said again in other words, comes out of those."""
+    s = said(HINDI)
+    asked = "What does Gopal Krishnan pay for the flat each month?"
+    assert not s.in_("As in: Gopal Krishnan"), "nobody has shown it yet"
+    s.show("p0", asked, own=[GIVEN])
+    assert s.in_("As in: Gopal Krishnan").words == 2 and s.in_(f"For example: {asked}").runs
+    for i in range(1, MANY):
+        s.show(f"p{i}", asked, own=[GIVEN])
+    assert not s.in_(f"For example: {asked}")  # by now many people's
+
+
+def test_words_a_model_says_after_its_own_instructions_were_not_copied_from_anybody():
+    mine = "Turn the last message into one full question about Bilirubin."
+    s = said(TALK)
+    s.show("p0", f"{mine} How much?", own=[mine])
+    assert not s.in_(mine)

@@ -6,8 +6,11 @@
 #
 # - Only the app's own words before and after the conversation may change. What people said goes through letter for
 #   letter.
-# - It learns from training questions. The development questions are asked at the end, once, of the three best and of
-#   the app's own words. The goldens lie in the same folder and are never opened.
+# - It learns from training questions. The recording has notes of what a question means and which words answer it only
+#   for conversations that models are judged on, so gpt-oss-20b, which wrote the chats, first notes some training ones
+#   too, in the minutes the other model needs to start.
+# - The development questions are asked at the end, once, of the three best and of the app's own words. The goldens lie
+#   in the same folder and are never opened.
 # - An answer is worth what DocuMind's own search finds with it, as in every other test of this step.
 # - Instructions that hold text copied from a conversation lose, whatever they score.
 #
@@ -28,11 +31,13 @@ VLLM = "0.34.0"
 LLAMA = "b13683"
 GEPA = "0.1.4"
 BUDGET = 600  # questions the small model is asked during the search, at most
-CHOOSE = 40  # training questions that choose inside the search; it learns from the others
+ENOUGH = 120  # training questions with a note of their answer
+CHOOSE = 40  # of these choose inside the search; it learns from the others
 BATCH = 5  # questions in one round
 FINALISTS = 3
 SEED = 0
 MINUTES = 80  # the search stops here, counted from the start of the job, which has 120
+LAST = 110  # no load is measured after this: a job that Kaggle stops leaves nothing that counts
 LOADS = (1, 2, 4, 8, 16, 32)  # questions in flight
 ASKED = 100  # questions at each load, at least
 REHEARSAL = False
@@ -49,7 +54,7 @@ W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf", "PYTHONUNBUFFERED": "1"}
 if not GPUS:
-    REHEARSAL, BUDGET, CHOOSE, BATCH, LOADS, ASKED = True, 48, 6, 3, (1, 4), 12
+    REHEARSAL, BUDGET, ENOUGH, CHOOSE, BATCH, LOADS, ASKED = True, 48, 24, 6, 3, (1, 4), 12
 elif GPUS < 2:
     raise SystemExit("this needs both cards")
 FILES = [p for p in Path("/kaggle/input").rglob("*") if p.is_file()]
@@ -99,7 +104,7 @@ from distill_evals.ledger import read
 from distill_evals.rungs import INSTRUCTIONS, plan_of
 from distill_learning.dialogues import Dialogue
 from distill_learning.must_pass import frame, prompts
-from distill_learning.prompt_search import questions, split
+from distill_learning.prompt_search import questions, show_again, split, who_asked, with_notes
 
 CASES = W / "distill" / "evals" / "must_pass" / "documind-rewrite.json"
 APP = Frame(*frame(CASES))
@@ -107,17 +112,17 @@ PLAN, PLACES = None, 3
 if not REHEARSAL:
     PLAN = plan_of(read(W / "distill" / "results" / "ledger.jsonl"), "documind/rewrite", DATASET["id"], INSTRUCTIONS)
     said, PLACES = PLAN.body["search"], PLAN.body["places"]
-    mine = {"questions_asked_at_most": BUDGET, "choosing_questions": CHOOSE, "at_a_time": BATCH}
+    mine = {"small_model": f"{MODEL}, not trained", "questions_asked_at_most": BUDGET}
+    mine |= {"questions_with_notes": ENOUGH, "choosing_questions": CHOOSE, "at_a_time": BATCH}
     mine |= {"finalists": FINALISTS, "minutes_at_most": MINUTES, "seed": SEED, "library": f"gepa {GEPA}"}
     if other := {k: (v, said[k]) for k, v in mine.items() if said[k] != v}:
         raise SystemExit(f"the plan is for another search: {other}")
     print("plan: entry", PLAN.seq, "of", PLAN.at)
 talks = {d["id"]: Dialogue(**d) for d in rows_of(TALKS)}
 train = rows_of(TRAIN)
-QUESTIONS = questions(train, talks, APP)
-names = sorted({q.talk.source for q in QUESTIONS})
-print(len(QUESTIONS), "of", len(train), "training questions come with a note of their answer, on", names)
-split(QUESTIONS, CHOOSE, SEED)  # too few of them stops the job here, before the cards have anything to do
+names = sorted({talks[r["run_id"].rpartition("-")[0]].source for r in train})
+had = len(questions(train, talks, APP))
+print(had, "of", len({r["run_id"].rpartition("-")[0] for r in train}), "training conversations have notes, on", names)
 
 # %% [markdown]
 # ## Install
@@ -178,6 +183,12 @@ def write(prompt):
     return f"Here it is:\n```\n{now}\n{rules[next(turn) % 3] if piece == 'opening' else 'Only the JSON.'}\n```"
 
 
+def note(prompt):
+    passage = prompt.partition("<<<\n")[2].partition("\n>>>")[0].split()
+    asked = re.search(r"The last message: (.+)", prompt)[1]
+    return json.dumps({"means": asked, "found_in": " ".join(passage[10:25])}, ensure_ascii=False)
+
+
 def rewrite(prompt):
     asked = prompt.partition("Latest message: ")[2].partition("\n\n")[0]
     whole = asked[:400] if "Name the thing" in prompt else "What about it?"
@@ -193,6 +204,8 @@ class Answer(BaseHTTPRequestHandler):
         prompt = json.loads(self.rfile.read(int(self.headers["content-length"])))["messages"][-1]["content"]
         if "You improve the " in prompt:
             said = write(prompt)
+        elif prompt.startswith("A person is chatting"):
+            said = note(prompt)
         elif "Latest message: " in prompt:
             said = rewrite(prompt)
         else:  # DocuMind asks for a translation
@@ -249,11 +262,17 @@ def up(port):
         return False
 
 
+def give_up(log, why):
+    raise SystemExit(f"{log.name}: {why}\n{log.read_text()[-3000:]}")
+
+
 def wait_for(port, process, log, seconds):
     since = time.time()
     while not up(port):
-        if process.poll() is not None or time.time() - since > seconds:
-            raise SystemExit(f"nothing answers at {port}:\n{log.read_text()[-3000:]}")
+        if process.poll() is not None:
+            give_up(log, "it has stopped")
+        if time.time() - since > seconds:
+            give_up(log, f"no answer in {seconds} s")
         time.sleep(2)
     print(f"port {port} answers after {time.time() - since:.0f} s more", flush=True)
 
@@ -398,7 +417,6 @@ look_ = subprocess.Popen(
     env=ENV | {"OMP_NUM_THREADS": "1"}, stdout=open(log, "w"), stderr=subprocess.STDOUT,
 )  # fmt: skip
 wait_for(LOOK, look_, log, 120)
-wait_for(SMALL, servers[0], logs[0], 1500)
 wait_for(BIG, servers[1], logs[1], 600)
 if GPUS:  # llama.cpp says nothing when it finds no card and answers from the processor, sixty times slower
     count = {"messages": [{"role": "user", "content": "Count from 1 to 60 in words."}], "max_tokens": 120}
@@ -408,23 +426,60 @@ if GPUS:  # llama.cpp says nothing when it finds no card and answers from the pr
     print(f"the writer runs at {rate:.0f} tokens a second")
     if rate < 15:
         raise SystemExit("the writer is not running on the card")
+if servers[0].poll() is not None:  # it may still load, but a setting it doesn't know has stopped it by now
+    give_up(logs[0], "it has stopped")
 
 # %% [markdown]
 # ## What the search may use
 # Only questions whose answer stands whole in a piece of the document, or nothing could tell a good rewrite from a bad
-# one. Nobody whose questions it learns from is among those that choose.
+# one. The notes that are missing are written here, by the same model and with the same words as in the recording.
+# Nobody whose questions the search learns from is among those that choose.
+#
+# An earlier run that was cut off goes on where it stopped when its output is attached, with the notes it had.
 
 # %%
+from dataclasses import asdict
+
 from distill_learning.copied import Said
 from distill_learning.prompt_search import Found, Trial, faults, finalists, given, pieces, seen_by_it, templates
 from distill_learning.rewrite import ASKS, Judge
 
+BEFORE = next((p.parent for p in FILES if p.name == "gepa_state.bin"), None)
+IS = {
+    "dataset": DATASET["id"],
+    "plan": PLAN and PLAN.hash,
+    "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),
+}
+if BEFORE:
+    if json.loads((BEFORE / "about.json").read_text()) != IS:
+        raise SystemExit("the attached search is another one: other data, another plan or other code")
+    talks |= {d["id"]: Dialogue(**d) for d in rows_of(BEFORE.parent / "notes.jsonl")}
+    print("going on with the search in", BEFORE)
 chunks = {n: json.loads((W / "indexes" / f"{n}_meta.json").read_text(encoding="utf-8"))["chunks"] for n in names}
-judges = {q.id: Judge(q.talk.passage, q.talk.answer) for q in QUESTIONS}
-usable = [q for q in QUESTIONS if judges[q.id].answerable(chunks[q.talk.source])]
+
+
+def note(prompt):
+    body = {"messages": [{"role": "user", "content": prompt}], "temperature": 0.9, "max_tokens": 1000}
+    return post(BIG, body)["choices"][0]["message"]["content"]
+
+
+def can_tell(q):
+    return Judge(q.talk.passage, q.talk.answer).answerable(chunks[q.talk.source])
+
+
+t = time.time()
+usable, talks = with_notes(train, talks, APP, note, can_tell, 0 if BEFORE else ENOUGH, SEED, 2)
+taught = {r["run_id"].rpartition("-")[0] for r in train}
+with open(OUT / "notes.jsonl", "w", encoding="utf-8") as f:  # the check for copied text needs them again
+    f.writelines(json.dumps(asdict(talks[i]), ensure_ascii=False) + "\n" for i in sorted(taught))
+judges = {q.id: Judge(q.talk.passage, q.talk.answer) for q in usable}
 learn, choose = split(usable, CHOOSE, SEED)
-print(len(usable), "can be scored:", len(learn), "to learn from,", len(choose), "to choose by")
+noted = sum(bool(talks[i].meant) for i in taught)
+print(f"{noted} training conversations have notes now, {time.time() - t:.0f} s")
+print(len(usable), "questions can be scored:", len(learn), "to learn from,", len(choose), "to choose by")
 SAID = Said(seen_by_it(train, talks), given(APP))
+if BEFORE:
+    show_again(SAID, rows_of(BEFORE.parent / "tries.jsonl"), who_asked(train, talks))
 if wrong := faults(APP, SAID):
     raise SystemExit(f"DocuMind's own words break the rule for new ones, so the rule is no use here: {wrong}")
 
@@ -467,6 +522,7 @@ def keep(name, row):
         f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 
+wait_for(SMALL, servers[0], logs[0], 1500)
 t = time.time()
 ask_small(learn[0].prompt)
 print(f"the first answer of the small model took {time.time() - t:.0f} s")
@@ -476,26 +532,17 @@ print(f"12 searches took {time.time() - t:.1f} s")
 
 # %% [markdown]
 # ## The search
-# Everything is written down as it comes, and an earlier run that was cut off goes on where it stopped when its output
-# is attached. Instructions that break a rule are only counted: their words may be somebody's.
+# Everything is written down as it comes. Instructions that break a rule are only counted: their words may be
+# somebody's.
 
 # %%
 sys.path.insert(0, f"{W}/gepa")
 import gepa
 
 RUN = OUT / "search"
-BEFORE = next((p.parent for p in FILES if p.name == "gepa_state.bin"), None)
-IS = {
-    "dataset": DATASET["id"],
-    "plan": PLAN and PLAN.hash,
-    "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),
-}
 if BEFORE:
-    if json.loads((BEFORE / "about.json").read_text()) != IS:
-        raise SystemExit("the attached search is another one: other data, another plan or other code")
     shutil.copytree(BEFORE, RUN)
     shutil.copyfile(BEFORE.parent / "tries.jsonl", OUT / "tries.jsonl")
-    print("going on with the search in", BEFORE)
 RUN.mkdir(exist_ok=True)
 (RUN / "about.json").write_text(json.dumps(IS))
 asked_writer = []
@@ -543,9 +590,11 @@ SEARCH = {
     "questions_asked": found.total_metric_calls,
     "at_most": BUDGET,
     "minutes": round(took / 60, 1),
+    "conversations_with_notes": noted,
     "learned_from": len(learn),
     "chosen_by": len(choose),
     "instructions_tried": len({t["words"] for t in tries}),
+    "thrown_away_for_copied_text": len({t["words"] for t in tries if any("copied" in why for why in t["faults"])}),
     "thrown_away": dict(lost),
     "kept_by_the_search": len(found.candidates),
     "score_of_the_app_s_words": round(found.val_aggregate_scores[0], 4),
@@ -587,6 +636,11 @@ def speed(name):
     """The same questions at every load; each number comes with the load it was measured at."""
     out = []
     for load in LOADS:
+        if time.time() - START > LAST * 60:
+            print(
+                name, "is not timed with", load, "in flight: no time left, so its cost and time stay open", flush=True
+            )
+            break
         many = max(ASKED, 10 * load)
         rows = [in_words(CANDIDATES[name], r) for r in (dev * (1 + many // len(dev)))[:many]]
         with ThreadPoolExecutor(load) as pool:
@@ -622,6 +676,7 @@ for name in tried:
     tried[name]["loads"] = speed(name)
 rung = {"rung": INSTRUCTIONS, "plan": PLAN and PLAN.hash, "rehearsal": REHEARSAL, "dataset": DATASET["id"]}
 rung |= {"asks": ASKS, "places": PLACES, "distill": IS["distill"], "documind": DOCUMIND, "candidates": tried}
+rung |= {"loads_asked": LOADS, "notes": sha(OUT / "notes.jsonl"), "tries": sha(OUT / "tries.jsonl")}
 rung |= {"made_with": {"vllm": VLLM, "llama.cpp": LLAMA, "writer": [WRITER, WRITER_REVISION], "card": "Tesla T4"}}
 rung |= {"search": SEARCH, "minutes": round((time.time() - START) / 60, 1)}
 (OUT / "rung.json").write_text(

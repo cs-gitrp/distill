@@ -87,7 +87,7 @@ def folders(tmp_path: Path):
                 "goldens_opened": "2026-12-26T01:00:00Z", "goldens": 1001, "model": MODEL, "dataset": "sha256:d",
                 "distill": "a", "asks": {"x": 1}, "answers": answers, "plan": BOOK[0].hash, "rehearsal": False,
             },
-            "original.json": {"p95_s": 0.4, "tokens": {"in": 500, "out": 150}},
+            "original.json": {"dataset": "sha256:d", "p95_s": 0.4, "tokens": {"in": 500, "out": 150}},
             "dev-summary.json": summary("dev", rows[:100], "sha256:dev"),
             "golden-summary.json": summary("golden", rows, "sha256:g"),
             "dev-scores.jsonl": rows[:100],
@@ -125,6 +125,11 @@ def test_a_rehearsal_never_becomes_a_card(card, teacher):
         card(**{"dataset.json": {"teacher": teacher}})
     with pytest.raises(NotReady, match="rehearsal"):
         card(**{"exam.json": {"rehearsal": True, "plan": None}})
+
+
+def test_an_original_that_was_timed_on_other_questions_makes_no_card(card):
+    with pytest.raises(NotReady, match="original was timed on other questions"):
+        card(**{"original.json": {"dataset": "sha256:rehearsal"}})
 
 
 def test_a_good_student_passes_and_the_page_shows_where_it_was_worse(card):

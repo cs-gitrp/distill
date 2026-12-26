@@ -4,23 +4,27 @@
 
 `dev-summary.json` is rewrite_score.py on the development questions with no student there yet. It fixes how many of the
 first results may hold the answer, by the rule in evals/bars/2026-12-25-phase1-l4-method.json, and refuses when the exam
-can't tell the teacher from a model that is wrong on purpose. Without --write it only shows the entry.
+can't tell the teacher from a model that is wrong on purpose. Without --write it only shows the entry. It is written
+only when both cheaper ways are on record and neither passed (ADR-0006, announce_rungs.py).
 """
 
 from __future__ import annotations
 
 import json
 import sys
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
 from distill_evals.card import NotReady, fingerprint
+from distill_evals.ledger import Entry, read
+from distill_evals.rungs import EXISTING, INSTRUCTIONS, standing
 from distill_learning.must_pass import blocking
 from ledger import record
 from make_card import CASES, EXTRA_MARGIN, ROOT, RULE, prices_now, taught_by
 
+SLICE = "documind/rewrite"
 BARS = "evals/bars/2026-12-25-phase1-l4-method.json"
 ADDED = "evals/bars/2026-12-25-phase1-l4-added-1.json"
 
@@ -36,6 +40,16 @@ def places(summary: Mapping[str, Any]) -> int:
     raise SystemExit("the exam can't tell the teacher from a model that is wrong on purpose: nothing is trained yet")
 
 
+def climbed_to_training(book: Sequence[Entry], dataset: str) -> None:
+    """Nothing is trained while a cheaper way is untried, or has passed and its candidate has not sat the exam."""
+    so_far = standing(book, SLICE, dataset)
+    for rung, name in ((EXISTING, "an existing cheaper model"), (INSTRUCTIONS, "better instructions")):
+        how = so_far.get(rung)
+        if how in (None, "open", "passed"):
+            what = {None: "is not in the ledger", "open": "is still open"}
+            raise NotReady(f"rung {rung} ({name}) {what.get(how, 'passed: its candidate sits the exam first')}")
+
+
 def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, Any]:
     taught_by(dataset)
     if (summary.get("part"), summary.get("dataset")) != ("dev", dataset["id"]):
@@ -45,7 +59,7 @@ def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, A
     points = {"margin": f"{100 * RULE.margin:g}", "extra": f"{100 * EXTRA_MARGIN:g}"}
     dev = {w: summary["all"][f"in_first_{k}"][w] for w in ("raw", "wrong", "teacher", "meant")}
     return {
-        "slice": "documind/rewrite",
+        "slice": SLICE,
         "dataset": dataset["id"],
         "rule": asdict(RULE),
         "extra_margin": EXTRA_MARGIN,
@@ -82,5 +96,11 @@ if __name__ == "__main__":
     dataset, summary = (json.loads(Path(p).read_text(encoding="utf-8")) for p in sys.argv[1:3])
     body = entry(dataset, summary)
     print(json.dumps(body, indent=1, ensure_ascii=False))
+    try:
+        climbed_to_training(read(ROOT / "results" / "ledger.jsonl"), dataset["id"])
+    except NotReady as e:
+        if "--write" in sys.argv[3:]:
+            raise
+        print(f"\nOnly shown, and not ready to be written: {e}.")
     if "--write" in sys.argv[3:]:
         print(record("preregister", body).line())

@@ -98,6 +98,13 @@ def rates(rows: Sequence[Mapping[str, Any]], who: str, places: int) -> dict[str,
     }
 
 
+def sees_opinions(rows: Sequence[Mapping[str, Any]], who: str) -> tuple[float, int] | None:
+    """How often `who` sees that an opinion is asked, of the questions that do ask for one. Reported, without a bar: a
+    model that never says so is right on every other question, and most are others."""
+    asked = [bool(r["opinion"][who]) for r in rows if r["lean"] == "opinion"]
+    return (sum(asked) / len(asked), len(asked)) if asked else None
+
+
 def on_development(
     mine: Mapping[str, tuple[float, int] | None],
     original: Mapping[str, tuple[float, int] | None],
@@ -133,14 +140,14 @@ def outcome(gates: Sequence[Gate]) -> Outcome:
 
 def best(tried: Mapping[str, Sequence[Gate]]) -> str:
     """Which finalist stands for the rung: one that passes before one that doesn't, then the one that finds the exact
-    answer most often, then the right part. Of two alike, the first: the search's own order."""
-    order = ("passed", "undecided", "missed")
+    answer most often, then the right part. Of two alike, the first: the search's own order. One that is undecided
+    doesn't pass, and has no other place than one that missed: so it was registered."""
 
     def key(name: str) -> tuple[float, ...]:
         by = {g.name: g.value for g in tried[name]}
         nothing = float("-inf")
         worth = [by[k] if by[k] is not None else nothing for k in ("exact", "about")]
-        return order.index(outcome(tried[name])), *(-(w or 0.0) for w in worth)
+        return outcome(tried[name]) != "passed", *(-(w or 0.0) for w in worth)
 
     return min(tried, key=key)
 

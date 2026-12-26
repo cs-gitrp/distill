@@ -27,6 +27,10 @@ def test_it_searches_as_announced():
     assert constant(JOB, "CHOOSE") == plan["choosing_questions"] and constant(JOB, "SEED") == plan["seed"]
     assert constant(JOB, "FINALISTS") == plan["finalists"] and f"gepa {constant(JOB, 'GEPA')}" == plan["library"]
     assert constant(JOB, "MINUTES") == plan["minutes_at_most"] and not constant(JOB, "REHEARSAL")
+    assert (
+        constant(JOB, "ENOUGH") == plan["questions_with_notes"]
+        and constant(JOB, "MODEL, REVISION")[0] in plan["small_model"]
+    )
 
 
 def test_it_searches_with_the_same_code_as_the_scores():
@@ -39,6 +43,21 @@ def test_it_searches_with_the_same_code_as_the_scores():
     assert constant(JOB, "DOCUMIND") == constant(SCORE, "DOCUMIND") and constant(JOB, "LLAMA") == constant(
         SCORE, "LLAMA"
     )
+
+
+def test_the_missing_notes_are_asked_for_as_in_the_recording():
+    """The same model, and the same settings: a note from another way of asking would be another exam."""
+    recording = (KAGGLE / "documind_traffic.py").read_text(encoding="utf-8")
+    for setting in ('"temperature": 0.9', '"max_tokens": 1000', '"reasoning_effort": "low"'):
+        assert setting in recording and setting in JOB
+    assert constant(JOB, "LLAMA") == constant(recording, "LLAMA")
+
+
+def test_it_leaves_time_to_write_down_what_it_measured():
+    """Kaggle stops it after two hours, and then nothing that counts is left."""
+    assert constant(JOB, "MINUTES") < constant(JOB, "LAST") <= 110
+    last = JOB.partition("def speed(name):")[2].partition("\ndef ")[0]
+    assert "LAST * 60" in last and '"loads_asked": LOADS' in JOB
 
 
 def test_it_never_opens_the_goldens():
@@ -61,6 +80,8 @@ def test_the_stand_ins_do_what_the_check_relies_on(script):
         "You improve the opening. This is the opening now:\n```\nRewrite.\n```\n## The chat\nuser: how much is it?\n"
     )
     first, second = script.write(asked), script.write(asked)
+    noted = script.note("A person is chatting\n<<<\n" + "word " * 40 + "\n>>>\n\nThe last message: how much?")
+    assert json.loads(noted) == {"means": "how much?", "found_in": " ".join(["word"] * 15)}
     assert "how much is it?" in first and "Name the thing" in second and second.count("```") == 2
     chat = "user: pets?\n\nLatest message: how much?\n\nReturn ONLY JSON"
     assert json.loads(script.rewrite("Rewrite.\n" + chat))["question"] == "What about it?"
