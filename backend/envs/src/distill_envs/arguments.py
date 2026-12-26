@@ -57,6 +57,7 @@ def read_arguments(text: str) -> Arguments | None:
     """What a call asks for, or None when no tool could be called with it."""
     try:
         value = read_json(text.strip() or "{}")
+        json.dumps(value, ensure_ascii=False).encode()  # half an emoji can't be sent, stored or hashed
     except ValueError:
         return None
     return value if isinstance(value, dict) else None

@@ -20,6 +20,12 @@ a delay it could have seen.
 half the rules were made on, with the two embedding models that were compared. Both are of the first version of the
 rules; they are stricter since (ADR-0012).
 
+`2026-12-26-engineer-made-up.json`: whether the Engineer keeps the rules and chooses well, on 300 invented jobs in an invented
+lab. No model was trained, so it is no evidence about real ones.
+
+`2026-12-26-teacher-opinion-cases.json`: the teacher itself, asked the four must-pass cases on which people may disagree. It
+passes all four, 12 times of 12, so they count for a student as well.
+
 `2026-12-26-env-fidelity-*.json`: how often a practice environment's tools answer as they did in the recording, per tool
 and per way of answering. One file is a made-up shop, the other the rehearsal's runs; neither is evidence about real ones.
 

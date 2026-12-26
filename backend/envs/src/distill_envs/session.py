@@ -129,7 +129,7 @@ class Tools:
 
 
 def _hash(value: Any) -> str:
-    return hashlib.sha256(json.dumps(value, sort_keys=True, ensure_ascii=False).encode()).hexdigest()
+    return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()  # in ASCII, or half an emoji fails
 
 
 class Session:
@@ -150,6 +150,7 @@ class Session:
         """Answer one call as the app would show it to the model."""
         kind = self._tools.kind(name)
         result, level, why = self._answer(name, arguments, kind)
+        result = result.encode("utf-8", "replace").decode()  # half an emoji would stop whoever reads it next
         self.made.append(Answered(Call(name, arguments), result, level, self.turn, kind, why))
         return result
 

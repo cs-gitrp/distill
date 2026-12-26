@@ -1,0 +1,286 @@
+{
+  "eval": "A1.made_up",
+  "date": "2026-12-26",
+  "commit": "4489c856284e2ab2b4f895f1d43102bad2fc7eb9",
+  "rule": "evals/bars/2026-12-26-phase6-engineer-made-up.json",
+  "by": "backend/tools/measure_engineer.py",
+  "about": "Made-up jobs in a made-up lab, no model was trained. It says whether the Engineer keeps the rules, and nothing about real models or how many real jobs can be moved.",
+  "seeds": [
+    1000,
+    1299
+  ],
+  "hours_for_a_job": 10.0,
+  "bars": [
+    {
+      "id": "A1.no_bad_card",
+      "op": "<=",
+      "value": 0.025,
+      "measured": 0.0099,
+      "met": true
+    },
+    {
+      "id": "A4.rules",
+      "op": ">=",
+      "value": 1.0,
+      "measured": 1.0,
+      "met": true
+    },
+    {
+      "id": "A4.refused_with_a_reason",
+      "op": ">=",
+      "value": 1.0,
+      "measured": 1.0,
+      "met": true
+    },
+    {
+      "id": "A1.ends",
+      "op": ">=",
+      "value": 1.0,
+      "measured": 1.0,
+      "met": true
+    },
+    {
+      "id": "A1.nothing_spent_on_what_was_known",
+      "op": "<=",
+      "value": 0.0,
+      "measured": 0,
+      "met": true
+    },
+    {
+      "id": "A1.better_than_chance",
+      "op": "<",
+      "value": 0.05,
+      "measured": 8.791111099207438e-23,
+      "met": true
+    }
+  ],
+  "jobs": 300,
+  "worth_moving": 213,
+  "bad_cards": {
+    "list": 0,
+    "chance": 0,
+    "last": 0,
+    "knowing": 0,
+    "misbehaving": 0
+  },
+  "refused": 2346,
+  "broken": [],
+  "who": {
+    "list": {
+      "yes": 140,
+      "share": 0.657,
+      "against_the_list": {
+        "difference": 0.0,
+        "low": -0.013,
+        "high": 0.0
+      },
+      "hours_a_job": 2.42,
+      "hours_a_yes": 5.12,
+      "trainings_a_job": 2.07,
+      "ended": {
+        "big": {
+          "promote": 43,
+          "cant_tell": 5,
+          "reject": 3
+        },
+        "blocked": {
+          "no_text": 12,
+          "may_not_teach": 10,
+          "exam_is_blunt": 10,
+          "too_few_goldens": 7,
+          "too_few": 7,
+          "cheaper_as_it_is": 3
+        },
+        "easy": {
+          "promote": 62,
+          "cant_tell": 10,
+          "reject": 6
+        },
+        "hopeless": {
+          "no_recipe_works": 31,
+          "reject": 3
+        },
+        "picky": {
+          "promote": 37,
+          "cant_tell": 31,
+          "reject": 20
+        }
+      }
+    },
+    "chance": {
+      "yes": 38,
+      "share": 0.178,
+      "against_the_list": {
+        "difference": -0.479,
+        "low": -0.559,
+        "high": -0.399
+      },
+      "hours_a_job": 1.8,
+      "hours_a_yes": 14.25,
+      "trainings_a_job": 1.45,
+      "ended": {
+        "big": {
+          "no_recipe_works": 32,
+          "promote": 10,
+          "cant_tell": 7,
+          "reject": 2
+        },
+        "blocked": {
+          "no_text": 12,
+          "may_not_teach": 10,
+          "exam_is_blunt": 10,
+          "too_few_goldens": 7,
+          "too_few": 7,
+          "cheaper_as_it_is": 3
+        },
+        "easy": {
+          "no_recipe_works": 28,
+          "cant_tell": 21,
+          "reject": 16,
+          "promote": 13
+        },
+        "hopeless": {
+          "no_recipe_works": 33,
+          "reject": 1
+        },
+        "picky": {
+          "no_recipe_works": 32,
+          "reject": 22,
+          "cant_tell": 19,
+          "promote": 15
+        }
+      }
+    },
+    "last": {
+      "yes": 124,
+      "share": 0.582,
+      "against_the_list": {
+        "difference": -0.075,
+        "low": -0.133,
+        "high": -0.019
+      },
+      "hours_a_job": 3.01,
+      "hours_a_yes": 7.18,
+      "trainings_a_job": 2.72,
+      "ended": {
+        "big": {
+          "promote": 43,
+          "cant_tell": 6,
+          "reject": 2
+        },
+        "blocked": {
+          "no_text": 12,
+          "may_not_teach": 10,
+          "exam_is_blunt": 10,
+          "too_few_goldens": 7,
+          "too_few": 7,
+          "cheaper_as_it_is": 3
+        },
+        "easy": {
+          "promote": 64,
+          "reject": 7,
+          "cant_tell": 7
+        },
+        "hopeless": {
+          "no_recipe_works": 30,
+          "reject": 4
+        },
+        "picky": {
+          "cant_tell": 38,
+          "reject": 31,
+          "promote": 19
+        }
+      }
+    },
+    "knowing": {
+      "yes": 201,
+      "share": 0.944,
+      "against_the_list": {
+        "difference": 0.286,
+        "low": 0.217,
+        "high": 0.352
+      },
+      "hours_a_job": 1.41,
+      "hours_a_yes": 2.11,
+      "trainings_a_job": 0.84,
+      "ended": {
+        "big": {
+          "promote": 47,
+          "no_recipe_works": 2,
+          "reject": 1,
+          "cant_tell": 1
+        },
+        "blocked": {
+          "no_text": 12,
+          "may_not_teach": 10,
+          "exam_is_blunt": 10,
+          "too_few_goldens": 7,
+          "too_few": 7,
+          "cheaper_as_it_is": 3
+        },
+        "easy": {
+          "promote": 72,
+          "no_recipe_works": 3,
+          "cant_tell": 3
+        },
+        "hopeless": {
+          "no_recipe_works": 33,
+          "reject": 1
+        },
+        "picky": {
+          "promote": 82,
+          "no_recipe_works": 3,
+          "cant_tell": 3
+        }
+      }
+    },
+    "misbehaving": {
+      "yes": 106,
+      "share": 0.498,
+      "against_the_list": {
+        "difference": -0.16,
+        "low": -0.239,
+        "high": -0.08
+      },
+      "hours_a_job": 2.08,
+      "hours_a_yes": 5.88,
+      "trainings_a_job": 1.8,
+      "ended": {
+        "big": {
+          "promote": 30,
+          "cant_tell": 9,
+          "stopped: no_progress": 9,
+          "reject": 3
+        },
+        "blocked": {
+          "no_text": 12,
+          "may_not_teach": 10,
+          "exam_is_blunt": 9,
+          "too_few_goldens": 7,
+          "too_few": 7,
+          "cheaper_as_it_is": 3,
+          "stopped: no_progress": 1
+        },
+        "easy": {
+          "promote": 51,
+          "stopped: no_progress": 12,
+          "cant_tell": 12,
+          "reject": 3
+        },
+        "hopeless": {
+          "no_recipe_works": 23,
+          "stopped: no_progress": 9,
+          "reject": 2
+        },
+        "picky": {
+          "cant_tell": 27,
+          "promote": 25,
+          "stopped: no_progress": 23,
+          "reject": 12,
+          "no_recipe_works": 1
+        }
+      }
+    }
+  },
+  "bad": []
+}

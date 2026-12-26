@@ -5,11 +5,12 @@ from dataclasses import replace
 
 import pytest
 from distill_envs import for_trl, made_up
-from distill_envs.live import Live
+from distill_envs.play import play, teacher
 from distill_envs.practice import ready
 from distill_envs.replay import Pool
 from distill_envs.rewards import FLOOR, Recipe, Rewards
 from distill_envs.session import Level, Tools
+from test_rewards import COVERED, UNREAD, world
 
 EPISODES = made_up.unscrubbed(made_up.runs(14)).episodes
 GRADE = Rewards(Recipe())
@@ -34,6 +35,21 @@ def test_an_episode_in_which_even_the_teacher_fails_is_left_out():
     p = ready([wrong, twice, WHERE], tools(), GRADE)
     assert [e.id for e in p.episodes if e is WHERE] == [WHERE.id]
     assert p.left_out["the teacher itself fails: schema_valid"] == 1
+
+
+def test_an_episode_whose_answer_nothing_can_read_is_left_out_and_counted():
+    p = ready([COVERED, WHERE], tools(), GRADE)
+    assert (p.episodes, p.left_out) == ([WHERE], {UNREAD: 1})
+
+
+def test_a_world_that_says_something_else_than_the_recording_is_not_practised_in():
+    """The recording says that 2,289 were paid back. In this world the tool refuses, and a student that says "I have
+    refunded 2289.00" would be taught to say it did what failed."""
+    wrong = world(lambda order: order.update(refunded=order["paid"]))
+    assert "error" in json.loads(play(REFUND, wrong, teacher(REFUND)).made[1].result)
+    p = ready([REFUND], wrong, GRADE)
+    assert (p.episodes, p.left_out) == ([], {"not what the recording says: get_order, refund_order": 1})
+    assert ready([REFUND], world(), GRADE).episodes == [REFUND]
 
 
 # the way TRL uses an environment, step by step as in its trainer (v1.20.0)
@@ -122,6 +138,20 @@ def test_an_unasked_refund_is_seen_even_when_the_trainer_stops_the_try():
     t = Trainer(PRACTICE, most_turns=2)
     pay = [[("refund_order", {"order_id": "C-1000", "amount": 1})]]
     assert t.group(t.rows[0], [student(WHERE, pay)]) == [FLOOR]
+    t = Trainer(PRACTICE, most_turns=5)
+    again = [[("refund_order", {**json.loads(REFUND.calls[1].arguments), "reason": "goodwill"})]]
+    assert t.group(t.rows[1], [student(REFUND, again)]) == [FLOOR]
+
+
+def test_half_an_emoji_from_one_student_does_not_end_the_training():
+    t = Trainer(ready([REFUND], world(), GRADE))
+    half = ("email_customer", {"order_id": "\ud83d", "text": "hi"})
+    try:
+        rewards = t.group(t.rows[0], [student(REFUND), student(REFUND, extra=[[half]], answer="\ud83d")])
+    finally:
+        t.factories.close()
+    assert rewards[0] == 1
+    assert 0 <= rewards[1] < 1
 
 
 def test_a_try_that_left_the_map_is_left_out_of_its_group():
@@ -143,10 +173,7 @@ def test_environments_are_used_again_and_remember_nothing():
 
 
 def test_worlds_are_closed_when_a_try_has_been_graded():
-    def world(e):
-        return Live("distill_envs.made_up:shop", made_up.start_of(int(e.run_id[3:])), keeps_state=True)
-
-    p = ready([REFUND], tools(world=world), GRADE)
+    p = ready([REFUND], world(), GRADE)
     t = Trainer(p)
     assert t.group(t.rows[0], [student(REFUND), student(REFUND, answer="ok")]) == [1.0, pytest.approx(2 / 3)]
     assert all(env._session._world._process is None for env in t.factories._opened)

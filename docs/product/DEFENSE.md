@@ -34,7 +34,7 @@ touches traffic."
 | Evals | numpy; later Inspect AI, promptfoo, PyRIT, tau2-bench, BFCL | Non-inferiority decision rule, golden builder, evidence card, contamination guard, ledger; later judge calibration with PPI | Yes, no candidate measured yet |
 | Serving | vLLM, llama.cpp; later XGrammar, EAGLE-3 | Handing back to the original when the student fails; later adapters per tenant, cache salts, a risk-controlled router | The hand-back; nothing is served live |
 | Rollout | Nothing yet; later Argo Rollouts, Temporal | Canary per task with statistical stop rules, rollback that survives a restart, a drill with simulated replies | Yes; on the free Space, whose disk is wiped, a restart puts everything back to shadow |
-| The Engineer | Later the shared harness, Temporal, OPA | Later: action set, budgets, ledger memory, dual-LLM isolation, approval points | No |
+| The Engineer | Its harness is written here, to be shared with other projects; later Temporal, OPA | Harness, action set, budgets, goldens that are used up in the ledger, a made-up lab to try it in; later ledger memory, dual-LLM isolation | Up to a card, in the made-up lab only |
 | Ideas | Thinking Machines OPD, Rubrics-as-Rewards, GEPA, Arch-Router, RouteLLM, conformal risk control, PPI, TabAgent, Agent Distillation | Putting them into one loop that runs by itself and refuses to promote without proof | In progress |
 
 ## 3. The hardest questions
@@ -110,9 +110,12 @@ freed (fewer rate limits, more room for users). The headline will be stated at l
 
 **11. "Why does the pipeline need to be an agent? A script would do."** Today it is scripts, and I run them. The
 decisions in between are judgement under a budget: which slice next, what data mix, which rung, when to stop. A script
-does the same thing for every slice; the Engineer, which comes later, is to adapt and read past experiments. But it
-won't decide pass/fail (code does), invent actions (a fixed list), exceed budgets (OPA) or promote (a human does). An
-agent where judgement helps and a rulebook where safety matters.
+does the same thing for every slice; the Engineer is to adapt and read past experiments. But it doesn't decide pass/fail
+(code does), invent actions (a fixed list), exceed budgets (the harness reserves them) or promote (a human does). It runs
+up to the card so far, in a made-up lab. And there I checked the question itself: a fixed list of four recipes did better
+than a rule that learns from the last result (66% against 58% of the jobs worth moving). So the list is the default, and
+a language model has to beat it before it gets the job. An agent where judgement helps and a rulebook where safety
+matters.
 
 **12. "Small models need GPUs. Isn't an API cheaper at low traffic?"** Often yes. The first slice's card will say from
 how many questions a day a rented GPU pays at all, and the opportunity board is to include serving cost, so low-volume
