@@ -756,6 +756,13 @@ def test_a_word_nobody_is_called_changes_nothing():
     assert json.loads(answered.train)["choices"][0]["message"]["content"] == '{"provider": "Choices"}'
 
 
+def test_what_is_left_of_a_finding_beside_an_address_is_nobody():
+    asked, _ = Scrubber(NameFinder(Sees("Bhai rohan.gill")), KEY)(
+        "r", request(user("Bhai rohan.gill@upi pe bhejo")), reply()
+    )
+    assert content(asked).startswith("Bhai ") and content(asked).endswith(" pe bhejo") and asked.tags == ("UPI",)
+
+
 def test_a_person_with_such_a_word_in_their_name_is_hidden():
     said = "John Provider called. provider is a word here."
     asked, _ = Scrubber(NameFinder(Sees("John Provider")), KEY)("r", request(user(said)), reply())
@@ -784,6 +791,7 @@ def test_the_chat_formats_own_fields_are_never_somebody():
         "mera naam lucky bisht hai aur",
         "main lucky bisht bol raha hoon",
         "500 bhej do, lucky ke naam se",
+        "lucky ka PAN kya hai",
     ],
 )
 def test_people_who_say_what_they_are_called(said):
@@ -800,6 +808,8 @@ def test_people_who_say_what_they_are_called(said):
         "mera naam galat hai",
         "mera naam kya hai",
         "company ke naam se",
+        "policy ka number kya hai",
+        "Bhai ka number bhejo",
         "main kya bol raha hoon",
         "The main idea is written there.",
     ],

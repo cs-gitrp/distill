@@ -210,8 +210,10 @@ class Scrubber:
         # the field counts as the words before the text: {"account_number": "5010..."} reads "account number: 5010..."
         said = f"{re.sub(r'(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[_-]+', ' ', field)}: " if field else ""
         found = [Span(max(s.start - len(said), 0), s.end - len(said), s.kind) for s in find(said + text)]
-        names = (Span(a, b, "PERSON") for a, b in self._names(text))
-        return without_overlaps([*(s for s in found if s.end > 0), *names])
+        names = [Span(a, b, "PERSON") for a, b in self._names(text)]
+        whole = without_overlaps([*(s for s in found if s.end > 0), *names])
+        # "Bhai rohan.gill@upi" can be one finding: without the address only "Bhai" is left, which is nobody
+        return [s for s in whole if s.kind != "PERSON" or s in names or not is_nobody(text[s.start : s.end])]
 
 
 Found = dict[tuple[str, str | None], list[Span]]  # by text and the field it stands in
