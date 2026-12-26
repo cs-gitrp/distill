@@ -1,7 +1,7 @@
 {
   "eval": "L7.fidelity",
   "date": "2026-12-26",
-  "commit": "7196f005d81c5bc800b62b245d43764c51f11c8d",
+  "commit": "57da9ddee90f7db14901c46d7eb90c3ae30ad7c5",
   "rule": "evals/bars/2026-12-26-phase3-env-fidelity.json",
   "by": "backend/tools/measure_fidelity.py",
   "about": "1400 runs of the made-up shop. Everything in it is invented: a check of the machinery, not of an app.",
