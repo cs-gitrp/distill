@@ -84,7 +84,7 @@ golden, dev = float(sys.argv[3]), float(sys.argv[4])
 names = dict.fromkeys(("openai/gpt-oss-20b", "rehearsal"), sys.argv[5])
 teachers = Teachers(load(REPO / "config" / "teachers.json"), "synthetic", "self-hosted", names)
 answered = [r for r in map(json.loads, open(IN / "rewrites.jsonl", encoding="utf-8")) if r["status"] == 200]
-for used in teachers.check(r["model"] for r in answered if r["completed"] and r["request_body"]):
+for used in teachers.check(r for r in answered if r["completed"] and r["request_body"]):
     print("may teach:", used["model"], used["provider"], used["source"], flush=True)
 
 where = OUT / "traces.duckdb"

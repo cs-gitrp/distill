@@ -1,8 +1,9 @@
 """May a model be trained on what this one answered? (L10)
 
 `config/teachers.json` holds what the terms say, with the date they were read. Where a model ran counts as much as which
-one it is: the same open weights at a provider fall under that provider's terms too. A recorded call only knows the name
-the app asked for, so whoever builds a training set says the rest once for the whole recording (`Teachers`).
+one it is: the same open weights at a provider fall under that provider's terms too. A recorded call knows the name the
+app asked for and the address it was sent to. Whoever builds a training set says the rest once for the whole recording
+(`Teachers`), and an address we know overrules what they say.
 
 - **Nothing is allowed by default.** A model that isn't in the table is refused, like one whose terms say no.
 - **A customer can sign for a `no` or an `ask`** (`Signed`): a file for one teacher, with the legal basis. It never
@@ -22,6 +23,17 @@ from pathlib import Path
 from typing import Any
 
 POLICIES = ("yes", "no", "ask")
+GOOGLE = ("gemini-api-free", "gemini-api-paid", "google-cloud")
+ADDRESSES: dict[str, tuple[str, ...]] = {  # the providers behind an address. Those under it count too
+    "api.anthropic.com": ("anthropic",),
+    "api.deepseek.com": ("deepseek",),
+    "api.groq.com": ("groq",),
+    "api.mistral.ai": ("mistral",),
+    "googleapis.com": GOOGLE,
+    "openai.azure.com": ("openai",),
+    "api.openai.com": ("openai",),
+    "openrouter.ai": ("openrouter",),
+}
 PACKED = re.compile(r"-gguf$|([-.](i?q\d\w*|mxfp4|b?f(16|32)))?\.gguf$")  # the same weights, packed for llama.cpp
 
 
@@ -82,15 +94,27 @@ class Teachers:
     really: Mapping[str, str] = field(default_factory=dict)  # a name the app asks for -> the model behind it
     signed: tuple[Signed, ...] = ()
 
-    def check(self, asked: Iterable[str | None]) -> list[dict[str, Any]]:
-        """Takes the model of every call. Returns each teacher with the terms it is used under, or raises `Refused`."""
-        calls = Counter(self.really.get(m, m) if m else "a model without a name" for m in asked)
-        used, refused = [], []
+    def check(self, rows: Iterable[Mapping[str, Any]]) -> list[dict[str, Any]]:
+        """Takes the `model` and `host` of every call; a row that stands for several calls has lists of them. Returns
+        each teacher with the terms it is used under, or raises `Refused`."""
+        calls: Counter[str] = Counter()
+        hosts: Counter[str] = Counter()
+        rows = list(rows)
+        for r in rows:
+            named = {m or "a model without a name" for m in each(r.get("model"))}
+            calls.update({self.really.get(m, m) for m in named})
+            hosts.update({h for h in each(r.get("host")) if h})
+        used = []
+        refused = [
+            f"{n} of {len(rows)} calls went to {host}, and that isn't {self.provider}. Take one app at a time"
+            for host, n in sorted(hosts.items())
+            if self.provider not in providers_at(host, self.provider)
+        ]
         for model, n in sorted(calls.items()):
             try:
                 used.append(self._allowed(model) | {"calls": n})
             except Refused as e:
-                refused.append(f"{model} ({self.provider}) answered {n} of {calls.total()} calls, and {e}")
+                refused.append(f"{model} ({self.provider}) answered {n} of {len(rows)} calls, and {e}")
         if refused:
             raise Refused("no training set is made from this recording. " + " | ".join(refused))
         return used
@@ -119,6 +143,16 @@ def load(path: Path) -> tuple[Terms, ...]:
     if odd := {t.policy for t in table} - set(POLICIES):
         raise ValueError(f"{path.name}: no such policy: {', '.join(sorted(odd))}")
     return table
+
+
+def providers_at(host: str, said: str) -> tuple[str, ...]:
+    """Who can be behind this address: nobody but its owner when we know it, else whoever is said to be."""
+    known = [who for address, who in ADDRESSES.items() if f".{host}".endswith(f".{address}")]
+    return known[0] if known else (said,)
+
+
+def each(value: Any) -> Iterable[Any]:
+    return value if isinstance(value, list | tuple) else (value,)
 
 
 def plain(model: str) -> str:
