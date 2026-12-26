@@ -133,8 +133,8 @@ def _planned(body: Body, summary: Mapping[str, Any]) -> Body:
         f"the right part of the document ({_behind(RULE.margin, found['scored'])}), "
         f"less than {100 * EXTRA_MARGIN:g} on the exact answer ({_behind(EXTRA_MARGIN, found['answerable'])}) and on "
         f"seeing that an opinion is asked ({_behind(EXTRA_MARGIN, found['questions'])}); "
-        f"all {len(blocking(ROOT / CASES))} must-pass cases; cost at most {RULE.cost:.2f} and p95 time at most {RULE.latency:g} times the original's, which `limits` has in "
-        "dollars and seconds.",
+        f"all {len(blocking(ROOT / CASES))} must-pass cases; cost at most {RULE.cost:.2f} and p95 time at most "
+        f"{RULE.latency:g} times the original's, which `limits` has in dollars and seconds.",
         "decision_rule": "A program decides, written before: on_development() in "
         "backend/evals/src/distill_evals/rungs.py. If all conditions hold, the candidate sits the exam next, with a "
         "plan of its own, and nothing is trained before that. If not, the ladder goes on.",
