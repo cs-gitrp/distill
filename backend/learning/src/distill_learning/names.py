@@ -14,7 +14,7 @@ from typing import Any
 MODEL = "urchade/gliner_multi_pii-v1"
 THRESHOLD = 0.5
 WINDOW, OVERLAP = 600, 100  # characters; the model reads a limited number of words at once
-REMEMBERED = 4096
+REMEMBERED = 20_000  # pieces
 # The model calls every word for a person a name: "you", "user", "staff". Replacing those garbles an app's instructions
 # and hides nobody, so a finding made only of these is dropped. Nothing that is also somebody's name belongs here.
 ROLES = frozenset(
@@ -68,17 +68,17 @@ class NameFinder:
     def __call__(self, text: str) -> list[tuple[int, int]]:
         if not re.search(r"[^\W\d_]{2}", text):
             return []
-        key = hashlib.sha256(text.encode("utf-8", "surrogatepass")).digest()
-        if key in self._seen:  # an agent sends the same system prompt and history with every step
+        return sorted({(at + a, at + b) for at, piece in windows(text) for a, b in self._in_piece(piece)})
+
+    def _in_piece(self, piece: str) -> list[tuple[int, int]]:
+        """Remembered by piece: an app's prompt always begins the same way, and an agent repeats its history."""
+        key = hashlib.sha256(piece.encode("utf-8", "surrogatepass")).digest()
+        if key in self._seen:
             self._seen.move_to_end(key)
             return self._seen[key]
-        spans = {
-            (at + e["start"], at + e["end"])
-            for at, piece in windows(text)
-            for e in self._model.predict_entities(piece, ["person"], threshold=THRESHOLD)
-            if not is_role(piece[e["start"] : e["end"]])
-        }
-        self._seen[key] = sorted(spans)
+        found = self._model.predict_entities(piece, ["person"], threshold=THRESHOLD)
+        spans = [(e["start"], e["end"]) for e in found if not is_role(piece[e["start"] : e["end"]])]
+        self._seen[key] = spans
         if len(self._seen) > REMEMBERED:
             self._seen.popitem(last=False)
-        return self._seen[key]
+        return spans

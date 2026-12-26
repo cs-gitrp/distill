@@ -664,9 +664,12 @@ class Model:
 def test_name_finder_maps_positions_back_and_remembers():
     model = Model()
     finder = NameFinder(model)
-    text = "a b " * 300 + "Rohan" + " c d" * 300
-    assert finder(text) == [(1200, 1205)] == finder(text)
-    assert model.calls == len(windows(text))
+    text = " ".join(f"a{i}" for i in range(200)) + " Rohan" + "".join(f" c{i}" for i in range(400))
+    at = text.index("Rohan")
+    assert finder(text) == [(at, at + 5)] == finder(text)
+    assert model.calls == len(windows(text)) > 3
+    assert finder(text + " and more") == [(at, at + 5)]
+    assert model.calls == len(windows(text)) + 1  # only the last piece is new
 
 
 def test_no_planted_detail_reaches_the_disk(tmp_path):
