@@ -10,7 +10,9 @@ import json
 import logging
 import re
 from collections import OrderedDict
-from collections.abc import Callable, Collection, Iterator
+from collections.abc import Callable, Collection, Iterable, Iterator
+from dataclasses import dataclass
+from pathlib import Path
 from typing import Any
 
 from distill_core.store import Scrubbed
@@ -74,6 +76,18 @@ NOT_POSTAL = re.compile(r"[^\s,]*[.:@][^\s,]*|0x[\da-f]+", re.I)  # an email, IP
 SCHEMA = ("string", "integer", "number", "boolean", "array", "object")
 # Set by the developer or the provider, never typed by a person
 FIXED = {"role", "type", "model", "finish_reason", "id", "tool_call_id"}
+PROTOCOL = {
+    "choices",
+    "message",
+    "messages",
+    "content",
+    "delta",
+    "tool_calls",
+    "function",
+    "arguments",
+    "name",
+    "tools",
+}
 SPEAKERS = {"user", "assistant", "system", "developer"}
 KEY = "a field name"  # checked for numbers and emails, but not read as a sentence
 SPACED = re.compile(r"[^\W_]+(?:[^\w\n]{1,2}[^\W_]+)*")  # "5010 0234-5678", but not numbers from two lines
@@ -115,10 +129,27 @@ USED_AS_A_WORD = re.compile(
 )
 
 
+# Common English words that nobody is called: see tools/ordinary_words.py
+NOBODY = frozenset(
+    (Path(__file__).parent / "ordinary_words.txt").read_text(encoding="utf-8").split("\n\n", 1)[1].split()
+)
+
+
+@dataclass(frozen=True)
+class Rules:
+    """Being compared; see tools/compare_scrubbers.py."""
+
+    careful: bool = False  # whether words nobody is called count as ordinary ones too
+    alone: bool = True  # whether a word nobody is called is hidden alone, wherever it stands
+    whole: str = "spread"  # a name made only of such words: "spread", "place" (only where it was seen) or "drop"
+    keys: bool = True  # whether the chat format's own field names are looked at
+
+
 class Scrubber:
     """Matches `distill_core.store.Scrubber`."""
 
-    def __init__(self, names: Names, key: bytes) -> None:
+    def __init__(self, names: Names, key: bytes, rules: Rules = Rules()) -> None:
+        self.rules = rules
         self._names = names
         self._key = key
         self._runs: OrderedDict[str, Known] = OrderedDict()
@@ -135,11 +166,10 @@ class Scrubber:
 
     def find(self, text: str) -> list[Span]:
         """Everything that would be replaced in one piece of text."""
-        spans: Found = {(text, None): self._find(text, None)}
-        _find_again(spans, self._names)
-        return spans[text, None]
+        return self.look([text])[text, None]
 
-    def _scrub(self, run: str, sides: tuple[dict[str, Any], dict[str, Any]]) -> tuple[Scrubbed, Scrubbed] | None:
+    def look(self, sides: Iterable[Any]) -> Found:
+        """Everything that would be replaced in these texts or JSON values, which belong to one request."""
         spans: Found = {}
 
         def look(text: str, field: str | None) -> str:
@@ -149,8 +179,11 @@ class Scrubber:
 
         for side in sides:
             _walk(side, look)
-        _find_again(spans, self._names)
+        _find_again(spans, self._names, self.rules)
+        return spans
 
+    def _scrub(self, run: str, sides: tuple[dict[str, Any], dict[str, Any]]) -> tuple[Scrubbed, Scrubbed] | None:
+        spans = self.look(sides)
         people = sorted(v for _, k, v in _values(spans) if k == "PERSON")
         stand_ins = StandIns(self._key, run, people, self._known(run))
         out = []
@@ -203,7 +236,9 @@ class Scrubber:
         # the field counts as the words before the text: {"account_number": "5010..."} reads "account number: 5010..."
         said = f"{re.sub(r'(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[_-]+', ' ', field)}: " if field else ""
         found = [Span(max(s.start - len(said), 0), s.end - len(said), s.kind) for s in find(said + text)]
-        names = (Span(a, b, "PERSON") for a, b in self._names(text))
+        names = (
+            Span(a, b, "PERSON") for a, b in self._names(text) if self.rules.whole != "drop" or not _nobodys(text[a:b])
+        )
         return without_overlaps([*(s for s in found if s.end > 0), *names])
 
 
@@ -268,11 +303,16 @@ class _Flat:
                     break
 
 
-def _find_again(spans: Found, finder: Names) -> None:
+def _nobodys(name: str) -> bool:
+    words = [plain(w) for w in WORD.findall(name)]
+    return all(w in NOBODY or w in LITTLE or w in ROLES for w in words) and any(w in NOBODY for w in words)
+
+
+def _find_again(spans: Found, finder: Names, rules: Rules) -> None:
     """What was recognised in one place is hidden everywhere, also where nothing next to it says what it is."""
     values = _values(spans)
     words = {w for text, _ in spans for w in USED_AS_A_WORD.findall(text)}
-    names, details = _names_again(values, words, finder), _details_again(values)
+    names, details = _names_again(values, words, finder, rules), _details_again(values)
     kinds = {kind for text, field in spans for kind in mentioned(f"{field or ''}: {text}")}
     for (text, field), found in spans.items():
         flat = _Flat(text)
@@ -334,7 +374,7 @@ def _details_again(values: set[tuple[str | None, str, str]]) -> Again:
     return places
 
 
-def _names_again(values: set[tuple[str | None, str, str]], words_here: set[str], finder: Names) -> Again:
+def _names_again(values: set[tuple[str | None, str, str]], words_here: set[str], finder: Names, rules: Rules) -> Again:
     """A name found once is hidden wherever it appears, in full or by one of its words.
 
     - In full ("Rohan Sharma") it is hidden in any capitals and spacing: ROHAN SHARMA, rohan_sharma, rohansharma99.
@@ -351,18 +391,24 @@ def _names_again(values: set[tuple[str | None, str, str]], words_here: set[str],
     """
     full, alone = dict[str, set[tuple[str, ...]]](), set[str]()
     careful = {*words_here, *ALSO_WORDS}
+    careful |= NOBODY if rules.careful else set()
     for field, kind, value in values:
         if kind != "PERSON":
             continue
         bare = (split_name(w)[1] for w in re.split(r"[\s_]+", value))
         words = [w for w in bare if plain(w) and plain(w) not in TITLES]
-        if len(words) > 1:
+        if len(words) > 1 and (rules.whole == "spread" or not _nobodys(value)):
             parts = tuple(map(plain, words))
             full.setdefault("".join(parts), set()).add(parts)
         unsure = field is not None and _holds(field) == "PERSON" and not finder(value)
         for w in {*words, *WORD.findall(" ".join(words))}:
             low = w.lower()
-            if len(w) > 2 and low not in NEVER_ALONE and not (unsure and w.islower()):
+            if (
+                len(w) > 2
+                and low not in NEVER_ALONE
+                and not (unsure and w.islower())
+                and (rules.alone or low not in NOBODY)
+            ):
                 alone.add(plain(w))
                 if unsure:
                     careful.add(low)
@@ -463,7 +509,7 @@ def _walk(
             return _labelled(node, k) or ((field or k) if vague else k)
 
         return {
-            k if k in FIXED else visit(k, KEY): (
+            k if k in FIXED or (envelope and k in PROTOCOL) else visit(k, KEY): (
                 v if k in fixed and isinstance(v, str | None) else _walk(v, visit, named(k), envelope, heads)
             )
             for k, v in node.items()
