@@ -101,11 +101,11 @@ def build(
     else:
         api = create_app(settings, client=client, router=routes, on_stop=stop)
     lineage = Lineage(store, replace_days) if store else None
-    watch = Watch(routes, lineage)
+    recalls = Watch(routes, lineage)
     if routes.keys():
-        watch.keep_going()
-    add_controls(api, settings, routes, approver_key, diary, watch.refuses)
-    add_registry(api, trainers, readers, Coder(settings.code_key), routes, lineage, watch)
+        recalls.keep_going()
+    add_controls(api, settings, routes, approver_key, diary, recalls.refuses)
+    add_registry(api, trainers, readers, Coder(settings.code_key), routes, lineage, recalls)
     add_runs(api, settings, readers, store, prices)
     add_ingest(api, settings, store, run_for)
     return api
