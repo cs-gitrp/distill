@@ -1,4 +1,5 @@
-"""How the wordings of the answer cache are scored: `evals/bars/2026-12-26-phase4-l1-cache.json`."""
+"""How a way of telling the same question in other words is scored: `evals/bars/2026-12-26-phase4-l1-cache.json`. The
+only one we built passed and was no use (ADR-0012)."""
 
 from __future__ import annotations
 

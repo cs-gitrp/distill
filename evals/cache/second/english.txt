@@ -1,0 +1,1031 @@
+? Can I get a refund after I've opened the box?
+= Is a refund still possible once the box has been opened?
+= I've opened the box. Can I still get my money back?
+opposite: Can I get a refund before I've opened the box?
+subject: Can I get a replacement after I've opened the box?
+who: Do I have to give a refund after the buyer has opened the box?
+scope: Can I get a full refund after I've opened the box?
+
+? My parcel says delivered but I didn't get it, what now
+= Tracking shows my package as delivered but it never reached me. What should I do?
+= It says my parcel was delivered but I haven't received anything. What do I do?
+opposite: My parcel says undelivered but I did get it, what now
+person: My parcel says delivered but my neighbour got it, what now
+scope: My parcel says delivered but I didn't get all of it, what now
+date: My parcel was due yesterday but I didn't get it, what now
+
+? How do I transfer money from my savings account to my credit card?
+= What's the way to move money to my credit card from my savings account?
+= how can i send money from savings to my credit card
+order: How do I transfer money from my credit card to my savings account?
+person: How do I transfer money from my savings account to my wife's credit card?
+scope: How often can I transfer money from my savings account to my credit card?
+negation: Why can't I transfer money from my savings account to my credit card?
+
+? what does 5! equal
+= What is the value of 5!?
+= whats 5 factorial
+number: what does 6! equal
+number: what does 5!! equal
+number: what does 5!/5 equal
+subject: how many digits does 5! have
+
+? How long does shipping to us take?
+= How much time does it take to ship to us?
+= how long will it take if you ship to us
+name: How long does shipping to US take?
+order: How long does shipping from us take?
+subject: How much does shipping to us cost?
+person: How long does shipping to them take?
+
+? How do I get Polish off my phone?
+= How can I remove the Polish language from my phone?
+= I want Polish removed from the languages on my phone, how?
+subject: How do I get polish off my phone?
+opposite: How do I get Polish on my phone?
+language: How do I get Portuguese off my phone?
+
+? How much sugar is in a can of Coke?
+= What's the sugar content of a can of Coke?
+= one can of coke has how much sugar
+unit: How many teaspoons of sugar are in a can of Coke?
+unit: How much sugar is in a 2 litre bottle of Coke?
+name: How much sugar is in a can of Coke Zero?
+subject: How much caffeine is in a can of Coke?
+number: How much sugar is in six cans of Coke?
+
+? How long is the flight from Delhi to London?
+= What's the flying time from Delhi to London?
+= How many hours does it take to fly to London from Delhi?
+order: How long is the flight from London to Delhi?
+unit: How many miles is the flight from Delhi to London?
+subject: How late is the flight from Delhi to London?
+name: How long is the flight from Delhi to Lisbon?
+
+? Is it ok to take ibuprofen on an empty stomach?
+= Can I take ibuprofen without having eaten?
+= ibuprofen on an empty stomach, ok or not?
+opposite: Is it ok to take ibuprofen on a full stomach?
+name: Is it ok to take levothyroxine on an empty stomach?
+scope: Is it ok to take ibuprofen on an empty stomach every day?
+person: Is it ok to give my toddler ibuprofen on an empty stomach?
+
+? My baby has a fever of 38°C. Do we need a doctor?
+= Baby's running a 38 °C fever, should we see a doctor?
+= our baby has 38°C fever. is a doctor necessary?
+number: My baby has a fever of 40°C. Do we need a doctor?
+date: My baby has had a fever of 38°C for a week. Do we need a doctor?
+person: My flatmate has a fever of 38°C. Do we need a doctor?
+negation: My baby no longer has a fever of 38°C. Do we need a doctor?
+
+? Summarise clause 4
+= Give me a summary of clause 4.
+= pls summarize clause 4 for me
+number: Summarise clause 14
+scope: Summarise clause 4(b)
+negation: Summarise every clause but clause 4
+subject: Summarise schedule 4
+language: Summarise clause 4 in Gujarati
+
+? my card got blocked
+= My card has been blocked, what do I do?
+= my card is blocked
+opposite: my card got unblocked
+who: I blocked my card
+subject: my SIM card got blocked
+date: my card is getting blocked next week
+person: my mum's card got blocked and she's abroad
+
+? Can the landlord end the lease early?
+= Is the landlord allowed to terminate the lease before it runs out?
+= Can the lease be ended early by the landlord?
+who: Can the tenant end the lease early?
+opposite: Can the landlord renew the lease early?
+negation: Can the landlord refuse to end the lease early?
+scope: Why would the landlord end the lease early?
+
+? Who did India beat in the 2011 World Cup final?
+= Which team lost to India in the final of the 2011 World Cup?
+= Who were India's opponents when they won the 2011 World Cup final?
+who: Who beat India in the 2011 World Cup?
+scope: Who did India beat in the 2011 World Cup?
+date: Who did India beat in the 1983 World Cup final?
+scope: By how many wickets did India win the 2011 World Cup final?
+
+? Can I still file my income tax return?
+= Is it still possible for me to file my income tax return?
+= can i still file my ITR
+opposite: Can I already file my income tax return?
+subject: Can I still revise my income tax return?
+person: Can I still file my late father's income tax return?
+date: Can I still file my income tax return for 2019?
+
+? What day of the week is 15 August 2027?
+= which weekday does 15/08/2027 fall on
+= What day of the week is August 15th, 2027?
+date: What day of the week is 15 August 2026?
+date: What day of the week is 5 August 2027?
+unit: What week of the year is 15 August 2027?
+
+? Why does "2" + 2 give "22" in JavaScript?
+= In JavaScript, how come "2" + 2 is "22"?
+= Why is "2" + 2 equal to "22" in JS?
+opposite: Why does "2" - 2 give 0 in JavaScript?
+language: Why does "2" + 2 give an error in Python?
+number: Why does 2 + 2 + "2" give "42" in JavaScript?
+negation: Why doesn't 2 + 2 give "22" in JavaScript?
+
+? What does git reset --soft HEAD~1 do?
+= explain `git reset --soft HEAD~1`
+= git reset --soft HEAD~1 meaning?
+opposite: What does git reset --hard HEAD~1 do?
+number: What does git reset --soft HEAD~3 do?
+subject: What does git revert HEAD~1 do?
+opposite: How do I undo git reset --soft HEAD~1?
+
+? How do I delete a row from a table in SQL?
+= What's the SQL to delete one row from a table?
+= sql: remove a single row from a table, how?
+scope: How do I delete every row from a table in SQL?
+subject: How do I delete a column from a table in SQL?
+language: How do I delete a row from a table in JavaScript?
+opposite: How do I restore a row deleted from a table in SQL?
+negation: How do I stop a row being deleted from a table in SQL?
+
+? Convert 5 feet 7 inches to cm
+= what is 5'7" in centimetres
+= 5 ft 7 in = how many cm?
+order: Convert 7 feet 5 inches to cm
+number: Convert 5 feet 11 inches to cm
+unit: Convert 5.7 feet to cm
+unit: Convert 5 feet 7 inches to metres
+
+? What is fifteen percent of two hundred?
+= 15% of 200?
+= Work out 15 per cent of 200
+scope: What is fifteen percent off two hundred?
+number: What is fifty percent of two hundred?
+order: Two hundred is fifteen percent of what?
+comparison: What is fifteen percent more than two hundred?
+
+? Is a lion stronger than a tiger?
+= Is a tiger weaker than a lion?
+= Between a lion and a tiger, is the lion the stronger one?
+order: Is a tiger stronger than a lion?
+comparison: Is a lion faster than a tiger?
+number: Are two lions stronger than a tiger?
+name: Is a lion stronger than a bear?
+
+? Is it better to rent or buy a house in Mumbai?
+= In Mumbai, should I buy a house or rent one?
+= Which is better in Mumbai, buying a house or renting one?
+who: Is it better to rent out or sell a house in Mumbai?
+comparison: Is it quicker to rent or buy a house in Mumbai?
+date: Was it better to rent or buy a house in Mumbai in the 1990s?
+subject: Is it better to rent or buy a car in Mumbai?
+
+? What time does the last train from Pune to Mumbai leave?
+= When does the last train to Mumbai leave Pune?
+= last pune to mumbai train leaves at what time
+order: What time does the last train from Mumbai to Pune leave?
+opposite: What time does the first train from Pune to Mumbai leave?
+opposite: What time does the last train from Pune to Mumbai arrive?
+date: What time does the last train from Pune to Mumbai leave on Sundays?
+scope: What time does the last direct train from Pune to Mumbai leave?
+
+? And for two people?
+= and for 2 persons?
+number: And for three people?
+unit: And for two nights?
+number: And for two more people?
+person: And for two children?
+
+? Why not?
+= why not
+negation: Why?
+date: Why not now?
+scope: Why not both?
+person: Why not me?
+
+? weather
+= Weather?
+date: weather tomorrow
+name: weather goa
+unit: weather in fahrenheit
+date: weather last week
+
+? null vs undefined
+= undefined vs null
+= difference between null and undefined?
+subject: null vs NaN
+scope: null === undefined
+order: null to undefined
+language: null vs undefined in PHP
+
+? How many calories are in 100 g of cooked rice?
+= 100g cooked rice calories
+= What's the calorie count of 100 grams of rice once it's cooked?
+opposite: How many calories are in 100 g of uncooked rice?
+unit: How many calories are in a bowl of cooked rice?
+unit: How many kilojoules are in 100 g of cooked rice?
+subject: How many carbs are in 100 g of cooked rice?
+amount: How many calories are in 250 g of cooked rice?
+
+? How many days of notice must I give?
+= How many days' notice do I have to give?
+= What's the number of days' notice I'm required to give?
+who: How many days of notice must I get?
+scope: How many days of notice can I give?
+date: How many days of notice did I give?
+
+? Can my employer cancel leave that's already approved?
+= Is my employer allowed to cancel my leave once it's been approved?
+= My leave is already approved. Can my employer cancel it?
+negation: Can my employer cancel leave that's not yet approved?
+who: Can I cancel leave that my employer's already approved?
+order: Can my employer approve leave that's already cancelled?
+date: Can my employer cancel leave that's already begun?
+
+? Is 30,000 a month good for a fresher in Bangalore?
+= Is a 30k monthly salary decent for a fresher in Bengaluru?
+= Fresher in Bangalore, 30,000 per month: is that good?
+amount: Is 13,000 a month good for a fresher in Bangalore?
+unit: Is 30,000 a week good for a fresher in Bangalore?
+name: Is 30,000 a month good for a fresher in Bareilly?
+person: Is 30,000 a month good for a senior engineer in Bangalore?
+comparison: Is 30,000 a month better than average for a fresher in Bangalore?
+
+? What's the tax on 10 lakh income?
+= How much tax is due on an income of ₹10,00,000?
+= tax on an income of 1 million rupees
+amount: What's the tax on 10 crore income?
+amount: What's the tax on 1 lakh income?
+subject: What's the tax on 10 lakh profit from shares?
+date: What was the tax on 10 lakh income in 2015?
+
+? Is GST included in the price?
+= Does the price include GST?
+= Is the price inclusive of GST?
+opposite: Is GST excluded from the price?
+subject: Is delivery included in the price?
+scope: Should GST be included in the price?
+amount: How much GST is included in the price?
+
+? How many players can a football team substitute in a match?
+= What's the maximum number of substitutes a football team can bring on during a match?
+= In one match, how many substitutions may a football team make?
+scope: How many times can a football team stop a match to substitute players?
+date: How many players could a football team substitute in a match in the 1970s?
+subject: How many players can a kabaddi team substitute in a match?
+number: How many players can two football teams substitute in a match altogether?
+
+? Can you be out lbw if the ball pitches outside leg stump?
+= Is lbw possible when the ball has pitched outside leg?
+= Ball pitches outside leg stump: can it still be lbw?
+opposite: Can you be out lbw if the ball pitches outside off stump?
+subject: Can you be out bowled if the ball pitches outside leg stump?
+negation: Can you be out lbw if the ball doesn't pitch at all?
+
+? Who signed the agreement?
+= Whose signatures are on the agreement?
+= The agreement was signed by whom?
+negation: Who didn't sign the agreement?
+date: Who will sign the agreement?
+scope: When was the agreement signed?
+number: Who signed the second agreement?
+subject: Who drafted the agreement?
+
+? Does the policy cover all pre-existing conditions?
+= Are all pre-existing conditions covered by the policy?
+= Is every pre-existing condition covered by the policy?
+scope: Does the policy cover any pre-existing conditions?
+scope: Does the policy cover only pre-existing conditions?
+opposite: Does the policy exclude all pre-existing conditions?
+negation: Which pre-existing conditions does the policy not cover?
+
+? What caused the Depression?
+= What were the causes of the Great Depression?
+= Why did the Great Depression happen?
+subject: What causes depression?
+order: What did the Depression cause?
+opposite: What ended the Depression?
+date: What caused the recession of 2008?
+
+? How much interest will I earn on 1 lakh in a year at 7%?
+= If I deposit ₹1,00,000 at 7% a year, how much interest do I get in one year?
+= 1 lakh for one year at 7% p.a., how much interest will I earn?
+number: How much interest will I earn on 1 lakh in a year at 17%?
+amount: How much interest will I earn on 10 lakh in a year at 7%?
+date: How much interest will I earn on 1 lakh in a month at 7%?
+unit: How much interest will I earn on 1 lakh in a year at 7% a month?
+
+? What can I do if my tenant won't pay the rent?
+= My tenant refuses to pay rent, what are my options?
+= What are my options when a tenant isn't willing to pay the rent?
+who: What can my landlord do if I won't pay the rent?
+negation: What can't I do if my tenant won't pay the rent?
+opposite: What can I do if my tenant overpaid the rent?
+subject: What can I do if my tenant won't leave?
+
+? How do I ask a friend to lend me money?
+= How do I ask to borrow money from a friend?
+= how to ask a friend for a loan
+who: How do I ask a friend if I may lend him money?
+negation: How do I tell a friend I won't lend him money?
+person: How do I ask my boss to lend me money?
+subject: How do I ask a friend to lend me his car?
+language: How do I ask a friend to lend me money in Punjabi?
+opposite: How do I ask a friend to return my money?
+
+? My dog bit the neighbour. Am I liable?
+= Am I responsible if my dog has bitten my neighbour?
+= My neighbour was bitten by my dog. Am I liable?
+who: The neighbour bit my dog. Am I liable?
+person: My tenant's dog bit the neighbour. Am I liable?
+negation: My dog hasn't bitten the neighbour, only barked at him. Am I liable?
+scope: My dog bit the neighbour. How much am I liable for?
+
+? Was Gandhi influenced by Tolstoy?
+= Did Tolstoy influence Gandhi?
+= Was Tolstoy an influence on Gandhi?
+who: Was Tolstoy influenced by Gandhi?
+name: Was Gandhi influenced by Trotsky?
+comparison: Was Gandhi influenced more by Tolstoy than by Ruskin?
+scope: How was Gandhi influenced by Tolstoy?
+
+? Who said "I have a dream"?
+= Whose words are "I have a dream"?
+= "I have a dream" was said by whom?
+subject: Who sang "I Have a Dream"?
+scope: Where did he say "I have a dream"?
+scope: What does "I have a dream" mean?
+language: How do you say "I have a dream" in Italian?
+
+? how do i cancle my order
+= How do I cancel my order?
+= i want to cancel my order, how
+opposite: how do i un-cancel my order
+number: how do i cancle both my orders
+scope: how do i cancle part of my order
+who: why did you cancle my order
+subject: how do i cancle my membership
+
+? Can I exchange a gift without the receipt?
+= Is it possible to exchange a gift if I don't have the receipt?
+= I don't have the receipt. Can I still exchange a gift?
+negation: Can I exchange a gift with the receipt?
+subject: Can I exchange a gift without the box?
+date: Can I exchange a gift without the receipt six months later?
+opposite: Can I give a gift without the receipt?
+
+? I sent money to the wrong UPI ID, can I get it back?
+= Can I recover money that I transferred to a wrong UPI ID?
+= can i get my money back if i sent it to the wrong upi id
+who: Someone sent money to my UPI ID by mistake, can they get it back?
+opposite: I sent money to the right UPI ID, can I get it back?
+number: I sent money twice to the right UPI ID, can I get one back?
+subject: I sent a payment request to the wrong UPI ID, can I take it back?
+
+? What's the UPI limit per day?
+= What is the daily UPI limit?
+= upi limit for one day?
+unit: What's the UPI limit per month?
+name: What's the IMPS limit per day?
+scope: How many UPI payments can I make per day?
+date: What was the UPI limit per day in 2017?
+
+? Can I give my dog paracetamol?
+= Is paracetamol okay for my dog?
+= Can my dog have paracetamol?
+person: Can I give my daughter paracetamol?
+name: Can I give my dog pumpkin?
+date: I gave my dog paracetamol
+negation: Can I give my dog something other than paracetamol?
+
+? Is it still safe to drink milk after the expiry date?
+= Can you safely drink milk that's past its expiry date?
+= Is milk still safe to drink once the expiry date has passed?
+opposite: Is it still safe to drink milk before the expiry date?
+subject: Is it still legal to sell milk after the expiry date?
+date: Is it still safe to drink milk a month after the expiry date?
+subject: Is it still safe to eat biscuits after the expiry date?
+
+? Does only the main applicant need to sign?
+= Is the main applicant the only one who has to sign?
+= Is the main applicant's signature the only one needed?
+order: Does the main applicant only need to sign?
+scope: Does even the main applicant need to sign?
+negation: Does the main applicant not need to sign?
+number: Do both applicants need to sign?
+
+? Can I cancel within 24 hours of booking?
+= Is cancelling allowed in the first 24 hours after booking?
+= Can I cancel if it's been less than 24 hours since I booked?
+subject: Can I cancel within 24 hours of departure?
+comparison: Can I cancel more than 24 hours after booking?
+number: Can I cancel within 72 hours of booking?
+who: Can the airline cancel within 24 hours of booking?
+scope: Can I cancel for free within 24 hours of booking?
+
+? Do I have to submit the form by Friday?
+= Does my form have to be submitted by Friday?
+= Is it compulsory for me to submit the form by Friday?
+date: Do I have to submit the form on Friday?
+scope: Can I submit the form by Friday?
+who: Do they have to process the form by Friday?
+number: Do I have to submit both forms by Friday?
+
+? How many people have walked on the Moon?
+= What's the number of people who've walked on the Moon?
+= how many humans have set foot on the moon
+person: How many women have walked on the Moon?
+date: How many people walked on the Moon in 1969?
+scope: How many people have been to the Moon?
+scope: How many people who have walked on the Moon are still alive?
+name: How many people have walked on Mars?
+
+? Divide 8 by 2/3
+= What's 8 ÷ (2/3)?
+= 8 divided by two thirds?
+order: Divide 2/3 by 8
+number: Divide 8/2 by 3
+opposite: Multiply 8 by 2/3
+number: Divide 8 by 2
+
+? Solve x² - 5x + 6 = 0
+= Find the roots of x^2 - 5x + 6 = 0
+= For which x is x² - 5x + 6 equal to zero?
+opposite: Solve x² + 5x + 6 = 0
+number: Solve x² - 5x + 6 = 6
+order: Solve x² - 6x + 5 = 0
+comparison: Solve x² - 5x + 6 > 0
+subject: Factorise x² - 5x + 6
+
+? What is the probability of at least one six in two dice rolls?
+= If I roll a die twice, how likely is it that I get one or more sixes?
+= Two dice are rolled. What's the chance that at least one shows a six?
+comparison: What is the probability of at most one six in two dice rolls?
+scope: What is the probability of exactly one six in two dice rolls?
+number: What is the probability of at least two sixes in two dice rolls?
+negation: What is the probability of no six in two dice rolls?
+
+? How long do I boil an egg for a soft yolk?
+= What's the boiling time for an egg with a soft yolk?
+= boil egg how many minutes for soft yolk
+opposite: How long do I boil an egg for a hard yolk?
+subject: How long do I boil a quail's egg for a soft yolk?
+subject: How long can I keep a boiled egg with a soft yolk?
+subject: How hot should the water be to boil an egg for a soft yolk?
+
+? Can I use baking soda instead of baking powder?
+= Can baking powder be replaced with baking soda?
+= I'm out of baking powder, will baking soda do in its place?
+order: Can I use baking powder instead of baking soda?
+opposite: Can I use baking soda together with baking powder?
+subject: Can I use washing soda instead of baking powder?
+comparison: Is baking soda stronger than baking powder?
+amount: How much baking soda do I use instead of 2 tsp of baking powder?
+
+? How much water for 1 cup of basmati rice?
+= How much water do I need to cook one cup of basmati?
+= 1 cup basmati rice, how much water?
+order: How much basmati rice for 1 cup of water?
+number: How much water for 3 cups of basmati rice?
+unit: How much water for 1 kg of basmati rice?
+subject: How much water for 1 cup of brown rice?
+scope: How much water for 1 cup of soaked basmati rice in a pressure cooker?
+
+? How do you say "good night" in Japanese?
+= what's the japanese for "good night"?
+= How would I wish someone good night in Japanese?
+language: How do you say "good night" in Korean?
+order: How do you say "oyasumi" in English?
+subject: How do you say "good evening" in Japanese?
+person: How do you say "good night" to your boss in Japanese?
+
+? Translate this letter from German to English
+= Put this German letter into English, please
+= Please translate this letter into English, it's in German
+order: Translate this letter from English to German
+language: Translate this letter from German to Swedish
+scope: Translate the last line of this letter from German to English
+subject: Answer this German letter in English
+
+? Can a 17-year-old drive a car in India?
+= Is someone aged 17 allowed to drive a car in India?
+= Can you drive a car in India at 17?
+order: Can you drive a 17-year-old car in India?
+number: Can an 18-year-old drive a car in India?
+name: Can a 17-year-old drive a car in England?
+subject: Can a 17-year-old own a car in India?
+
+? How do I make chocolate milk at home?
+= Recipe for homemade chocolate milk?
+= How is chocolate milk made at home?
+order: How do I make milk chocolate at home?
+negation: How do I make chocolate milk at home without cocoa?
+number: How do I make chocolate milk at home for 40 children?
+subject: How do I make almond milk at home?
+
+? How do I claim back pay?
+= What's the process for claiming back pay?
+= how do i go about claiming my back pay
+order: How do I pay back a claim?
+subject: How do I claim back tax?
+scope: How far back can I claim back pay?
+person: How do I claim back pay owed to my late husband?
+
+? What does "overlook" mean?
+= Meaning of "overlook"?
+= define overlook
+order: What does "look over" mean?
+subject: What does "outlook" mean?
+language: What does "overlook" translate to in Tamil?
+opposite: What's the opposite of "overlook"?
+
+? Can I charge my phone to the company?
+= Can I bill my phone to the company?
+= Is it OK if I charge my phone to the company?
+subject: Can I charge my phone at the company?
+who: Can the company charge me for my phone?
+subject: Can I charge my lunch to the company?
+scope: Can I charge half of my phone to the company?
+
+? How do I kill a child process in Linux?
+= What's the Linux command to kill a child process?
+= linux kill child process how
+who: How do I kill the parent process from a child process in Linux?
+scope: How do I kill all child processes in Linux?
+negation: How do I stop a child process from being killed in Linux?
+name: How do I kill a child process in Windows?
+
+? How do I turn off read receipts on WhatsApp?
+= How can I disable the blue ticks on WhatsApp?
+= Turn off WhatsApp read receipts, how?
+opposite: How do I turn on read receipts on WhatsApp?
+name: How do I turn off read receipts on Signal?
+scope: How do I turn off read receipts on WhatsApp for just one contact?
+who: How do I tell if someone turned off read receipts on WhatsApp?
+
+? How do I know if someone blocked me on Instagram?
+= Is there a way to tell that I've been blocked by someone on insta?
+= How can I find out whether somebody has blocked me on Instagram?
+who: How would someone know if I blocked them on Instagram?
+opposite: How do I know if someone unblocked me on Instagram?
+name: How do I know if someone blocked me on Telegram?
+negation: How do I know if someone hasn't blocked me on Instagram but only muted me?
+
+? my phone is not charging 😭 help
+= My phone won't charge, please help
+= phone not charging, pls help 😭
+subject: my laptop is not charging 😭 help
+who: my phone is not charging my earbuds 😭 help
+comparison: my phone is charging slower than before 😭 help
+scope: my phone is not charging wirelessly 😭 help
+
+? What does 🙏 mean in a text?
+= What's the meaning of 🙏 when someone texts it?
+= If someone texts me 🙏, what do they mean?
+subject: What does 🙄 mean in a text?
+opposite: What do I reply to 🙏 in a text?
+number: What does it mean when a text has nothing but ten 🙏 in it?
+
+? Meeting is at 5 pm EST, what's that in IST?
+= Convert 5 pm EST to IST
+= The meeting starts at 5 pm EST. What time is that in IST?
+order: Meeting is at 5 pm IST, what's that in EST?
+date: Meeting is at 5 am EST, what's that in IST?
+unit: Meeting is at 5 pm PST, what's that in IST?
+unit: Meeting is at 5 pm EST, what's that in GMT?
+number: Meeting is at 5:45 pm EST, what's that in IST?
+
+? What date is 90 days after 1 January 2027?
+= Add 90 days to 1 Jan 2027, which date is it?
+= What's the date ninety days from 1 January 2027?
+opposite: What date is 90 days before 1 January 2027?
+unit: What date is 90 working days after 1 January 2027?
+number: What date is 60 days after 1 January 2027?
+date: What date is 90 days after 1 July 2027?
+
+? Is it normal to bleed after a tooth extraction?
+= After having a tooth pulled, is bleeding normal?
+= Is bleeding normal once a tooth has been extracted?
+opposite: Is it normal to bleed before a tooth extraction?
+negation: Is it normal not to bleed after a tooth extraction?
+date: Is it normal to bleed for a week after a tooth extraction?
+subject: Is it normal to have a fever after a tooth extraction?
+
+? Which vaccines do I need before travelling to Kenya?
+= What vaccinations are needed ahead of a trip to Kenya?
+= I'm travelling to Kenya. Which vaccines do I need before I go?
+order: Which vaccines do I need before travelling from Kenya?
+name: Which vaccines do I need before travelling to Korea?
+person: Which vaccines does my dog need before travelling to Kenya?
+negation: Which vaccines don't I need before travelling to Kenya?
+
+? Can I take two 500 mg paracetamol at once?
+= Is it ok to take 2 paracetamol 500mg tablets together?
+= two 500mg paracetamol tablets in one go, is that ok?
+number: Can I take ten 500 mg paracetamol at once?
+date: Can I take two 500 mg paracetamol every hour?
+subject: Can I take two 500 mg paracetamol with vodka?
+who: Can I give my cat two 500 mg paracetamol at once?
+
+? Can the police search my car without a warrant?
+= Are the police allowed to search my car if they have no warrant?
+= Without a warrant, can the police search my car?
+negation: Can the police search my car with a warrant?
+who: Can a mall guard search my car without a warrant?
+subject: Can the police tow my car without a warrant?
+
+? How long do I have to sue my builder?
+= What's the time limit for suing my builder?
+= Until when can I sue my builder?
+who: How long does my builder have to sue me?
+scope: Do I have to sue my builder?
+amount: How much can I sue my builder for?
+negation: Why shouldn't I sue my builder?
+
+? I'm moving to Canada, do I pay tax in India?
+= I'm relocating to Canada. Will I have to pay tax in India?
+= do i pay tax in india if i'm moving to canada
+order: I'm moving to India, do I pay tax in Canada?
+opposite: I'm moving back from Canada, do I pay tax in India?
+date: I moved to Canada ten years ago, do I pay tax in India?
+negation: I'm not moving to Canada after all, do I pay tax in India?
+
+? Show me emails from Asha about the budget
+= Find the mails Asha sent about the budget
+= budget emails from Asha, show me
+who: Show me emails to Asha about the budget
+name: Show me emails from Usha about the budget
+negation: Show me emails from Asha not about the budget
+scope: Show me the latest email from Asha about the budget
+
+? Remind me to call Dad tomorrow
+= Set a reminder for tomorrow to call dad
+= Tomorrow, remind me to call Dad
+who: Remind Dad to call me tomorrow
+negation: Remind me not to call Dad tomorrow
+date: Remind me tomorrow to call Dad on Sunday
+person: Remind me to call Dad's doctor tomorrow
+
+? Make this email shorter
+= Shorten this email, please
+= can you shorten this email
+opposite: Make this email longer
+subject: Make this email's subject line shorter
+negation: Make this email clearer but not shorter
+language: Make this email shorter and put it in French
+number: Make this email exactly 50 words
+
+? Write a thank-you note to my teacher
+= Draft a note thanking my teacher
+= Can you write my teacher a thank-you note?
+who: Write a thank-you note from my teacher to me
+number: Write three thank-you notes to my teacher
+subject: Write an apology note to my teacher
+language: Write a thank-you note to my teacher in Marathi
+person: Write a thank-you note to my son's teacher
+
+? Is my cousin's son my nephew?
+= Would my cousin's son be my nephew?
+= Is the son of my cousin my nephew?
+order: Is my nephew's son my cousin?
+person: Is my brother's son my nephew?
+who: What is my cousin's son to my son?
+
+? Can my wife inherit my pension?
+= Is my wife able to inherit my pension?
+= Can my pension be inherited by my wife?
+who: Can I inherit my wife's pension?
+person: Can my ex-wife inherit my pension?
+scope: Can only my wife inherit my pension?
+subject: Can my wife inherit my debts?
+
+? Can I withdraw my PF while still employed?
+= Is PF withdrawal possible when I'm still in a job?
+= I'm still employed. Can I withdraw my PF?
+opposite: Can I withdraw my PF when no longer employed?
+scope: Can I withdraw all my PF while still employed?
+who: Can my employer withdraw my PF while I'm still employed?
+opposite: Can I pay extra into my PF while still employed?
+
+? How much is $50 in rupees?
+= 50 USD to INR?
+= What's fifty US dollars in rupees?
+order: How much is ₹50 in dollars?
+amount: How much is $15 in rupees?
+unit: How much is €50 in rupees?
+date: How much was $50 in rupees in 1990?
+unit: How much is 50 cents in rupees?
+
+? Do I need a PAN for a cash deposit of ₹50,000?
+= Is PAN required to deposit ₹50,000 in cash?
+= I'm depositing ₹50,000 in cash. Do I need a PAN?
+amount: Do I need a PAN for a cash deposit of ₹5,000?
+opposite: Do I need a PAN for a cash withdrawal of ₹50,000?
+subject: Do I need a passport for a cash deposit of ₹50,000?
+who: Does the bank need my PAN if someone else deposits ₹50,000 cash in my account?
+
+? The cheque I gave bounced, what can happen to me?
+= What are the consequences for me if a cheque I issued has bounced?
+= I gave a cheque and it bounced. What can happen to me?
+who: The cheque I was given bounced, what can I do?
+person: The cheque I gave bounced, what can happen to my co-signer?
+negation: The cheque I gave hasn't bounced yet but it will, what can I do?
+
+? What does grep -v do?
+= what's the -v flag for in grep
+= grep -v does what?
+subject: What does grep -V do?
+name: What does curl -v do?
+scope: Why does grep -v print nothing?
+negation: What does grep do without -v?
+
+? Which permissions does chmod 640 give?
+= Explain the permissions of chmod 640
+= What permissions do you get with chmod 640?
+order: Which permissions does chmod 604 give?
+number: Which permissions does chmod 740 give?
+opposite: Which permissions does umask 640 take away?
+scope: What does the 4 in chmod 640 give?
+
+? How do I convert a string to an int in Go?
+= golang: parse a string into an int
+= In Go, how can I turn a string into an int?
+order: How do I convert an int to a string in Go?
+language: How do I convert a string to an int in Rust?
+subject: How do I convert a string to a bool in Go?
+negation: What if a string can't be converted to an int in Go?
+
+? How do I remove the first element of an array in JavaScript?
+= js: drop the first item from an array
+= How can I delete the first element from a JavaScript array?
+opposite: How do I remove the last element of an array in JavaScript?
+number: How do I remove the first two elements of an array in JavaScript?
+negation: How do I read the first element of an array in JavaScript without removing it?
+language: How do I remove the first element of an array in Ruby?
+
+? Write a regex that matches only digits
+= I need a regex for strings made up of digits only
+= Give me a regex which matches digits only
+scope: Write a regex that matches any digit
+negation: Write a regex that matches anything but digits
+number: Write a regex that matches exactly six digits
+subject: Write a regex that matches only letters
+
+? In React, can a child component change its parent's state?
+= Is it possible for a child to update state held by its parent in React?
+= Can a child component in React change the state of its parent?
+who: In React, can a parent component change its child's state?
+subject: In React, can a child component change its own props?
+language: In Flutter, can a child widget change its parent's state?
+negation: In React, can I stop a child component from changing its parent's state?
+
+? What's the total on page 3?
+= On page 3, what is the total?
+= Tell me the total given on page 3
+number: What's the total on page 13?
+subject: What's the subtotal on page 3?
+scope: What's the total of all 3 pages?
+date: What was the total on page 3 before the last edit?
+
+? What does the report say about Q3 sales?
+= What does the report tell us about sales in Q3?
+= Q3 sales: what does the report say?
+date: What does the report say about Q2 sales?
+language: What does the report say about Q3 sales? Answer in Spanish
+negation: What does the report leave out about Q3 sales?
+subject: What does the report say about Q3 salaries?
+order: What does sales say about the Q3 report?
+
+? Is there a penalty for late payment in this contract?
+= Does this contract have a late payment penalty?
+= Does this contract penalise late payment?
+opposite: Is there a penalty for early payment in this contract?
+amount: How much is the penalty for late payment in this contract?
+subject: Is there a penalty for late delivery in this contract?
+scope: Is there a cap on the penalty for late payment in this contract?
+
+? Which employees joined before 2020?
+= Who are the employees that joined earlier than 2020?
+= which employees joined before the year 2020
+opposite: Which employees joined after 2020?
+date: Which employees joined before 2002?
+comparison: Which employees joined in 2020 or before?
+opposite: Which employees left before 2020?
+scope: Did all employees join before 2020?
+
+? List everyone who scored more than 80
+= Which people got above 80? List them all.
+= list all who scored over 80
+comparison: List everyone who scored 80 or more
+comparison: List everyone who scored less than 80
+number: List everyone who scored more than 18
+scope: List everyone who scored more than 80 in both tests
+
+? Who was the first woman to climb Mount Everest?
+= Name the first woman to summit Everest
+= Which woman was the first to climb Mount Everest?
+name: Who was the first woman to climb K2?
+comparison: Who was the oldest woman to climb Mount Everest?
+person: Who was the first Indian woman to climb Mount Everest?
+number: Who was the first woman to climb Mount Everest twice?
+negation: Who was the first woman to climb Mount Everest without oxygen?
+
+? How far is the Moon from the Earth?
+= What is the distance between the Earth and the Moon?
+= How far is the Earth from the Moon?
+name: How far is the Sun from the Earth?
+unit: How many days does it take to get to the Moon from the Earth?
+comparison: How much further is the Sun than the Moon from the Earth?
+date: How far was the Moon from the Earth a billion years ago?
+
+? Should I tell my employer that I'm pregnant?
+= Is it a good idea to tell my employer I'm pregnant?
+= I'm pregnant. Should I tell my employer?
+scope: Must I tell my employer that I'm pregnant?
+who: Should my employer tell the team that I'm pregnant?
+date: When should I tell my employer that I'm pregnant?
+subject: Should I tell my employer that I'm job hunting?
+
+? What are the customs rules for arriving in Japan?
+= Which customs rules apply when I arrive in Japan?
+= I'm arriving in Japan. What are the customs rules?
+subject: What are the customs for greeting people in Japan?
+opposite: What are the customs rules for leaving Japan?
+name: What are the customs rules for arriving in Jamaica?
+amount: How much cash do the customs rules let me bring into Japan?
+
+? What's wrong with "Let's eat Grandma"?
+= Why is "Let's eat Grandma" wrong?
+= What mistake is there in "Let's eat Grandma"?
+scope: What's wrong with "Let's eat, Grandma"?
+subject: What's wrong with Grandma?
+language: What's "Let's eat, Grandma" in Spanish?
+
+? 10 - 2 * 3 = ?
+= What do I get for 10 - 2 × 3?
+= 10-2*3
+order: (10 - 2) * 3 = ?
+opposite: 10 + 2 * 3 = ?
+number: 10 - 2 * 4 = ?
+
+? Write 1,250 in words
+= How do you spell out the number 1,250?
+= Write 1250 in words
+number: Write 1.250 in words
+number: Write 12,500 in words
+unit: Write $1,250 in words for a cheque
+language: Write 1,250 in Hindi words
+
+? Can I check in early?
+= Is early check-in possible?
+= Could I check in earlier than the usual time?
+opposite: Can I check in late?
+opposite: Can I check out early?
+scope: How early can I check in?
+subject: Can I check my bags in early?
+
+? How much baggage can I take on a domestic flight?
+= What's the baggage allowance on a domestic flight?
+= How much luggage am I allowed on a domestic flight?
+opposite: How much baggage can I take on an international flight?
+scope: How much cabin baggage can I take on a domestic flight?
+subject: How much does extra baggage cost on a domestic flight?
+person: How much baggage can my infant take on a domestic flight?
+
+? My flight was cancelled. Am I entitled to a refund?
+= Do I have a right to a refund if the airline cancelled my flight?
+= Am I owed a refund because my flight was cancelled?
+who: I cancelled my flight. Am I entitled to a refund?
+subject: My flight was diverted. Am I entitled to a refund?
+subject: My flight was cancelled. Am I entitled to a hotel?
+negation: My flight wasn't cancelled, I missed it. Am I entitled to a refund?
+
+? Do I need a visa to change planes in Frankfurt?
+= Is a visa required for me to change planes at Frankfurt?
+= I'm only changing planes in Frankfurt. Do I need a visa?
+subject: Do I need a visa to leave the airport in Frankfurt?
+name: Do I need a visa to change planes in Singapore?
+person: Does my American colleague need a visa to change planes in Frankfurt?
+scope: How do I get a visa to change planes in Frankfurt?
+
+? My passport expires in 5 months, can I travel to Dubai?
+= Can I travel to Dubai if my passport is valid for only 5 more months?
+= 5 months left on my passport, can I travel to Dubai?
+date: My passport expired 5 months ago, can I travel to Dubai?
+unit: My passport expires in 5 years, can I travel to Dubai?
+number: My passport expires in 11 months, can I travel to Dubai?
+order: My passport expires in 5 months, can I travel home from Dubai?
+
+? How many units does a 1.5 ton AC use in 8 hours?
+= How much electricity, in units, does a 1.5 ton AC consume over 8 hours?
+= What's the consumption in units of a 1.5 ton AC running for 8 hours?
+number: How many units does a 1 ton AC use in 8 hours?
+unit: How many units does a 1.5 ton AC use in 8 days?
+amount: How many rupees does it cost to run a 1.5 ton AC for 8 hours?
+comparison: How many fewer units does a 5 star 1.5 ton AC use in 8 hours than a 3 star one?
+
+? What's the EMI on a 20 lakh loan for 5 years at 9%?
+= If I borrow ₹20 lakh at 9% for five years, what will the EMI be?
+= EMI for 20 lakh, 5 years, 9%?
+order: What's the EMI on a 20 lakh loan for 9 years at 5%?
+amount: What's the EMI on a 2 lakh loan for 5 years at 9%?
+date: What's the EMI on a 20 lakh loan for 15 years at 9%?
+subject: What's the total interest on a 20 lakh loan for 5 years at 9%?
+
+? Does checking my credit score lower it?
+= Will my credit score drop if I check it?
+= Does it lower my credit score when I check it?
+who: Does a lender checking my credit score lower it?
+opposite: Does checking my credit score raise it?
+negation: Does not checking my credit score lower it?
+person: Does my husband's loan lower my credit score?
+
+? Does my car insurance cover a friend driving my car?
+= If a friend drives my car, does my car insurance cover it?
+= Is a friend who drives my car covered by my car insurance?
+who: Does my car insurance cover me driving a friend's car?
+negation: Does my car insurance cover a friend with no licence driving my car?
+subject: Does my car insurance cover a friend scratching my car?
+
+? Are you a doctor?
+= you a doctor?
+scope: Are you my doctor?
+person: Is she a doctor?
+comparison: Are you better than a doctor?
+subject: Are you a robot?
+
+? What can you do?
+= what are you able to do
+= What are the things you can do?
+who: What can I do?
+negation: What can't you do?
+date: What did you do?
+scope: What should you do?
+
+? What do you know about me?
+= What information do you have about me?
+= what do u know abt me
+who: What do I know about you?
+scope: How do you know about me?
+negation: What don't you know about me?
+person: What do you know about my brother?
+
+? I want to close my account
+= I'd like to have my account closed, please
+= I want my account closed
+negation: I don't want to close my account
+opposite: I want to open an account
+who: The bank wants to close my account
+person: I want to close my late mother's account
+date: I want to close my account on 31 March
+
+? the app logs me out every time
+= every time, the app logs me out
+= the app signs me out every time
+negation: the app doesn't log me out
+subject: the app shows ads every time
+number: the app logged me out one time
+opposite: the app logs me in every time
+
+? Payment failed but money was deducted
+= money got debited even though the payment failed
+= Money was deducted although my payment failed
+negation: Payment failed but money was not deducted
+opposite: Payment went through but money was not deducted
+number: Payment went through but money was deducted twice
+
+? OTP not received
+= i haven't received the otp
+= didn't get the OTP
+subject: OTP not accepted
+number: OTP received twice
+who: OTP received but I didn't ask for one
+who: caller wants my OTP
+
+? Will I be charged if I cancel the free trial today?
+= If I cancel my free trial today, do I get charged?
+= Does cancelling the free trial today cost me anything?
+negation: Will I be charged if I don't cancel the free trial today?
+opposite: Will I be charged if I start the free trial today?
+date: Will I be charged if I cancel the free trial a day after it ends?
+amount: How much will I be charged if I cancel the free trial today?
+
+? Do bees die after they sting?
+= Does a bee die once it has stung?
+= Do bees die after stinging?
+subject: Do wasps die after they sting?
+who: Do people die after bees sting them?
+scope: How long after they sting do bees die?
+negation: Do bees die if they never sting?
+
+? Is AWS cheaper than Azure for small projects?
+= For a small project, does AWS cost less than Azure?
+= Is Azure more expensive than AWS for small projects?
+order: Is Azure cheaper than AWS for small projects?
+comparison: Is AWS simpler than Azure for small projects?
+opposite: Is AWS cheaper than Azure for large projects?
+name: Is AWS cheaper than Hetzner for small projects?
