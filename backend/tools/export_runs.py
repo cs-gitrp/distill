@@ -1,10 +1,14 @@
 """Save a few whole runs of a recording for the web app: its replay page and the call on its home page.
 
-    python tools/export_runs.py <output folder of the recording job> <label>
+    python tools/export_runs.py <output folder of the recording job> [<that of the follow-ups> <train.jsonl> <id>]
 
-Not hand-picked: the first `RUNS` runs that made at least `LEAST` calls and ended in an answer. Only made-up questions
-about public documents may be shown, so any other recording is refused. What the model thought to itself is left out.
-The model that really answered is written down beside the one whose price counts: in a rehearsal they are not the same.
+Not hand-picked: the first `RUNS` runs that made at least `LEAST` calls and ended in an answer, shown from the shortest
+question to the longest. Only made-up questions about public documents may be shown, so any other recording is refused.
+What the model thought to itself is left out. The last three name the follow-ups in short: one of them is
+the home page's first lesson, picked by a person because it is easy to follow (the page says so), and the first short
+ones are the questions that fall there. Both come only from the part the small model learns from: no question of the
+exam may ever be seen. The model that really answered is written down beside the one whose price counts: in a rehearsal
+they are not the same.
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "frontend" / "web" / "data" / "runs.json"
 GIANT = "openai/gpt-oss-20b"
 RUNS, LEAST, LONGEST = 5, 3, 1_800
+FALLING, SHORT = 24, 44  # how many follow-ups fall on the home page, and the most letters that can be read on the way
 PASSAGE = re.compile(r"<<<PASSAGE \[(\d+)\](?: page (\d+))?")
 NAMES = {  # how a prompt starts -> (kind, plain name)
     "Rewrite the user's latest message": ("rewrite", "Rewrite the follow-up"),
@@ -48,7 +53,13 @@ def given(request: str, asked: str) -> str | None:
     if is_rewrite(request):
         return latest_message(request).strip()
     looked_for = re.search(r'found little for this query:\s*"(.+?)"\n', asked, re.S)
-    return looked_for.group(1) if looked_for else None
+    return looked_for.group(1) if looked_for else translated(asked)
+
+
+def translated(asked: str) -> str | None:
+    """What stood there before it was turned into English."""
+    found = re.search(r"\ATranslate .*?\n\nQuestion: (.+)\Z", asked, re.S)
+    return found.group(1).strip() if found else None
 
 
 def step(r: dict[str, Any], start: float, price: dict[str, Any]) -> dict[str, Any]:
@@ -75,7 +86,11 @@ def step(r: dict[str, Any], start: float, price: dict[str, Any]) -> dict[str, An
 
 
 def question(calls: Iterable[dict[str, Any]]) -> str | None:
-    """What the person typed: in a conversation that is in the rewriting step, else in the one that answers."""
+    """What the person typed: in the step that put it into other words or into English, else in the one that answers."""
+    calls = list(calls)
+    for r in calls:
+        if original := translated(json.loads(r["request_body"])["messages"][-1]["content"]):
+            return original
     for r in calls:
         if is_rewrite(r["request_body"]):
             return latest_message(r["request_body"]).strip()
@@ -112,7 +127,30 @@ def runs(rows: Iterable[dict[str, Any]], price: dict[str, Any]) -> list[dict[str
     return out
 
 
-def export(rows: Iterable[dict[str, Any]], about: dict[str, Any], label: str, prices: dict[str, Any]) -> dict[str, Any]:
+def followups(train: Iterable[dict[str, Any]], rewrites: Iterable[dict[str, Any]], picked: str) -> dict[str, Any]:
+    """The home page's lesson and its falling questions, out of the part the small model learns from."""
+    falling: dict[str, str] = {}
+    ids = set()
+    for row in train:
+        ids.add(row["request_id"])
+        typed = latest_message(json.dumps({"messages": row["prompt"]})).strip()
+        if len(typed) <= SHORT and len(falling) < FALLING:
+            falling.setdefault(typed.casefold(), typed)
+    if picked not in ids:
+        raise SystemExit("that follow-up isn't in the part the small model learns from, so it may not be shown")
+    call = next(r for r in rewrites if r["request_id"] == picked)
+    if call["tenant"] != "synthetic":
+        raise SystemExit("this recording isn't synthetic, so nothing of it may be shown")
+    reply = read_reply(call["response_body"].encode())["choices"][0]["message"]["content"]
+    used_in, used_out = token_counts((call["usage_tail"] or call["response_body"]).encode())
+    asked = latest_message(call["request_body"]).strip()
+    return {
+        "lesson": {"asked": asked, "said": json.loads(reply)["question"], "in": used_in, "out": used_out},
+        "falling": list(falling.values()),
+    }
+
+
+def export(rows: Iterable[dict[str, Any]], about: dict[str, Any], prices: dict[str, Any]) -> dict[str, Any]:
     price = next(p for p in prices["models"] if p["model"] == GIANT)
     file = about["model"].rpartition("/")[2]
     model = re.sub(r"-(?:I?Q\d\w*|MXFP4|BF16|F16)\.gguf$", "", file, flags=re.I)
@@ -121,14 +159,13 @@ def export(rows: Iterable[dict[str, Any]], about: dict[str, Any], label: str, pr
         raise SystemExit("no whole run in this recording")
     day = datetime.fromtimestamp(min(r["at"] for r in made), UTC).strftime("%Y-%m-%d")
     return {
-        "label": label,
         "recorded": day,
         "model": model,  # who really answered
         "giant": model == GIANT.rpartition("/")[2],
         "price": price,
         "inr": prices["currencies"][-1],
         "least": LEAST,
-        "runs": [{k: v for k, v in r.items() if k != "at"} for r in made],
+        "runs": [{k: v for k, v in r.items() if k != "at"} for r in sorted(made, key=lambda r: len(r["question"]))],
     }
 
 
@@ -138,9 +175,12 @@ if __name__ == "__main__":
         made = export(
             map(json.loads, f),
             json.loads((folder / "about.json").read_text(encoding="utf-8")),
-            sys.argv[2],
             json.loads((ROOT / "config" / "prices.json").read_text(encoding="utf-8")),
         )
+    if len(sys.argv) > 2:
+        rewrites, train = Path(sys.argv[2]) / "rewrites.jsonl", Path(sys.argv[3])
+        with train.open(encoding="utf-8") as t, rewrites.open(encoding="utf-8") as w:
+            made |= followups(map(json.loads, t), map(json.loads, w), sys.argv[4])
     OUT.write_text(json.dumps(made, ensure_ascii=False, indent=1) + "\n", encoding="utf-8", newline="\n")
     print(made["model"], "answered,", made["price"]["model"], "is what it is priced as")
     for r in made["runs"]:
