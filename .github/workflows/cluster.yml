@@ -1,0 +1,43 @@
+name: Cluster
+
+on:
+  workflow_dispatch:
+  push:
+    paths: [deploy/image/**, deploy/helm/**, deploy/chaos/**, deploy/load/**, .github/workflows/cluster.yml]
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy: { matrix: { flavour: [counts, text] }, fail-fast: false }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          file: deploy/image/Dockerfile
+          target: ${{ matrix.flavour }}
+          tags: distill:${{ matrix.flavour }}
+          load: true
+          cache-from: type=gha,scope=${{ matrix.flavour }}
+          cache-to: type=gha,scope=${{ matrix.flavour }},mode=max
+      - run: docker images distill; docker history distill:${{ matrix.flavour }}; df -h /; nproc; free -m
+      - run: |
+          docker run -d --name d --read-only --cap-drop ALL -e DISTILL_CODE_KEY=$(openssl rand -hex 32) -e DISTILL_KEEP_TEXT=1 \
+            -e DISTILL_DB=$([ ${{ matrix.flavour }} = text ] && echo /data/t.duckdb) --tmpfs /data:uid=65532 -p 8080:8080 distill:${{ matrix.flavour }}
+          t=$(date +%s%N); until curl -sf localhost:8080/v1/health; do sleep 0.1; docker ps -q | grep -q . || break; done; echo " after $((($(date +%s%N)-t)/1000000)) ms"
+          docker logs d; docker top d; docker stats --no-stream d
+
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { working-directory: backend, enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - run: uname -a; which kind helm kubectl k6 dmsetup kubeconform; sudo modprobe sch_netem && echo netem; sudo modprobe dm_mod && echo dm; sudo dmsetup targets
+      - run: sudo chmod +x deploy/chaos/disk.sh; sudo deploy/chaos/disk.sh make
+      - run: uv sync -q --locked --project backend && sudo chown $USER /mnt/distill-store && uv run --no-sync --project backend python deploy/chaos/try_store.py

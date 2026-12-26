@@ -1,0 +1,10 @@
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/*/pyproject.toml
+!backend/*/src
+!deploy/image/names.txt
+!deploy/image/fetch_model.py
+**/__pycache__
+# test sets have no place in a server
+backend/evals/src/distill_evals/pii_set*.py
