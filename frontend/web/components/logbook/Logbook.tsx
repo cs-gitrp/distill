@@ -5,7 +5,7 @@ import { fingerprint, holds, read, START, type Line } from "@/lib/ledger";
 import { forge, headline, paths, rest, STAMPS } from "@/lib/logbook";
 import { day } from "@/lib/format";
 import type { Entry } from "@/lib/types";
-import { big, low, right, SCALE, small, upright, type Play } from "../stage";
+import { big, right, SCALE, small, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import css from "./logbook.module.css";
 import { Beads } from "./string";
@@ -19,10 +19,10 @@ type Mark = "holds" | "broken" | "after";
 type Chapter = "string" | "beads" | "tail";
 const play: Play<Chapter> = {
   ground: { light: { string: "#bfe0ff", beads: "#bfe0ff", tail: "#b9e4c9" }, dark: { string: "#0c2438", beads: "#0c2438", tail: "#0a2a20" } },
-  pose(chapter, W, H) {
-    const tall = upright(W, H);
-    if (low(W, H)) {
-      const s = right(W, H);
+  pose(chapter, m) {
+    const { W, H, tall } = m;
+    if (m.low) {
+      const s = right(m);
       if (chapter === "tail") return { big: big(s.x, H * 0.42 + s.r, s.r, { lid: 0.7 }), small: small(s.me, s.floor, s.you) };
       return { big: big(s.x, H * (chapter === "string" ? 0.42 : 1.2) + s.r, s.r, { lid: 0.2 }), small: small(W * -0.3, H * 1.3, s.you) };
     }

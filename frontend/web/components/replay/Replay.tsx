@@ -5,7 +5,7 @@ import data from "@/data/runs.json";
 import { clock, given, length, number, said, spent, stage as look, type Recording, type Run, type Step } from "@/lib/replay";
 import { count, day } from "@/lib/format";
 import { Money, useMoney } from "../Currency";
-import { big, low, right, SCALE, small, upright, type Play } from "../stage";
+import { big, right, SCALE, small, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import { Rain } from "./rain";
 import css from "./replay.module.css";
@@ -17,9 +17,9 @@ const WATCH = 15; // seconds it takes to watch a run, whatever it took
 type Chapter = "meals" | "receipt";
 const play: Play<Chapter> = {
   ground: { light: { meals: "#ffc6d6", receipt: "#b9e4c9" }, dark: { meals: "#3a1424", receipt: "#0a2a20" } },
-  pose(chapter, W, H) {
-    const tall = upright(W, H);
-    const side = low(W, H) ? right(W, H) : null;
+  pose(chapter, m) {
+    const { W, H, tall } = m;
+    const side = m.low ? right(m) : null;
     if (chapter === "meals") {
       if (side) return { big: big(side.x, H * 0.17 + side.r, side.r, { lid: 0.12, up: 0.66, tilt: -0.05 }), small: small(W * 1.4, H, side.you) };
       const r = tall ? Math.max(W * 0.72, H * 0.42) : Math.max(W * 0.3, H * 0.6);

@@ -5,9 +5,24 @@
   --loud: var(--font-anybody), "Arial Black", sans-serif;
   --sans: var(--font-rethink), system-ui, sans-serif;
   --side: clamp(1.1rem, 3.2vw, 3.6rem);
+  /* Five sizes of words, for every page. One lead on a screen; what you act on comes second; the rest is for reading. */
+  --title: min(9.4vw, 19svh);
+  --lead: clamp(2rem, min(4.7vw, 8.4svh), 6rem);
+  --say: clamp(1.3rem, min(2.05vw, 3.6svh), 2.6rem);
+  --read: clamp(1.05rem, min(1.24vw, 2.2svh), 1.5rem);
+  --note: clamp(0.94rem, min(1vw, 1.8svh), 1.15rem);
+  /* Four distances: inside one thing, between two that belong together, between two thoughts, between two parts. */
+  --u: clamp(5px, 1.02svh, 12px);
+  --in: var(--u);
+  --near: calc(var(--u) * 2);
+  --next: calc(var(--u) * 3.6);
+  --apart: calc(var(--u) * 6);
   --spring: linear(0, 0.36 9%, 0.78 19%, 1.02 29%, 1.09 38%, 1.06 48%, 1 62%, 0.99 74%, 1);
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: light;
+}
+@media (max-width: 819px), (max-aspect-ratio: 1/1) {
+  :root { --lead: min(9.4vw, 5.6svh); --say: min(5.5vw, 3svh); --read: clamp(1rem, 2.5vw, 1.5rem); --note: clamp(0.92rem, 2.1vw, 1.2rem); --u: clamp(5px, 0.84svh, 11px); }
 }
 [data-theme="dark"] { --ground: #0a2a20; --ink: #dcf7e6; --focus: #a9b7ff; color-scheme: dark; }
 /* the ground of each chapter: the same colours as in the pages' own poses. The first lines are for before the page has started. */
@@ -31,6 +46,12 @@ ul, ol { list-style: none; }
 h1, h2, h3 { font-family: var(--loud); font-weight: 900; font-stretch: 118%; letter-spacing: -0.04em; line-height: 0.9; text-wrap: balance; }
 h2 { font-size: clamp(2.5rem, 6.1vw, 7rem); }
 p { text-wrap: pretty; }
+/* a word that stands between the two: see components/Through.tsx */
+[data-through] { position: relative; display: inline-block; white-space: nowrap; }
+[data-cut="ground"] { display: block; }
+[data-cut="giant"] { position: absolute; inset: 0; color: #ffffff; clip-path: polygon(0 0, 0 0, 0 0); }
+/* the name of a model stays in one piece */
+.name { white-space: nowrap; }
 a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 2px; }
 button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
@@ -49,16 +70,14 @@ button, input { font: inherit; color: inherit; }
 .button:disabled { cursor: default; opacity: 0.6; scale: 1; }
 
 .head { position: fixed; inset: 0 0 auto; z-index: 5; pointer-events: none; }
-/* while the big one hangs over the page, the menu lies on its forehead */
-@media (min-height: 561px) { html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .head { --ink: #ffffff; --ground: #101a8f; color: #ffffff; } }
-.head { transition: color 0.35s; }
 /* pages that scroll like paper pass under it */
 html:is([data-chapter="receipt"], [data-chapter="sheet"], [data-chapter="beads"]) .head { background: var(--ground); }
-.head .wrap { transition: padding 0.7s var(--spring); }
-.head .wrap { display: flex; align-items: center; gap: 1rem; padding: 0.9rem var(--side); }
-@media (min-height: 561px) { html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .head .wrap { padding-inline: max(var(--side), 50vw - var(--brow, 50vw)); } }
+.head .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem calc(var(--side) - 0.8rem); }
+/* The menu lies on two plates of the ground's own colour, the one the stage is drawing at this moment. On the ground
+   nobody sees them. When one of the two passes behind, they are two clean tabs, and the menu can always be read. */
+.plate { display: flex; align-items: center; gap: 1rem; min-height: 46px; border-radius: 23px; background: var(--air, var(--ground)); }
 .head a, .head button { pointer-events: auto; }
-.mark { font: 900 1.55rem/1 var(--loud); font-stretch: 130%; letter-spacing: -0.05em; text-decoration: none; margin-right: auto; }
+.mark { font: 900 1.55rem/1 var(--loud); font-stretch: 130%; letter-spacing: -0.05em; text-decoration: none; padding: 0 0.8rem 0.1em; }
 .head nav { display: flex; gap: 0.15rem; }
 .head nav a { padding: 0.5rem 0.9rem; border-radius: 99px; font-weight: 650; text-decoration: none; transition: background-color 0.2s, color 0.2s; }
 .head nav a:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }

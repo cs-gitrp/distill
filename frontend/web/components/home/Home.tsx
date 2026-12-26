@@ -1,33 +1,31 @@
 "use client";
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import drill from "@/data/drill.json";
 import lesson from "@/data/lesson.json";
 import proof from "@/data/proof.json";
 import recorded from "@/data/runs.json";
 import { changed, falling, tiny } from "@/lib/home";
-import { told, type Answer } from "@/lib/proof";
+import { RULE, told, type Answer } from "@/lib/proof";
 import { needed, said, type Case } from "@/lib/lesson";
 import type { Run } from "@/lib/replay";
 import { count } from "@/lib/format";
 import css from "./home.module.css";
-import { upright, type Stage } from "../stage";
+import { upright } from "@/lib/room";
+import type { Stage } from "../stage";
 import { calm, useStage, World } from "../useStage";
-import { brow, GROUND, pose, type Chapter } from "./poses";
+import { GROUND, pose, type Chapter } from "./poses";
 import { Task } from "./Task";
+import { Through } from "../Through";
+import type { Bar } from "../passmark/bar";
+import { PassMark } from "../passmark/PassMark";
+import { pit } from "../passmark/pit";
 
 const runs = recorded.runs as unknown as Run[];
 type On = { stage: RefObject<Stage<Chapter> | null>; active: boolean };
 
 export function Home() {
   const { root, stage, chapter, scene, world } = useStage<Chapter>({ pose, ground: GROUND }, "you", true);
-  useEffect(() => {
-    const fit = () => document.documentElement.style.setProperty("--brow", `${Math.round(brow(innerWidth, innerHeight))}px`);
-    fit();
-    addEventListener("resize", fit);
-    return () => removeEventListener("resize", fit);
-  }, []);
-
   const on = (c: Chapter): On => ({ stage, active: chapter === c && scene === "ready" });
   return (
     <div className={css.home} ref={root}>
@@ -40,9 +38,9 @@ export function Home() {
       </div>
 
       <section data-chapter="you" className={css.you}>
-        <div className={css.held}>
-          <h1><span>You are the</span> <span>small one.</span></h1>
-          <div className={css.intro}>
+        <div className={css.held} data-held>
+          <h1><span data-words>You are the</span> <span data-words>small one.</span></h1>
+          <div className={css.intro} data-words>
             <p>Distill teaches a small AI model one job that a giant does today, and makes it prove itself before it may answer. Go through it yourself. It takes two minutes.</p>
             <p className={css.actions}>
               <a className="button" href="#watch">Start learning</a>
@@ -57,7 +55,8 @@ export function Home() {
       <Hundred {...on("hundred")} />
       <Broken {...on("broken")} />
       <section data-chapter="end" id="end" className={css.end}>
-        <h2>That was Distill.</h2>
+        <div className={css.held} data-held><div className={css.words} data-words>
+        <h2><span>That was</span> <span>Distill.</span></h2>
         <p className={css.plain}>
           It does to a real model what you just went through: copy one job, sit an exam whose pass mark was fixed first, take one question in a hundred, and get sent off when its answers break. {told((proof.cards as { answer: Answer }[]).map((c) => c.answer))}
         </p>
@@ -66,21 +65,32 @@ export function Home() {
           <Link className="button quiet" href="/proof/">The real exam</Link>
           <Link className="button quiet" href="/logbook/">The logbook</Link>
         </p>
+        </div></div>
       </section>
     </div>
   );
 }
 
-/** What the giant says: always the widest letters on the page. */
-function Giant({ children }: { children: ReactNode }) {
-  return <h2 className={css.giant} aria-live="polite">{children}</h2>;
+/** What the giant says: always the widest letters on the page, and every sentence on a line of its own. Short ones are
+ *  set as large as their line allows; `huge` is one word for the whole width of the window. */
+function Giant({ children, huge }: { children: string; huge?: boolean }) {
+  const lines = children.split(/(?<=[.?]) /);
+  const n = huge ? children.length : Math.max(...lines.map((l) => l.length));
+  return (
+    <h2 className={huge ? css.huge : css.giant} data-short={n < 15 || undefined} style={{ "--n": n } as CSSProperties} aria-live="polite">
+      {huge ? <Through>{children}</Through> : lines.map((l, i) => <span key={i}>{l} </span>)}
+    </h2>
+  );
 }
 
 /** A chapter that stays on screen while it is played. */
-function Beat({ name, beside, children }: { name: Chapter; beside?: boolean; children: ReactNode }) {
+function Beat({ name, beside, children }: { name: Chapter; beside?: ReactNode; children: ReactNode }) {
   return (
-    <section data-chapter={name} id={name} className={beside ? css.beside : css.beat}>
-      <div className={css.held}>{children}</div>
+    <section data-chapter={name} id={name}>
+      <div className={css.held} data-held>
+        <div className={css.words} data-words>{children}</div>
+        {beside}
+      </div>
     </section>
   );
 }
@@ -106,7 +116,7 @@ function Watch({ stage, active }: On) {
   const { count: words, fresh } = changed(call);
   return (
     <Beat name="watch">
-      <Giant>{step === "asked" ? "Watch me first." : step === "thinking" ? "Hmm." : "There."}</Giant>
+      <Giant huge>{step === "asked" ? "Watch me first." : step === "thinking" ? "Hmm." : "There."}</Giant>
       <div className={css.said} data-step={step}>
         <p className={css.old}>{call.asked}</p>
         <p className={css.new} aria-hidden={step !== "said"}>
@@ -148,7 +158,8 @@ function Copy({ stage, active }: On) {
     say(PRAISE[at]!);
     if (s) {
       s.small.learnt = ((at + 1) / all.length) * 0.9;
-      s.small.jump(1050);
+      s.small.jump(1.3);
+      s.small.glad = 1.4;
       s.small.body.poke(s.small.body.x, s.small.body.top + 20, 1.2);
       s.big.squash.speed += 0.3;
       s.redraw();
@@ -176,12 +187,15 @@ function Copy({ stage, active }: On) {
   );
 }
 
+/** How many points worse than the giant it may be: `RULE` of the real exam. */
+const MARGIN = RULE.margin * 100;
 function Exam({ stage, active }: On) {
   const all = lesson.exam as unknown as Case[];
   const [at, set] = useState(-1);
   const [marks, setMarks] = useState<boolean[]>([]); // by question
   const [line, say] = useState("First the bar. Then you jump.");
   const over = at >= all.length;
+  const bar = useRef<Bar | null>(null);
   const score = marks.filter(Boolean).length;
   const missed = marks.filter((right, i) => !right && !all[i]!.teacher_fails).length;
   const answered = (right: boolean) => {
@@ -189,16 +203,29 @@ function Exam({ stage, active }: On) {
     const no = missed > 0 || (!right && !all[at]!.teacher_fails);
     setMarks((m) => Object.assign([...m], { [at]: m[at] ?? right }));
     say(all[at]!.teacher_fails ? "Honestly? I get that one wrong." : "Noted.");
-    if (s) right ? s.small.jump(900) : (s.small.no = 0.7);
+    if (s) right ? s.small.jump(0.5) : (s.small.no = 0.7);
     setTimeout(() => {
       set(at + 1);
       say(at + 1 < all.length ? "Next." : no ? "That’s a no." : "I can’t tell yet.");
-      if (at + 1 === all.length && no && s) {
-        s.big.no = 0.9;
-        s.small.mood.lid = 0.45;
-        s.redraw();
-      }
+      if (at + 1 === all.length) setTimeout(() => jump(no), 500);
     }, all[at]!.teacher_fails ? 2300 : 1100);
+  };
+  /** Then you jump: against the bar from below, or just as high as the bar, which settles nothing. */
+  const jump = (no: boolean) => {
+    const [s, b] = [stage.current, bar.current];
+    if (!s || !b) return;
+    const p = pit(s.room(), MARGIN);
+    if (!calm()) {
+      const up = s.small.leap(p.stand - (no ? p.y + p.thick * 0.5 : p.y - p.thick * 0.3)) / 2;
+      setTimeout(() => {
+        b.hit(p.x, no ? -330 : 150);
+        s.small.shut = no ? 1 : 0;
+      }, up * 1000 - 30);
+    }
+    if (!no) return;
+    s.big.no = 0.9;
+    s.small.mood.lid = 0.45;
+    s.redraw();
   };
   const again = () => {
     setMarks([]);
@@ -214,11 +241,10 @@ function Exam({ stage, active }: On) {
   };
   useEffect(() => (active ? wake : undefined), [active]);
   return (
-    <Beat name="exam">
+    <Beat name="exam" beside={<PassMark stage={stage} active={active} margin={MARGIN} sockets={all.map((_, i) => (marks[i] === undefined ? null : marks[i] ? "yes" : "no"))} arrives bar={bar} onPull={() => { if (stage.current) stage.current.big.no = 0.8; if (at < 0 || over) say("No. It stays."); }} />}>
       <Giant>{line}</Giant>
       {at < 0 && (
         <div className={css.after}>
-          <div className={css.bar} data-up={active || undefined}><span>At most 3 points behind the giant</span></div>
           <p className={css.plain}>It is written down and sealed before anyone answers, so nobody can lower it later. A point is one right answer in a hundred. Five questions you haven’t seen. Four of them nobody may miss.</p>
           <p className={css.actions}><button className="button" onClick={() => { set(0); say("One try each. No help."); }}>Start the exam</button></p>
         </div>
@@ -297,12 +323,12 @@ function Hundred({ stage, active }: On) {
       wait = now.every;
       n++;
       const forMe = Math.floor((n * now.share) / 100) > Math.floor(((n - 1) * now.share) / 100);
-      if (!forMe) s.drop(now.share < 25 ? "?" : (words[n % words.length] ?? "?"), s.big, now.share < 25 ? "dot" : "", undefined, undefined, 1.5);
+      if (!forMe) s.drop(now.share < 25 ? "?" : (words[n % words.length] ?? "?"), s.big, now.share < 25 ? "dot" : "", undefined, undefined, 0.8);
       else {
         const q = { x: lo + Math.random() * (hi - lo), at: performance.now() };
         mine.add(q);
         s.lookAt(q.x, 0, 0.8);
-        s.toss(words[(n * 7) % words.length] ?? "?", q.x, s.small, "small", now.share === 1 ? -500 : -250, (got) => {
+        s.toss(words[(n * 7) % words.length] ?? "?", q.x, "small", now.share === 1 ? 1.5 : 1.25, (got) => {
           mine.delete(q);
           setTally((t) => (got ? { ...t, caught: t.caught + 1 } : { ...t, missed: t.missed + 1 }));
           if (got) s.small.squash.speed += 0.6;
@@ -332,15 +358,17 @@ function Hundred({ stage, active }: On) {
   }, [active, stage, words]);
   const now = STEPS[step]!;
   return (
-    <Beat name="hundred" beside>
+    <Beat name="hundred">
       <Giant>{over ? "I’ll be asleep." : now.line}</Giant>
       <div className={css.game}>
         <p className={css.share}><b style={{ fontStretch: `${50 + now.share}%` }}>{now.share}%</b> yours</p>
+        <div>
         {still ? <p className={css.tally}>Then 5, then 25, then half, then all of them.</p> : <p className={css.tally}>
           {tally.caught + tally.missed === 0 ? "Move to catch the orange ones." : `${tally.caught} answered.`}
           {tally.missed > 0 && ` ${tally.missed} missed: the giant took ${tally.missed === 1 ? "it" : "those"}, nobody noticed.`}
         </p>}
         <p className={css.small}>On a live app each step has to hold for 200 answers and ten minutes before the next one opens.</p>
+        </div>
         {(over || still) && <p className={css.actions}><Next to="broken">What if I break?</Next></p>}
       </div>
     </Beat>
@@ -392,7 +420,7 @@ function Broken({ stage, active }: On) {
       const b = s.small.body;
       if (!d.replies[n - 1]) {
         s.drop("▚▞ ▚ ▞▞▚", s.big, "bad", undefined, { x: b.x, y: b.top });
-        s.small.jump(420);
+        s.small.jump(0.16);
         s.big.mood.lid = 0;
       }
       if (n < d.replies.length) return;
@@ -405,6 +433,15 @@ function Broken({ stage, active }: On) {
     return () => clearInterval(id);
   }, [running, d, stage]);
 
+  // when it is caught the giant steps in front of it
+  useEffect(() => {
+    const s = stage.current;
+    if (!s || !active) return;
+    s.act = over ? 1 : 0;
+    s.redraw();
+    return () => void (s.act = 0);
+  }, [over, active, stage]);
+
   const reset = (to = which) => {
     pick(to);
     run(false);
@@ -414,12 +451,12 @@ function Broken({ stage, active }: On) {
     Object.assign(s.small.mood, { dizzy: 0, lid: 0, tilt: 0 });
     s.small.learnt = 0.9;
     s.big.mood.tilt = 0;
-    s.small.jump(700);
+    s.small.jump(0.45);
     s.redraw();
   };
   const bad = d.replies.slice(0, seen).filter((r) => !r).length;
   return (
-    <Beat name="broken" beside>
+    <Beat name="broken">
       <Giant>{over ? "Off you go. I’ll take it." : running ? "Something’s wrong with you." : "Good models go bad."}</Giant>
       <div className={css.break} data-over={over || undefined}>
         {over ? (

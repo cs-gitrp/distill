@@ -6,7 +6,8 @@ import { amount, CONDITIONS, limit, PLAIN, points, reading, RULE, verdict, type 
 import { number } from "@/lib/replay";
 import { count, day } from "@/lib/format";
 import type { Entry } from "@/lib/types";
-import { big, low, right, SCALE, small, Spring, upright, type Play } from "../stage";
+import { Room } from "@/lib/room";
+import { big, right, SCALE, small, Spring, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import css from "./proof.module.css";
 
@@ -18,11 +19,11 @@ type Yes = ReturnType<typeof standing>;
 const when = (at: string) => `${day(at.slice(0, 10))}, ${at.slice(11, 16)} UTC`;
 
 /** The field: height is quality. The giant's head is zero, "as good as the giant"; a point is `k` px. */
-function field(W: number, H: number, worst: number) {
-  const tall = upright(W, H);
-  if (low(W, H)) {
+function field(m: Room, worst: number) {
+  const { W, H, tall } = m;
+  if (m.low) {
     // the words have the left half: the bar rests on a post where they end
-    const { r, you: me, x: giant, me: x } = right(W, H);
+    const { r, you: me, x: giant, me: x } = right(m);
     const [zero, stand] = [H * 0.27, H - me * 1.86];
     return { tall, zero, k: Math.min(H * 0.05, (stand - zero) / Math.max(4, worst)), stand, r, me, x: x + W * 0.025, giant, from: W * 0.505 };
   }
@@ -48,8 +49,9 @@ export function Proof({ name, plan, card, earlier, yes }: { name: string; plan: 
   const play = useMemo<Play<Chapter>>(
     () => ({
       ground: GROUND,
-      pose(chapter, W, H) {
-        const f = field(W, H, worst); // its eyes stay below the bar, or nobody sees it say no
+      pose(chapter, m) {
+        const { W, H } = m;
+        const f = field(m, worst); // its eyes stay below the bar, or nobody sees it say no
         if (chapter === "jump") return { big: big(f.giant, f.zero + f.r, f.r, { lid: 0.18, up: Math.min(0.68, 0.84 - (margin * f.k + 26) / f.r), gap: f.tall ? 0.17 : 0.2 }), small: small(f.x, H - f.me * 0.86, f.me) };
         if (chapter === "sheet") return f.tall ? { big: big(W * 1.9, H * 0.6, f.r), small: small(W * 1.5, H, f.me) } : { big: big(W * 1.06, H * 0.5 + f.r, f.r, { lid: 0.3, gap: 0.17 }), small: small(W * 0.82, H - f.me * 0.7, f.me) };
         if (f.from) return { big: big(f.giant, H * 0.4 + f.r, f.r, { lid: approved ? 1 : 0.1, tilt: approved ? 0 : -0.2 }), small: small(f.x, H - f.me * 0.86, f.me) };
@@ -194,7 +196,7 @@ function Jump({ stage, card, plan, margin, worst, tries, active }: Here & { plan
     if (!s) return;
     const draw = (dt: number) => {
       const [W, H] = [innerWidth, innerHeight];
-      const f = field(W, H, worst);
+      const f = field(new Room(W, H), worst);
       const y = f.zero + margin * f.k;
       box.current?.style.setProperty("--from", `${f.from}px`);
       box.current?.style.setProperty("--bar", `${y}px`);
@@ -239,16 +241,16 @@ function Jump({ stage, card, plan, margin, worst, tries, active }: Here & { plan
     const s = stage.current;
     if (!s) return;
     if (!quality) {
-      s.small.jump(640);
+      s.small.jump(0.35);
       return say("That was a warm-up. It hasn’t sat the exam.");
     }
     if (calm()) return setMarks({ low: true, high: true, mean: true });
     setMarks({});
-    const f = field(innerWidth, innerHeight, worst);
+    const f = field(new Room(innerWidth, innerHeight), worst);
     for (const [k, share] of [["low", quality.low], ["high", quality.high], ["mean", quality.mean]] as const) {
       const up = Math.max(12, f.stand - (f.zero - share * 100 * f.k));
       const speed = Math.sqrt(2 * 3400 * up);
-      s.small.jump(speed);
+      s.small.leap(up);
       await new Promise((r) => setTimeout(r, (speed / 3400) * 1000));
       setMarks((m) => ({ ...m, [k]: true }));
       await new Promise((r) => setTimeout(r, (speed / 3400) * 1000 + 420));
@@ -360,7 +362,7 @@ function Key({ stage, card, yes, v }: Here & { yes: Yes; v: ReturnType<typeof ve
               const s = stage.current;
               if (!s) return;
               s.big.no = 0.9;
-              s.small.jump(520);
+              s.small.jump(0.25);
               s.big.body.poke(s.big.body.x - s.big.body.r * 0.8, s.big.body.y - s.big.body.r * 0.3, 1);
             }}
           >
