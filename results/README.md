@@ -33,5 +33,10 @@ passes all four, 12 times of 12, so they count for a student as well.
 `2026-12-26-env-fidelity-*.json`: how often a practice environment's tools answer as they did in the recording, per tool
 and per way of answering. One file is a made-up shop, the other the rehearsal's runs; neither is evidence about real ones.
 
+`2026-12-26-chaos.json`: who still got an answer while things were broken on purpose in a small Kubernetes cluster, with
+stand-in models. Its bars are met; the requests that waited or failed all the same are in it too.
+
+`2026-12-26-gateway-overhead.json`: how much time the gateway adds, in every run there was, those on slow machines included.
+
 `gpu-ledger.csv` has one row per Kaggle run, failed runs included. `gpu_hours` is the session's wall time with the
 accelerator attached (Kaggle bills the session, not the number of cards).

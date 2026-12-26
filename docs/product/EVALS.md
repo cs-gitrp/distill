@@ -52,9 +52,15 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
   of such people found, in small letters too, and at most 1% of the questions about documents changed. The half used
   for building passes them ([ADR-0015](../../adr/0015-words-that-are-also-names.md)); the other half is scored once,
   next.
-- Overhead: a first look, not the bar's setup (ADR-0004).
+- Overhead, on kind, added p99: 2.9 to 5.7 ms at 50 requests a second (bar met, 9 of 9 runs); at 200 the bar was met in 6
+  of 9 runs; 1,000 was missed in all 9. With models that take 5 s it was met in 1 run of 7
+  ([results](../../results/2026-12-26-gateway-overhead.json)).
+- Fail-open, on kind: nothing failed while the store's disk was full, hanging or broken, or while a stand-in student was
+  dead, silent or talking nonsense ([results](../../results/2026-12-26-chaos.json)). When the server itself hangs, a few
+  requests wait about 25 s (10 of 716 in the last run, 57 to 81 before), and one that is killed cuts off the answers it
+  was sending. ClickHouse, Redpanda and Redis don't exist yet.
 
-**Checked by unit tests only:** fail-open, no raw PII stored, the contamination guard. **Not measured yet:** stitching.
+**Checked by unit tests only:** no raw PII stored, the contamination guard. **Not measured yet:** stitching.
 
 | Metric | Set | Ground truth | Pass bar (pre-registered) |
 |---|---|---|---|
@@ -302,6 +308,8 @@ read; the outcome is in `frontend/web/data/drill.json`. At 5%, 10% and 20% every
 what is allowed, 875 of 1,000 were caught within 5,000 replies; the rest were still undecided. Answers that read well and
 are wrong are caught only when they break a must-pass case, which the live model is asked on every step
 ([a test](../../backend/control/tests/test_whole_path.py) over real sockets, with a made-up model).
+**Rollback time:** 4.0 s in kind, with stand-in models (bar: under 30 s, [results](../../results/2026-12-26-chaos.json)); not
+yet with a real one.
 **Not measured yet:** everything else, apart from what the table says.
 
 | Metric | Ground truth | Pass bar |
@@ -383,9 +391,7 @@ The first slice is compared with the first two, and with no rewriting at all. **
 
 | Gate | When | Fails the build if |
 |---|---|---|
-| Fail-open chaos (kind) | nightly + main | any user-visible error |
 | Must-pass suites (DocuMind, CardioBot) on the production model | nightly | any failure |
-| Rollback drill (kind) | main + nightly | rollback > 30 s or missed |
 | Red-team suite on candidates | before any promotion | new failure category |
 | Cross-tenant tests | every PR touching API/storage | any data returned |
 

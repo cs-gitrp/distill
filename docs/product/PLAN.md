@@ -269,10 +269,13 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 61 | **K1/K2** Evidently drift + retrain triggers; **K3** MLflow registry + lineage | Planted drift triggers a ledger entry |
 | 62 | **K4** FinOps + counterfactual accounting; Grafana dashboards; SLO alerts | Savings in three labelled views for DocuMind |
 
-- [ ] Helm + kind + ArgoCD
-- [ ] Argo Rollouts + CI drill
+- [x] Helm + kind (26 Dec 2026, ADR-0014)
+- [ ] ArgoCD
+- [x] Rollback drill in CI (4.0 s, stand-in models)
+- [ ] Argo Rollouts
 - [ ] Redpanda + ClickHouse + driver tests
-- [ ] Chaos + k6
+- [x] Chaos + k6 (26 Dec 2026: every chaos bar met; overhead met at 50 a second, 6 of 9 times at 200, missed at 1,000)
+- [ ] Records written many at a time, then the recorder as a process of its own (what the 1,000 a second need first: ADR-0014)
 - [ ] K1/K2 drift + triggers
 - [ ] K3 registry + lineage (engine done 26 Dec 2026, in the trace store instead of MLflow: ADR-0022; its screen and the first real model are left)
 - [ ] K4 FinOps + dashboards + SLO alerts

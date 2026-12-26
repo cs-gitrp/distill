@@ -1,6 +1,6 @@
 # ADR-0014: One server that records, spares that only pass on, and a front that chooses
 
-**Status:** proposed, 26 Dec 2026 · numbers from `results/2026-12-26-chaos.json` and
+**Status:** accepted, 26 Dec 2026 · numbers from `results/2026-12-26-chaos.json` and
 `results/2026-12-26-gateway-overhead.json`
 
 ## Context
@@ -102,7 +102,8 @@ Added at the front, against the same calls straight to the provider. The bar is 
   another language. What the profile says, on our own PC: the store writes each record with statements of its own (2.1
   ms of processor time each; one statement for a hundred records took 0.3), and the HTTP client's connection pool goes
   through every open connection for each request (0.2 ms with 10 open, 4.4 ms with 200, under the profiler). Neither is
-  fixed here.
+  fixed here. Since these runs each app has connections of its own, up to 1,000, so a provider that hangs stops one app
+  only; and a model may think for 10 minutes instead of 2.
 - **With models that take 5 s the bar is missed as well,** because hundreds of requests are open. So the front gives the
   server only 100 at once (`front.serverTakes`), and the rest to the spares. Why so few: with 300, the last in line on
   the slowest machine waited over 5 s at 200 a second, and on our own PC a full server let them wait 8.4 s with 300 open

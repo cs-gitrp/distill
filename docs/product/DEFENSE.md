@@ -171,8 +171,8 @@ of full fine-tuning.)
 | tau2 human-played vs simulator gap | *(to fill)* | |
 | BFCL subset: base vs student | *(to fill)* | |
 | Judge κ vs humans per family | *(to fill)* | |
-| Gateway overhead p99 | 7.56 ms with 10 requests at once, a first look on one CI machine; on kind and on the Space *(to fill)* | `2026-12-24-spike-c.json` |
-| Rollback time in the drill | *(to fill)*; so far only simulated replies | |
+| Gateway overhead p99 | 2.9 to 5.7 ms at 50 requests a second on kind. One server carries 100 to 200 a second; 1,000 is missed by far. On the Space *(to fill)* | `2026-12-26-gateway-overhead.json` |
+| Rollback time in the drill | 4.0 s in kind, with stand-in models; with a real one *(to fill)* | `2026-12-26-chaos.json` |
 | PII recall on the seeded set | 98.3% of the kinds it looked for, on 24 Dec 2026, before later changes; today's version *(to fill)* | `2026-12-24-c4-scrubber.json` |
 | The 2B student on a CPU, in 4 bits | reads 37.2 and writes 11.8 tokens a second, on Kaggle's machine | `2026-12-24-spike-a.json` |
 | Router: failure rate at α, share sent to student | *(to fill)* | |

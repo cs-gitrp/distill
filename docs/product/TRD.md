@@ -314,7 +314,9 @@ Signals into the workflow: `approve(approver, card_hash)`, `reject(reason)`, `pa
 
 ### 5.1 Production
 
-**Planned** (PLAN phase 7).
+**Built:** a Helm chart with one server, spares that take over when it is away, and a front that sends each request to
+whoever is there, tested in kind ([ADR-0014](../../adr/0014-one-server-with-spares.md)). **Planned** (PLAN phase 7): the
+rest of this picture.
 
 ```mermaid
 flowchart TB
@@ -390,7 +392,8 @@ by hand (`tools/kaggle_run.py`). **Planned:** the rest of this table.
 | Redis | Upstash free tier, or in-process when absent (DocuMind R5 pattern) | |
 | Training, OPD, GRPO, vLLM benchmarks | Kaggle T4 notebooks pushed via the Kaggle API with `--accelerator NvidiaTeslaT4` | Temporal activity pushes, polls, downloads (§7.12). Budget §8.13. |
 | Student serving (live) | llama.cpp GGUF on CPU in a free Space | Fine for short-output roles (rewrite, plan, verify). vLLM multi-LoRA is proven in Kaggle benchmark runs, not served live for free. |
-| Kubernetes, Helm, Argo Rollouts, Redpanda, ClickHouse | `kind` cluster in GitHub Actions and Codespaces | A CI job will run the full rollback drill (S8) on every main-branch change. |
+| Kubernetes, Helm | `kind` cluster in GitHub Actions | **Built** (`cluster.yml`): on every change to the server or to `deploy/` it breaks things and measures who still gets an answer. The last run rolled a bad stand-in model back in 4.0 s. |
+| Argo Rollouts, Redpanda, ClickHouse | The same cluster | Planned. |
 | LLM calls (judge, labeller, Engineer planner, GEPA reflection) | Free tiers behind Distill's own gateway (Groq, Gemini, OpenRouter `:free`) | Quota governor as in DocuMind (`services/quota.py` pattern); keep 10% of free quota for Chandan. |
 | Observability | Grafana Cloud free / Langfuse Cloud hobby | Sampled when near caps |
 
@@ -412,7 +415,10 @@ says; 4 by unit tests; 6 in the trace store; 8 and 11 in the first slice's card.
    13 words in a row from a registered document, and fails if any are left. Paraphrases aren't caught yet (embedding
    check: PLAN day 43).
 4. **Fail open.** Any Distill error on the hot path sends the request to the customer's original model. Unit tests take
-   away the store, the router and the student; chaos tests that kill each dependency in CI are planned.
+   away the store, the router and the student. A suite in CI breaks the real thing: the store's disk, the scrubber, the
+   students, the server and a front (ADR-0014). Two things still reach
+   customers: the first seconds of requests to a server that hangs wait about 25 s, and an answer that was being sent
+   when its server or front died is cut off.
 5. **Raw trace text never enters a tool-using LLM.** The Engineer sees structured summaries only. Text that must be read
    by an LLM (slice labelling, rubric drafting) goes to a quarantined call with no tools, whose output is schema-checked
    and length-limited (dual-LLM pattern, §9.6).
@@ -1278,8 +1284,8 @@ The Engineer timeline streams AG-UI events (`RUN_STARTED`, `STEP_STARTED`, `TOOL
 
 ## 12. Infrastructure
 
-**Planned** (PLAN phase 7). **Built:** tests in GitHub Actions, one Docker image for the Space, secrets as environment
-variables.
+**Planned** (PLAN phase 7). **Built:** tests in GitHub Actions, one Docker image for the Space and one for Kubernetes, one
+Helm chart (`deploy/helm/distill`), load and chaos tests in kind, secrets as environment variables.
 
 | Concern | Production | Prototype |
 |---|---|---|
@@ -1293,8 +1299,8 @@ variables.
 | Secrets | Vault (transit for BYOK keys and per-tenant data keys), External Secrets | env vars in Space secrets |
 | GPU scheduling | Kueue quotas per tenant | Kaggle runner |
 | Sandboxes (F0 live tools) | Firecracker/Kata microVMs (shared platform) | subprocess with seccomp-less limits; only Distill-owned tools |
-| Load testing | k6 (gateway overhead, router latency, 1k RPS target) | k6 in Actions at small scale |
-| Chaos | Chaos Mesh (kill ClickHouse, Redpanda, vLLM; latency injection) | Chaos Mesh in kind for fail-open tests |
+| Load testing | k6 (gateway overhead, router latency, 1k RPS target) | **Built:** k6 in Actions at 50, 200 and 1,000 a second (the last is missed) |
+| Chaos | Chaos Mesh (kill ClickHouse, Redpanda, vLLM; latency injection) | **Built:** plain Linux faults in kind (ADR-0014 says why); Chaos Mesh when there are many nodes |
 | Supply chain | SBOM (Syft), AI-BOM (models, datasets, licences), image signing (cosign), weights as safetensors only with pinned hashes | SBOM in CI |
 
 Environments: `dev` (synthetic tenants only), `staging` (dogfood tenants DocuMind and CardioSense), `prod`.
