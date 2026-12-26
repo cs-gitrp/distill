@@ -176,6 +176,7 @@ One line per failure: what was tried, what happened, what changed.
 | 24 Dec 2026 | Gemma 4 E2B as a student | It trained, but vLLM couldn't serve it on a T4: it needs 96 KB of shared memory and the card has 64 KB | Qwen3.5 is the student; the second family is open |
 | 24 Dec 2026 | Token scores from free hosted teachers | None of those I could test returned them | The tutor has to be a model I host |
 | 25 Dec 2026 | The scrubber on an app's own prompts | It took words like "you" and "staff" for names and swapped them | Such words are left alone, and the job stops if an app's own wording changed |
+| 25 Dec 2026 | The first recording that got through, scrubbed | 6 of 534 prompts had words of the app's own instructions swapped, because "Authorized Provider" was taken for a person. The job refused the set, as it should | Words that nobody is called are no longer names. A list of them had to be checked against real people first: Lucky and Honey are words and names |
 | 25 Dec 2026 | The first GPU recording of DocuMind's traffic | 2.75 GPU hours and nothing recorded: the model ran on the processor, and nothing in the job checked | The job has to check the cards and its speed before it records anything |
 
 ## 6. Explain it: glossary in plain words

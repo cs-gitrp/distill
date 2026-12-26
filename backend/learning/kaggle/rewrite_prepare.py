@@ -69,6 +69,7 @@ from pathlib import Path
 from distill_core.store import TraceStore
 from distill_evals.contamination import Guard, Registered
 from distill_evals.datasets import Settings, build
+from distill_evals.teachers import Teachers, load
 from distill_learning.must_pass import frame, framed
 from distill_learning.names import NameFinder
 from distill_learning.recorded import events
@@ -77,6 +78,15 @@ from distill_learning.scrub import Scrubber
 
 IN, OUT, REPO = Path(sys.argv[1]), Path("/kaggle/working"), Path(sys.argv[2])
 golden, dev = float(sys.argv[3]), float(sys.argv[4])
+
+# May a model learn from this one? Asked before the slow part, and again of every row when the set is built. In the
+# recording job one model that we run ourselves answers to both names DocuMind may ask for.
+names = dict.fromkeys(("openai/gpt-oss-20b", "rehearsal"), sys.argv[5])
+teachers = Teachers(load(REPO / "config" / "teachers.json"), "synthetic", "self-hosted", names)
+answered = [r for r in map(json.loads, open(IN / "rewrites.jsonl", encoding="utf-8")) if r["status"] == 200]
+for used in teachers.check(r["model"] for r in answered if r["completed"] and r["request_body"]):
+    print("may teach:", used["model"], used["provider"], used["source"], flush=True)
+
 where = OUT / "traces.duckdb"
 where.unlink(missing_ok=True)
 store = TraceStore(where, Scrubber(NameFinder(), os.urandom(32)), source="synthetic")
@@ -129,7 +139,7 @@ if len(own) < 0.98 * len(sent) or len(kept) < 0.99 * len(own):
     raise SystemExit("the scrubber lost calls or changed the app's own words: no training set is made from this")
 own, changed = kept, len(own) - len(kept)
 guard = Guard([Registered.load(p) for p in (REPO / "evals" / "exclusions").glob("*.json")])
-data = build(own, guard, Settings(golden=golden, dev=dev))
+data = build(own, guard, teachers, Settings(golden=golden, dev=dev))
 unusable = Counter()
 for part in ("train", "dev", "golden"):
     made = []
@@ -148,7 +158,7 @@ report = data.report | {"id": data.id, "teacher_reply_unusable": unusable, "left
 print(json.dumps(report, indent=1))
 
 # %%
-run(f"{PY} {W}/store.py {IN} {W}/distill {GOLDEN} {DEV}")
+run(f"{PY} {W}/store.py {IN} {W}/distill {GOLDEN} {DEV} '{TEACHER}'")
 about = json.loads((OUT / "dataset.json").read_text())
 about["teacher"] = TEACHER
 about["distill"] = run(f"git -C {W}/distill rev-parse HEAD").strip()

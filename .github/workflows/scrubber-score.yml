@@ -1,11 +1,11 @@
 name: Scrubber score
 
-# The development half runs on every change to the scrubber. The test half is started by hand, once, and so is the
-# second set, which nobody who works on the scrubber opens before its score is out.
+# The development half runs on every change to the scrubber. The others are started by hand, once each: the test half,
+# the second set, which nobody who works on the scrubber opens before its score is out, and the names that are words.
 on:
   workflow_dispatch:
     inputs:
-      split: { type: choice, options: [dev, test, second], default: dev }
+      split: { type: choice, options: [dev, test, second, words], default: dev }
   push:
     paths:
       - backend/learning/src/distill_learning/**
@@ -28,7 +28,10 @@ jobs:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked && uv pip install --torch-backend cpu torch gliner==0.2.31 tiktoken protobuf
-      - run: uv run --no-sync python tools/score_scrubber.py ${{ inputs.split || 'dev' }} 1000 ${{ inputs.split == 'test' && 2026 || inputs.split == 'second' && 4051 || 1 }} | tee score.json
+      - if: inputs.split == 'words'
+        run: uv run --no-sync python tools/measure_scrubber.py test | tee score.json
+      - if: inputs.split != 'words'
+        run: uv run --no-sync python tools/score_scrubber.py ${{ inputs.split || 'dev' }} 1000 ${{ inputs.split == 'test' && 2026 || inputs.split == 'second' && 4051 || 1 }} | tee score.json
       - uses: actions/upload-artifact@v4
         with:
           name: scrubber-${{ inputs.split || 'dev' }}
