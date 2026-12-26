@@ -101,9 +101,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [x] C4 scrubber v1 + seeded PII set: 98.3% of the kinds it looked for, 100% of Aadhaar/PAN/card numbers, scored once
       on 24 Dec on sentences we made up (`results/2026-12-24-c4-scrubber.json`). Home addresses and birth dates in a
       sentence aren't looked for. It has changed since and that test half is used up: a second, blind test set comes
-      next, and today's version has no score yet. To fix before that: when it takes an ordinary phrase for a name
-      ("Where Based Paint"), it swaps each of those words everywhere, also in the app's own instructions. A rehearsal on
-      25 Dec lost 6 of 534 prompts to this (1.1%; the job stops above 1%, and did)
+      next, and today's version has no score yet. It used to take ordinary phrases for names ("Where Based Paint") and
+      swap those words everywhere, also in the app's own instructions: a rehearsal on 25 Dec lost 6 of 534 prompts to
+      this (1.1%; the job stops above 1%, and did). Now 1 of the same 534 (ADR-0015)
 - [ ] C3 stitcher: built; to be scored on the recording
 - [ ] C9 traffic synthesiser v1: built; no usable recording yet (`results/gpu-ledger.csv`)
 - [ ] M1 mining v1 + labeller: the miner is built, not scored; no labeller
@@ -143,7 +143,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 26 | DocuMind `plan` and `verify` slices end to end; `verify` compared with DocuMind's M2 | **Milestone M2:** two more slices with cards; M2 comparison published |
 
 - [ ] P2 step-level grading + pass^k
-- [ ] C6 outcome signals
+- [ ] C6 outcome signals: an app can say how a run went and it joins its run; DocuMind doesn't send its thumbs yet
 - [ ] Review queue UI
 - [ ] 200 DocuMind human labels (Chandan)
 - [ ] P3 judge calibration + PPI
@@ -151,7 +151,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] M5 safety tags + must-pass suites
 - [ ] D2 CardioBot through the gateway (CardioSense branch)
 - [ ] D2 CardioBot slice with hard gates
-- [ ] L10 licence gate + teacher policy table
+- [x] L10 licence gate + teacher policy table: 19 rows with quote, source and date (`config/teachers.json`), and no set
+      without a `yes` or a signature. Groq's terms came out as "ask", so training on DocuMind's own Groq answers waits
+      for a signed file; the self-hosted teacher doesn't (ADR-0016)
 - [ ] BFCL forgetting harness
 - [ ] P8 red-team on students
 - [ ] `plan` slice card
@@ -202,7 +204,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] L6 tutor
 - [ ] L6 OPD result
 - [ ] OPD on tau2 or second slice
-- [ ] M2 opportunity board + can't-tell
+- [ ] M2 opportunity board + can't-tell: the engine is built (`GET /v1/board`); no screen yet, and no job promoted to
+      check its costs against
 - [ ] M1 mining v2 (embeddings, clusters, stable ids)
 - [ ] C8 paraphrase check
 - [ ] M3 predictor scaffold

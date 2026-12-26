@@ -296,6 +296,13 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
             "timer. Neither includes the network.",
             "The original that taught it and sat the exam was run by us on Kaggle's free cards. Its speed and token "
             "counts are those of the hosted one, on the development questions.",
+            *(
+                f"{t['model']} ({t['provider']}) answered {t['calls']} of the calls it learned from. Its terms don't "
+                f"simply allow that: {t['signed']['signed_by']} signed for it on {t['signed']['signed_at']}, because "
+                f"{t['signed']['legal_basis']}"
+                for t in m["dataset"].get("teachers", [])
+                if "signed" in t
+            ),
         ],
     )
 

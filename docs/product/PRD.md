@@ -107,7 +107,7 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 
 **Built:** C1 (the first 100 of the 500 test requests come back identical), C4 (what it doesn't find yet: TRD §7.4), C8,
 and of C7 the 90-day limit and deletion by user, conversation or document. **Built, not scored yet:** C3 and C9.
-**Planned:** C2, C5, C6 and the rest of C7.
+C6 is there on Distill's side; no app sends outcomes yet. **Planned:** C2, C5 and the rest of C7.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -123,8 +123,8 @@ and of C7 the 90-day limit and deletion by user, conversation or document. **Bui
 
 ### 5.2 Mine: find what a small model can take over
 
-**Built, not scored yet:** a first M1 without names for the slices, and M4 without the review queue. **Planned:** M2, M3
-and M5, whose hard gate is already in the decision rule (P4).
+**Built, not scored yet:** a first M1 without names for the slices, and M4 without the review queue. M2 has its engine
+and no screen. **Planned:** M3 and M5, whose hard gate is already in the decision rule (P4).
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|

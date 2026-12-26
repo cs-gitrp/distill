@@ -418,8 +418,10 @@ says; 4 by unit tests; 6 in the trace store; 8 and 11 in the first slice's card.
    and length-limited (dual-LLM pattern, §9.6).
 6. **Tenant isolation everywhere.** `tenant_id` on every row; Postgres RLS; ClickHouse row policies; adapters keyed and
    encrypted per tenant; cache keys and vLLM prefix-cache salts per tenant.
-7. **Teacher licence gate.** No dataset from a teacher whose terms forbid training on outputs, unless the tenant signs an
-   override that records their legal basis (L10).
+7. **Teacher licence gate.** No dataset from a teacher whose terms forbid training on outputs, depend on something a
+   person must vouch for, or weren't read, unless the tenant signs an override that records their legal basis, which the
+   card then shows (L10, built: [ADR-0016](../../adr/0016-who-may-teach.md)). A teacher that isn't in
+   `config/teachers.json` is always refused.
 8. **Every money number is metered.** Savings = metered tokens × dated price-table rows; never a modelled guess shown as
    fact. Estimates are labelled "estimate".
 9. **Every model has a rollback target and a kill switch.** One API call or one button restores the previous route for a
@@ -508,7 +510,10 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
   ids of six other countries (listed in the file) are found only next to a word that says what they are, or under such a
   heading in a table, a CSV or the rows of a tool result.
 - **Names** in English, Hinglish and Devanagari: GLiNER multi PII, chosen by a comparison
-  ([results](../../results/2026-12-24-name-models.json)).
+  ([results](../../results/2026-12-24-name-models.json)). The model takes many ordinary words for people, so two rules
+  stand around it ([ADR-0015](../../adr/0015-words-that-are-also-names.md)): what consists only of common words that
+  nobody is called ("Authorized Provider") is not a name, by a list held against real name counts, on which Lucky,
+  Sunny and Honey are not; and who says what they are called ("mera naam lucky bisht hai") is found without the model.
 - **Not found yet:** postal addresses and birth dates in running text (only fields that name them); an account, ID or
   phone number that has none of these shapes and no word next to it that says what it is; and the ids of any country not
   listed in the file, not even when a word names them.
@@ -530,8 +535,9 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
 
 ### 7.5 Trace store
 
-**Built:** one DuckDB file with its own small schema (`requests`, `sources`, `texts`, `blocked`). It refuses to keep a
-record longer than 90 days, and a deletion removes the text from the file too. There is no Parquet, and no backup until
+**Built:** one DuckDB file with its own small schema (`requests`, `sources`, `texts`, `outcomes`, `blocked`). It refuses
+to keep a record longer than 90 days, and a deletion removes the text from the file too, with what became of those runs.
+A call without text says why it has none: counts only, no whole answer, or not safely scrubbed. There is no Parquet, and no backup until
 a copy can learn of deletions made after it ([ADR-0007](../../adr/0007-prototype-host.md)), so a lost disk loses the
 store. **Planned:** ClickHouse, which will need a mapping from this schema.
 
@@ -560,9 +566,14 @@ here:
 - **Labeller:** a quarantined LLM (no tools) gets 10 scrubbed samples and writes a plain name ("rewrite a follow-up into a
   stand-alone question") and a one-line description; schema-checked.
 
-### 7.7 Distillability predictor (M3)
+### 7.7 Opportunity board (M2) and distillability predictor (M3)
 
-**Planned.**
+**Built:** the board's engine (`evals/board.py`, `GET /v1/board`). It says only what was counted, and what stands in the
+way of each job: no text kept, too few conversations to prove anything (and how many are missing), many repeated
+requests (a cache comes first), or a bill smaller than a machine of its own. The last one is common: a T4 around the
+clock is $67 a week, and DocuMind's rewriter costs about $0.06 for a thousand calls, so on its own it would pay from
+about a million calls a week. It gives no chance of success before there are outcomes to learn one from.
+**Planned:** the board's screen, and the predictor below.
 
 - **Question:** for a slice, the probability that some rung reaches non-inferiority at ≥ 3x lower cost, and the
   expected savings.
@@ -799,7 +810,9 @@ hand with source URLs; GPU cost table `gpu_rates(kind, $/hour, valid_from, sourc
 
 ### 7.21 Control API
 
-**Planned.** **Built:** a few routes in the gateway's own process, with keys instead of sign-in (§11.1).
+**Planned.** **Built:** a few routes in the gateway's own process, with keys instead of sign-in (§11.1). Reading
+recorded runs takes a key of its own (`DISTILL_READERS`): an app's key lies in the app's server and settings, and
+whoever got hold of it would otherwise have every recorded conversation.
 
 FastAPI, OIDC JWT auth, RBAC, tenant from token; endpoints in §11.3. Writes go through service functions that enforce
 rules 1, 6, 7 and 9 of §6 regardless of caller (web, MCP, A2A, Engineer).
@@ -1048,7 +1061,7 @@ users(id, tenant_id, email, oidc_sub, created_at)
 memberships(user_id, tenant_id, role[owner|engineer|approver|viewer])
 api_keys(id, tenant_id, app_id, hash, scopes[], created_at, revoked_at)
 apps(id, tenant_id, name, default_provider, upstream_key_ref)            -- key in Vault, ref only
-teacher_policies(provider, model, outputs_trainable[yes|no|unknown], terms_url, checked_at, note)
+teacher_policies(provider, models[], licence, policy[yes|no|ask], says, quote, source, seen)   -- a JSON file until then
 tenant_teacher_overrides(tenant_id, provider, model, legal_basis, signed_by, signed_at)
 slices(id, tenant_id, app_id, label, description, centroid vector(1024), status, safety_tag bool,
        distillability float, distill_ci_low, distill_ci_high, created_at, updated_at)
@@ -1110,12 +1123,15 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | POST | `/v1/slices/start` | the approver's key and `{tenant, app, task, card}`, where `card` is the card's hash |
 | POST | `/v1/slices/rollback` | the app's own key; `{"task": "..."}`, or `{"all": true}` for every task. Anything else is refused, and a slice in shadow stays as it is |
 | GET | `/v1/health` | liveness, whether there is a store, and capture counters |
+| GET | `/v1/runs?task=&before=&limit=` | the reading key; runs, the latest first: calls, tasks, who answered, tokens, how it went. `next` is the following page's `before` |
+| GET | `/v1/runs/{run_id}` | the reading key; the calls of one run in order, each with only the messages that are new in it, tags where personal details were, what the provider charged, and the small model's try in shadow beside the call it copies. What isn't known is null, and so is every total it is part of |
+| GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, and what stands in the way of a small model (§7.7) |
+| POST | `/v1/runs/{run_id}/outcome` | the app's own key; some of `{success, score, thumbs, event}`, the last word on each counts. No free text: it could hold somebody's words, and nothing would scrub them. 410 for a run that was deleted |
 
 Planned:
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/v1/runs/{run_id}/outcome` | `{success?, score?, thumbs?, event?, meta?}` |
 | POST | `/v1/ingest/otlp/v1/traces` | OTLP/HTTP protobuf or JSON |
 | POST | `/v1/ingest/jsonl` | batch import |
 
