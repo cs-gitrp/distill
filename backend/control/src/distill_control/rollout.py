@@ -99,19 +99,13 @@ class Rollout:
 
     def start(self, at: float, card: str) -> None:
         """Leave shadow. Only for the evidence card a person approved."""
-        first = self.first_move(at, card)
-        if self.tell:
-            self.tell(first)  # before it happens: a start that can't be written down raises here, and isn't made
-        self.begin(first)
-
-    def first_move(self, at: float, card: str) -> Event:
         if self.stage is not Stage.SHADOW:
             raise ValueError(f"a rollout that is {self.stage} can't be started again")
         if not self.approval or self.approval != card:
             raise WrongCard("nobody approved this evidence card")
-        return Event(at, Stage.CANARY, self.steps[0], "approved")
-
-    def begin(self, first: Event) -> None:
+        first = Event(at, Stage.CANARY, self.steps[0], "approved")
+        if self.tell:
+            self.tell(first)  # before it happens: a start that can't be written down raises here, and isn't made
         self._go(first, 0)
 
     def resume(self, moves: Sequence[Event], at: float) -> None:
