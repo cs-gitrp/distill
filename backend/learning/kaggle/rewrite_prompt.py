@@ -492,9 +492,21 @@ def ask_small(prompt):
     return said | {"in": d["usage"]["prompt_tokens"], "out": d["usage"]["completion_tokens"]}
 
 
+ANSWERS = {}  # what the search asked, this run and the one it goes on from, by the hash of the prompt
+if BEFORE:
+    ANSWERS |= {a["prompt"]: a["text"] for a in rows_of(BEFORE.parent / "asked.jsonl")}
+
+
 def ask_all(prompts):
+    """Nothing is asked twice: at temperature 0 the reply is known. So a search that goes on after a cut keeps to the
+    questions that were announced; the library alone forgets the round it was cut off in."""
+    keys = [hashlib.sha256(json.dumps(p).encode()).hexdigest() for p in prompts]
+    new = {k: p for k, p in zip(keys, prompts, strict=True) if k not in ANSWERS}
     with ThreadPoolExecutor(8) as pool:
-        return [a["text"] for a in pool.map(ask_small, prompts)]
+        for k, a in zip(new, pool.map(ask_small, new.values()), strict=True):
+            ANSWERS[k] = a["text"]
+            keep("asked.jsonl", {"prompt": k, "text": a["text"]})
+    return [ANSWERS[k] for k in keys]
 
 
 def look(qs, replies):
@@ -542,7 +554,8 @@ import gepa
 RUN = OUT / "search"
 if BEFORE:
     shutil.copytree(BEFORE, RUN)
-    shutil.copyfile(BEFORE.parent / "tries.jsonl", OUT / "tries.jsonl")
+    for name in ("tries.jsonl", "asked.jsonl"):
+        shutil.copyfile(BEFORE.parent / name, OUT / name)
 RUN.mkdir(exist_ok=True)
 (RUN / "about.json").write_text(json.dumps(IS))
 asked_writer = []
@@ -573,8 +586,8 @@ found = gepa.optimize(
     reflection_lm=writer,
     reflection_prompt_template=templates(),
     reflection_minibatch_size=BATCH,
-    max_metric_calls=BUDGET - len(choose) - 2 * BATCH,  # a round that has begun is finished
-    stop_callbacks=[lambda state: time.time() - START > MINUTES * 60],
+    max_metric_calls=(ROOM := BUDGET - len(choose) - 2 * BATCH),  # a round that has begun is finished
+    stop_callbacks=[lambda state: len(ANSWERS) >= ROOM or time.time() - START > MINUTES * 60],
     run_dir=str(RUN),
     logger=Log(),
     seed=SEED,
@@ -587,7 +600,7 @@ took = time.time() - started
 SEARCH = {
     "library": f"gepa {GEPA}",
     "seed": SEED,
-    "questions_asked": found.total_metric_calls,
+    "questions_asked": len(ANSWERS),
     "at_most": BUDGET,
     "minutes": round(took / 60, 1),
     "conversations_with_notes": noted,
@@ -600,8 +613,8 @@ SEARCH = {
     "score_of_the_app_s_words": round(found.val_aggregate_scores[0], 4),
     "scores_of_the_finalists": [round(score, 4) for _, score in best],
 }
-print(json.dumps(SEARCH, indent=1), f"\n{took / found.total_metric_calls:.2f} s a question")
-if found.total_metric_calls > BUDGET:
+print(json.dumps(SEARCH, indent=1), f"\n{took:.0f} s")
+if len(ANSWERS) > BUDGET:
     raise SystemExit("the search asked more questions than were announced")
 
 # %% [markdown]

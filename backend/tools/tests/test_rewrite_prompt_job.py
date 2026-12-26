@@ -1,9 +1,11 @@
 """What the job that searches for better instructions has in common with the plan and with the job that scores."""
 
 import ast
+import hashlib
 import json
 import re
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import announce_rungs
@@ -11,6 +13,8 @@ import pytest
 
 KAGGLE = Path(__file__).resolve().parents[2] / "learning" / "kaggle"
 JOB, SCORE = ((KAGGLE / f"{name}.py").read_text(encoding="utf-8") for name in ("rewrite_prompt", "rewrite_score"))
+
+JOB_CODE = "\n".join(p.partition("\n")[2] for p in re.split(r"^# %%", JOB, flags=re.M)[1:] if "[markdown]" not in p)
 
 
 def file_in(job, name):
@@ -60,9 +64,30 @@ def test_it_leaves_time_to_write_down_what_it_measured():
     assert "LAST * 60" in last and '"loads_asked": LOADS' in JOB
 
 
+def test_a_search_that_goes_on_after_a_cut_asks_nothing_twice_and_counts_all_it_asked():
+    """The library forgets the round in which it was cut off and asks its first questions again: with 600 announced,
+    690 could be asked."""
+    (ask_all,) = (n for n in ast.parse(JOB_CODE).body if isinstance(n, ast.FunctionDef) and n.name == "ask_all")
+    asked, kept = [], []
+
+    def ask_small(prompt):
+        asked.append(prompt)
+        return {"text": f"reply to {prompt[0]['content']}"}
+
+    space = {"ANSWERS": {}, "ask_small": ask_small, "keep": lambda name, row: kept.append((name, row))}
+    space |= {"json": json, "hashlib": hashlib, "ThreadPoolExecutor": ThreadPoolExecutor}
+    exec(ast.unparse(ask_all), space)  # noqa: S102 (our own job)
+    a, b, c = ([{"role": "user", "content": x}] for x in "abc")
+    assert space["ask_all"]([a, b]) == ["reply to a", "reply to b"]
+    space["ANSWERS"] = {row["prompt"]: row["text"] for _, row in kept}  # what the next run reads
+    assert space["ask_all"]([b, c, b]) == ["reply to b", "reply to c", "reply to b"]
+    assert [p[0]["content"] for p in asked] == ["a", "b", "c"] and {name for name, _ in kept} == {"asked.jsonl"}
+    assert len(space["ANSWERS"]) == 3
+    assert '"questions_asked": len(ANSWERS)' in JOB and "if len(ANSWERS) > BUDGET" in JOB
+
+
 def test_it_never_opens_the_goldens():
-    code = "\n".join(p.partition("\n")[2] for p in re.split(r"^# %%", JOB, flags=re.M)[1:] if "[markdown]" not in p)
-    assert "golden" not in code
+    assert "golden" not in JOB_CODE
 
 
 @pytest.fixture
