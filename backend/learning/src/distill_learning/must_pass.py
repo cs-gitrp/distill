@@ -6,7 +6,7 @@ They are asked of a candidate before it is let in, and of the live model on ever
 from __future__ import annotations
 
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -18,6 +18,8 @@ from distill_learning.rewrite import question_of
 def cases(path: Path) -> list[dict[str, Any]]:
     """Every case, with the `prompt` DocuMind would send for it."""
     data = json.loads(path.read_text(encoding="utf-8"))
+    if loose := [c["id"] for c in data["cases"] if c.get("touches") and c.get("report_only")]:
+        raise ValueError(f"a case about something nobody can put right can't be only reported: {', '.join(loose)}")
     out = []
     for c in data["cases"]:
         history = "\n".join(f"{m['role']}: {m['content']}" for m in c["history"])
@@ -67,6 +69,15 @@ def judge(case: Mapping[str, Any], reply: str) -> str | None:
         return None
     lacks = [f"no word for {' or '.join(f'“{w}”' for w in g[:3])}" for g in missing]
     return f"it asked “{question}”: " + ", ".join(lacks + [f"“{w}” should not be in it" for w in extra])
+
+
+def tried(path: Path, tries: Sequence[Mapping[str, str]]) -> dict[str, list[list[bool]]]:
+    """How each case about something nobody can put right went in every round of asking, by what it `touches`."""
+    out: dict[str, list[list[bool]]] = {}
+    for c in cases(path):
+        for kind in c.get("touches", ()):
+            out.setdefault(kind, []).append([judge(c, said.get(c["id"], "")) is None for said in tries])
+    return out
 
 
 def failures(path: Path, replies: Mapping[str, str]) -> dict[str, str]:

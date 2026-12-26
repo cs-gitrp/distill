@@ -52,6 +52,16 @@ spec:
             {{- end }}
             - name: DISTILL_READERS
               value: {{ include "distill.json" $readers }}
+            {{- $trainers := list }}
+            {{- range $i, $app := .Values.apps }}
+            {{- with $app.trainerKey }}
+            {{- $trainers = append $trainers (dict "tenant" $app.tenant "app" $app.name "key_env" (printf "TRAINER_%d_KEY" $i)) }}
+            {{- include "distill.secretEnv" (list (printf "TRAINER_%d_KEY" $i) .) | nindent 12 }}
+            {{- end }}
+            {{- end }}
+            - name: DISTILL_TRAINERS
+              value: {{ include "distill.json" $trainers }}
+            - {name: DISTILL_REPLACE_DAYS, value: {{ .Values.replaceDays | quote }}}
             {{- with .Values.prices }}
             - {name: DISTILL_PRICES, value: {{ printf "/cards/%s" . | quote }}}
             {{- end }}

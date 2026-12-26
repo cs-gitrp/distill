@@ -54,6 +54,7 @@ securityContext:
 {{- $_ := set $row "explicit_content" (ne $app.explicitContent false) -}}
 {{- /* only the server's cache hears of deletions, so a spare has none */ -}}
 {{- if and $app.cache (not $.spare) }}{{ $_ := set $row "cache" $app.cache }}{{ end -}}
+{{- if hasKey $app "touches" }}{{ $_ := set $row "touches" $app.touches }}{{ end -}}
 {{- $rows = append $rows $row -}}
 {{- end -}}
 - name: DISTILL_APPS
@@ -89,6 +90,9 @@ securityContext:
 {{- $app := .name }}
 {{- with .readerKey }}
 {{- if hasKey $keys (printf "%s/%s" .secret .key) }}{{ fail (printf "the readerKey of %s is an app's key: whoever has that could read what was recorded" $app) }}{{ end -}}
+{{- end -}}
+{{- with .trainerKey }}
+{{- if hasKey $keys (printf "%s/%s" .secret .key) }}{{ fail (printf "the trainerKey of %s is an app's key: whoever has that could say that a model learned from nobody" $app) }}{{ end -}}
 {{- end -}}
 {{- end -}}
 {{- with .Values.approverKey }}

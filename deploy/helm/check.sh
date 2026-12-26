@@ -24,6 +24,8 @@ refused() { # what it is, a piece of the reason, the values
 refused "keeping records longer than 90 days" "maximum" --set retentionDays=91
 refused "an app that could approve itself" "approve its own model" --set approverKey.key=documind-web
 refused "an app that could read the records back" "could read what was recorded" --set apps[0].readerKey.key=documind-web
+refused "an app that could say what a model learned from" "learned from nobody" --set apps[0].trainerKey.key=documind-web
+refused "a thing to touch that isn't on the list" "touches" --set apps[0].touches.refund[0]=mony
 refused "two apps with one key" "have the same key" --set apps[1].tenant=x --set apps[1].name=y \
   --set apps[1].upstream=groq --set apps[1].key.secret=distill --set apps[1].key.key=documind-web \
   --set apps[1].upstreamKey.secret=distill --set apps[1].upstreamKey.key=groq

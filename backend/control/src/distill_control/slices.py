@@ -26,19 +26,21 @@ import json
 import logging
 import os
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from distill_core import clock
+from distill_core.events import Kind
 from distill_core.replies import check_reads
-from distill_evals.card import NotReady, approvable, fingerprint
+from distill_evals.card import MADE_UP, NotReady, approvable, fingerprint
 from distill_gateway.app import SMALL, error, read_within
 from distill_gateway.config import App, Settings, key_digest, need
 from distill_gateway.students import Student
 from distill_learning.must_pass import cases, has_to_pass
 from fastapi import FastAPI, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from distill_control.alerts import Webhook
@@ -61,6 +63,7 @@ class Slice:
     slow_s: float | None = None
     cases: tuple[dict[str, Any], ...] = field(default=(), repr=False)  # must-pass, asked of the live model
     ending: str = ""  # how it ends, from the card
+    from_people: bool = False  # what its small model learned from, from the card
 
     @property
     def key(self) -> Key:
@@ -71,16 +74,23 @@ class Slice:
         return "/".join(self.key)
 
 
-def from_env(env: Mapping[str, str], root: Path | None = None) -> list[Slice]:
-    """`root` is the folder the cards' paths count from: DISTILL_ROOT, or else where the server was started."""
+def from_env(
+    env: Mapping[str, str], root: Path | None = None, owner_says: Mapping[Key, Sequence[Kind]] | None = None
+) -> list[Slice]:
+    """`root` is the folder the cards' paths count from: DISTILL_ROOT, or else where the server was started.
+    `owner_says` is what tasks touch that nobody can put right afterwards (`App.touches`)."""
     root = root or Path(env.get("DISTILL_ROOT", "").strip() or ".")
-    found = [_slice(row, env, root) for row in json.loads(env.get("DISTILL_SLICES", "").strip() or "[]")]
+    found = [
+        _slice(row, env, root, owner_says or {}) for row in json.loads(env.get("DISTILL_SLICES", "").strip() or "[]")
+    ]
     if len({s.key for s in found}) != len(found):
         raise ValueError("DISTILL_SLICES names one task twice")
     return found
 
 
-def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
+def _slice(
+    row: Mapping[str, Any], env: Mapping[str, str], root: Path, owner_says: Mapping[Key, Sequence[Kind]]
+) -> Slice:
     s = row["student"]
     student = Student(
         name=s["model"],
@@ -96,7 +106,7 @@ def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
         return out
     path = root / row["card"]
     try:
-        return _with_card(out, json.loads(path.read_text(encoding="utf-8")), root)
+        return _with_card(out, json.loads(path.read_text(encoding="utf-8")), root, owner_says.get(out.key, ()))
     except NotReady as e:  # it can still run in shadow
         log.warning("%s: its card can't be approved: %s", out.name, e)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
@@ -104,7 +114,7 @@ def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
     return out
 
 
-def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
+def _with_card(s: Slice, card: Mapping[str, Any], root: Path, owner_says: Sequence[Kind]) -> Slice:
     print_, serves = approvable(card), card["serves"]
     here = {"tenant": s.tenant, "app": s.app, "task": s.task, "reads": dict(s.reads)}
     for what, mine in (here | {"model": s.student.model}).items():
@@ -112,6 +122,8 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
             raise NotReady(f"it is about another {what}: {serves[what]!r}")
     if not serves["opening"].startswith(s.opening):
         raise NotReady(f"it is about another opening: {serves['opening'][:80]!r}")
+    if missed := [k for k in owner_says if k not in card["rule"]["touches"]]:
+        raise NotReady(f"its owner says that it touches {' and '.join(missed)}, and its exam didn't look at that")
     if card["evidence"].get(serves["cases"]) != fingerprint(root / serves["cases"]):
         raise NotReady("the must-pass cases here are not those of its exam: new cases go in a file of their own")
     if s.student.timeout_s <= serves["slow_s"]:
@@ -121,7 +133,9 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
         raise NotReady("it brings no must-pass cases")
     exact = {"opening": serves["opening"], "ending": serves["ending"]}
     student = replace(s.student, add=serves["asks"])
-    return replace(s, student=student, card=print_, slow_s=float(serves["slow_s"]), cases=asked, **exact)
+    people = set(card["learned_from"]) != {MADE_UP}
+    out = replace(s, student=student, card=print_, slow_s=float(serves["slow_s"]), cases=asked, **exact)
+    return replace(out, from_people=people)
 
 
 class Diary:
@@ -233,7 +247,8 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
         hook = Webhook(webhook, s.name) if webhook else None
         rollout.tell = _teller(s, rollout, diary, hook)
         alert = hook.say if hook else None
-        routes[s.key] = Route(rollout, s.student, s.opening, s.reads, list(s.cases), s.ending, alert)
+        cases = list(s.cases)
+        routes[s.key] = Route(rollout, s.student, s.opening, s.reads, cases, s.ending, alert, s.from_people)
     return Routes(routes)
 
 
@@ -250,8 +265,14 @@ def _teller(s: Slice, rollout: Rollout, diary: Diary, webhook: Webhook | None) -
 
 
 def add_controls(
-    api: FastAPI, settings: Settings, routes: Routes, approver_key: str | None, diary: Diary | None = None
+    api: FastAPI,
+    settings: Settings,
+    routes: Routes,
+    approver_key: str | None,
+    diary: Diary | None = None,
+    refuses: Callable[[Key], str | None] | None = None,
 ) -> None:
+    """`refuses` says why a task's small model may not start, whatever its card says."""
     approvers = Settings({key_digest(approver_key): App("", "", "", "")}, b"") if approver_key else None
 
     def seen(tenant: str, app: str) -> dict[str, Any]:
@@ -293,6 +314,8 @@ def add_controls(
         key = (str(asked.get("tenant")), str(asked.get("app")), str(asked.get("task")))
         if key not in routes.keys():
             return error(404, "There is no small model for that task.", "unknown_task")
+        if why := await run_in_threadpool(refuses, key) if refuses else None:
+            return error(409, f"It can't start: {why}.", "may_not_answer")
         try:
             await asyncio.to_thread(routes.start, key, clock.now(), str(asked.get("card")))
         except OSError:  # a start nobody can find after a crash is worse than none

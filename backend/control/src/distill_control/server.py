@@ -13,6 +13,9 @@ DISTILL_ROOT                     the folder their evidence cards' paths count fr
 DISTILL_ROLLOUTS                 the file every move of a rollout is written to; without it a restart means shadow
 DISTILL_APPROVER_KEY             the key that may start a rollout. Held by a person, never by an app
 DISTILL_READERS                  who may read what was recorded, and which keys they hold (see distill_control.runs)
+DISTILL_TRAINERS                 who may say what a model is about to learn from (see distill_control.registry)
+DISTILL_REPLACE_DAYS             how long a model may go on answering after somebody it learned from has deleted their
+                                 records: 7 days, or up to 30
 DISTILL_PRICES                   a file with what the providers charge, to say what a run cost (config/prices.json)
 DISTILL_WEBHOOK                  a Slack-style address that hears about every move
 """
@@ -30,6 +33,8 @@ from pathlib import Path
 
 import duckdb
 import httpx
+from distill_core.codes import Coder
+from distill_core.lineage import REPLACE_WITHIN_DAYS, Lineage
 from distill_core.store import MAX_RETENTION_DAYS, TraceStore
 from distill_core.store import Scrubber as Scrub
 from distill_gateway.app import create_app
@@ -43,6 +48,7 @@ from distill_control import slices
 from distill_control.apart import Apart, Jobs
 from distill_control.ingest import Stitchers, add_ingest
 from distill_control.patrol import Patrol
+from distill_control.registry import Watch, add_registry
 from distill_control.routing import Routes
 from distill_control.runs import Prices, add_runs, prices_from, readers_from
 from distill_control.slices import Diary, add_controls, routes_for
@@ -66,6 +72,8 @@ def build(
     keep_days: float = MAX_RETENTION_DAYS,
     readers: Settings | None = None,
     prices: Prices | None = None,
+    trainers: Settings | None = None,
+    replace_days: float = REPLACE_WITHIN_DAYS,
 ) -> FastAPI:
     """`helper` scrubs in a process of its own; `names` alone does it in this one, for tests."""
     routes = routes or Routes({})
@@ -82,8 +90,13 @@ def build(
         api = create_app(settings, sink, client, routes, store.delete, stop)
     else:
         api = create_app(settings, client=client, router=routes, on_stop=stop)
-    add_controls(api, settings, routes, approver_key, diary)
-    add_runs(api, settings, readers or Settings({}, settings.code_key), store, prices)
+    lineage = Lineage(store, replace_days) if store else None
+    watch, nobody = Watch(routes, lineage), Settings({}, settings.code_key)
+    if routes.keys():
+        watch.keep_going()
+    add_controls(api, settings, routes, approver_key, diary, watch.refuses)
+    add_registry(api, trainers or nobody, readers or nobody, Coder(settings.code_key), routes, lineage)
+    add_runs(api, settings, readers or nobody, store, prices)
     add_ingest(api, settings, store, run_for)
     return api
 
@@ -138,10 +151,11 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
     logging.getLogger("httpx").setLevel(logging.WARNING)  # it writes whole addresses, and the webhook's is a secret
     rollouts, webhook = _set(env, "DISTILL_ROLLOUTS"), _set(env, "DISTILL_WEBHOOK")
     diary = Diary(Path(rollouts) if rollouts else None)
-    routes = routes_for(slices.from_env(env), diary, webhook)
+    settings, db = from_env(env), _set(env, "DISTILL_DB")
+    owner_says = {(a.tenant, a.name, task): kinds for a in settings.apps.values() for task, kinds in a.touches.items()}
+    routes = routes_for(slices.from_env(env, owner_says=owner_says), diary, webhook)
     if routes.keys():
         Patrol(routes).keep_going(diary.catch_up)
-    settings, db = from_env(env), _set(env, "DISTILL_DB")
     listed = _set(env, "DISTILL_PRICES")
     keep_text = db and env.get("DISTILL_KEEP_TEXT", "").strip() == "1"
     return build(
@@ -153,6 +167,8 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
         helper=Apart(partial(recorder, settings.code_key)) if keep_text else None,
         keep_days=float(_set(env, "DISTILL_KEEP_DAYS") or MAX_RETENTION_DAYS),
         readers=readers_from(env, settings),
+        trainers=readers_from(env, settings, "DISTILL_TRAINERS"),
+        replace_days=float(_set(env, "DISTILL_REPLACE_DAYS") or REPLACE_WITHIN_DAYS),
         prices=prices_from(json.loads(Path(listed).read_text(encoding="utf-8"))) if listed else None,
     )
 

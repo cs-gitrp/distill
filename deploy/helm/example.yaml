@@ -9,6 +9,8 @@ apps:
     key: {secret: distill, key: documind-web}
     upstreamKey: {secret: distill, key: groq}
     readerKey: {secret: distill, key: documind-reader}
+    trainerKey: {secret: distill, key: documind-trainer}
+    touches: {refund: [money], faq: []}
     keep: content
     cache: {faq: {minutes: 60}}
 slices:

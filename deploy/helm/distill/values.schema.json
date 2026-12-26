@@ -55,6 +55,11 @@
           "key": {"$ref": "#/definitions/ref"},
           "upstreamKey": {"$ref": "#/definitions/ref"},
           "readerKey": {"$ref": "#/definitions/ref"},
+          "trainerKey": {"$ref": "#/definitions/ref"},
+          "touches": {
+            "type": "object",
+            "additionalProperties": {"type": "array", "items": {"enum": ["health", "money", "loss", "access"]}}
+          },
           "keep": {"enum": ["off", "metadata", "content"]},
           "explicitContent": {"type": "boolean"},
           "cache": {
@@ -106,6 +111,7 @@
     "prices": {"type": "string"},
     "keepText": {"type": "boolean"},
     "retentionDays": {"type": "number", "exclusiveMinimum": 0, "maximum": 90},
+    "replaceDays": {"type": "number", "exclusiveMinimum": 0, "maximum": 30},
     "server": {
       "type": "object",
       "additionalProperties": false,

@@ -1,0 +1,59 @@
+name: MCP conformance
+
+# The protocol project's own suite and its Inspector against the MCP server. Most of the suite tests an SDK through
+# fixture tools with fixed names, and some of those checks even pass without the tool. Only what says something about
+# this server is run. Neither covers keys, or what a tool says: that is in backend/mcp/tests.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - backend/mcp/**
+      - .github/workflows/mcp.yml
+
+permissions:
+  contents: read
+
+jobs:
+  conformance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+    env:
+      SERVER: http://127.0.0.1:8766/mcp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: uv sync --locked
+      - name: a server with made-up records
+        run: |
+          uv run --no-sync python mcp/tests/conformance_server.py 8766 &
+          curl --silent --output /dev/null --retry 30 --retry-delay 1 --retry-connrefused "$SERVER"
+      - name: the suite
+        run: |
+          failed=0
+          check() {
+            npx --yes @modelcontextprotocol/conformance@0.2.0 server --url "$SERVER" --spec-version "$1" \
+              --scenario "$2" --expected-failures mcp/tests/conformance.yml || failed=1
+          }
+          for s in server-stateless tools-list prompts-list resources-list caching http-header-validation \
+            dns-rebinding-protection sep-2164-resource-not-found server-sse-multiple-streams; do
+            check 2026-07-28 "$s"
+          done
+          for s in server-initialize ping tools-list prompts-list resources-list dns-rebinding-protection; do
+            check 2025-11-25 "$s"
+          done
+          exit $failed
+      - name: the Inspector, over HTTP and over stdio
+        run: |
+          inspect() { npx --yes @modelcontextprotocol/inspector@2.20.0 --cli "$@"; }
+          inspect "$SERVER" --transport http --method tools/list | grep '"name": "rollback"'
+          inspect "$SERVER" --transport http --method tools/call --tool-name get_run --tool-arg run_id=run1 |
+            grep 'One run of 2 calls'
+          inspect .venv/bin/distill-mcp -e DISTILL_URL=http://127.0.0.1:9 -e DISTILL_APP_KEY=dk_x --method tools/list |
+            grep '"name": "rollback"'

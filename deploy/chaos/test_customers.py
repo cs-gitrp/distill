@@ -1,7 +1,11 @@
 """The judge must not be fooled: a suite that calls a failure a success is worse than none."""
 
-import pytest
+import json
 
+import pytest
+from distill_control.slices import from_env
+
+import make_world
 from customers import Got, cut_short, silence, wrong
 
 SAID = {"n1": [{"status": 200, "sha": "a", "seconds": 0.1}], "n2": [{"status": 429, "sha": "r", "seconds": 0.1}]}
@@ -64,3 +68,16 @@ def test_silence_is_the_longest_time_without_an_answer():
     assert silence(rows, bad, "server", 100, 110) == 3.0
     assert silence(rows, bad | {"n9": "x"}, "server", 109, 120) == 11.0  # it never came back
     assert silence(rows, {}, "server", 100, 110) == 0.0
+
+
+def test_the_server_takes_the_made_up_cards(tmp_path):
+    """If it didn't, every small model would sit in shadow, and the suite would only see that nothing answers."""
+    (tmp_path / "cases.json").write_text(json.dumps(make_world.CASES))
+    rows = make_world.values("distill:text")["slices"]
+    for row in rows:
+        path = tmp_path / row["card"]
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(json.dumps(make_world.card(row["task"])))
+        row["student"].pop("key")
+    found = from_env({"DISTILL_SLICES": json.dumps(rows)}, tmp_path)
+    assert len(found) == len(make_world.TASKS) and all(s.card for s in found)

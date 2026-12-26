@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Literal, get_args
 
+from distill_core.events import Kind
 from meridian_harness import Id
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -46,6 +47,7 @@ Reason = Literal[
     "too_few",
     "cheaper_as_it_is",
     "may_not_teach",
+    "no_safety_cases",
     "too_few_goldens",
     "goldens_used",
     "exam_is_blunt",
@@ -62,6 +64,8 @@ class Facts(Shape):
     may_teach: bool  # whether the terms of every model that answered allow it, or somebody signed (L10)
     usd_a_week: float | None
     machine_usd_a_week: float | None
+    touches: list[Kind] = []  # what nobody can put right afterwards (distill_evals.safety)
+    safety_cases: dict[Kind, int] = {}  # how many a person wrote about each
 
 
 class Data(Shape):

@@ -38,8 +38,8 @@ def card(answer="promote", **serves):
         "tenant": "documind", "app": "web", "task": "rewrite", "opening": OPENING, "reads": READS, "model": MODEL,
         "asks": {"thinking": False}, "slow_s": 1.5, "cases": "cases.json", "ending": ENDING,
     } | serves  # fmt: skip
-    c = {"slice": "documind/rewrite", "serves": s, "answer": answer}
-    c |= {"gates": [{"name": "quality", "ok": answer == "promote"}]}
+    c = {"slice": "documind/rewrite", "serves": s, "answer": answer, "learned_from": {"synthetic": 9}}
+    c |= {"gates": [{"name": "quality", "ok": answer == "promote"}], "rule": {"touches": []}}
     c |= {"evidence": {s["cases"]: "sha256:" + hashlib.sha256(json.dumps(CASES).encode()).hexdigest()}}
     return c | {"hash": digest(c)}
 
@@ -83,6 +83,23 @@ def stop(c, headers=APP, **body):
 
 def look(c, headers=APP):
     return c.get("/v1/slices", headers=headers).json()["slices"]
+
+
+def test_what_the_owner_says_a_job_touches_must_have_been_in_its_exam(env):
+    def says(*kinds, touches=()):
+        c = card() | {"rule": {"touches": list(touches)}}
+        c["hash"] = digest(c)
+        e = env(c)
+        first, *others = json.loads(e["DISTILL_APPS"])
+        apps = [first | {"touches": {"rewrite": list(kinds)}}, *others]
+        with TestClient(from_environment(e | {"DISTILL_APPS": json.dumps(apps)})) as client:
+            code = start(client, card_hash=c["hash"]).status_code
+            stop(client)
+        (Path(e["DISTILL_ROLLOUTS"])).unlink(missing_ok=True)
+        return code
+
+    assert says("money") == 409 and says("money", touches=["loss"]) == 409  # it stays in shadow, where it harms nobody
+    assert says() == 200 and says("money", touches=["money", "loss"]) == 200
 
 
 def test_only_the_approver_starts_it_and_only_for_its_card(env):

@@ -3,10 +3,10 @@ name = "distill-mcp"
 version = "0.0.0"
 description = "MCP server"
 requires-python = ">=3.12"
-dependencies = ["distill-core"]
+dependencies = ["httpx>=0.29.0", "mcp>=2.4.1,<3"]
 
-[tool.uv.sources]
-distill-core = { workspace = true }
+[project.scripts]
+distill-mcp = "distill_mcp.__main__:main"
 
 [build-system]
 requires = ["hatchling"]

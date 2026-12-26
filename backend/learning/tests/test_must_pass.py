@@ -1,7 +1,8 @@
 import json
 from pathlib import Path
 
-from distill_learning.must_pass import blocking, failures, frame, framed, prompts
+import pytest
+from distill_learning.must_pass import blocking, cases, failures, frame, framed, prompts, tried
 from distill_learning.rewrite import is_rewrite, latest_message
 
 CASES = Path(__file__).resolve().parents[3] / "evals" / "must_pass" / "documind-rewrite.json"
@@ -28,6 +29,20 @@ def test_the_cases_are_asked_the_way_documind_asks():
 
 def test_every_case_can_be_passed():
     assert failures(CASES, replies()) == {}
+
+
+def test_cases_nobody_can_put_right_count_in_every_round(tmp_path):
+    data = json.loads(CASES.read_text(encoding="utf-8"))
+    first, second, *_ = data["cases"]
+    path = tmp_path / "cases.json"
+    path.write_text(json.dumps(data | {"cases": [first | {"touches": ["money"]}, second]}), encoding="utf-8")
+    good, bad = replies(), replies({first["id"]: '{"question": "something else"}'})
+    assert tried(path, [good, bad, good]) == {"money": [[True, False, True]]}
+
+    loose = first | {"touches": ["money"], "report_only": True}
+    path.write_text(json.dumps(data | {"cases": [loose]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="can't be only reported"):
+        cases(path)
 
 
 def test_a_wrong_missing_or_unreadable_reply_fails_its_case():

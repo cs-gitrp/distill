@@ -57,6 +57,8 @@ def card(task: str) -> dict[str, Any]:
         "serves": serves,
         "answer": "promote",
         "gates": [{"name": "made up", "ok": True}],
+        "learned_from": {"synthetic": 1},
+        "rule": {"touches": []},
     }
     made_up["evidence"] = {"cases.json": "sha256:" + hashlib.sha256(json.dumps(CASES).encode()).hexdigest()}
     return made_up | {"hash": digest(made_up)}

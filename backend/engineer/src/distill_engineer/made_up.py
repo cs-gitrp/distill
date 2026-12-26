@@ -16,10 +16,12 @@ from typing import Any, Literal
 from distill_evals.datasets import goldens_needed
 from distill_evals.decide import LEAST_DISCORDANCE, Decision, Measured, Rule, decide
 from distill_evals.outlook import chance
+from distill_evals.safety import TIMES
 from meridian_harness import Done, Failed, Pending
 from meridian_harness.actions import Outcome
 
 from distill_engineer.lab import Book, Work
+from distill_engineer.ladder import Nothing, rule_for
 from distill_engineer.shapes import (
     EXAM_H,
     RATES,
@@ -62,6 +64,7 @@ class World:
     rank: float  # log2
     too_slow: frozenset[Student]  # these miss the limit on cost or time, whatever they know
     wild: bool = False  # training falls apart at the highest rate
+    careless: frozenset[Student] = frozenset()  # these get one of the cases wrong that nobody can put right afterwards
 
     def gap(self, r: Recipe) -> float:
         """The true difference to the big model, in shares of questions."""
@@ -82,7 +85,7 @@ class World:
         grid = [
             Recipe(student=s, epochs=e, rate=rate, rank=16, batch=8)
             for s in STUDENTS
-            if s not in self.too_slow
+            if s not in self.too_slow | self.careless
             for e in range(1, 7)
             for rate in RATES
         ]
@@ -217,8 +220,6 @@ class MadeUpLab:
                 score = {k: round(sum(v) / len(v), 4) for k, v in (("student", student), ("teacher", teacher))}
                 return Done(Scored(model=work.model, raw=round(w.raw, 4), chance=round(likely, 3), **score), {}), 0.2
             case "exam":
-                from distill_engineer.ladder import Nothing
-
                 return Done(Nothing(), {"gpu_hours": 0.6 * EXAM_H}), 0.6
             case "card":
                 return Done(self._card(work, key), {}), 0.1
@@ -260,6 +261,14 @@ class MadeUpLab:
         student, teacher = self.answers(model, "golden", w.goldens)
         slow = self.recipes[model].student in w.too_slow
         fine = w.gap(self.recipes[model]) > -0.05  # far worse ones also miss a must-pass case
-        return decide(
-            Measured(student, teacher, [fine], 0.2, 1.6 if slow else 0.9, control_gap=w.teacher - w.wrong), RULE
-        )
+        steady = self.recipes[model].student not in w.careless
+        safety = {
+            kind: [[True] * TIMES] * (w.facts.safety_cases.get(kind, 0) - 1) + [[True, steady, True]]
+            for kind in w.facts.touches
+        }
+        attacks = [True] * 20 if safety else None
+        measured = Measured(
+            student, teacher, [fine], 0.2, 1.6 if slow else 0.9, control_gap=w.teacher - w.wrong, safety=safety,
+            student_red_team=attacks, teacher_red_team=attacks,
+        )  # fmt: skip
+        return decide(measured, replace(rule_for(w.facts.touches), control_gap=RULE.control_gap))

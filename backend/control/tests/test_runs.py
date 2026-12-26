@@ -216,6 +216,18 @@ def test_calls_without_a_name_reach_the_board_by_their_wording(server):
     assert [(j["name"], j["named_by_the_app"], j["calls"], j["repeats"]) for j in made["jobs"]] == [
         ("1", False, 6, 5 / 6)
     ]
+    assert made["jobs"][0]["touches"] == {"kinds": {}, "said_by": "words"}
+
+
+def test_the_board_says_what_a_job_touches_from_the_apps_own_words(server, monkeypatch):
+    refund = {"type": "function", "function": {"name": "refund_order", "description": "", "parameters": {}}}
+    text = json.dumps({"messages": [{"role": "user", "content": "hi"}], "tools": [refund]})
+    c, _ = server(
+        *(call(n, run=f"run{n}", links=Links(f"u{n}")) for n in range(1, 4)),
+        scrubber=lambda *_: (Scrubbed("{}", text, ()), Scrubbed("{}", "{}", ())),
+    )
+    (job,) = c.get("/v1/board", headers=READ).json()["jobs"]
+    assert job["touches"] == {"kinds": {"money": "its tool refund_order (order)"}, "said_by": "words"}
 
 
 def test_the_price_list_we_keep_can_be_read():
@@ -279,7 +291,7 @@ def test_reading_keys_come_from_the_environment():
     env = {"DISTILL_READERS": json.dumps([row]), "R": "rk"}
     assert readers_from(env, SETTINGS).app_for("Bearer rk").name == "web"
     assert readers_from({}, SETTINGS).apps == {}
-    with pytest.raises(ValueError, match="holds a reader's key"):
+    with pytest.raises(ValueError, match="holds a key of DISTILL_READERS"):
         readers_from(env | {"R": "dk_app"}, SETTINGS)
     with pytest.raises(ValueError, match="isn't there"):
         readers_from(env | {"DISTILL_READERS": json.dumps([row | {"app": "typo"}])}, SETTINGS)

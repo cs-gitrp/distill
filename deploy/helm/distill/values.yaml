@@ -18,9 +18,11 @@ webhook: {}  # {secret, key}. A Slack-style address that hears about every move 
 #     key: {secret: distill, key: documind-web}  # what the app sends to us
 #     upstreamKey: {secret: distill, key: groq}  # what we send to the provider
 #     readerKey: {secret: distill, key: documind-reader}  # optional: reads the records back. Not for the app itself
+#     trainerKey: {secret: distill, key: documind-trainer}  # optional: training jobs ask with it before they start (ADR-0022)
 #     keep: metadata  # off, metadata or content
 #     explicitContent: true
 #     cache: {faq: {minutes: 60, shared: false}}  # tasks whose answers may be given again (ADR-0012), by the server only
+#     touches: {refund: [money], faq: []}  # tasks that touch health, money, loss or access, or don't though they look it
 apps: []
 
 # Tasks that have a small model (distill_control/slices.py), with the student's key by reference:
@@ -35,6 +37,7 @@ prices: ""  # a file of `cards.items` like config/prices.json, so that a recorde
 
 keepText: false  # also keep scrubbed text. Needs the image's `text` flavour
 retentionDays: 90  # the most there is
+replaceDays: 7  # how long a model that learned from somebody who was deleted may still answer (ADR-0022): 30 at most
 
 # The one process that records and decides about rollouts. There is no `replicas`: its store has one writer (ADR-0014).
 server:

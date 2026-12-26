@@ -14,12 +14,13 @@ from __future__ import annotations
 import json
 import math
 import sys
+from collections import Counter
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from distill_evals.card import OUTCOME, NotReady, Number, Serves, fingerprint, make
+from distill_evals.card import MADE_UP, OUTCOME, NotReady, Number, Serves, fingerprint, make
 from distill_evals.decide import Also, Decision, Measured, Notices, Rule, decide
 from distill_evals.exam import Closed, good_enough
 from distill_evals.ledger import Entry, read
@@ -73,6 +74,15 @@ def taught_by(dataset: Mapping[str, Any]) -> None:
         raise NotReady(f"it learned from {', '.join(closed)}, and nothing says that this was allowed")
 
 
+def learned_from(dataset: Mapping[str, Any]) -> dict[str, int]:
+    """How many records it learned from and was tried on, by where they come from. Everything measured is published
+    with its questions, so none may be a real person's."""
+    counts = dict(sum((Counter(part) for part in dataset["by_source"].values()), Counter()))
+    if set(counts) != {MADE_UP}:
+        raise NotReady("real people's records: what was measured holds their questions, and it would be published")
+    return counts
+
+
 def prices_now() -> dict[str, Any]:
     """What the original and the student's machine cost. The plan holds both, so a later price can't decide."""
     listed = json.loads((ROOT / "config" / "prices.json").read_text(encoding="utf-8"))
@@ -99,6 +109,7 @@ def belongs(jobs: Jobs, plan: Entry) -> None:
     """Every file has to be about one plan, one set of data and one model: weights -> answers -> scores."""
     dataset, exam, speed, body = jobs.one("dataset.json"), jobs.one("exam.json"), jobs.one("speed.json"), plan.body
     taught_by(dataset)
+    learned_from(dataset)
     if exam.get("rehearsal"):
         raise NotReady("a rehearsal: the exam was taken without a plan")
     if not exam["dataset"] == exam["model"]["dataset"] == dataset["id"] == body["dataset"]:
@@ -246,6 +257,7 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
         original=ORIGINAL.rpartition("/")[2],
         model=m["model"],
         dataset=m["dataset"]["id"],
+        learned_from=learned_from(m["dataset"]),
         ledger=ledger,
         entry=entry,
         measured_at=m["goldens_opened"],
