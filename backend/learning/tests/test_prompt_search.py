@@ -33,7 +33,7 @@ def row(t, turn=2, app=APP):
 
 TALKS = {t.id: t for t in (talk(i, f"p{i // 3}") for i in range(30))}
 ROWS = [row(t) for t in TALKS.values()]
-SAID = Said(ps.seen_by_it(ROWS, TALKS), [APP.opening, APP.ending])
+SAID = Said(ps.seen_by_it(ROWS, TALKS), ps.given(APP))
 BETTER = {"opening": "Turn the last message into a full question.", "ending": "Reply with JSON."}
 
 
@@ -101,7 +101,7 @@ def test_the_improving_model_is_told_what_was_wrong():
 )
 def test_what_makes_instructions_lose(new, why):
     few = {t.id: t for t in (talk(i) for i in range(7, 9))}
-    said = Said(ps.seen_by_it([row(t) for t in few.values()], few), [APP.opening, APP.ending, *ps.templates().values()])
+    said = Said(ps.seen_by_it([row(t) for t in few.values()], few), ps.given(APP))
     found = ps.faults(ps.put_back(BETTER | new, APP), said)
     assert set(found) == ({why} if why else set())
 

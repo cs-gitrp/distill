@@ -115,6 +115,11 @@ def seen_by_it(rows: Iterable[Mapping[str, Any]], talks: Mapping[str, Dialogue])
     return out
 
 
+def given(app: Frame) -> list[str]:
+    """What the improving model starts from: words that are nobody's."""
+    return [app.opening, app.ending, *templates().values()]
+
+
 def pieces(frame: Frame) -> dict[str, str]:
     """A frame as GEPA takes it. It cuts the space around a text off."""
     return {"opening": frame.opening.strip(), "ending": frame.ending.strip()}

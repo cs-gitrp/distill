@@ -157,8 +157,8 @@ def test_one_condition_that_does_not_hold_is_enough(card, more, name, ok):
 
 def test_instructions_of_its_own_are_part_of_what_is_approved(card):
     words = {"opening": "Say it in full:\n", "ending": "\nJSON only"}
-    c = card(**{f: {"model": MODEL | {"words": words}} for f in ("speed.json", "exam.json")})
-    assert c["serves"]["words"] == words and "not trained" in c["student"]
+    c = card(**{f: {"model": MODEL | {"words": words, "trained": False}} for f in ("speed.json", "exam.json")})
+    assert c["serves"]["words"] == words and c["student"] == "Qwen3.5-2B, not trained, with instructions of its own"
     assert c["serves"]["opening"].startswith("Rewrite the user's latest message")  # which requests it is for
 
 

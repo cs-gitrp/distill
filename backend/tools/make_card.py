@@ -255,7 +255,8 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
             words=words,
         ),
         student=f"{m['model']['trained_from'].rpartition('/')[2]}, "
-        + ("not trained, with instructions of its own" if words else "fine-tuned"),
+        + ("fine-tuned" if m["model"].get("trained", True) else "not trained")
+        + (", with instructions of its own" if words else ""),
         original=ORIGINAL.rpartition("/")[2],
         model=m["model"],
         dataset=m["dataset"]["id"],
