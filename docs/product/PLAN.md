@@ -157,7 +157,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
       without a `yes` or a signature. Groq's terms came out as "ask", so training on DocuMind's own Groq answers waits
       for a signed file; the self-hosted teacher doesn't (ADR-0016)
 - [ ] BFCL forgetting harness
-- [ ] P8 red-team on students
+- [ ] P8 red-team on students (480 attacks on `rewrite` built 26 Dec 2026, bars registered; no student asked yet)
 - [ ] `plan` slice card
 - [ ] `verify` slice card + M2 comparison
 

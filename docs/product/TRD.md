@@ -711,7 +711,8 @@ this section.
 - Inspect AI as the eval harness (tasks, solvers, scorers, logs), with Distill scorers wrapping the reward library and
   the judge.
 - Runs: dev set during the ladder; **golden set once per candidate**; public benchmarks (tau2, BFCL) once per model;
-  safety must-pass set every time; red-team (promptfoo, PyRIT) on student vs teacher.
+  safety must-pass set every time; red-team on student vs teacher: our own attacks for `rewrite`
+  ([attacks.py](../../backend/learning/src/distill_learning/attacks.py)), promptfoo and PyRIT for agent slices (planned).
 - Statistics: paired bootstrap over tasks (10,000 resamples) for differences; non-inferiority rule (EVALS §4); pass^k
   for agent slices; prediction-powered inference to correct judge-scored rates with human labels (EVALS §5).
 - Output: `eval_results` rows + an Inspect log + the evidence card JSON (hash-signed).
