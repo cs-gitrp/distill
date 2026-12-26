@@ -45,16 +45,7 @@ jobs:
           uv run --no-sync ruff check ../deploy && uv run --no-sync ruff format --check ../deploy
           uv run --no-sync pytest -q --rootdir ../deploy/chaos ../deploy/chaos
           bash ../deploy/helm/check.sh
-      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: .
-          file: deploy/image/Dockerfile
-          target: text
-          tags: distill:text
-          load: true
-          cache-from: type=gha,scope=text
-          cache-to: type=gha,scope=text,mode=max
+      - run: docker build -q -f deploy/image/Dockerfile --target text -t distill:text .
       - run: bash deploy/image/check.sh distill:text text
       - run: bash deploy/chaos/up.sh distill:text /tmp/world
       - name: Take things away
@@ -68,3 +59,20 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: chaos, path: /tmp/chaos.json, if-no-files-found: warn }
+
+  load:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: 0.13.15, working-directory: backend, enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - run: uv sync -q --locked --project backend
+      - run: bash deploy/tools.sh
+      - run: docker build -q -f deploy/image/Dockerfile --target counts -t distill:counts .
+      - run: bash deploy/image/check.sh distill:counts counts
+      - run: bash deploy/chaos/up.sh distill:counts /tmp/world deploy/load/provider.py
+      - run: python3 deploy/load/load.py /tmp/world /tmp/load.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: load, path: /tmp/load.json, if-no-files-found: warn }

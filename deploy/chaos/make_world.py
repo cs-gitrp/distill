@@ -1,7 +1,7 @@
 """Writes everything the test cluster needs around the chart: fresh keys, a disk, the stand-ins, and small models that
 are already part of the way through their rollout.
 
-    python make_world.py <folder> <image>
+    python make_world.py <folder> <image> [another provider, as a script]
 
 Makes world.json (for kubectl), values.json (for helm), rollouts.jsonl (for the store's disk) and keys.json.
 """
@@ -110,14 +110,14 @@ def values(image: str) -> dict[str, Any]:
     }  # fmt: skip
 
 
-def stand_in(who: str, image: str) -> list[dict[str, Any]]:
+def stand_in(who: str, image: str, script: str) -> list[dict[str, Any]]:
     labels = {"app": who}
     env = {"WHO": who, "MODELS": " ".join(model(t) for t, (s, _) in TASKS.items() if s == who)}
     container = {
         "name": who, "image": image, "imagePullPolicy": "Never",
-        "command": ["/app/bin/python", "/stand-ins/stand_ins.py"],
+        "command": ["/app/bin/python", f"/stand-ins/{script}"],
         "env": [{"name": k, "value": v} for k, v in env.items()],
-        "readinessProbe": {"httpGet": {"path": "/v1/models", "port": 9000}, "periodSeconds": 1},
+        "readinessProbe": {"tcpSocket": {"port": 9000}, "periodSeconds": 1},
         "volumeMounts": [{"name": "script", "mountPath": "/stand-ins"}],
     }  # fmt: skip
     pod = {
@@ -139,7 +139,7 @@ def stand_in(who: str, image: str) -> list[dict[str, Any]]:
     ]  # fmt: skip
 
 
-def world(image: str, keys: dict[str, str]) -> dict[str, Any]:
+def world(image: str, keys: dict[str, str], provider: Path) -> dict[str, Any]:
     def thing(kind: str, name: str, namespace: str | None = None, version: str = "v1", **more: Any) -> dict[str, Any]:
         about = {"name": name} | ({"namespace": namespace} if namespace else {})
         return {"apiVersion": version, "kind": kind, "metadata": about} | more
@@ -155,23 +155,24 @@ def world(image: str, keys: dict[str, str]) -> dict[str, Any]:
         "type": "NodePort", "ports": [{"port": 8080, "targetPort": 8080, "nodePort": 30081}],
         "selector": {"app.kubernetes.io/instance": "distill", "app.kubernetes.io/component": "server"},
     }  # fmt: skip
-    script = {"stand_ins.py": (HERE / "stand_ins.py").read_text(encoding="utf-8")}
+    scripts = {f.name: f.read_text(encoding="utf-8") for f in (HERE / "stand_ins.py", provider)}
     items = [
         ours, thing("Namespace", WORLD), thing("PersistentVolume", "the-disk", spec=disk),
         thing("Secret", "keys", OURS, stringData=keys), thing("ConfigMap", "cards", OURS, data=cards),
-        thing("Service", "server-alone", OURS, spec=alone), thing("ConfigMap", "stand-ins", WORLD, data=script),
+        thing("Service", "server-alone", OURS, spec=alone), thing("ConfigMap", "stand-ins", WORLD, data=scripts),
     ]  # fmt: skip
     for who in PORTS:
-        items += stand_in(who, image)
+        items += stand_in(who, image, provider.name if who == "provider" else "stand_ins.py")
     return {"apiVersion": "v1", "kind": "List", "items": items}
 
 
 if __name__ == "__main__":
     folder, image = Path(sys.argv[1]), sys.argv[2]
+    provider = Path(sys.argv[3]) if len(sys.argv) > 3 else HERE / "stand_ins.py"
     keys = {name: secrets.token_hex(24) for name in ("code", "approver", "web", "provider", "student")}
     keys["webhook"] = f"http://room.{WORLD}.svc:9000/hook"
     folder.mkdir(parents=True, exist_ok=True)
-    (folder / "world.json").write_text(json.dumps(world(image, keys)))
+    (folder / "world.json").write_text(json.dumps(world(image, keys, provider)))
     (folder / "values.json").write_text(json.dumps(values(image)))
     (folder / "rollouts.jsonl").write_text(record())
     (folder / "keys.json").write_text(json.dumps(keys))

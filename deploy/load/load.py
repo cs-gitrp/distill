@@ -1,0 +1,116 @@
+"""How much time the gateway adds, in the cluster, at a few steady rates. Bar: C1.overhead_production (p99 < 15 ms).
+
+    python load.py <folder from make_world.py> <result.json>
+
+k6, the provider, the gateway and Kubernetes share one small machine, so this says what the gateway costs there, not
+what it costs on a server of its own. The three ways take turns request by request (ask.js). What is added at the 99th
+percentile is the difference of the two percentiles, and the rounds of each rate show how far that number wanders.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import platform
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+from typing import Any
+
+HERE, ROOT = Path(__file__).parent, Path(__file__).resolve().parents[2]
+BAR = next(
+    b
+    for b in json.loads((ROOT / "evals/bars/2026-12-24-phase1.json").read_text())["bars"]
+    if b["id"] == "C1.overhead_production"
+)
+RATES = {50: 120, 200: 60, 1000: 60}  # requests a second at the server -> for how long
+ROUNDS = 5
+OURS = "app.kubernetes.io/component="
+PARTS = {
+    "server": ("distill", f"{OURS}server"),
+    "front": ("distill", f"{OURS}front"),
+    "provider": ("world", "app=provider"),
+}
+
+
+def run(*args: str) -> str:
+    return subprocess.run(args, check=True, capture_output=True, text=True, timeout=300).stdout.strip()
+
+
+def processors_used() -> dict[str, float]:
+    """Seconds of processor time so far, of every part."""
+    out = {}
+    for part, (namespace, label) in PARTS.items():
+        pods = json.loads(run("kubectl", "get", "pods", "-n", namespace, "-l", label, "-o", "json"))["items"]
+        out[part] = 0.0
+        for p in pods:
+            container = p["status"]["containerStatuses"][0]["containerID"].removeprefix("containerd://")
+            node = ("docker", "exec", "distill-control-plane")
+            pid = json.loads(run(*node, "crictl", "inspect", container))["info"]["pid"]
+            group = run(*node, "cat", f"/proc/{pid}/cgroup").rpartition(":")[2]
+            out[part] += int(run(*node, "cat", f"/sys/fs/cgroup{group}/cpu.stat").split()[1]) / 1e6
+    return out
+
+
+def measure(rate: int, seconds: int, key: str) -> dict[str, Any]:
+    out = Path(tempfile.mkdtemp()) / "k6.json"
+    env = {"RATE": rate, "SECONDS": seconds, "ROUNDS": ROUNDS, "KEY": key, "OUT": out}
+    before, began = processors_used(), time.monotonic()
+    subprocess.run(
+        ["k6", "run", "--quiet", *(x for k, v in env.items() for x in ("-e", f"{k}={v}")), str(HERE / "ask.js")],
+        check=True,
+    )
+    used, took = processors_used(), time.monotonic() - began
+    k6 = json.loads(out.read_text())
+
+    def at(name: str, what: str) -> float:
+        return float(k6[name]["values"].get(what, 0)) if name in k6 else 0.0
+
+    found: dict[str, Any] = {"requests_a_second": rate, "seconds": seconds}
+    found["not_sent"] = int(at("dropped_iterations", "count"))  # k6 had nobody free to send it
+    for way in ("direct", "server", "front"):
+        found[way] = {"n": int(at(way, "count")), "failed": int(at(f"{way}_failed", "count"))}
+        found[way] |= {k: round(at(way, stat), 2) for k, stat in (("p50", "med"), ("p95", "p(95)"), ("p99", "p(99)"))}
+    for way in ("server", "front"):
+        rounds = [at(f"{way}_{r}", "p(99)") - at(f"direct_{r}", "p(99)") for r in range(ROUNDS)]
+        added = {k: round(found[way][k] - found["direct"][k], 2) for k in ("p50", "p95", "p99")}
+        found[f"added_by_{way}"] = added | {"p99_of_each_round": [round(x, 2) for x in rounds]}
+    found["processors_busy"] = {part: round((used[part] - before[part]) / took, 2) for part in used}
+    whole = found["server"]["failed"] == 0 and found["front"]["failed"] == 0 and found["not_sent"] == 0
+    found["passed"] = (
+        whole and found["added_by_front"]["p99"] < BAR["value"] and found["added_by_server"]["p99"] < BAR["value"]
+    )
+    return found
+
+
+if __name__ == "__main__":
+    folder, out = Path(sys.argv[1]), Path(sys.argv[2])
+    key = json.loads((folder / "keys.json").read_text())["web"]
+    found = [measure(rate, seconds, key) for rate, seconds in RATES.items()]
+    model = next(line for line in Path("/proc/cpuinfo").read_text().splitlines() if line.startswith("model name"))
+    made = {
+        "eval": "C1.overhead_production",
+        "date": time.strftime("%Y-%m-%d", time.gmtime()),
+        "commit": os.environ.get("GITHUB_SHA", ""),
+        "run": "/".join(os.environ.get(k, "") for k in ("GITHUB_SERVER_URL", "GITHUB_REPOSITORY"))
+        + f"/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}",
+        "where": f"GitHub Actions, {os.cpu_count()} processors ({model.partition(': ')[2]}), Linux "
+        f"{platform.release()}; "
+        "k6, the stand-in provider, the gateway and Kubernetes share them",
+        "rule": "evals/bars/2026-12-24-phase1.json",
+        "about": "4 KB asked, 0.7 KB answered after 50 ms, not streamed; the store records counts and timings",
+        "bar": f"added p99 {BAR['op']} {BAR['value']} ms, nothing failed, nothing left unsent",
+        "rates": found,
+    }
+    out.write_text(json.dumps(made, indent=1) + "\n")
+    print(json.dumps(made, indent=1))
+    broken = [
+        f"{f['requests_a_second']} a second: {f[w]['failed']} failed"
+        for f in found
+        for w in ("server", "front")
+        if f[w]["failed"]
+    ]
+    # a slow shared machine is no reason to stop a change; a request that fails is
+    sys.exit("; ".join(broken) if broken else 0)
