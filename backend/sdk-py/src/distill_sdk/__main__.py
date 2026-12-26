@@ -3,6 +3,9 @@
     python -m distill_sdk langfuse export.json --out calls.jsonl
     python -m distill_sdk import calls.jsonl --base-url https://distill.example.com
 
+Bring only calls that did not go through Distill. The others are here already, and a small model must not learn from its
+own answers.
+
 The app's key is read from DISTILL_API_KEY. It is no argument, because those can be seen by other programs and stay in
 the history of the terminal.
 """

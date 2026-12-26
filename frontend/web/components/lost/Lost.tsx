@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { big, SCALE, small, upright, type Play } from "../stage";
+import { big, low, right, SCALE, small, upright, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import css from "./lost.module.css";
 
@@ -9,6 +9,10 @@ type Chapter = "lost";
 const play: Play<Chapter> = {
   ground: { light: { lost: "#b9e4c9" }, dark: { lost: "#0a2a20" } },
   pose(_, W, H) {
+    if (low(W, H)) {
+      const s = right(W, H);
+      return { big: big(s.x, H * 0.32 + s.r, s.r, { lid: 0.25, tilt: -0.1 }), small: small(s.me, s.floor, s.you) };
+    }
     const tall = upright(W, H);
     const tablet = tall && W > 700;
     const r = tall ? W * 0.72 : Math.max(W * 0.33, H * 0.6);

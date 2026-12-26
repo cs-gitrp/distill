@@ -25,10 +25,10 @@ touches traffic."
 
 | Part | Reused (credited) | What I build | Built today? |
 |---|---|---|---|
-| Gateway | FastAPI/httpx; later LiteLLM's provider translation (MIT) | Capture, BYOK, run stitching, a route per task, shadow copies, fail-open; later metering | Yes; stitching not scored yet |
+| Gateway | FastAPI/httpx; later LiteLLM's provider translation (MIT) | Capture, BYOK, run stitching, a route per task, shadow copies, an answer cache, fail-open; later metering | Yes; stitching not scored yet |
 | PII | GLiNER multi PII (Apache-2.0) for names | Patterns for Indian IDs (check digits for Aadhaar and cards), tags for display and stand-ins for training, seeded test set | Yes |
 | Mining | Nothing yet; later bge-m3, UMAP, HDBSCAN | Grouping calls by the app's own repeated wording; later stable slices, a quarantined labeller, a distillability score with "can't tell" | A first version, not scored |
-| Environments | Later Prime Intellect `verifiers` format, tau2's gym | Later: building envs from production traces with fidelity levels F0-F4 and measured replay fidelity | No |
+| Environments | Adapters for TRL and Prime Intellect's `verifiers`; later tau2's gym | Building environments from recorded runs with fidelity levels F0-F4, each measured per tool, and rewards that can't be farmed | Yes; nothing has been trained in one |
 | Training | TRL, PEFT; later Unsloth, ART as an alternative | The first SFT job and a Kaggle runner; later the ladder, reward library, tutor ladder for closed teachers, stop rules | SFT job written, not run for real |
 | Prompt optimisation | Later DSPy GEPA | Later: using it as a rung with the slice's reward | No |
 | Evals | numpy; later Inspect AI, promptfoo, PyRIT, tau2-bench, BFCL | Non-inferiority decision rule, golden builder, evidence card, contamination guard, ledger; later judge calibration with PPI | Yes, no candidate measured yet |
@@ -199,7 +199,7 @@ One line per failure: what was tried, what happened, what changed.
 | **Embedding** | A list of numbers that captures what a text means, so similar texts are close together. |
 | **Distillability** | How likely it is that a small model can take over a slice. |
 | **Ladder** | Trying fixes from cheapest to most expensive, stopping at the first that works. |
-| **Semantic cache** | Reusing an earlier answer for a question that means the same, with checks so numbers and names match. |
+| **Answer cache** | Giving an earlier answer again for the same request, or for one that only differs in words that change nothing. |
 | **GEPA** | A method that improves prompts by reflecting on failures and keeping the best variants. |
 | **SFT** | Supervised fine-tuning: show the model good examples and train it to produce them. |
 | **LoRA** | Training a small add-on to a model instead of the whole model; cheap and swappable. |

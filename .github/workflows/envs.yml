@@ -1,0 +1,49 @@
+name: Environments with real trainers
+
+# The adapters of backend/envs against the libraries they are written for. Both are too big for the usual checks, and
+# `verifiers` pins an older `openai` than the workspace has.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - backend/envs/**
+      - .github/workflows/envs.yml
+
+permissions:
+  contents: read
+
+jobs:
+  trl:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked && uv pip install --torch-backend cpu torch trl==1.20.0 transformers==5.27.1 datasets
+      - run: uv run --no-sync pytest -q envs/tests
+        env:
+          TRL_EXPERIMENTAL_SILENCE: "1"
+      - name: types of the adapter and of a GRPO job, against TRL's own
+        run: |
+          uv run --no-sync mypy envs/src
+          cd envs/tests && uvx pyright --pythonpath ../../.venv/bin/python grpo_sketch.py
+
+  verifiers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: |
+          uv venv --python 3.12 ../apart
+          uv pip install --python ../apart verifiers==0.5.2 pytest mypy types-jsonschema ./core ./learning ./evals ./envs
+      - run: ../apart/bin/python -m pytest -q envs/tests/test_verifiers.py
+      - run: ../apart/bin/python -m mypy --strict envs/src/distill_envs/for_verifiers.py

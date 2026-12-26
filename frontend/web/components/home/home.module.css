@@ -152,9 +152,32 @@
   .end { padding-top: 13svh; }
   .end h2 { font-size: min(8.9vw, 17svh); margin-bottom: 0.9rem; }
 }
-/* a window this low (a phone on its side, a page zoomed to 200%) has no sky for words: they scroll like paper, each on a
-   sheet of the ground, and the two stand behind them */
-@media (max-height: 560px) {
-  .held { position: static; }
+/* a window this low (a phone on its side, a page zoomed to 200%) has no sky for words: they scroll like paper */
+@media (max-height: 560px) { .held { position: static; } }
+/* with the words on the left, both of them on the right */
+@media (max-height: 560px) and (min-width: 640px) {
+  .you .held, .beat .held, .end { width: 53vw; padding: 4.3rem 0 1.5rem var(--side); }
+  .beat .held, .end { padding-block: 13svh; }
+  .you h1 { font-size: 5.1vw; }
+  .you h1 span:last-child { font-size: 1.5em; line-height: 0.86; }
+  .intro { width: auto; margin-top: 0.9rem; font-size: 1.05rem; }
+  .actions { margin-top: 0.9rem; }
+  .beat { min-height: 110svh; }
+  .beat .held { align-items: flex-start; text-align: left; }
+  .giant { font-size: 4.3vw; font-stretch: 140%; }
+  .after, .said, .end { justify-items: start; text-align: left; }
+  :is(.beat, .end) .actions { justify-content: flex-start; }
+  .answer { margin-inline: 0; font-size: 1.35rem; }
+  .message { margin-inline: 0; max-width: 100%; font-size: 1.2rem; }
+  .bar { width: 100%; }
+  .score { font-size: 3rem; margin-bottom: 0.6rem; }
+  .beside .held { padding-top: 1.2rem; }
+  .beside .giant { font-size: 4.3vw; max-width: 42vw; }
+  .game { margin-top: 0.5rem; }
+  .break { max-width: 42vw; }
+  .end h2 { font-size: 4.7vw; margin-bottom: 0.9rem; }
+}
+/* where even that is too narrow, each on a sheet of the ground in front of the two */
+@media (max-height: 560px) and (max-width: 639px) {
   .home .held > *, .end > * { width: fit-content; background: var(--ground); box-shadow: 0 0 0 0.5rem var(--ground); border-radius: 0.6rem; }
 }

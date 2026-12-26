@@ -177,6 +177,14 @@ def links_for(app: App, headers: Mapping[str, str], coder: Coder) -> Links:
     )
 
 
+def can_be_found(headers: Mapping[str, str]) -> bool:
+    """Whether a later deletion could find this call: it names its user and conversation, and its sources or that it has
+    none."""
+    named = all(_header_id(headers.get(h)) for h in ("x-distill-user", "x-distill-conversation"))
+    no_documents = (headers.get("x-distill-sources") or "").strip() == "none"
+    return named and (bool(_sources(headers)) or no_documents)
+
+
 def keep_for(app: App, headers: Mapping[str, str]) -> Keep:
     """The least of what the app allows and what the request asks for. Anything unclear keeps less, never more."""
     order = [Keep.OFF, Keep.METADATA, Keep.CONTENT]
@@ -188,9 +196,6 @@ def keep_for(app: App, headers: Mapping[str, str]) -> Keep:
     else:
         wanted = Keep(asked.strip().lower())
     keep = min(app.keep, wanted, key=order.index)
-    if keep is Keep.CONTENT and app.explicit_content:
-        named = all(_header_id(headers.get(h)) for h in ("x-distill-user", "x-distill-conversation"))
-        no_documents = (headers.get("x-distill-sources") or "").strip() == "none"
-        if not named or not (_sources(headers) or no_documents):
-            return Keep.METADATA  # a record nobody could find again to delete is not kept
+    if keep is Keep.CONTENT and app.explicit_content and not can_be_found(headers):
+        return Keep.METADATA  # a record nobody could find again to delete is not kept
     return keep

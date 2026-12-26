@@ -26,7 +26,7 @@ requests) have no date yet.
 ## Branching and release flow
 
 - Monorepo `distill` (public) in two halves (Chandan, 24 Dec 2026): `backend/` (`core/`, `gateway/`, `control/`,
-  `learning/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `harness/`, `tools/`) and `frontend/` (`web/`, `sdk-ts/`). Shared at the top:
+  `learning/`, `envs/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `harness/`, `tools/`) and `frontend/` (`web/`, `sdk-ts/`). Shared at the top:
   `evals/bars/` (pre-registered pass bars), `results/`, `deploy/` (the Space; Helm, kind and Terraform in phase 7),
   `docs/`, `adr/`.
 - One short-lived branch per feature (`feat/gateway`, `feat/ladder-sft` ...), daily commits; a PR per feature titled with
@@ -163,7 +163,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 | Day | Step | Done when |
 |---|---|---|
-| 27 | **L7** env builder in `verifiers` format: F0 live (DocuMind retrieval), F1 exact replay | DocuMind agent episodes replay deterministically |
+| 27 | **L7** env builder: F0 live (DocuMind retrieval), F1 exact replay | DocuMind agent episodes replay deterministically |
 | 28 | **L7** F2 near replay, F3 simulated tools, fidelity measurement | EVALS §6 table; tools below bar disabled |
 | 29 | **L8** reward library with known-good/known-bad unit tests | All rewards tested |
 | 30 | DocuMind agent-trajectory SFT (multi-turn, masked tool turns) | Card for SFT-only agent student |
@@ -174,9 +174,10 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 35 | tau2 SFT student; test-split eval (pass^1, pass^4, cost) | First tau2 numbers vs teacher |
 | 36 | tau2 GRPO student; eval; start Chandan's human-played set (30 tasks × 2 agents, blind) | **Milestone M3:** tau2 result card (human set may finish later) |
 
-- [ ] L7 env builder F0/F1
-- [ ] L7 F2/F3 + fidelity measurement
-- [ ] L8 reward library + tests
+- [ ] L7 env builder F0/F1 (exact replay done: 8 of 8 rehearsal runs replay the same. Live tools work in the made-up shop;
+  DocuMind's search is open)
+- [ ] L7 F2/F3 + fidelity measurement (built; F2 measured on the made-up shop, F3 not measured)
+- [x] L8 reward library + tests (rewards by a judge wait for its calibration)
 - [ ] DocuMind agent SFT card
 - [ ] L5 GRPO run 1
 - [ ] L5 GRPO run 2 + stop rule + paired result
@@ -190,7 +191,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 | Day | Step | Done when |
 |---|---|---|
-| 37 | **L1/S5** exact + semantic cache with number/entity guard; near-miss set | False hits < 1% |
+| 37 | **L1/S5** exact cache, and one for other words; near-miss set | False hits < 1% |
 | 38 | **L2** rung 1 cheaper hosted model; **L3** rung 2 GEPA | Both rungs run on every new slice; results in ledger |
 | 39 | **L6** tutor ladder: Qwen3.5-9B tutor on a DocuMind slice | Tutor card |
 | 40 | **L6** OPD tutor → student (GKD, fully on-policy) | OPD vs SFT at equal GPU budget, published either way |
@@ -198,7 +199,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 42 | **M2** opportunity board: savings estimate, heuristic distillability, "can't tell yet: N more runs" | Board shows N from EVALS §4.4 |
 | 43 | **M1** mining v2: bge-m3, UMAP and HDBSCAN for the calls v1 leaves over, slice ids that stay the same; **C8** embedding check for paraphrases; **M3** LightGBM predictor scaffold (trains once ≥ 30 outcomes; "experimental" label until then) | Purity ≥ 0.85 with those calls included; ids unchanged on a second run; a planted paraphrase of a benchmark question caught; calibration report code ready; label shown |
 
-- [ ] L1/S5 cache + guard + near-miss set
+- [x] L1/S5 answer cache: exact, and reworded by rules (0 of 489 near-misses wrong, 14% of the rewordings found)
+- [ ] L1 a second set of near-misses, written against the rules by somebody else, before `reworded` meets real people
 - [ ] L2 cheaper-model rung
 - [ ] L3 GEPA rung
 - [ ] L6 tutor
