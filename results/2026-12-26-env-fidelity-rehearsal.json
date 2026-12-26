@@ -1,7 +1,7 @@
 {
   "eval": "L7.fidelity",
   "date": "2026-12-26",
-  "commit": "57da9ddee90f7db14901c46d7eb90c3ae30ad7c5",
+  "commit": "1725c287186ea59b8e96fa52ea1e01c985155ac2",
   "rule": "evals/bars/2026-12-26-phase3-env-fidelity.json",
   "by": "backend/tools/measure_fidelity.py",
   "about": "A rehearsal: DocuMind's agent with a very small model in the teacher's place, and made-up questions about public documents. Far too few runs to open anything; it shows that the recordings can be read and played again.",
