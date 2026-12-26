@@ -1,0 +1,58 @@
+{
+  "registered": "2026-12-26",
+  "phase": "3",
+  "source": "docs/product/EVALS.md section 6, docs/product/TRD.md 7.10 and 8.4",
+  "rule": "Written before any fidelity was measured, on made-up or recorded data. Never edited: a deviation is a new dated file in this folder.",
+  "measured_by": "backend/tools/measure_fidelity.py",
+  "method": [
+    "Every recorded run is held out in turn: its calls are asked again and answered from the other runs only, without any run of the same conversation.",
+    "F2 is asked with the held-out calls and with one seeded rewording of each (capitals, spaces, a full stop, two words changing places). A call that has an exact recording in another run is left out of F2.",
+    "F0 is asked twice, in two processes. Both have to say the same.",
+    "Structured results are compared value by value; a value only one side has is wrong. Texts of 5 words or more are counted apart, word for word but for capitals and spaces, or by a judge.",
+    "The intervals are bootstraps over whole runs, 2000 draws, seed 0. They are reported; the bars are for the share itself."
+  ],
+  "levels": {
+    "F0": {
+      "fields": 0.95,
+      "text": 0.95,
+      "whole": 0.95,
+      "calls": 30,
+      "runs": 10
+    },
+    "F1": {
+      "fields": 0.95,
+      "text": 0.95,
+      "whole": 0.95,
+      "calls": 30,
+      "runs": 10
+    },
+    "F2": {
+      "fields": 0.95,
+      "text": 0.95,
+      "whole": 0.9,
+      "calls": 30,
+      "runs": 10
+    },
+    "F3": {
+      "fields": 0.9,
+      "text": 0.9,
+      "whole": 0.8,
+      "calls": 30,
+      "runs": 10
+    }
+  },
+  "reading": {
+    "fields": "share of single values that agree, at least (EVALS: 0.95 for F2, 0.90 for F3)",
+    "text": "share of texts that agree, at least",
+    "whole": "share of answers right in every value, at least. EVALS doesn't have it: an answer with twenty fields of which the one that matters is wrong agrees at 0.95",
+    "calls": "answered at that level, at least; below it the level can't be told and stays closed",
+    "runs": "those calls came from, at least",
+    "text by a judge": "only a judge with a Cohen's kappa of 0.70 or more against people on 200 items (EVALS 5). Without one, texts have to agree word for word. This is how the 'kappa >= 0.7 on text equivalence' of EVALS 6 is read"
+  },
+  "decision": "A tool may be answered at a level only if every bar of that level holds for it. The recorded run's own results are always used for its own calls. Tools that change something are never answered at F1 from another run, F2 or F3.",
+  "reported_without_bar": [
+    "calls asked and answered per tool and level",
+    "95% intervals",
+    "share of the teacher's calls that another run has an exact recording of"
+  ]
+}
