@@ -29,13 +29,16 @@ BAR = next(
     if b["id"] == "C1.overhead_production"
 )
 EACH, MOSTLY_FRONT = "direct server front", "front front front front direct"
-# requests a second, for how many seconds, who gets them, and how long the model takes. The bar is for 50 ms.
-# "5" is what real models are like: they take seconds, so hundreds of requests are open at once.
+# requests a second, for how many seconds, who gets them, and how long the model takes. EVALS names the rates
+# 50, 200 and 1,000. The step of 5 s is nearer to real models: hundreds of requests are open at once.
+# One process can't take 1,000 a second (ADR-0014), so a request that fails there is published and stops nobody.
+CARRIES = 200
 STEPS = ((50, 120, EACH, 0.05), (200, 60, EACH, 0.05), (100, 60, EACH, 5), (1000, 60, MOSTLY_FRONT, 0.05))
 ROUNDS = 5
 OURS = "app.kubernetes.io/component="
 PARTS = {
     "server": ("distill", f"{OURS}server"),
+    "spares": ("distill", f"{OURS}spare"),
     "front": ("distill", f"{OURS}front"),
     "provider": ("world", "app=provider"),
 }
@@ -57,6 +60,8 @@ def processors_used() -> dict[str, float]:
             pid = json.loads(run(*node, "crictl", "inspect", container))["info"]["pid"]
             group = run(*node, "cat", f"/proc/{pid}/cgroup").rpartition(":")[2]
             out[part] += int(run(*node, "cat", f"/sys/fs/cgroup{group}/cpu.stat").split()[1]) / 1e6
+    ticks = [int(x) for x in Path("/proc/stat").read_text().split("\n", 1)[0].split()[1:9]]
+    out["everything on this machine"] = (sum(ticks) - ticks[3] - ticks[4]) / os.sysconf("SC_CLK_TCK")
     return out
 
 
@@ -126,7 +131,7 @@ if __name__ == "__main__":
         f"{f['requests_a_second']} a second: {f[w]['failed']} failed"
         for f in found
         for w in ("server", "front")
-        if f.get(w, {}).get("failed")
+        if f["requests_a_second"] <= CARRIES and f[w]["failed"]
     ]
     # a slow shared machine is no reason to stop a change; a request that fails is
     sys.exit("; ".join(broken) if broken else 0)

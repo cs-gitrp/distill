@@ -20,14 +20,13 @@ export const options = {
   discardResponseBodies: true,
   summaryTrendStats: ["count", "med", "p(95)", "p(99)", "max"],
   scenarios: {
-    warm: { executor: "constant-arrival-rate", exec: "warm", rate: ALL, timeUnit: "1s", duration: "10s", preAllocatedVUs: 300 },
+    warm: { executor: "constant-arrival-rate", exec: "warm", rate: ALL, timeUnit: "1s", duration: "10s", preAllocatedVUs: 750 },
     ask: {
       executor: "constant-arrival-rate",
       startTime: "11s",
       rate: ALL,
       duration: `${SECONDS}s`,
-      preAllocatedVUs: 300,
-      maxVUs: 1500,
+      preAllocatedVUs: 1500, // so many requests can be open at once; what can't be sent any more is counted
     },
   },
 };
