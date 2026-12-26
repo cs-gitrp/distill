@@ -17,7 +17,8 @@ test set.
 a delay it could have seen.
 
 `2026-12-26-l1-cache.json`: whether the answer cache ever takes another question for the same one. `-practice.json` is the
-half the rules were made on, with the two embedding models that were compared.
+half the rules were made on, with the two embedding models that were compared. Both are of the first version of the
+rules; they are stricter since (ADR-0012).
 
 `2026-12-26-env-fidelity-*.json`: how often a practice environment's tools answer as they did in the recording, per tool
 and per way of answering. One file is a made-up shop, the other the rehearsal's runs; neither is evidence about real ones.
