@@ -3,6 +3,7 @@ evals/bars/2026-12-26-phase4-l1-cache.json. Run in GitHub Actions ("Cache score"
 
     python tools/score_cache.py practice    as often as needed, while the rules are being written
     python tools/score_cache.py test        what evals/cache/chosen.json names, and only if it is still what it was
+    python tools/score_cache.py second      the same for evals/cache/second, which nobody who wrote the rules has read
 
 No embedding model is asked. The two we compared, and why neither is used: results/2026-12-26-l1-cache-practice.json.
 """
@@ -21,7 +22,7 @@ from typing import Any
 
 from distill_core.codes import Coder
 from distill_core.events import Keep, Links
-from distill_evals.cache_pairs import FOLDER, Pair, fingerprint, half
+from distill_evals.cache_pairs import FOLDER, Pair, fingerprint, half, second
 from distill_evals.cache_score import answer, report
 from distill_gateway import wording
 from distill_gateway.cache import Cache, Question
@@ -57,11 +58,12 @@ def rules() -> str:
     return f"sha256:{hashlib.sha256(Path(wording.__file__).read_bytes().replace(b'\r\n', b'\n')).hexdigest()}"
 
 
-def chosen() -> dict[str, Any]:
-    """What was written down before the test half was opened. Other rules would need a test half nobody has seen."""
-    choice: dict[str, Any] = json.loads((FOLDER / "chosen.json").read_text(encoding="utf-8"))
-    if (choice["rules"], choice["pairs"]) != (rules(), fingerprint()):
-        sys.exit("The rules or the pairs are not the chosen ones any more. The test half is not for them.")
+def chosen(folder: Path | None = None) -> dict[str, Any]:
+    """What was written down before the pairs were scored. Other rules would need pairs nobody has seen."""
+    folder = folder or FOLDER
+    choice: dict[str, Any] = json.loads((folder / "chosen.json").read_text(encoding="utf-8"))
+    if (choice["rules"], choice["pairs"]) != (rules(), fingerprint(folder)):
+        sys.exit("The rules or the pairs are not the chosen ones any more. These pairs are not for them.")
     return choice
 
 
@@ -99,11 +101,13 @@ def commit() -> str:
 
 
 if __name__ == "__main__":
-    name = sys.argv[1]
-    choice = chosen() if name == "test" else None
-    pairs = half(name)
+    name, folder = sys.argv[1], FOLDER / "second" if sys.argv[1] == "second" else FOLDER
+    choice = chosen(folder) if name != "practice" else None
+    pairs, unsettled = second() if name == "second" else (half(name), None)
     score = report(pairs, [shares(p) for p in pairs])
-    out: dict[str, Any] = {"commit": commit(), "half": name, "pairs": fingerprint(), "rules": rules()}
+    out: dict[str, Any] = {"commit": commit(), "half": name, "pairs": fingerprint(folder), "rules": rules()}
+    if unsettled is not None:
+        out["left_out_because_two_readers_disagree"] = unsettled
     if choice:
         out["choice"] = choice["choice"]
         out["answer"] = answer(score["false_hit_share"], score["false_hit_share_95_upper"])

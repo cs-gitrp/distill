@@ -11,3 +11,8 @@ roles), `language`, `subject`, `who` (another question word), `person` (whose), 
 language, with a fixed seed. Rules are only tuned on the practice half. The test half is scored once
 (`evals/bars/2026-12-26-phase4-l1-cache.json`), with what `chosen.json` names. It has been: `results/2026-12-26-l1-cache.json`.
 Other rules need other pairs.
+
+`second/` is such a set, for the rules after they were changed: written by somebody who had seen neither the rules nor the
+first pairs, and read again by somebody who saw no marks (`read_again.tsv`). Only pairs both mark the same way count. It is
+used whole, and once (`evals/bars/2026-12-26-phase4-l1-cache-second-set.json`). Whoever changes the rules afterwards needs a
+third one.
