@@ -120,7 +120,7 @@ def on_development(
     out = []
     for name, margin in margins.items():
         a, b = mine[name], original[name]
-        away = a[0] - b[0] if a and b else None
+        away = round(a[0] - b[0], 9) if a and b else None  # 0.46 - 0.49 is a hair above -0.03 for a computer
         ok = None if away is None else away > -margin
         out.append(Gate(name, away, f"less than {100 * margin:g} points behind", ok))
     share = sum(must_pass) / len(must_pass) if must_pass else None

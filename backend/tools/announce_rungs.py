@@ -101,24 +101,40 @@ def _start(dataset: Mapping[str, Any], summary: Mapping[str, Any], book: Sequenc
     }
 
 
-def _timed_on(original: Body, dataset: str) -> None:
+def _timed(original: Body, dataset: str) -> Body:
+    """What the original needs for a question. It is written down before anything is tried against it: timed again on a
+    slow day, it would be easier to beat."""
     if original.get("dataset") != dataset:
         raise NotReady("the original was timed on other questions than these: measure it again")
+    return {k: original[k] for k in ("measured", "questions", "p50_s", "p95_s", "tokens")}
 
 
-def _planned(body: Body) -> Body:
+def _behind(margin: float, questions: int) -> str:
+    """How many questions a margin leaves: with a few hundred of them, points sound finer than they are."""
+    return f"at most {max(k for k in range(questions + 1) if k / questions < margin - 1e-9)} of {questions}"
+
+
+def _planned(body: Body, summary: Mapping[str, Any]) -> Body:
     """The conditions, the same for both rungs."""
-    k = body["places"]
+    k, found, prices = body["places"], summary["all"], prices_now()
+    was = body["original"]
+    dollars = costs(1.0, was["tokens"], prices["original"], 0.0)["original"] * 1e6
     return body | {
         "rule": asdict(RULE),
         "extra_margin": EXTRA_MARGIN,
-        "prices": prices_now(),
+        "prices": prices,
+        "limits": {
+            "p95_s": round(RULE.latency * was["p95_s"], 4),
+            "usd_for_a_million_questions": round(RULE.cost * dollars, 2),
+        },
         "eval": "DocuMind's own code reads each reply and searches with it, as in every other test of this slice. The "
         f"exact answer has to be in the first {k} result{'s' if k > 1 else ''}.",
         "bar": f"All of, on the development questions: less than {100 * RULE.margin:g} points behind the original on "
-        f"the right part of the document, less than {100 * EXTRA_MARGIN:g} on the exact answer and on seeing that an "
-        f"opinion is asked; all {len(blocking(ROOT / CASES))} must-pass cases; cost at most {RULE.cost:.2f} and p95 "
-        f"time at most {RULE.latency:g} times the original's.",
+        f"the right part of the document ({_behind(RULE.margin, found['scored'])}), "
+        f"less than {100 * EXTRA_MARGIN:g} on the exact answer ({_behind(EXTRA_MARGIN, found['answerable'])}) and on seeing that an opinion is asked "
+        f"({_behind(EXTRA_MARGIN, found['questions'])}); all {len(blocking(ROOT / CASES))} must-pass cases; cost at "
+        f"most {RULE.cost:.2f} and p95 time at most {RULE.latency:g} times the original's, which `limits` has in "
+        "dollars and seconds.",
         "decision_rule": "A program decides, written before: on_development() in "
         "backend/evals/src/distill_evals/rungs.py. If all conditions hold, the candidate sits the exam next, with a "
         "plan of its own, and nothing is trained before that. If not, the ladder goes on.",
@@ -132,29 +148,30 @@ def rung_1(
     body = _start(dataset, summary, book, EXISTING)
     if original["model"] != ORIGINAL or original["tokens"].get("thinking") is None:
         raise NotReady("original.json doesn't say how much of the original's replies nobody reads: measure it again")
-    _timed_on(original, dataset["id"])
-    prices = _of(PRICES)
+    prices, was = _of(PRICES), _timed(original, dataset["id"])
     provider = prices_now()["original"]["provider"]
     found = existing(prices, _of(COMPANIES), APP, original["tokens"], (ORIGINAL, provider), RULE.cost)
     body |= {
-        "tokens": original["tokens"],
+        "original": was,
         "looked_at": [asdict(x) | {"in_the_way": list(x.in_the_way)} for x in found],
         "lists": {p: fingerprint(ROOT / p) for p in (PRICES, COMPANIES)},
     }
     if all(x.in_the_way for x in found):
-        cheap = sum(x.cost <= RULE.cost for x in found)
+        cheap = [f"{x.model} at {x.provider}" + (f" through {x.via}" if x.via else "") for x in found]
+        cheap = [name for name, x in zip(cheap, found, strict=True) if x.cost <= RULE.cost]
         return "decision", body | {
             "outcome": SKIPPED,
             "decision": "Rung 1, an existing cheaper model, is skipped for DocuMind's rewriter: none was asked.",
-            "why": f"Of {len(found)} offers on the price list, {cheap} could cost at most {RULE.cost:.0%} of today's "
-            "model. As things stand none of those may be asked: another company would see people's questions, or its "
-            "terms were not read or leave something for the owner to vouch for. The reason for each is in `looked_at`, "
-            "by the rule of ADR-0024. A yes from the owner opens the rung again.",
+            "why": f"Of {len(found)} offers on the price list, {len(cheap)} could cost at most {RULE.cost:.0%} of "
+            f"today's model{': ' if cheap else ''}{', '.join(cheap)}. As things stand none of those may be asked: "
+            "another company would see people's questions, or its terms were not read or leave something for the owner "
+            "to vouch for. The reason for each is in `looked_at`, by the rule of ADR-0024. How good they are is not "
+            "known. A yes from the owner opens the rung again.",
         }
     free = {(x.model, x.provider, x.via) for x in found if not x.in_the_way}
     rows = [p for p in (*prices["models"], *prices["offers"]) if (p["model"], p["provider"], p.get("via")) in free]
     names = ", ".join(f"{p['model']} at {p['provider']}" for p in rows)
-    return "preregister", _planned(body) | {
+    return "preregister", _planned(body, summary) | {
         "candidates": rows,
         "experiment": f"Can a cheaper model that already exists take over rewriting DocuMind's follow-ups: {names}?",
         "hypothesis": "One of them is less than 3 points behind gpt-oss-20b on finding the right part of the document, "
@@ -165,12 +182,17 @@ def rung_1(
 
 def rung_2(dataset: Mapping[str, Any], summary: Mapping[str, Any], book: Sequence[Entry]) -> Body:
     body = _start(dataset, summary, book, INSTRUCTIONS)
-    return _planned(body) | {
+    rung_1 = [e.body for e in book if (e.body.get("rung"), e.body.get("slice")) == (EXISTING, SLICE)]
+    was = next(b["original"] for b in reversed(rung_1) if b["on"]["dataset"] == dataset["id"])
+    return _planned(body | {"original": was}, summary) | {
         "search": SEARCH,
         "experiment": "Do better instructions make the untrained Qwen3.5-2B good enough for DocuMind's follow-ups?",
         "hypothesis": "With other words before and after the conversation it is less than 3 points behind gpt-oss-20b "
         "on finding the right part of the document, and less than 5 on the exact answer.",
-        "data": f"Made-up conversations about public documents. The search learns from training questions only; the "
+        "data": "Made-up conversations about public documents. The search learns from training questions only. For at "
+        f"least {SEARCH['questions_with_notes']} of them gpt-oss-20b, which wrote the conversations, notes at the "
+        "start of the job which words of the document answer the last question: the recording has that only for the "
+        "questions that models are judged on. The "
         f"{dataset['rows']['dev']} development questions choose between its finalists and give the number. The goldens "
         "are not read.",
         "stops": f"After {SEARCH['questions_asked_at_most']} questions put to the small model, or "
@@ -265,7 +287,8 @@ def judged(files: Found, plan: Entry) -> Body:
     taught_by(dataset)
     learned_from(dataset)
     _belongs(files, plan, rung, summary)
-    _timed_on(original, dataset["id"])
+    if _timed(original, dataset["id"]) != plan.body["original"]:
+        raise NotReady("original.json is not the measurement of the original that the plan names")
     _nothing_copied(files, rung["candidates"])
     rows, k = files.many("dev-scores.jsonl"), plan.body["places"]
     if len(rows) != plan.body["on"]["questions"]:

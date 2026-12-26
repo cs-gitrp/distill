@@ -135,6 +135,15 @@ def test_every_condition_counts_and_what_was_not_measured_is_no_pass(mine, more,
     assert outcome(judged(mine, **more)) == said
 
 
+def test_exactly_as_far_behind_as_the_margin_is_too_far_however_a_computer_writes_it():
+    for n in range(3, 101):  # 0.46 - 0.49 comes out as -0.02999999999999997
+        about = {"about": ((n - 3) / 100, 100)}
+        (gate, *_) = on_development(
+            ORIGINAL | about, ORIGINAL | {"about": (n / 100, 100)}, [], None, None, Rule(), 0.05
+        )
+        assert gate.ok is False
+
+
 def test_one_that_passes_stands_before_a_better_one_that_does_not():
     tried = {
         "words-1": judged({"exact": (0.9, 100)}, must_pass=[False]),

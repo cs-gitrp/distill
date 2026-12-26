@@ -24,13 +24,10 @@ DATASET = {
 }  # fmt: skip
 WHO = {"raw": 0.2, "wrong": 0.4, "meant": 0.95, "teacher": 0.6}
 SHARP = {"part": "dev", "dataset": "sha256:d"}
-SHARP |= {"all": {"about_the_subject": WHO} | {f"in_first_{k}": WHO for k in (1, 3, 5)}}
-ORIGINAL = {
-    "dataset": "sha256:d",
-    "model": make_card.ORIGINAL,
-    "p95_s": 0.5,
-    "tokens": {"in": 500, "out": 150, "thinking": 100},
-}
+SHARP |= {"all": {"questions": 100, "scored": 100, "answerable": 60, "about_the_subject": WHO}}
+SHARP["all"] |= {f"in_first_{k}": WHO for k in (1, 3, 5)}
+ORIGINAL = {"dataset": "sha256:d", "model": make_card.ORIGINAL, "measured": "2026-12-26T11:00:00Z", "questions": 100}
+ORIGINAL |= {"p50_s": 0.3, "p95_s": 0.5, "tokens": {"in": 500, "out": 150, "thinking": 100}}
 APP = Frame(*frame(make_card.ROOT / make_card.CASES))
 PRICES = {"models": [make_card.prices_now()["original"]], "offers": []}
 CHEAP = {"model": "tiny", "provider": "Groq", "in": 0.01, "out": 0.02, "seen": "x", "source": "x"}
@@ -77,8 +74,9 @@ def test_when_nobody_may_be_asked_the_rung_is_skipped_with_the_reason_for_each(l
     assert kind == "decision" and body["outcome"] == "skipped" and all(body[k] for k in NEEDED[kind])
     (one,) = body["looked_at"]
     assert one["cost"] < 1 / 3 and one["in_the_way"] == ["nobody has read what Groq's terms say about this model"]
-    assert "Of 1 offers on the price list, 1 could cost at most 33%" in body["why"]
-    assert set(body["lists"]) == {"config/prices.json", "config/companies.json"} and body["tokens"]["thinking"] == 100
+    assert "Of 1 offers on the price list, 1 could cost at most 33%" in body["why"] and "tiny at Groq" in body["why"]
+    assert set(body["lists"]) == {"config/prices.json", "config/companies.json"}
+    assert body["original"]["tokens"]["thinking"] == 100 and body["original"]["questions"] == 100
     assert standing(after([], kind, body), "documind/rewrite", "sha256:d") == {1: "skipped"}
 
 
@@ -126,6 +124,18 @@ def test_the_search_is_announced_after_rung_1_and_opens_no_goldens(lists):
     assert (body["places"], body["on"]["questions"]) == (1, 100)
     with pytest.raises(Closed, match="0 open plans"):  # the exam looks for a plan by its data
         plan_for(after(book, "preregister", body), "sha256:d", {"dataset": "sha256:d"})
+
+
+def test_what_the_original_needs_is_fixed_before_the_search(lists):
+    """Timed again afterwards, on a slow day, it would be easier to beat."""
+    body = announce_rungs.rung_2(DATASET, SHARP, skipped(lists))
+    assert body["original"]["p95_s"] == 0.5
+    price = PRICES["models"][0]
+    assert body["limits"]["p95_s"] == 0.55 and body["limits"]["usd_for_a_million_questions"] == pytest.approx(
+        (500 * price["in"] + 150 * price["out"]) / 3, abs=0.01
+    )
+    # 3 of 100 are 3 points, and less than 3 are asked for
+    assert "at most 2 of 100" in body["bar"] and "at most 2 of 60" in body["bar"] and "at most 4 of 100" in body["bar"]
 
 
 @pytest.mark.parametrize(
@@ -297,6 +307,7 @@ def test_what_the_rung_comes_to(tried, more, chosen, said):
         ({"words": swapped("As in Quellenhof.")}, "breaks a rule"),  # in a note, and in no recorded conversation
         ({"words": swapped("As in Zanzibar."), "tries": [TRY]}, "breaks a rule"),  # in a reply it was shown
         ({"original.json": {"dataset": "sha256:x"}}, "original was timed on other questions"),
+        ({"original.json": {"p95_s": 0.9}}, "not the measurement of the original that the plan names"),
     ],
 )
 def test_what_does_not_belong_together_or_copies_somebody_is_refused(tried, more, why):
