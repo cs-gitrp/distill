@@ -20,6 +20,9 @@ a delay it could have seen.
 half the rules were made on, with the two embedding models that were compared. Both are of the first version of the
 rules; they are stricter since (ADR-0012).
 
+`2026-12-26-c3-stitcher-dev.json`: how many agent runs of the first recording are put together exactly, before and after the
+repairs it led to. The repairs were made while looking at these very runs, so it decides nothing.
+
 `2026-12-26-engineer-made-up.json`: whether the Engineer keeps the rules and chooses well, on 300 invented jobs in an invented
 lab. No model was trained, so it is no evidence about real ones.
 

@@ -1,0 +1,33 @@
+{
+  "eval": "C3.stitch",
+  "date": "2026-12-26",
+  "part": "development only; no bar is decided here",
+  "rule": "evals/bars/2026-12-24-phase1-c3-method.json and its corrections 1 and 2",
+  "recording": {
+    "what": "DocuMind's own code (agent and simple answers) on public documents, with made-up people asking; recorded through the gateway on Kaggle, 26 Dec 2026",
+    "calls": 1577,
+    "used": 1569,
+    "sha256": "2233549f6adf1bc3952ad9eaa9c4b61dc78257dbb9281ef3797237c04cad4c00",
+    "where": "not in the repo: private Kaggle output"
+  },
+  "by": "backend/tools/score_stitcher.py <calls> all",
+  "agent_runs": {
+    "runs": 397,
+    "exact_before": 241,
+    "exact": 372,
+    "runs_joined_with_another_before": 151,
+    "runs_joined_with_another": 1
+  },
+  "simple_answers": {
+    "runs": 71,
+    "exact_before": 29,
+    "exact": 64
+  },
+  "first_60_agent_runs": {
+    "exact_before": 39,
+    "exact": 56
+  },
+  "before": "the stitcher as it was when the recording was made, commit b43e06c",
+  "what_is_still_wrong": "All 25 agent runs that are still wrong miss an answer because of the recorder, not of the stitcher: of 21 it kept no text (a streamed answer of more than about 500 tokens), and 4 it took for cut off although everything had arrived.",
+  "how_much_to_believe": "Little about new runs: the rules were made while looking at the runs that went wrong here. The bar is decided once, on a second recording that nobody has seen, after the recorder is repaired."
+}

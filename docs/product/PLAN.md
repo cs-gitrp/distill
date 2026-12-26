@@ -106,7 +106,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
       next, and today's version has no score yet. It used to take ordinary phrases for names ("Where Based Paint") and
       swap those words everywhere, also in the app's own instructions: a rehearsal on 25 Dec lost 6 of 534 prompts to
       this (1.1%; the job stops above 1%, and did). Now 1 of the same 534 (ADR-0015)
-- [ ] C3 stitcher: built; to be scored on the recording
+- [ ] C3 stitcher: built and repaired on the first real recording (372 of 397 runs exact, 241 before; the other 25 miss an
+      answer the recorder lost). To be scored once on a second recording, after the recorder is repaired
 - [ ] C9 traffic synthesiser v1: built; no usable recording yet (`results/gpu-ledger.csv`)
 - [ ] M1 mining v1 + labeller: the miner is built, not scored; no labeller
 - [ ] M4 golden builder: built and tested; no set made from a real recording yet

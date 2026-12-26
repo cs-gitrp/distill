@@ -497,11 +497,18 @@ Agent runs arrive as separate calls. The stitcher joins them:
 3. Else group by (tenant, app, end user, 30-minute gap) as a weak run, flagged `stitch=weak` and excluded from agent
    datasets (kept for single-call slices).
 
-**Built** (`stitch.py`): rules 1 and 2, and one more that follows the text, because prefix matching alone would join
+**Built** (`stitch.py`): rules 1 and 2, and more that follow the text, because prefix matching alone would join
 almost none of DocuMind's runs: its agent sends a separate prompt per step and never repeats its messages. A call
-belongs to the run whose replies and opening question explain most of its prompt. This happens before the scrubber and
-remembers keyed hashes only. Rule 3 is not built: a call without proof starts a run of its own. The bar (98% of 300
-DocuMind runs) has **not** been scored yet; it will be, with every Distill header hidden, not only the run id.
+belongs to the run that made up a sentence in it, whose whole last reply or opening question comes back in it, or that
+soon before worked on the same passages. The app's own wording, sentences many runs get and quoted conversations prove
+nothing (the file's first lines say the rules in full). This happens before the scrubber and remembers keyed hashes only.
+Rule 3 is not built: a call without proof starts a run of its own.
+
+The bar (98% of 300 DocuMind runs, with every Distill header hidden, not only the run id) has **not** been scored yet.
+The first real recording put 241 of 397 runs together exactly, and the repairs it led to 372
+([development result](../../results/2026-12-26-c3-stitcher-dev.json)). The other 25 miss an answer that the recorder
+lost, so the 300 come from a second recording, after the recorder is repaired
+([why](../../evals/bars/2026-12-26-phase1-c3-method-correction-2.json)).
 
 Tool results appear inside the next request's messages (role `tool`), so the gateway alone recovers tool I/O for
 tools the agent runs itself. Today each stored call carries its run id; `runs` and `steps` rows (§10.2) are planned.

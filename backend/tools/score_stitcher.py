@@ -1,9 +1,10 @@
 """Score the run stitcher on recorded calls whose run ids are hidden from it.
 
-    python tools/score_stitcher.py <calls.jsonl> <dev|test>
+    python tools/score_stitcher.py <calls.jsonl> <dev|all|test>
 
-How it counts is fixed in evals/bars/2026-12-24-phase1-c3-method.json and its correction.
-The `test` part is scored once.
+How it counts is fixed in evals/bars/2026-12-24-phase1-c3-method.json and its corrections.
+`dev` is the first 60 runs, `all` every run of the first recording, which is there to learn from.
+The `test` part, from the second recording, is scored once.
 """
 
 from __future__ import annotations
@@ -48,7 +49,7 @@ def score(rows: Iterable[dict[str, Any]], part: str) -> dict[str, Any]:
             tasks[r["run_id"]].add(r["task"])
     agent = [run for run in truth if AGENT_STEP in tasks[run]]
     simple = [run for run in truth if AGENT_STEP not in tasks[run]]
-    runs = agent[:DEV] if part == "dev" else agent[DEV : DEV + TEST]
+    runs = {"dev": agent[:DEV], "all": agent, "test": agent[DEV : DEV + TEST]}[part]
 
     def groups(run: str) -> set[str]:
         return {of[c] for c in truth[run]}
@@ -57,14 +58,16 @@ def score(rows: Iterable[dict[str, Any]], part: str) -> dict[str, Any]:
         return all(given[g] == set(truth[run]) for g in groups(run))
 
     wrong = [run for run in runs if not exact(run)]
+    lost = {r["request_id"] for r in calls if r["keep"] != "content"}
     return {
         "part": part,
         "runs": len(runs),
-        "enough": len(runs) == (DEV if part == "dev" else TEST),
+        "enough": len(runs) == {"dev": DEV, "all": len(agent), "test": TEST}[part],
         "exact": len(runs) - len(wrong),
         "share": round(1 - len(wrong) / len(runs), 4) if runs else None,
         "split": sum(len(groups(run)) > 1 for run in wrong),
         "merged": sum(any(given[g] - set(truth[run]) for g in groups(run)) for run in wrong),
+        "wrong_and_a_text_was_lost": sum(bool(lost & set(truth[run])) for run in wrong),
         "calls_per_run": dict(sorted(Counter(len(truth[run]) for run in runs).items())),
         "calls": len(calls),
         "calls_without_a_run": sum(not r["run_id"] for r in calls),
@@ -76,7 +79,7 @@ def score(rows: Iterable[dict[str, Any]], part: str) -> dict[str, Any]:
 
 if __name__ == "__main__":
     path, part = Path(sys.argv[1]), sys.argv[2]
-    if part not in ("dev", "test"):
-        sys.exit("say dev or test")
+    if part not in ("dev", "all", "test"):
+        sys.exit("say dev, all or test")
     with path.open(encoding="utf-8") as f:
         print(json.dumps(score((json.loads(line) for line in f), part), indent=1))

@@ -408,3 +408,67 @@ def test_a_second_look_at_the_same_question_belongs_to_the_first():
     # somebody who asks again, or asks something else about the same page, begins a new run
     assert a.answer(question, text, NOTHING) != first
     assert a.answer("who pays for the whole radon survey", text, NOTHING, more=LOOK_AGAIN) != first
+
+
+# What the whole first recording showed, 26 Dec 2026 (397 runs).
+
+TRANSLATE = "Translate this question into English, for searching.\nReturn ONLY the English question.\n\nQuestion: {}"
+
+
+def test_an_instruction_that_comes_back_as_the_question_gathers_nobody():
+    """The model repeated its instructions, and the app took them for the question. Everybody's prompt has them."""
+    a = Agent()
+    others = [a.call(TRANSLATE.format(f"frage nach {t}"), f"What about the {t}?") for t in TOPICS[:4]]
+    assert len(set(others)) == 4
+    run = a.call(plan("Translate this question into English, for searching."), '{"sub_questions": []}')
+    assert a.call(TRANSLATE.format("noch eine frage dazu"), "One more about it?") not in {run, *others}
+
+
+def test_a_sentence_copied_from_a_shared_document_proves_nothing():
+    a, topic = Marked(), "radon survey"
+    for t in TOPICS[2:]:
+        a.planned(t, NOTHING)
+    line = pages(topic).splitlines()[4]
+    run = a.planned(topic, f'It is in the text. "{line}."')
+    a.check(f'It is in the text. "{line}."', pages(topic))
+    text = f"Somebody asks. {line}. Then it ends.\n" + pages("travel credit", 5)
+    assert a.answer("what does the travel credit pay for", text, NOTHING) not in run
+
+
+def test_one_of_several_questions_copied_from_the_first_goes_on_with_it():
+    """The plan only cuts the question in pieces, so no word of the next prompt is the model's own."""
+    a = Agent()
+    for t in TOPICS[:4]:
+        parts = [f"how long does the {t} take", f"who pays for the {t} in the end"]
+        run = a.call(plan(" and ".join(parts)), json.dumps({"sub_questions": parts}))
+        assert a.call(rewrite(parts[1]), f"{t} payer costs") == run or t in TOPICS[:3]
+
+
+KEPT = "The board keeps a list of every form for ten years after the last visit."
+SENT = "It sends a copy to whoever asks for one in writing before the end of March."
+
+
+@pytest.mark.parametrize(("back", "wait", "same"), [(KEPT, 600, False), (f"{KEPT} {SENT}", 600, True), (KEPT, 5, True)])
+def test_long_after_only_a_whole_reply_is_proof(back, wait, same):
+    a = Agent()
+    run = a.call("Write down what the board does with forms, please", f"{KEPT} {SENT}")
+    assert (a.call(f"Check this text for mistakes:\n{back}\nThat was all of it", "None.", wait=wait) == run) is same
+
+
+def test_a_short_reply_is_no_proof_long_after():
+    a = Agent()
+    run = a.call("On which day was the last visit to the office?", "On November the eighteenth.")
+    later = "Check this page for mistakes:\nIt was signed.\nOn November the eighteenth.\nThat was all of it"
+    assert a.call(later, "None.", wait=600) != run
+
+
+def test_two_questions_that_begin_alike_are_two():
+    """Half of the first is the user's own words, and the half that is the model's stands in both."""
+    a = Agent()
+    for t in TOPICS[:4]:
+        a.call(plan(f"please tell me something about the {t}"), json.dumps({"sub_questions": [f"what is a {t}"]}))
+    mine = "What does the whole document say about my very long winter holiday"
+    run = a.call(plan("tell me about my very long winter holiday"), json.dumps({"sub_questions": [mine]}))
+    other = "What does the whole document say about paper"
+    assert a.call(answer(other, SHARED), "Nothing.") != run
+    assert a.call(answer(mine, SHARED), "It is short.") == run
