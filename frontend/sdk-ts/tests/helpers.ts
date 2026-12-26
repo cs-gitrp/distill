@@ -27,6 +27,7 @@ export async function fakeServer(answer: { status?: number; takesMs?: number; he
     });
   });
   await new Promise<void>((ready) => http.listen(0, "127.0.0.1", ready));
+  http.unref(); // a test that fails doesn't get to close it
   const { port } = http.address() as AddressInfo;
   const close = () => {
     http.closeAllConnections();

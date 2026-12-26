@@ -283,7 +283,7 @@ test("an answer is handed over untouched, and a broken one is the app's to see",
 });
 
 test("an app that stops a call stops it", async () => {
-  const server = await fakeServer({ takesMs: 5_000 });
+  const server = await fakeServer({ takesMs: 500 });
   const distill = new Distill(server.url, "dk");
   const signal = AbortSignal.timeout(50);
   await assert.rejects(distill.run("t", () => distill.fetch(`${distill.baseURL}/x`, { signal })), { name: "TimeoutError" });

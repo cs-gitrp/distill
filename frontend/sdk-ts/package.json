@@ -29,8 +29,8 @@
   },
   "scripts": {
     "build": "node build.mjs",
-    "prepare": "npm run build",
-    "test": "npm run build && tsc -p tests && node tests/run.mjs"
+    "prepack": "npm run build",
+    "test": "npm run build && tsc -p tests && cd build && node --test"
   },
   "devDependencies": {
     "@ai-sdk/openai": "4.0.144",

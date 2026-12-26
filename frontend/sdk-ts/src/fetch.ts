@@ -79,7 +79,7 @@ export async function send(fetch: Fetch, call: Call): Promise<Response> {
     }
     response.body?.cancel().catch(() => {});
     headers = new Headers(headers);
-    if (response.status === 303 ? method !== "HEAD" : response.status < 303 && method === "POST") {
+    if (response.status === 303 ? !["GET", "HEAD"].includes(method) : response.status < 303 && method === "POST") {
       method = "GET";
       body = null;
       spare = undefined;
