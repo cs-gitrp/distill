@@ -11,11 +11,14 @@ DISTILL_SLICES                   tasks that have a small model (see distill_cont
 DISTILL_ROOT                     the folder their evidence cards' paths count from; without it, where the server starts
 DISTILL_ROLLOUTS                 the file every move of a rollout is written to; without it a restart means shadow
 DISTILL_APPROVER_KEY             the key that may start a rollout. Held by a person, never by an app
+DISTILL_READERS                  who may read what was recorded, and which keys they hold (see distill_control.runs)
+DISTILL_PRICES                   a file with what the providers charge, to say what a run cost (config/prices.json)
 DISTILL_WEBHOOK                  a Slack-style address that hears about every move
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -39,6 +42,7 @@ from distill_control import slices
 from distill_control.apart import Apart, Jobs
 from distill_control.patrol import Patrol
 from distill_control.routing import Routes
+from distill_control.runs import Prices, add_runs, prices_from, readers_from
 from distill_control.slices import Diary, add_controls, routes_for
 
 log = logging.getLogger(__name__)
@@ -57,6 +61,8 @@ def build(
     diary: Diary | None = None,
     helper: Apart | None = None,
     wait_for_store_s: float = WAIT_FOR_STORE_S,
+    readers: Settings | None = None,
+    prices: Prices | None = None,
 ) -> FastAPI:
     """`helper` scrubs in a process of its own; `names` alone does it in this one, for tests."""
     routes = routes or Routes({})
@@ -73,6 +79,7 @@ def build(
     else:
         api = create_app(settings, client=client, router=routes, on_stop=stop)
     add_controls(api, settings, routes, approver_key, diary)
+    add_runs(api, settings, readers or Settings({}, settings.code_key), store, prices)
     return api
 
 
@@ -130,6 +137,7 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
     if routes.keys():
         Patrol(routes).keep_going(diary.catch_up)
     settings, db = from_env(env), _set(env, "DISTILL_DB")
+    listed = _set(env, "DISTILL_PRICES")
     keep_text = db and env.get("DISTILL_KEEP_TEXT", "").strip() == "1"
     return build(
         settings,
@@ -138,6 +146,8 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
         approver_key=_set(env, "DISTILL_APPROVER_KEY"),
         diary=diary,
         helper=Apart(partial(recorder, settings.code_key)) if keep_text else None,
+        readers=readers_from(env, settings),
+        prices=prices_from(json.loads(Path(listed).read_text(encoding="utf-8"))) if listed else None,
     )
 
 
