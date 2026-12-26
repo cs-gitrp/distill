@@ -5,6 +5,19 @@
   {"model": "openai/gpt-oss-120b", "provider": "Groq", "in": 0.33, "out": 0.71, "seen": "2026-12-25", "source": "https://console.groq.com/docs/models"},
   {"model": "qwen/qwen3.8-27b", "provider": "Groq", "in": 0.8, "out": 4.0, "seen": "2026-12-25", "source": "https://console.groq.com/docs/models"}
  ],
+ "offers_note": "Other models, or the same one at another company, that rung 1 of the ladder looks at before anything is trained (ADR-0024). `provider` runs the model and so sees the questions; `via` sells it and passes them on. Nothing is asked of any of them because it is listed here: config/companies.json says who may be.",
+ "offers": [
+  {"model": "openai/gpt-oss-20b", "provider": "DeepInfra", "via": "OpenRouter", "in": 0.03, "out": 0.14, "seen": "2026-12-26", "source": "https://openrouter.ai/openai/gpt-oss-20b"},
+  {"model": "openai/gpt-oss-20b", "provider": "CoreWeave", "via": "OpenRouter", "in": 0.03, "out": 0.13, "seen": "2026-12-26", "source": "https://openrouter.ai/openai/gpt-oss-20b"},
+  {"model": "openai/gpt-oss-20b", "provider": "SiliconFlow", "via": "OpenRouter", "in": 0.04, "out": 0.18, "seen": "2026-12-26", "source": "https://openrouter.ai/openai/gpt-oss-20b"},
+  {"model": "openai/gpt-oss-20b", "provider": "Amazon Bedrock", "via": "OpenRouter", "in": 0.07, "out": 0.30, "seen": "2026-12-26", "source": "https://openrouter.ai/openai/gpt-oss-20b"},
+  {"model": "meta-llama/llama-3.1-8b-instruct", "provider": "Groq", "via": "OpenRouter", "in": 0.05, "out": 0.08, "seen": "2026-12-26", "source": "https://openrouter.ai/meta-llama/llama-3.1-8b-instruct"},
+  {"model": "meta-llama/llama-3.1-8b-instruct", "provider": "DeepInfra", "via": "OpenRouter", "in": 0.02, "out": 0.04, "seen": "2026-12-26", "source": "https://openrouter.ai/meta-llama/llama-3.1-8b-instruct"},
+  {"model": "qwen/qwen3.5-9b", "provider": "DeepInfra", "via": "OpenRouter", "in": 0.10, "out": 0.15, "seen": "2026-12-26", "source": "https://openrouter.ai/qwen/qwen3.5-9b"},
+  {"model": "gemini-2.5-flash-lite", "provider": "Google", "in": 0.10, "out": 0.40, "seen": "2026-12-26", "source": "https://aistudio.google.com/docs/pricing"},
+  {"model": "gemini-3.1-flash-lite", "provider": "Google", "in": 0.25, "out": 1.50, "seen": "2026-12-26", "source": "https://aistudio.google.com/docs/pricing"},
+  {"model": "gemini-3.5-flash-lite", "provider": "Google", "in": 0.30, "out": 2.50, "seen": "2026-12-26", "source": "https://aistudio.google.com/docs/pricing"}
+ ],
  "machines": [
   {"used_for": "student", "machine": "NVIDIA T4 with 4 processors and 15 GB of memory", "provider": "Hugging Face, Spaces T4 small", "usd_per_hour": 0.40, "seen": "2026-12-25", "source": "https://huggingface.co/pricing"},
   {"used_for": "comparison", "machine": "NVIDIA T4, the card only", "provider": "Google Cloud, on demand", "usd_per_hour": 0.35, "seen": "2026-12-25", "source": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"}
