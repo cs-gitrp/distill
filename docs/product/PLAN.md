@@ -1,11 +1,14 @@
 # Distill: Build Plan
 
-**Status:** Phase 0 started 24 Dec 2026 · Companion: [PRD](PRD.md) · [TRD](TRD.md) · [EVALS](EVALS.md)
+**Status:** phase 0 done 24 Dec 2026 · phase 1 in progress · Companion: [PRD](PRD.md) · [TRD](TRD.md) ·
+[EVALS](EVALS.md)
 
-How to read this: each step is about one working day for one developer with an AI pair, and ends in commits pushed
-as that day's batch once tests pass. Feature IDs refer to the PRD. **The 60-second demo slice comes first**
-(Phase 1, live by day 18); every later phase adds depth in one layer and ships with that layer's eval. Total ≈ 74
-working days.
+How to read this: each step is about one working day for one developer with an AI pair, and ends in commits pushed as
+that day's batch once tests pass. Feature IDs refer to the PRD. **The 60-second demo slice comes first** (Phase 1, live
+by day 18); every later phase adds depth in one layer and ships with that layer's eval. Total ≈ 74 working days. A box
+is ticked when its step's "Done when" is met; words after a box say what exists or what differs. Parts the TRD calls
+planned and no step names (among them provider adapters through LiteLLM, DVC, Vault and the other 400 conformance
+requests) have no date yet.
 
 ## Definition of done (every step)
 
@@ -23,8 +26,9 @@ working days.
 ## Branching and release flow
 
 - Monorepo `distill` (public) in two halves (Chandan, 24 Dec 2026): `backend/` (`core/`, `gateway/`, `control/`,
-  `learning/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `tools/`) and `frontend/` (`web/`, `sdk-ts/`). Shared at the top:
-  `evals/bars/` (pre-registered pass bars), `results/`, `deploy/` (Helm, kind, Terraform), `docs/`, `adr/`.
+  `learning/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `harness/`, `tools/`) and `frontend/` (`web/`, `sdk-ts/`). Shared at the top:
+  `evals/bars/` (pre-registered pass bars), `results/`, `deploy/` (the Space; Helm, kind and Terraform in phase 7),
+  `docs/`, `adr/`.
 - One short-lived branch per feature (`feat/gateway`, `feat/ladder-sft` ...), daily commits; a PR per feature titled with
   its ID ("C1: gateway"); CI must pass; **merge commits only**.
 - **DocuMind and CardioSense changes** (provider entry, headers, `GUIDE_GROQ_URL`) are made in those repos on their own
@@ -63,7 +67,9 @@ Track actual hours in `results/gpu-ledger.csv`; never plan more than 12 h in one
 - [x] Phase 1 pass bars committed
 - [x] Spike A results table: Qwen3.5-2B and Qwen3.5-4B are the students (`results/2026-12-24-spike-a.json`)
 - [x] Spike B results table: no hosted tutor, a self-hosted one fits (`results/2026-12-24-spike-b-*.json`)
-- [x] Spike C results table (ADR-0003, ADR-0004)
+- [x] Spike C results table (ADR-0003, ADR-0004), run on a GitHub runner instead of a Space
+      (`evals/bars/2026-12-24-phase0-spike-c-deviation-1.json`). The Space that came later runs the server without
+      Temporal, which waits for phase 6
 
 ## Phase 1: The 60-second demo slice (days 5-18)
 
@@ -75,9 +81,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 5 | **C1** gateway pass-through: chat completions, streaming, tools, JSON; BYOK upstream; response headers | Conformance subset (100 requests) identical |
 | 6 | **C1** capture ring buffer → prototype store; run/task/user headers; fail-open on store errors | Killing the store loses capture only; requests succeed |
 | 7 | **D1** DocuMind branch: `distill` provider + headers in `llm_router.py`; frozen-prompt test green; **C5** Langfuse history import (DocuMind) | DocuMind runs through Distill locally; history imported |
-| 8 | **C4** scrubber v1: Presidio + India recognisers, surrogates vs tags; seeded PII set | Recall bars of EVALS §2 met, or misses listed and fixed |
+| 8 | **C4** scrubber v1: our own patterns + a name model, surrogates vs tags; seeded PII set | Recall bars of EVALS §2 met, or misses listed and fixed |
 | 9 | **C3** stitcher (header + prefix match); **C9** traffic synthesiser v1 on non-benchmark DocuMind documents | Stitch ≥ 98% on 300 runs; synthetic runs labelled |
-| 10 | **M1** mining v1 (bge-m3, UMAP, HDBSCAN) + quarantined labeller | Purity ≥ 0.85 vs DocuMind roles |
+| 10 | **M1** mining v1 (by the app's own wording) + quarantined labeller | Purity ≥ 0.85 vs DocuMind roles |
 | 11 | **M4** golden builder (time + user split); **C8** contamination guard; **L9** ledger v1 (hash chain, pre-register entries) | Planted benchmark question caught; ledger verify passes |
 | 12 | **L4** SFT on `rewrite` via the Kaggle runner (Temporal activity: push, poll, pull) | Adapter + curves + model card in the store; pre-registration predates it |
 | 13 | **P1, P4, P6** evaluator v1: golden run, paired bootstrap, decision rule (tested on simulated data), cost and latency; **P7** evidence card JSON | Decision-rule tests pass; card for the `rewrite` candidate |
@@ -89,27 +95,37 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 - [x] C1 gateway pass-through + conformance subset (100 of 100 identical)
 - [x] C1 capture + fail-open
-- [ ] D1 DocuMind provider + headers (DocuMind branch)
+- [ ] D1 DocuMind provider + headers: written in DocuMind (PR #70) and off by default; a run through it is still to be
+      shown
 - [ ] C5 Langfuse import (DocuMind history)
-- [x] C4 scrubber v1 + seeded PII set: 98.3% of details, 100% of Aadhaar/PAN/card numbers (`results/2026-12-24-c4-scrubber.json`)
-- [ ] C3 stitcher
-- [ ] C9 traffic synthesiser v1
-- [ ] M1 mining v1 + labeller
-- [ ] M4 golden builder
-- [x] C8 contamination guard
+- [x] C4 scrubber v1 + seeded PII set: 98.3% of the kinds it looked for, 100% of Aadhaar/PAN/card numbers, scored once
+      on 24 Dec on sentences we made up (`results/2026-12-24-c4-scrubber.json`). Home addresses and birth dates in a
+      sentence aren't looked for. It has changed since and that test half is used up: a second, blind test set comes
+      next, and today's version has no score yet. To fix before that: when it takes an ordinary phrase for a name
+      ("Where Based Paint"), it swaps each of those words everywhere, also in the app's own instructions. A rehearsal on
+      25 Dec lost 6 of 534 prompts to this (1.1%; the job stops above 1%, and did)
+- [ ] C3 stitcher: built; to be scored on the recording
+- [ ] C9 traffic synthesiser v1: built; no usable recording yet (`results/gpu-ledger.csv`)
+- [ ] M1 mining v1 + labeller: the miner is built, not scored; no labeller
+- [ ] M4 golden builder: built and tested; no set made from a real recording yet
+- [x] C8 contamination guard, with DocuMind's test sets registered (paraphrases aren't caught yet: day 43)
 - [x] L9 ledger v1
-- [ ] Kaggle runner activity
-- [ ] L4 SFT on `rewrite`
-- [ ] P1/P4/P6 evaluator v1 + decision-rule tests
-- [ ] P7 evidence card JSON
-- [ ] S1 GGUF export + CPU serving
-- [ ] S4 static route policy + escalation
-- [ ] S6 shadow
-- [ ] S7 canary + rollback
-- [ ] S8 sabotage drill + Slack alert
-- [ ] U1 cost meter
-- [ ] U4 evidence card + approval + promotion moment
-- [ ] U3 side-by-side replay
+- [ ] Kaggle runner activity: `backend/tools/kaggle_run.py` pushes, waits and fetches, started by hand; no Temporal yet
+- [ ] L4 SFT on `rewrite`: the job is written and rehearsed
+- [ ] P1/P4/P6 evaluator v1 + decision-rule tests: the rule is tested; no candidate measured yet
+- [ ] P7 evidence card JSON: built; no card made yet
+- [ ] S1 GGUF export + CPU serving: the packing job is rehearsed
+- [ ] S4 static route policy + escalation: built; no student to send anything to yet
+- [ ] S6 shadow: copies are made and stored, and [nobody waits for them](../../results/2026-12-25-s6-shadow-isolation.json);
+      pairs aren't graded
+- [x] S7 canary + rollback: approval, manual stop and state that survives a restart (`/v1/slices`) on a disk that lasts;
+      on the free Space a restart puts every rollout back to shadow. It watches whether the app can read an answer,
+      errors, hand-backs and speed, and asks the must-pass cases every hour; it doesn't judge people's own answers
+      (day 21)
+- [ ] S8 sabotage drill + Slack alert (both work on simulated bad replies; a really sabotaged model is still to come)
+- [ ] U1 cost meter: Replay shows the original's bill; the small model's needs a trained model
+- [ ] U4 evidence card + approval + promotion moment: the Proof page is built, without a card; approval is an API call
+- [ ] U3 side-by-side replay: the original's side is built, with data from a rehearsal
 - [ ] 60-second demo video (both themes)
 - [ ] `v0.1.0`
 
@@ -118,8 +134,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | Day | Step | Done when |
 |---|---|---|
 | 19 | **P2** step-level grading; pass^k | Step agreement with CIs on `rewrite` and a 2-step slice |
-| 20 | Review queue UI (minimal, designed) + rubric judge; Chandan labels 200 DocuMind items | Labels stored with labeller id |
-| 21 | **P3** judge calibration: κ, bias, swap/verbosity tests, PPI | EVALS §5 table filled |
+| 20 | **C6** outcome signals (`POST /v1/runs/{id}/outcome`); review queue UI (minimal, designed) + rubric judge; Chandan labels 200 DocuMind items | Outcomes join their runs; labels stored with labeller id |
+| 21 | **P3** judge calibration: κ, bias, swap/verbosity tests, PPI; **S7** the calibrated judge scores a sample of the canary's answers | EVALS §5 table filled; a planted model with readable but wrong answers is rolled back |
 | 22 | **M5** safety tags + must-pass suites; **D2** CardioBot branch: `GUIDE_GROQ_URL` → gateway | CardioBot runs through Distill; red-flag pre-check untouched |
 | 23 | **D2** CardioBot slice SFT + hard gates on the 300-question set | Promotion blocked or allowed by hard gates; a planted miss blocks it (test) |
 | 24 | **L10** teacher licence gate + `teacher_policies` filled with source URLs | Blocked teacher refuses dataset build (test) |
@@ -127,9 +143,11 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 26 | DocuMind `plan` and `verify` slices end to end; `verify` compared with DocuMind's M2 | **Milestone M2:** two more slices with cards; M2 comparison published |
 
 - [ ] P2 step-level grading + pass^k
+- [ ] C6 outcome signals
 - [ ] Review queue UI
 - [ ] 200 DocuMind human labels (Chandan)
 - [ ] P3 judge calibration + PPI
+- [ ] S7 sampled judge in the canary
 - [ ] M5 safety tags + must-pass suites
 - [ ] D2 CardioBot through the gateway (CardioSense branch)
 - [ ] D2 CardioBot slice with hard gates
@@ -176,7 +194,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 40 | **L6** OPD tutor → student (GKD, fully on-policy) | OPD vs SFT at equal GPU budget, published either way |
 | 41 | OPD on tau2 if budget allows, else a second DocuMind slice | Result or a dated "skipped: budget" note |
 | 42 | **M2** opportunity board: savings estimate, heuristic distillability, "can't tell yet: N more runs" | Board shows N from EVALS §4.4 |
-| 43 | **M3** LightGBM predictor scaffold (trains once ≥ 30 outcomes; "experimental" label until then) | Calibration report code ready; label shown |
+| 43 | **M1** mining v2: bge-m3, UMAP and HDBSCAN for the calls v1 leaves over, slice ids that stay the same; **C8** embedding check for paraphrases; **M3** LightGBM predictor scaffold (trains once ≥ 30 outcomes; "experimental" label until then) | Purity ≥ 0.85 with those calls included; ids unchanged on a second run; a planted paraphrase of a benchmark question caught; calibration report code ready; label shown |
 
 - [ ] L1/S5 cache + guard + near-miss set
 - [ ] L2 cheaper-model rung
@@ -185,6 +203,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] L6 OPD result
 - [ ] OPD on tau2 or second slice
 - [ ] M2 opportunity board + can't-tell
+- [ ] M1 mining v2 (embeddings, clusters, stable ids)
+- [ ] C8 paraphrase check
 - [ ] M3 predictor scaffold
 
 ## Phase 5: Serving at scale (days 44-49)
@@ -218,8 +238,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 55 | **A7** A2A card; **A8** AG-UI stream; **U6** Engineer timeline UI | Timeline updates < 1 s after a step |
 | 56 | Autonomous run on a new DocuMind slice (human only at approval) | **Milestone M5:** ledger shows the whole ladder run by the Engineer |
 
-- [ ] A1 harness + action set
-- [ ] A3/A4 policies, budgets, approvals
+- [ ] A1 harness + action set: the harness is built and tested (`backend/harness`, ADR-0010), moved forward while the GPU
+      hours were used up; no action set, planner or `SliceState` yet
+- [ ] A3/A4 policies, budgets, approvals: budgets and approvals are in the harness; no policies yet
 - [ ] A5 memory + quarantine + injection tests
 - [ ] A2 lifecycle workflow + resume test
 - [ ] A6 MCP server + MCP App
@@ -255,7 +276,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 65 | **B3** Stripe metered + savings share (test mode) | Test invoices match metered rows |
 | 66 | **B4** webhooks (signed), Slack app, n8n community node; **K5** weekly report | Signature verify test; node triggers |
 | 67 | **C7/B5** retention, deletion workflow, lineage report; privacy page | Deletion completes with report; planted user's rows gone |
-| 68 | **C2** TS SDK; OTLP + JSONL ingest; **B6** Agent Skill + docs | Fresh coding agent integrates via the skill |
+| 68 | **C2** Python and TS SDKs; OTLP + JSONL ingest; **B6** Agent Skill + docs | Fresh coding agent integrates via the skill |
 | 69 | **U2/U5** trace explorer + opportunity board full design pass; **B7** WebMCP (P2, read-only) | Browser-checked; WebMCP tools in Chrome with flag |
 
 - [ ] B1 multi-tenancy + cross-tenant suite
@@ -265,7 +286,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] B4 webhooks + Slack + n8n
 - [ ] K5 weekly report
 - [ ] C7/B5 retention + deletion + privacy page
-- [ ] C2 TS SDK + OTLP/JSONL ingest
+- [ ] C2 Python and TS SDKs + OTLP/JSONL ingest
 - [ ] B6 Agent Skill + docs
 - [ ] U2 trace explorer
 - [ ] U5 opportunity board
@@ -283,7 +304,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 - [ ] DocuMind frozen benchmark (once per model)
 - [ ] Headline number from measurements
-- [ ] U7 proof page
+- [ ] U7 proof page (the page exists since phase 1; the tau2 and dogfood results don't)
 - [ ] Independent review + fixes
 - [ ] Case study
 - [ ] DEFENSE numbers + failures filled
@@ -317,11 +338,11 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 ## Open questions for Chandan
 
 Answered 24 Dec 2026: Kaggle up to 12 GPU-h/week; public repo from day 1; the name stays Distill; DocuMind's privacy page
-states the training use (its promises bind every ingest, see `CLAUDE.md`); CardioBot is shadow-only in v1.
+states the training use (its promises bind every ingest, see `CLAUDE.md`); CardioBot is shadow-only in v1; the prototype
+runs on the `cs-hug/distill` Space ([ADR-0007](../../adr/0007-prototype-host.md)).
 
 Still open:
 
-0. **Prototype host:** decided 24 Dec 2026: the `cs-hug/distill` Space, see [ADR-0007](../../adr/0007-prototype-host.md).
 1. **Teacher terms:** for the public demo, use only open-weight teachers (cleanest, the default until decided), or also
    show a frontier-teacher run under the licence gate?
 2. **The 79.6-on-tau2 claim:** the cited paper (arXiv 2512.15943) is a 350M ToolBench result. Until a source is found it

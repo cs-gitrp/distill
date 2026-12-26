@@ -1,0 +1,4 @@
+# Made-up secrets in the scrubber's own tests, each one read by hand. One line per finding, never a whole file or rule.
+ad68d0d7217172d534d8f6c52162c2e2e356151e:backend/learning/tests/test_pii_rules.py:curl-auth-user:298
+ad68d0d7217172d534d8f6c52162c2e2e356151e:backend/learning/tests/test_pii_rules.py:curl-auth-user:300
+ad68d0d7217172d534d8f6c52162c2e2e356151e:backend/learning/tests/test_scrub.py:generic-api-key:353

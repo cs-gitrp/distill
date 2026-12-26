@@ -1,12 +1,19 @@
 """What may be kept. These rules carry DocuMind's privacy promises, so the default is always to keep less."""
 
+import asyncio
+import time
+from types import SimpleNamespace
+
 import httpx
 import pytest
 from conftest import KEY, MemorySink, serve
 from distill_core.codes import Coder
 from distill_core.events import Keep
-from distill_gateway.capture import keep_for, links_for
+from distill_gateway.capture import Capture, keep_for, links_for
 from distill_gateway.config import App, from_env
+from fastapi import FastAPI
+from fastapi.responses import StreamingResponse
+from fastapi.testclient import TestClient
 
 FULL = {
     "x-distill-capture": "content",
@@ -30,6 +37,8 @@ def app(keep=Keep.CONTENT, explicit=True):
         ({"x-distill-user": None}, Keep.METADATA),  # a deletion could not find it
         ({"x-distill-conversation": " "}, Keep.METADATA),
         ({"x-distill-sources": None}, Keep.METADATA),
+        ({"x-distill-sources": " , "}, Keep.METADATA),  # says nothing either
+        ({"x-distill-sources": "none,"}, Keep.METADATA),
         ({"x-distill-sources": "none"}, Keep.CONTENT),  # said out loud: no document was used
     ],
 )
@@ -55,6 +64,66 @@ def test_ids_become_codes_that_differ_by_kind_tenant_and_key():
         Coder(b"short")
 
 
+def test_an_event_the_store_can_not_take_costs_only_itself():
+    class Picky:
+        def __init__(self, bad):
+            self.kept, self.bad, self.calls = [], bad, 0
+
+        def write(self, events):
+            self.calls += 1
+            if any(e in self.bad for e in events):
+                raise ValueError("this one")
+            self.kept += events
+
+    for bad, kept, calls in (({"3"}, 9, 11), (set("0123456789"), 0, 4)):  # the second store is simply down
+        sink = Picky(bad)
+        capture = Capture(sink, 100)
+        capture._buffer.extend("0123456789")
+        asyncio.run(capture._flush())
+        assert (len(sink.kept), sink.calls) == (kept, calls)
+        assert (capture.written, capture.failed) == (kept, 10 - kept)
+
+
+def test_stopping_waits_for_the_batch_that_is_being_written():
+    class Slow:
+        kept, at_once = 0, 0
+
+        def write(self, events):
+            self.at_once += 1
+            assert self.at_once == 1
+            time.sleep(0.2)
+            self.kept += len(events)
+            self.at_once -= 1
+
+    async def day(sink):
+        capture = Capture(sink, 1000)
+        await capture.start()
+        capture.put(event := SimpleNamespace(keep=Keep.CONTENT))
+        await asyncio.sleep(0.05)
+        for _ in range(150):
+            capture.put(event)
+        await capture.stop()
+        return capture
+
+    sink = Slow()
+    capture = asyncio.run(day(sink))
+    assert (sink.kept, capture.written, capture.failed) == (151, 151, 0)
+
+
+def test_a_long_text_keeps_its_counts_only(recorded, upstream, make_gateway):
+    upstream.state.playing = next(r for r in recorded if r["id"] == "openai/gpt-oss-20b:plain")
+    sink = MemorySink()
+    headers = {"Authorization": f"Bearer {KEY}", "X-Distill-Capture": "content", "X-Distill-User": "u"}
+    headers |= {"X-Distill-Conversation": "c", "X-Distill-Sources": "none"}
+    with TestClient(make_gateway(sink)) as c:
+        for size in (1_000, 100_000):
+            body = {"messages": [{"role": "user", "content": "x" * size}]}
+            assert c.post("/v1/chat/completions", json=body, headers=headers).status_code == 200
+    short, long = sink.events
+    assert short.keep is Keep.CONTENT and short.request_body and short.response_body
+    assert long.keep is Keep.METADATA and long.request_body is None and long.response_body is None and long.usage_tail
+
+
 def test_raw_text_and_ids_reach_the_sink_only_for_content(recorded, upstream, make_gateway):
     sink = MemorySink()
     upstream.state.playing = recorded[0]
@@ -67,6 +136,35 @@ def test_raw_text_and_ids_reach_the_sink_only_for_content(recorded, upstream, ma
     assert (kept.request_body, kept.response_body) == (body, recorded[0]["reply"]["body"].encode())
     assert (metadata.keep, metadata.request_body, metadata.response_body) == (Keep.METADATA, None, None)
     assert "asha" not in repr(kept.links)
+
+
+@pytest.mark.parametrize(
+    ("last", "said"),
+    [(b'"content":"Yes"', True), (b'"tool_calls":[{"arguments":"{"}]', True), (b'"content":null', False)],
+)
+def test_the_first_word_is_neither_a_sign_of_life_nor_a_thought(make_gateway, last, said):
+    api = FastAPI()
+    before = b': ping\n\ndata: {"delta":{"role":"assistant","content":""}}\n\ndata: {"delta":{"reasoning":"Hm"}}\n\n'
+
+    @api.post("/v1/chat/completions")
+    async def reply():
+        async def chunks():
+            yield before
+            await asyncio.sleep(0.2)
+            yield b'data: {"delta":{' + last[:12]  # cut in the middle of the name
+            await asyncio.sleep(0.05)
+            yield last[12:] + b"}}\n\ndata: [DONE]\n\n"
+
+        return StreamingResponse(chunks(), headers={"content-type": "text/event-stream"})
+
+    sink = MemorySink()
+    with serve(api) as provider, serve(make_gateway(sink, base_url=f"{provider}/v1", keep=Keep.METADATA)) as url:
+        got = httpx.post(f"{url}/v1/chat/completions", json={}, headers={"Authorization": f"Bearer {KEY}"})
+    assert got.content.startswith(before)
+    (event,) = sink.events
+    assert (event.first_word_ms is not None) is said
+    if said:
+        assert event.first_byte_ms + 100 < event.first_word_ms <= event.total_ms
 
 
 def test_settings_name_keys_and_never_show_them():

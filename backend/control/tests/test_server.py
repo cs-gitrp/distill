@@ -7,7 +7,7 @@ import time
 import duckdb
 import httpx
 import pytest
-from distill_control.server import build, from_environment, keep_purging
+from distill_control.server import build, from_environment, keep_purging, put_away
 from distill_core.events import Keep
 from distill_gateway.config import App, Settings, key_digest
 from fastapi.testclient import TestClient
@@ -117,3 +117,24 @@ def test_nothing_is_recorded_unless_a_store_is_named():
         assert c.get("/v1/health").json()["ok"]
         r = c.post("/v1/forget", headers={"Authorization": "Bearer dk"}, json={"kind": "user", "id": "u"})
         assert r.status_code == 503
+
+
+def test_a_damaged_store_stops_the_recording_and_not_the_requests(server, tmp_path):
+    (tmp_path / "t.duckdb").write_bytes(b"not a store")
+    client = httpx.AsyncClient(transport=httpx.MockTransport(upstream))
+    with TestClient(build(SETTINGS, str(tmp_path / "t.duckdb"), names, client, wait_for_store_s=0.1)) as c:
+        body = {"messages": [{"role": "user", "content": "hi"}]}
+        assert c.post("/v1/chat/completions", headers=HEADERS, json=body).status_code == 200
+        assert c.post("/v1/forget", headers=HEADERS, json={"kind": "user", "id": "u1"}).status_code == 503
+        assert c.get("/v1/health").json()["store"] is False
+    assert (tmp_path / "t.duckdb").read_bytes() == b"not a store"  # it may say what was deleted
+
+
+def test_one_job_that_fails_at_the_end_does_not_keep_the_others_from_being_done(caplog):
+    done = []
+
+    def full():
+        raise OSError("disk")
+
+    put_away([full, lambda: done.append(1)])
+    assert done == [1] and "full failed (OSError)" in caplog.text

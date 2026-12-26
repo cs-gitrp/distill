@@ -1,3 +1,4 @@
+import argparse
 import importlib.util
 import re
 import subprocess
@@ -24,6 +25,7 @@ def test_a_job_becomes_text_code_and_file_cells():
 def test_a_setting_replaces_exactly_one_line():
     assert "STEPS = 3\n" in kaggle_run.with_settings(JOB, ["STEPS=3"])
     assert r"STEPS = '\1'" in kaggle_run.with_settings(JOB, [r"STEPS='\1'"])
+    assert "STEPS = 'd5656b4'\n" in kaggle_run.with_settings(JOB, ["STEPS=d5656b4"])
     with pytest.raises(SystemExit, match="found 0"):
         kaggle_run.with_settings(JOB, ["MISSING=1"])
 
@@ -46,3 +48,18 @@ def test_every_file_a_job_writes_stands_on_its_own(job, tmp_path):
     command = [sys.executable, "-m", "ruff", "check", "--isolated", "--select", "F821", str(tmp_path)]
     done = subprocess.run(command, capture_output=True, text=True)
     assert done.returncode == 0, done.stdout
+
+
+def test_what_is_pulled_replaces_what_was_there_and_nothing_is_lost_when_it_fails(tmp_path, monkeypatch):
+    old = tmp_path / "job" / "output" / "golden-scores.jsonl"
+    old.parent.mkdir(parents=True)
+    old.write_text("of another model")
+    monkeypatch.setattr(kaggle_run, "OUT", tmp_path)
+    monkeypatch.setattr(kaggle_run, "kaggle", lambda *a: "403")
+    a = argparse.Namespace(name="job", only=None)
+    with pytest.raises(SystemExit, match="nothing was downloaded"):
+        kaggle_run.pull(a)
+    assert old.exists()
+    monkeypatch.setattr(kaggle_run, "kaggle", lambda *a: (Path(a[4]) / "exam.json").write_text("new") and "ok")
+    kaggle_run.pull(a)
+    assert [p.name for p in old.parent.iterdir()] == ["exam.json"]

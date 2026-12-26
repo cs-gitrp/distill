@@ -96,8 +96,10 @@ def write(
     people: int = 8,
     planted_share: float = 0.2,
     workers: int = 4,
+    until: float = float("inf"),
 ) -> list[Conversation]:
-    """`n` conversations at most: one whose text can't be used is dropped, never repaired."""
+    """`n` conversations at most: one whose text can't be used is dropped, never repaired. No new one is started after
+    `until` (a `time.monotonic()` time)."""
     r = random.Random(seed)  # noqa: S311 (not for secrets)
     plans = []
     for i in range(n):
@@ -132,7 +134,7 @@ def write(
             f"c{seed}-{i}", source.id, person, kind, language.split()[0], mode, tuple(messages), planted
         )
 
-    _each(one, range(n), workers)
+    _each(one, range(n), workers, until)
     seen: set[str] = set()
     kept = []
     for c in out:
@@ -235,11 +237,12 @@ class _Queue:
             return self.items.pop(0) if self.items else None
 
 
-def _each(work: Callable[[int], None], items: Iterable[int], workers: int) -> None:
+def _each(work: Callable[[int], None], items: Iterable[int], workers: int, until: float = float("inf")) -> None:
+    """Several at a time. After `until` (a `time.monotonic()` time) what is under way is finished, nothing new."""
     queue = _Queue(list(items))
 
     def loop() -> None:
-        while (i := queue.take()) is not None:
+        while time.monotonic() < until and (i := queue.take()) is not None:
             work(i)
 
     threads = [threading.Thread(target=loop, daemon=True) for _ in range(workers)]

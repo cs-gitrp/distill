@@ -1,8 +1,20 @@
 # results
 
-Every eval run writes one JSON file here: `<date>-<eval>-<model>.json` with the commit, dataset and eval-set hashes,
-config, metrics with confidence intervals, n, sampled failures and the ledger entry id. The public proof page is built
-only from these files.
+From the first experiment in the ledger on, each exam is to write two files (`backend/tools/make_card.py`; no exam has
+run yet). `<date>-<eval>-<model>.json` holds everything measured, with the commits, the dataset (its id covers the
+goldens), the model's hash and settings, and a hash of each job's output. `cards/`, under the same name, holds the
+evidence card: the answer with its confidence intervals and conditions, failures and the ledger entry. The files of
+24 Dec 2026 are older and lack some of these.
+
+The Proof page shows only cards made from these files. Home and Replay also show a rehearsal and a simulated drill, from
+`frontend/web/data/`.
+
+`2026-12-24-c4-scrubber.json` scores the scrubber of that day on the kinds of detail it looked for. It has changed
+since, and its test half can't be scored again: today's version has no score until it has been through a second, blind
+test set.
+
+`2026-12-25-s6-shadow-isolation.json`: whether a shadow copy makes anyone wait. The widths of its intervals say how small
+a delay it could have seen.
 
 `gpu-ledger.csv` has one row per Kaggle run, failed runs included. `gpu_hours` is the session's wall time with the
 accelerator attached (Kaggle bills the session, not the number of cards).

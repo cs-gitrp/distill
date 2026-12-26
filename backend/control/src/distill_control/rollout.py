@@ -1,10 +1,13 @@
 """Moves a slice from its original model to a student in steps, and back at once when something breaks (S7, S8).
 
-shadow -> 1% -> 5% -> 25% -> 50% -> 100%. A step is left upwards only after enough requests and enough time without a
-breach. A breach sends all traffic back to the original model and stays that way: starting again needs a new approval.
+shadow -> 1% -> 5% -> 25% -> 50% -> 100%. A step is left upwards only after enough requests and enough time, with every
+rate within its limit, and with every must-pass case answered right by the live model. A breach sends all traffic back
+to the original model and stays that way: starting again needs a new approval.
 
-Rates are judged with a binomial test, not by the raw share: one bad reply out of ten is noise for a model that may
-fail 1 in 200, five out of fifty are not. `ALARM` is how unlikely the count must be before it is called a breach.
+Going back and going up ask different questions. Back: is it as good as certain that a limit is broken? One bad reply
+out of ten is noise for a model that may fail 1 in 200, five out of fifty are not, so that is a binomial test, and
+`ALARM` is how unlikely the count must be. Up: is the share seen so far within the limit? A model that is only somewhat
+too bad can go unproven for long, but it rarely climbs meanwhile.
 """
 
 from __future__ import annotations
@@ -12,7 +15,7 @@ from __future__ import annotations
 import hashlib
 import math
 from collections import deque
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
@@ -27,12 +30,15 @@ class Stage(StrEnum):
     ROLLED_BACK = "rolled_back"
 
 
+LIVE = (Stage.CANARY, Stage.PRODUCTION)
+
+
 @dataclass(frozen=True, slots=True)
 class Limits:
     schema_failures: float = 0.005  # share of replies the app can't read
     errors: float = 0.01  # timeouts and server errors
     escalations: float = 0.10  # replies handed on to the original model
-    slow_s: float = 5.0  # a reply slower than this is slow
+    slow_s: float = 5.0  # a reply slower than this is slow; the evidence card says how slow
     slow: float = 0.05  # that share may be slow
     least_requests: int = 200  # per step
     least_s: float = 600.0  # per step
@@ -48,7 +54,6 @@ class Seen:
     readable: bool = True
     error: bool = False
     escalated: bool = False
-    must_pass_broken: bool = False
     seconds: float = 0.0
 
 
@@ -60,6 +65,13 @@ class Event:
     why: str
 
 
+class WrongCard(Exception):
+    """Not an OSError: a start may also fail because the disk refuses it, and that is something else."""
+
+
+Rule = tuple[str, Callable[[Seen], bool], float]
+
+
 @dataclass(slots=True)
 class Rollout:
     slice_id: str
@@ -68,12 +80,15 @@ class Rollout:
     limits: Limits = field(default_factory=Limits)
     steps: tuple[float, ...] = STEPS
     tell: Callable[[Event], None] | None = None
+    has_cases: bool = False  # must-pass cases are asked of the live model, and a step waits for them
     stage: Stage = Stage.SHADOW
     history: list[Event] = field(default_factory=list)
+    checked: float | None = None  # when the live model last answered every case right, on this step
     _step: int = -1
     _since: float = 0.0
     _count: int = 0
     _recent: deque[Seen] = field(default_factory=deque)
+    _bad: list[int] = field(default_factory=lambda: [0, 0, 0, 0])  # how many of the recent ones, for each rule
 
     @property
     def share(self) -> float:
@@ -87,8 +102,20 @@ class Rollout:
         if self.stage is not Stage.SHADOW:
             raise ValueError(f"a rollout that is {self.stage} can't be started again")
         if not self.approval or self.approval != card:
-            raise PermissionError("nobody approved this evidence card")
-        self._move(Stage.CANARY, 0, at, "approved")
+            raise WrongCard("nobody approved this evidence card")
+        first = Event(at, Stage.CANARY, self.steps[0], "approved")
+        if self.tell:
+            self.tell(first)  # before it happens: a start that can't be written down raises here, and isn't made
+        self._go(first, 0)
+
+    def resume(self, moves: Sequence[Event], at: float) -> None:
+        """Go on where a server that stopped had got to. The step it was on starts over: its counts are gone."""
+        if not moves:
+            return
+        last = moves[-1]
+        if last.stage is Stage.CANARY:
+            self._step = self.steps.index(last.share)  # ValueError when the steps were changed since
+        self.stage, self._since, self.history = last.stage, at, list(moves)
 
     def takes(self, key: str) -> bool:
         """Whether the student answers this request. The same conversation always goes the same way at one share,
@@ -98,34 +125,67 @@ class Rollout:
 
     def saw(self, s: Seen) -> None:
         """Take in one result, then roll back, move up or stay."""
-        if self.stage not in (Stage.CANARY, Stage.PRODUCTION):
+        if self.stage not in LIVE:
             return
         self._recent.append(s)
         self._count += 1
-        while len(self._recent) > max(self.limits.windows):
-            self._recent.popleft()
+        gone = self._recent.popleft() if len(self._recent) > max(self.limits.windows) else None
+        for i, (_, bad, _) in enumerate(self._rules()):
+            self._bad[i] += bad(s) - (gone is not None and bad(gone))
         if why := self._breach(s):
             self.roll_back(s.at, why)
-            return
-        ready = self._count >= self.limits.least_requests and s.at - self._since >= self.limits.least_s
-        if ready and self.stage is Stage.CANARY:
+        elif self.stage is Stage.CANARY and self._had_enough(s.at) and not self.waits_for(s.at):
             last = self._step == len(self.steps) - 1
             self._move(Stage.PRODUCTION if last else Stage.CANARY, self._step + (not last), s.at, "step held")
+
+    def _had_enough(self, at: float) -> bool:
+        return self._count >= self.limits.least_requests and at - self._since >= self.limits.least_s
+
+    def cases_asked(self, at: float, wrong: Mapping[str, str]) -> None:
+        """The live model was asked every must-pass case; `wrong` holds what it got wrong."""
+        if self.stage not in LIVE:
+            return
+        if wrong:
+            first, more = next(iter(wrong)), len(wrong) - 1
+            self.roll_back(at, f"must-pass case {first} was broken" + (f", and {more} more" if more else ""))
+        else:
+            self.checked = at
+
+    def unchecked_for(self, at: float) -> float:
+        """Seconds since the live model last got every case right, or since it began to answer this many people."""
+        return at - max(self.checked or 0.0, self._since)
+
+    def waits_for(self, at: float) -> list[str]:
+        """What still keeps this step from being left, in words."""
+        if self.stage is not Stage.CANARY:
+            return []
+        out = []
+        if (n := self.limits.least_requests - self._count) > 0:
+            out.append(f"{n} more requests")
+        if (s := self.limits.least_s - (at - self._since)) > 0:
+            out.append(f"{math.ceil(s / 60)} more minutes")
+        if self.has_cases and self.checked is None:
+            out.append("the must-pass cases")
+        n = len(self._recent)  # the steps before count as well: 200 replies alone say little
+        for k, (name, _, allowed) in zip(self._bad, self._rules(), strict=True):
+            if k > allowed * n:
+                out.append(f"{name}: {k} of the last {n}, allowed {allowed:.1%}")
+        return out
 
     def roll_back(self, at: float, why: str) -> None:
         if self.stage is not Stage.ROLLED_BACK:
             self._move(Stage.ROLLED_BACK, -1, at, why)
 
-    def _breach(self, s: Seen) -> str | None:
-        if s.must_pass_broken:
-            return "a must-pass case was broken"
-        rules: tuple[tuple[str, Callable[[Seen], bool], float], ...] = (
+    def _rules(self) -> tuple[Rule, ...]:
+        return (
             ("replies the app can't read", lambda r: not r.readable, self.limits.schema_failures),
             ("errors", lambda r: r.error, self.limits.errors),
             ("handed on to the original", lambda r: r.escalated, self.limits.escalations),
             ("slow replies", lambda r: r.seconds > self.limits.slow_s, self.limits.slow),
         )
-        for name, bad, allowed in rules:
+
+    def _breach(self, s: Seen) -> str | None:
+        for name, bad, allowed in self._rules():
             if not bad(s):  # a good result can't be what breaks a limit
                 continue
             wrong = [bad(r) for r in reversed(self._recent)]
@@ -136,13 +196,21 @@ class Rollout:
         return None
 
     def _move(self, stage: Stage, step: int, at: float, why: str) -> None:
-        self.stage, self._step, self._since, self._count = stage, step, at, 0
-        if stage is not Stage.PRODUCTION:
+        share = {Stage.CANARY: self.steps[step], Stage.PRODUCTION: 1.0}.get(stage, 0.0)
+        self._go(move := Event(at, stage, share, why), step)
+        if self.tell:  # after it happened: nothing may stand in the way of a rollback
+            self.tell(move)
+
+    def _go(self, move: Event, step: int) -> None:
+        self.stage, self._step, self._since, self._count = move.stage, step, move.at, 0
+        if (
+            move.stage not in LIVE
+        ):  # between steps the newest results stay: a leak must not start from nothing each time
             self._recent.clear()
-        event = Event(at, stage, self.share, why)
-        self.history.append(event)
-        if self.tell:
-            self.tell(event)
+            self._bad = [0, 0, 0, 0]
+        if move.stage is Stage.CANARY:
+            self.checked = None
+        self.history.append(move)
 
 
 def at_least(k: int, n: int, p: float) -> float:

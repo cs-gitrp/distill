@@ -1,0 +1,309 @@
+{
+ "label": "A small rehearsal",
+ "recorded": "2026-12-24",
+ "model": "Qwen3-0.6B",
+ "giant": false,
+ "price": {
+  "model": "openai/gpt-oss-20b",
+  "provider": "Groq",
+  "in": 0.17,
+  "out": 0.36,
+  "seen": "2026-12-25",
+  "source": "https://console.groq.com/docs/models"
+ },
+ "inr": {
+  "from": "USD",
+  "to": "INR",
+  "rate": 92.89,
+  "seen": "2026-12-24",
+  "source": "European Central Bank reference rate, by frankfurter.dev"
+ },
+ "least": 3,
+ "runs": [
+  {
+   "id": "5ad1e4bd",
+   "question": "Enable automatic updates to help you remember.",
+   "steps": [
+    {
+     "kind": "plan",
+     "name": "Plan the searches",
+     "at": 0.0,
+     "first": 66.86,
+     "took": 66.86,
+     "in": 93,
+     "out": 275,
+     "usd": 0.00011481,
+     "pages": [],
+     "passages": 0,
+     "query": null,
+     "said": "{\"sub_questions\": [\"How to enable automatic updates to help remember?\", \"What benefits do automatic updates provide?\", \"How to track progress or reminders when using automatic updates?\"]}",
+     "cut_short": false
+    },
+    {
+     "kind": "rephrase",
+     "name": "Rephrase a weak search",
+     "at": 78.46,
+     "first": 38.15,
+     "took": 38.15,
+     "in": 62,
+     "out": 236,
+     "usd": 9.55e-05,
+     "pages": [],
+     "passages": 0,
+     "query": "What benefits do automatic updates provide?",
+     "said": "What benefits do automatic updates offer?",
+     "cut_short": false
+    },
+    {
+     "kind": "rephrase",
+     "name": "Rephrase a weak search",
+     "at": 116.62,
+     "first": 33.9,
+     "took": 33.9,
+     "in": 66,
+     "out": 300,
+     "usd": 0.00011922,
+     "pages": [],
+     "passages": 0,
+     "query": "How to track progress or reminders when using automatic updates?",
+     "said": "",
+     "cut_short": false
+    },
+    {
+     "kind": "answer",
+     "name": "Write the answer",
+     "at": 157.79,
+     "first": 84.06,
+     "took": 84.06,
+     "in": 2158,
+     "out": 192,
+     "usd": 0.00043598,
+     "pages": [
+      2,
+      4,
+      5,
+      6,
+      9
+     ],
+     "passages": 7,
+     "query": null,
+     "said": "[1] Enable automatic updates to help you remember.",
+     "cut_short": false
+    }
+   ]
+  },
+  {
+   "id": "d7ebf812",
+   "question": "Agree with NIST guidelines on access restrictions and MFA for security.",
+   "steps": [
+    {
+     "kind": "plan",
+     "name": "Plan the searches",
+     "at": 0.0,
+     "first": 31.39,
+     "took": 31.39,
+     "in": 99,
+     "out": 297,
+     "usd": 0.00012375,
+     "pages": [],
+     "passages": 0,
+     "query": null,
+     "said": "{\"sub_questions\": [\"Agree with NIST guidelines on access restrictions as specified in the document.\", \"Agree with NIST guidelines on implementing multi-factor authentication (MFA) for security.\", \"Ensure that access restrictions and MFA are aligned with the document's security standards.\"]}",
+     "cut_short": false
+    },
+    {
+     "kind": "rephrase",
+     "name": "Rephrase a weak search",
+     "at": 43.41,
+     "first": 90.14,
+     "took": 90.14,
+     "in": 71,
+     "out": 232,
+     "usd": 9.559e-05,
+     "pages": [],
+     "passages": 0,
+     "query": "Agree with NIST guidelines on access restrictions as specified in the document.",
+     "said": "NIST guidelines on access restrictions: agree with guidelines.",
+     "cut_short": false
+    },
+    {
+     "kind": "rephrase",
+     "name": "Rephrase a weak search",
+     "at": 133.55,
+     "first": 36.62,
+     "took": 36.62,
+     "in": 72,
+     "out": 281,
+     "usd": 0.0001134,
+     "pages": [],
+     "passages": 0,
+     "query": "Ensure that access restrictions and MFA are aligned with the document's security standards.",
+     "said": "Document search for access restrictions and MFA aligned with security standards.",
+     "cut_short": false
+    },
+    {
+     "kind": "answer",
+     "name": "Write the answer",
+     "at": 178.92,
+     "first": 142.61,
+     "took": 142.61,
+     "in": 1434,
+     "out": 285,
+     "usd": 0.00034638,
+     "pages": [
+      3,
+      5,
+      9
+     ],
+     "passages": 5,
+     "query": null,
+     "said": "[1] Agree with NIST guidelines on access restrictions as specified in the document.  \n[2] Agree with NIST guidelines on implementing multi-factor authentication (MFA) for security.",
+     "cut_short": false
+    },
+    {
+     "kind": "verify",
+     "name": "Check each claim",
+     "at": 322.34,
+     "first": 199.57,
+     "took": 199.57,
+     "in": 1386,
+     "out": 684,
+     "usd": 0.00048186,
+     "pages": [
+      3,
+      5,
+      9
+     ],
+     "passages": 5,
+     "query": null,
+     "said": "{\"results\": [{\"id\": 1, \"supported\": \"partial\", \"evidence\": \"The passage does not explicitly state access restrictions as specified in the document. It only mentions employees' knowledge and skills, not the actual restrictions.\"}, {\"id\": 2, \"supported\": \"yes\", \"evidence\": \"The passage states 'Enable automatic updates to help you remember' and 'Use this checklist...' which aligns with implementing multi-factor authentication.\"}, {\"id\": 3, \"supported\": \"yes\", \"evidence\": \"The passage mentions 'Implementation examples provide illustrations...' which supports achieving the Core’s outcomes.\"}, {\"id\": 4, \"supported\": \"yes\", \"evidence\": \"The passage lists 'Prioritize changing default manufacturer passwords' as a required action.\"}, {\"id\": 5, \"supported\": \"yes\", \"evidence\": \"The passage states 'Do we have acceptable use policies in place...' and mentions related resources.\"}]}",
+     "cut_short": false
+    }
+   ]
+  },
+  {
+   "id": "9df9bcb2",
+   "question": "Indoor moisture is the primary trigger for mold growth.",
+   "steps": [
+    {
+     "kind": "plan",
+     "name": "Plan the searches",
+     "at": 0.0,
+     "first": 22.93,
+     "took": 22.93,
+     "in": 95,
+     "out": 215,
+     "usd": 9.355e-05,
+     "pages": [],
+     "passages": 0,
+     "query": null,
+     "said": "{\"sub_questions\": [\"Indoor moisture is the primary cause of mold growth.\", \"Indoor moisture contributes to the development of mold in buildings.\", \"Indoor moisture can significantly increase the risk of mold growth in enclosed spaces.\"]}",
+     "cut_short": false
+    },
+    {
+     "kind": "answer",
+     "name": "Write the answer",
+     "at": 33.32,
+     "first": 101.44,
+     "took": 101.44,
+     "in": 1635,
+     "out": 186,
+     "usd": 0.00034491,
+     "pages": [
+      1,
+      4,
+      5,
+      12,
+      18
+     ],
+     "passages": 7,
+     "query": null,
+     "said": "- [1] Indoor moisture is the primary cause of mold growth.",
+     "cut_short": false
+    },
+    {
+     "kind": "verify",
+     "name": "Check each claim",
+     "at": 135.21,
+     "first": 109.7,
+     "took": 109.7,
+     "in": 1547,
+     "out": 265,
+     "usd": 0.00035839,
+     "pages": [
+      1,
+      4,
+      5,
+      12,
+      18
+     ],
+     "passages": 7,
+     "query": null,
+     "said": "{\"results\": [{\"id\": 1, \"supported\": \"yes\", \"evidence\": \"Mold grows indoors when spores land on wet surfaces. This is explicitly stated in passage [1].\"}}",
+     "cut_short": false
+    }
+   ]
+  },
+  {
+   "id": "8546cdff",
+   "question": "The NIST Cybersecurity Framework 2.0 guide helps small businesses assess cybersecurity risk with its six functions and is a supplement to the CSF.",
+   "steps": [
+    {
+     "kind": "plan",
+     "name": "Plan the searches",
+     "at": 0.0,
+     "first": 62.83,
+     "took": 62.83,
+     "in": 115,
+     "out": 359,
+     "usd": 0.00014879,
+     "pages": [],
+     "passages": 0,
+     "query": null,
+     "said": "{\"sub_questions\": [\"The NIST Cybersecurity Framework 2.0 guide helps small businesses assess cybersecurity risk and serves as a supplement to the CSF.\", \"The framework's six functions provide a structured approach to identifying and mitigating cybersecurity risks.\", \"The guide supports small businesses in aligning their security practices with the CSF's objectives.\"]}",
+     "cut_short": false
+    },
+    {
+     "kind": "answer",
+     "name": "Write the answer",
+     "at": 75.39,
+     "first": 349.23,
+     "took": 349.23,
+     "in": 1748,
+     "out": 1861,
+     "usd": 0.00096712,
+     "pages": [
+      1,
+      2,
+      4,
+      9
+     ],
+     "passages": 6,
+     "query": null,
+     "said": "- [1] The NIST Cybersecurity Framework 2.0 helps small businesses assess cybersecurity risk with its six functions and is a supplement to the CSF.  \n- [2] The framework's six functions provide a structured approach to identifying and mitigating cybersecurity risks.  \n\nI cannot find this information in the provided document.",
+     "cut_short": false
+    },
+    {
+     "kind": "verify",
+     "name": "Check each claim",
+     "at": 426.27,
+     "first": 79.54,
+     "took": 79.54,
+     "in": 1576,
+     "out": 414,
+     "usd": 0.00041696,
+     "pages": [
+      1,
+      2,
+      4,
+      9
+     ],
+     "passages": 6,
+     "query": null,
+     "said": "{\"results\": [{\"id\": 1, \"supported\": \"yes\", \"evidence\": \"an exact quote from the cited passages, 5-30 words: 'This supplement and the full CSF 2.0 can help organizations to consider and record their own risk tolerances...'\"}, {\"id\": 2, \"supported\": \"no\", \"evidence\": \"no exact quote from the cited passages\"}]}",
+     "cut_short": false
+    }
+   ]
+  }
+ ]
+}

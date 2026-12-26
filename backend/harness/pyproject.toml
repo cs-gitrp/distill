@@ -1,0 +1,13 @@
+[project]
+name = "meridian-harness"
+version = "0.0.0"
+description = "Runs an agent toward a goal in bounded steps: the model proposes, code decides, every step is on record"
+requires-python = ">=3.12"
+dependencies = ["pydantic>=2.10"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/meridian_harness"]

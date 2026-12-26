@@ -9,9 +9,9 @@ shared platform and Chandan's ability to explain every line.
 
 ## Decision
 
-Python (FastAPI, uvicorn, httpx with HTTP/2 pools, orjson), hot path kept tiny: auth lookup (cached), slice lookup
-(cached), route decision (pure function + ONNX risk model), stream pass-through, fire-and-forget capture into a ring
-buffer.
+Python (FastAPI, uvicorn, httpx with connection pools; HTTP/2 and orjson not needed so far), hot path kept tiny: auth
+lookup, slice lookup, route decision (a pure function; an ONNX risk model is planned), stream pass-through,
+fire-and-forget capture into a ring buffer.
 
 **Gate:** if k6 on kind shows overhead p99 ≥ 15 ms at 1,000 RPS after profiling and fixes, the pass-through and capture
 path is ported to Go (or an Envoy AI Gateway filter is evaluated), keeping the Python router as a sidecar. Recorded as a

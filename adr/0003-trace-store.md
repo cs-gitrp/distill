@@ -36,3 +36,7 @@ first. 100,000 request rows and 20,000 texts, written in batches of 100. Both en
 chDB is the faster engine here, but its reads are 1.7x faster and the rule asked for 2x, so DuckDB stays: it also
 runs on the Windows development PC. DuckDB keeps deleted text inside its file, so the store rewrites the file after every
 deletion (`TraceStore._compact`).
+
+## As built
+
+The store has its own small schema instead of ClickHouse's column names, and no snapshot yet (TRD §7.5).

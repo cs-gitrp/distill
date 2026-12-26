@@ -1,12 +1,17 @@
 """Bar C1.fail_open: nothing of Distill's own may fail a request."""
 
+import gzip
 import time
 
 import httpx
 import pytest
 from conftest import KEY, MemorySink, serve
 from distill_core.events import Keep
+from distill_gateway.app import create_app
+from distill_gateway.config import App, Settings, key_digest
+from fastapi.testclient import TestClient
 
+BEARER = f"Bearer {KEY}".encode()
 HEADERS = {"Authorization": f"Bearer {KEY}", "Content-Type": "application/json"}
 
 
@@ -104,3 +109,23 @@ def test_a_client_that_leaves_early_is_recorded_as_incomplete(make_gateway):
         while not sink.events and time.time() < deadline:
             time.sleep(0.05)
     assert [e.completed for e in sink.events] == [False]
+
+
+def test_odd_letters_in_a_header_cost_nobody_the_answer(make_gateway):
+    """What the caller says about the body goes on as it came. A header of the reply that can't be sent on is left out,
+    and one that says how to read the reply is not."""
+    heard = {}
+
+    def provider(request):
+        heard.update(request.headers.raw)
+        about = [(b"content-type", b"application/json"), (b"openai-organization", "\u0906\u0936\u093e".encode())]
+        about += [(b"x-request-id", b"r1"), (b"content-encoding", b"gzip"), (b"server", b"x")]
+        return httpx.Response(200, headers=about, stream=httpx.ByteStream(gzip.compress(b'{"ok": true}')))
+
+    http = httpx.AsyncClient(transport=httpx.MockTransport(provider))
+    settings = Settings({key_digest(KEY): App("t", "a", "http://up/v1", "k")}, b"k" * 32)
+    odd = 'application/json; x="R\u00e4ume"'.encode()
+    with TestClient(create_app(settings, client=http)) as c:
+        r = c.post("/v1/chat/completions", content=b"{}", headers=[(b"content-type", odd), (b"authorization", BEARER)])
+    assert (r.status_code, r.json(), r.headers["x-request-id"]) == (200, {"ok": True}, "r1")
+    assert heard[b"content-type"] == odd and "server" not in r.headers and "openai-organization" not in r.headers

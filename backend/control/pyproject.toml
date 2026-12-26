@@ -3,10 +3,11 @@ name = "distill-control"
 version = "0.0.0"
 description = "Control API, workflows, policies, approvals"
 requires-python = ">=3.12"
-dependencies = ["distill-core", "distill-gateway", "distill-learning"]
+dependencies = ["distill-core", "distill-evals", "distill-gateway", "distill-learning", "httpx>=0.29.0"]
 
 [tool.uv.sources]
 distill-core = { workspace = true }
+distill-evals = { workspace = true }
 distill-gateway = { workspace = true }
 distill-learning = { workspace = true }
 

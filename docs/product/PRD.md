@@ -1,8 +1,12 @@
 # Distill: Product Requirements
 
-**Status:** planned, nothing built · 24 Dec 2026 · **Owner:** Chandan · **Companion docs:** [TRD](TRD.md) (how) ·
-[PLAN](PLAN.md) (when) · [EVALS](EVALS.md) (how we know) · [DATA](DATA.md) (what we use) · [DEFENSE](DEFENSE.md)
-(interviews) · [DESIGN](DESIGN.md) (how it looks) · [ADR](../../adr/) (decisions)
+**Status:** phase 1 (the first slice) is being built; no small model has been trained on recorded work or promoted yet ·
+25 Dec 2026 · **Owner:** Chandan · **Companion docs:** [TRD](TRD.md) (how) · [PLAN](PLAN.md) (when) · [EVALS](EVALS.md)
+(how we know) · [DATA](DATA.md) (what we use) · [DEFENSE](DEFENSE.md) (interviews) · [DESIGN](DESIGN.md) (how it looks)
+· [ADR](../../adr/) (decisions)
+
+**How to read it:** this document describes the finished product. What exists today is in the **Built** lines of
+sections 5 and 6; whatever they don't name is planned.
 
 Items marked **(added in planning)** were not in the original discussion; everything else was.
 
@@ -12,9 +16,11 @@ Companies now run AI agents in production on frontier models (GPT, Claude, Gemin
 few jobs done again and again: rewrite a query, pick a tool, fill a form, check a claim. A frontier model is overkill
 for most of them, and it is billed like it isn't.
 
-**Distill is an agent that makes other AI agents about 10x cheaper.** It watches an agent in production, finds the
-jobs a small model could take over, trains that small model, proves it is as good on the company's own work, and
-swaps it in safely, step by step, with an automatic way back. Humans approve every promotion.
+**Distill is to be an agent that makes other AI agents up to 10x cheaper.** 10x is the stretch goal and 5x the target;
+the bar a small model has to clear on one job, fixed before any result, is at most a third of the original's cost
+(section 7). It watches an agent in production, finds the jobs a small model could take over, trains that small model,
+proves it is as good on the company's own work, and swaps it in safely, step by step, with an automatic way back. Humans
+approve every promotion.
 
 Distill is itself an autonomous agent: an **AI post-training engineer**. It plans experiments, decides data mixes,
 runs training, reads evals, and rolls back when quality drops. It tries the cheapest fix first and only trains when a
@@ -99,29 +105,39 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 
 ### 5.1 Capture: record every agent run
 
+**Built:** C1 (the first 100 of the 500 test requests come back identical), C4 (what it doesn't find yet: TRD §7.4), C8,
+and of C7 the 90-day limit and deletion by user, conversation or document. **Built, not scored yet:** C3 and C9.
+**Planned:** C2, C5, C6 and the rest of C7.
+
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
 | C1 | **OpenAI-compatible gateway** | P0 | Change one base URL; every call is recorded and proxied to the original provider with the customer's own key (BYOK). Streaming, tools, JSON mode all pass through. | Byte-identical responses in pass-through mode on a 500-request conformance suite; overhead p99 < 15 ms excluding upstream (production target; prototype measured and reported); fails open to the upstream if Distill's own store is down. |
 | C2 | **SDKs (Python, TypeScript) with OTel GenAI** | P0 (Py) / P1 (TS) | `distill.run("support")` groups calls, tool calls and tool results into one run; spans follow OTel GenAI semantic conventions so existing tracing keeps working. | Spans validate against the GenAI semconv attribute list (`gen_ai.operation.name`, `gen_ai.usage.*`, `invoke_agent`, `execute_tool`); works alongside Langfuse. |
 | C3 | **Run stitching** (added in planning) | P0 | Calls that belong to one agent run are joined even without the SDK, from a run header or by matching message-history prefixes. | ≥ 98% of runs stitched correctly on a labelled set of DocuMind agent runs. |
-| C4 | **PII scrubbing** | P0 | Names, phones, emails, Aadhaar, PAN, UPI IDs, card numbers are replaced before storage: realistic surrogates for training, tags for display. | Recall ≥ 95% on a seeded PII set (EN + Hinglish); no raw PII in ClickHouse in a canary-string test. |
+| C4 | **PII scrubbing** | P0 | Names, phones, emails, Aadhaar, PAN, UPI IDs, card numbers are replaced before storage: realistic surrogates for training, tags for display. | Recall ≥ 95% on a seeded PII set (EN, Hinglish, Devanagari); no raw PII in the store in a canary-string test. |
 | C5 | **Importers** | P1 | Bring history from Langfuse, any OTLP source, or JSONL, so training can start on day one. | DocuMind's existing Langfuse history imports with runs and scores intact. |
 | C6 | **Outcome signals** | P0 | `POST /v1/runs/{id}/outcome` (success, score, thumbs, business event) links real results to runs. | Outcomes join to runs; DocuMind's thumbs (its R1 feature) flow in. |
-| C7 | **Retention and deletion** | P0 | Per-tenant retention; delete by user, run or date range; models trained on deleted data are flagged and retrained. | Erasure completes in ≤ 7 days (target) including dataset rebuild; a lineage report shows which models were touched. |
-| C8 | **Contamination guard** (added in planning) | P0 | Exclusion lists (hashes of benchmark questions, test documents) so test data never enters training. | Zero overlap between any training set and any registered eval set (n-gram and embedding check in CI). |
+| C7 | **Retention and deletion** | P0 | Per-tenant retention, never more than 90 days for anything that holds traces of people, training sets included; delete by user, run or date range; models trained on deleted data are flagged and retrained. | Erasure completes in ≤ 7 days (target) including dataset rebuild; a lineage report shows which models were touched. |
+| C8 | **Contamination guard** (added in planning) | P0 | Exclusion lists (hashes of benchmark questions, test documents) so test data never enters training. | Zero overlap between any training set and any registered eval set, checked at every build (today by words; the embedding check for paraphrases is planned). |
 | C9 | **Traffic synthesiser** (added in planning) | P1 | For low-traffic apps (like DocuMind), drive the real agent with generated questions on non-test data; synthetic runs are labelled and kept apart in evals. | Every metric is reported separately for real and synthetic traffic. |
 
 ### 5.2 Mine: find what a small model can take over
 
+**Built, not scored yet:** a first M1 without names for the slices, and M4 without the review queue. **Planned:** M2, M3
+and M5, whose hard gate is already in the decision rule (P4).
+
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
-| M1 | **Task slices** | P0 | Runs are clustered into task types (embeddings + HDBSCAN) and named in plain words ("rewrite a follow-up question"). | Cluster purity ≥ 0.85 against DocuMind's known roles (rewrite, plan, verify, answer...). |
+| M1 | **Task slices** | P0 | Calls are grouped into task types, by the app's own repeated wording first and by embeddings for the rest, and named in plain words ("rewrite a follow-up question"). | Cluster purity ≥ 0.85 against DocuMind's known roles (rewrite, plan, verify, answer...). |
 | M2 | **Opportunity board** | P0 | Each slice shows share of traffic, current cost per task, expected cost with a small model, and the chance it works. | Savings estimate within ±25% of the measured savings after promotion (checked on every promoted slice). |
 | M3 | **Distillability predictor** | P1 | A learned score for "a small model can match this slice", with an interval; says **"can't tell yet: need about N more runs"** when unsure. | Calibrated (ECE ≤ 0.1) once ≥ 30 slice outcomes exist; before that it is labelled "experimental" and uses a documented heuristic. |
 | M4 | **Golden set builder** | P0 | Held-out runs per slice, split by time (train on earlier weeks, test on later), plus a human review queue to confirm or fix goldens. | No run appears in both train and test; ≥ 200 reviewed goldens per promoted slice (or the slice's δ is widened, see EVALS). |
 | M5 | **Safety tags** (added in planning) | P0 | Slices that touch safety (CardioBot red flags, payments, deletion) are tagged "hard gate": any single regression blocks promotion. | Hard-gate slices never promote with a failed must-pass case (CI test with a planted failure). |
 
 ### 5.3 Train: the cheapest-first ladder
+
+**Built:** L9, and the training job of L4 for one slice, rehearsed but not yet run for real. **Planned:** the rest. That
+first slice is trained before rungs 0-2 exist, so its card can't answer "why not a cheaper model?" yet.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -133,10 +149,13 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 | L6 | **Rung 5: on-policy distillation** | P1 | The student samples; a teacher grades every token. Uses an open "tutor" model when the frontier teacher gives no token probabilities. | Beats or matches SFT at equal GPU budget on at least one slice, or the ledger records that it didn't. |
 | L7 | **Environment builder** | P0 | Each slice becomes an RL environment: tools replayed from recordings, simulated, or run live where safe; each env states its fidelity. | Replay fidelity measured (TRD §8.4); every eval reports results by fidelity level. |
 | L8 | **Reward library** | P0 | Tool-call correctness, final-state checks, schema validity, outcome signals, rubric rewards (Rubrics-as-Rewards) from a calibrated judge, cost/length penalty. | Each reward has unit tests with known-good and known-bad trajectories. |
-| L9 | **Experiment ledger** | P0 | Every experiment is pre-registered (hypothesis, data hash, eval hash, pass bar) before it runs; results appended after; hash-chained. | Ledger verify command proves no entry was edited; the evidence card shows pre-registration time before result time. |
+| L9 | **Experiment ledger** | P0 | Every experiment is pre-registered (hypothesis, data hash, eval hash, pass bar) before it runs; results appended after; hash-chained. | Ledger verify command shows that no entry was edited on its own (a rewrite of everything after it shows in the public history); the evidence card shows pre-registration time before result time. |
 | L10 | **Teacher licence gate** (added in planning) | P0 | Distill checks the teacher model's terms before training on its outputs; blocked teachers are listed with the reason. | No dataset is built from a teacher marked "outputs may not train models" without a tenant-signed override. |
 
 ### 5.4 Prove: show it is as good
+
+**Built:** P4, tested on simulated models, and for the first slice the code of P1, P6 (total time, not TTFT) and P7. No
+candidate has been measured yet. **Planned:** P2, P3, P5 and P8.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -151,6 +170,10 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 
 ### 5.5 Ship: swap it in safely
 
+**Built:** S7; S6 without grading the pairs; S8 with simulated replies; of S4 a fixed route per task that hands back to
+the original. The canary watches whether the app can read an answer, errors, hand-backs and speed, not yet whether the
+answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond a rehearsed packing job.
+
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
 | S1 | **Export and quantise** | P0 | LoRA merged or kept; AWQ for GPUs, GGUF for CPU. | Quantised quality within 1 point of fp16 on the golden set, or not shipped. |
@@ -164,6 +187,8 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 
 ### 5.6 Keep learning
 
+**Planned.**
+
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
 | K1 | **Drift detection (Evidently)** | P1 | Alerts when a slice's inputs or quality signals shift. | Planted drift detected within one day of traffic in a test. |
@@ -173,6 +198,8 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 | K5 | **Weekly report** | P1 | Email/Slack: savings, promotions, rollbacks, drift. | Sent from n8n or a webhook. |
 
 ### 5.7 The Engineer: Distill as an agent
+
+**Planned.** **Built:** of A3, a separate approver's key without which no rollout starts.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -188,6 +215,8 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 
 ### 5.8 Product, business and integrations
 
+**Planned.** **Built:** of B4, a Slack-style webhook that hears of every move of a rollout.
+
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
 | B1 | **Multi-tenancy** | P0 | Isolation of data, adapters, caches and keys per tenant. | Cross-tenant tests return 404 / empty everywhere (API, ClickHouse row policies, adapters, cache). |
@@ -200,9 +229,12 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 
 ### 5.9 Signature UI (see [DESIGN](DESIGN.md))
 
+**Built:** four pages: Home, Replay (U3, the original's side only), Proof (U4 and U7, with no result to show yet) and
+Logbook. Until the real recording exists they show a rehearsal and a simulated drill. **Planned:** U1, U2, U5, U6, U8.
+
 | ID | Feature | Pri | What the user gets |
 |---|---|---|---|
-| U1 | **Live cost meter** | P0 | Two dials: what the agent would have cost, what it did cost. The gap fills as savings, ticking in real time. |
+| U1 | **Live cost meter** | P0 | What the agent would have cost next to what it did cost, in real time. The gap is the saving. |
 | U2 | **Trace explorer** | P0 | Runs as readable timelines: messages, tool calls, results, outcome, cost per step, PII shown as tags. |
 | U3 | **Side-by-side replay** | P0 | The same task replayed by the current agent and the distilled one, step aligned, differences marked, cost and time per lane. |
 | U4 | **The promotion moment** | P0 | The evidence card, the pre-registered bar drawn before the result, the approve button, then shadow → canary steps playing out live. |
@@ -213,6 +245,9 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 
 ### 5.10 Dogfooding (the first two customers)
 
+**Built:** DocuMind's side of D1, off by default. **Planned:** the rest. In v1 CardioBot is shadow-only: a student is
+compared with it and never answers a person.
+
 | ID | Feature | Pri | Acceptance |
 |---|---|---|---|
 | D1 | **DocuMind** | P0 | DocuMind's router sends through Distill with automatic fallback (TRD §15.1); its frozen benchmark is excluded from training and used once per promoted model at the end. |
@@ -220,6 +255,9 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 | D3 | **tau2 public run** | P0 | A student trained from teacher traces on tau2 train tasks, measured on test tasks with pass^k and a human-played calibration set. |
 
 ## 6. Wow moments
+
+**Built:** number 4, with simulated answers (Home page). **Planned:** the others, which need a trained model or a later
+phase.
 
 1. **"It found the money."** Connect DocuMind; within minutes the opportunity board shows that query rewriting is a
    large share of calls and is a good candidate, with the ₹ figure next to it.
@@ -238,7 +276,7 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 
 | Area | Metric | Target |
 |---|---|---|
-| Headline | DocuMind agent cost per task at list prices | **≥ 5x lower** on promoted slices, stretch 10x, at a pre-registered non-inferiority margin (δ = 2-3 points) |
+| Headline | DocuMind agent cost per task at list prices | **≥ 5x lower** on promoted slices, stretch 10x, at a pre-registered non-inferiority margin (δ = 2-3 points). The registered bar for a single slice is at most a third of the original's cost |
 | Quality | Promoted slices passing non-inferiority on golden sets | 100% (by construction; otherwise not promoted) |
 | Quality | Online quality during canary (sampled judge, feedback) | No breach that wasn't rolled back automatically |
 | Public | tau2 student vs teacher (pass^1, test split) | Within 5 points of the teacher at ≥ 3x lower cost per task (pre-registered in EVALS) |
@@ -261,7 +299,7 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 ## 9. Constraints
 
 - **Cost:** ₹0 for the prototype: Kaggle T4 (30 h/week shared across all projects), GitHub Actions/Codespaces for
-  anything with Docker or Kubernetes, free LLM tiers behind a router, Vercel, free Hugging Face Spaces. Production
+  anything with Docker or Kubernetes, free LLM tiers behind a router, GitHub Pages, free Hugging Face Spaces. Production
   costs are stated separately in TRD §13.
 - **PC:** no Docker, GT 730, 4 threads, keep 700 MB RAM free. Nothing heavy runs locally.
 - **Honesty:** no invented results; targets are labelled; failures are published.
@@ -273,14 +311,14 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 | Phase | Theme | Features |
 |---|---|---|
 | 0 | Spikes and foundations | ADRs, student/T4 spike, teacher logprob spike, repo, CI |
-| 1 | **The 60-second demo slice** | C1, C3, C4 (basic), C6, M1 (basic), M4, L4, P1, P4, P6, P7, S6, S7, S8, U1, U3, U4, D1 (rewrite role) |
-| 2 | Prove it properly | P2, P3, P5 (BFCL), M5, C8, L9, L10, D2 |
+| 1 | **The 60-second demo slice** | C1, C3, C4, C5, C8, C9, M1 (basic), M4, L4, L9, P1, P4, P6, P7, S1 (GGUF), S4 (static), S6, S7, S8, U1, U3, U4, D1 (rewrite role) |
+| 2 | Prove it properly | C6, P2, P3, P5 (BFCL), P8, S7 (sampled judge), M5, L10, D2 |
 | 3 | Environments and RL | L7, L8, L5, D3 (tau2) |
-| 4 | Ladder complete | L1, L2, L3, L6, M2, M3 |
-| 5 | Serving at scale | S1, S2, S3, S4, S5 |
-| 6 | The Engineer | A1-A8 |
-| 7 | Platform and ops | K1-K5, infra (Kubernetes, Argo, Redpanda, ClickHouse) |
-| 8 | SaaS | B1-B7, C2 (TS), C5, C7, C9 |
+| 4 | Ladder complete | L1/S5, L2, L3, L6, M1 (embeddings), C8 (paraphrases), M2, M3 |
+| 5 | Serving at scale | S1 (AWQ), S2, S3, S4 (learned) |
+| 6 | The Engineer | A1-A8, U6 |
+| 7 | Platform and ops | K1-K4, infra (Kubernetes, Argo, Redpanda, ClickHouse) |
+| 8 | SaaS | B1-B7, C2, C7, K5, U2, U5, U8 |
 | 9 | Public proof and launch | U7, case study, v1.0.0 |
 
 ## 11. Roadmap after v1

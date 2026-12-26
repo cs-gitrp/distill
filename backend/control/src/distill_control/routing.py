@@ -2,38 +2,63 @@
 
 from __future__ import annotations
 
-import json
 import logging
 import threading
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass, field
+from typing import Any
 
+from distill_core import clock
+from distill_core.replies import fits
 from distill_gateway.students import ORIGINAL, Ask, Plan, Result, Student
 
-from distill_control.rollout import Rollout, Seen, Stage
+from distill_control.rollout import LIVE, Rollout, Seen, Stage
 
 log = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True, slots=True)
 class Route:
-    """One slice: a named task of one app."""
+    """One slice: the requests of one app's task whose first message begins with `opening` and ends with `ending`.
+
+    An app files different prompts under one task name (DocuMind has ten kinds of `rewrite`). A student has learnt and
+    was examined on one of them, so the name alone never sends it a request. With a card these are all of the app's own
+    words around the conversation: when the app changes its instructions, its calls go back to the original.
+    """
 
     rollout: Rollout
     student: Student
-    readable: Callable[[str], bool]
+    opening: str
+    reads: Mapping[str, Any]
+    cases: list[dict[str, Any]] = field(default_factory=list)  # must-pass cases, for the live model
+    ending: str = ""
+    alert: Callable[[str], object] | None = None  # tells people something that is no move of the rollout
+
+    def covers(self, body: Mapping[str, Any]) -> bool:
+        messages = body.get("messages")
+        first = messages[0] if isinstance(messages, list) and messages else None
+        text = first.get("content") if isinstance(first, dict) else None
+        if not isinstance(text, str) or len(text) < len(self.opening) + len(self.ending):
+            return False
+        return text.startswith(self.opening) and text.endswith(self.ending)
+
+    def readable(self, text: str) -> bool:
+        return fits(text, self.reads)
+
+
+Key = tuple[str, str, str]  # tenant, app, task
 
 
 class Routes:
     """The gateway's router. Requests of tasks without a rollout go to the original model."""
 
-    def __init__(self, routes: Mapping[tuple[str, str, str], Route]) -> None:  # (tenant, app, task)
+    def __init__(self, routes: Mapping[Key, Route]) -> None:
         self._routes = dict(routes)
         self._lock = threading.Lock()
 
     def __call__(self, ask: Ask) -> Plan:
         route = self._routes.get((ask.app.tenant, ask.app.name, ask.task or ""))
-        if route is None:
+        if route is None or not route.covers(ask.body):
             return ORIGINAL
         with self._lock:
             stage, takes = route.rollout.stage, route.rollout.takes(ask.key)
@@ -42,6 +67,49 @@ class Routes:
         if stage is Stage.SHADOW:
             return Plan(shadow=route.student, readable=route.readable)
         return ORIGINAL
+
+    def keys(self) -> list[Key]:
+        return list(self._routes)
+
+    def live(self) -> dict[Key, Route]:
+        with self._lock:
+            return {k: r for k, r in self._routes.items() if r.rollout.stage in LIVE}
+
+    def start(self, key: Key, at: float, card: str) -> None:
+        with self._lock:
+            self._routes[key].rollout.start(at, card)
+
+    def roll_back(self, key: Key, at: float, why: str) -> bool:
+        """Whether there was anything to take back. A model in shadow answers nobody, and goes on watching."""
+        with self._lock:
+            rollout = self._routes[key].rollout
+            if rollout.stage not in LIVE:
+                return False
+            rollout.roll_back(at, why)
+            return True
+
+    def cases_asked(self, key: Key, at: float, wrong: Mapping[str, str]) -> None:
+        with self._lock:
+            self._routes[key].rollout.cases_asked(at, wrong)
+
+    def look(self, tenant: str, app: str) -> list[dict[str, Any]]:
+        now = clock.now()
+        with self._lock:
+            return [
+                {
+                    "task": task,
+                    "opening": r.opening,
+                    "student": r.rollout.student,
+                    "stage": r.rollout.stage,
+                    "share": r.rollout.share,
+                    "waits_for": r.rollout.waits_for(now),
+                    "cases_checked": r.rollout.checked,
+                    "card": r.rollout.approval,
+                    "history": [asdict(e) for e in r.rollout.history],
+                }
+                for (t, a, task), r in self._routes.items()
+                if (t, a) == (tenant, app)
+            ]
 
     def _note(self, route: Route, r: Result) -> None:
         with self._lock:
@@ -54,16 +122,3 @@ class Routes:
                     seconds=r.seconds,
                 )
             )
-
-
-def json_with(**fields: type) -> Callable[[str], bool]:
-    """Checks that an answer is a JSON object holding these fields with something in them."""
-
-    def readable(text: str) -> bool:
-        try:
-            answer = json.loads(text)
-        except ValueError:
-            return False
-        return isinstance(answer, dict) and all(isinstance(v := answer.get(k), t) and v for k, t in fields.items())
-
-    return readable

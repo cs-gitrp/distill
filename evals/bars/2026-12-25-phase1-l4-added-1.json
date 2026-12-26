@@ -1,0 +1,20 @@
+{
+ "registered": "2026-12-25",
+ "phase": "1",
+ "adds_to": "2026-12-25-phase1-l4-method.json",
+ "rule": "Written before any real recording existed, before any model was trained on one and before any golden was read. No bar moves. One condition is added, and two statements of the first file are made more exact.",
+ "why": "A fresh reviewer simulated a student that never says an opinion is asked. Only about 7% of the goldens ask for one, so over all goldens it could still end within 5 points of the teacher. The model that is wrong on purpose was not scored on this.",
+ "added_condition": {
+  "name": "sees the questions that ask for an opinion",
+  "over": "the goldens whose conversation was planned to end in a question for an opinion; at least 30 of them, or the answer is can't tell",
+  "metric": "(student - never) / (teacher - never), each the share of those goldens where DocuMind ends up seeing that an opinion is asked; `never` is a model that never says so, which leaves what DocuMind's own list of words catches",
+  "op": ">",
+  "value": 0.5,
+  "if": "teacher - never is at least 10 points; if not, the answer is can't tell"
+ },
+ "must_pass": "Four cases are added that also check asks_for_opinion (opinion-1 to opinion-4). The teacher is asked them before any student is trained; one that it fails itself is only reported, as before. Their final marks are in the plan's fingerprint of the file.",
+ "exact": {
+  "small_samples": "The first file says the bootstrap alone lets a model that is exactly 3 points worse through about twice as often as it should at the smallest sample. The second interval does not cure that when every disagreement goes against the student: 4.9% with and without it at 436 goldens. At about 1,000 goldens the rule lets it through in 2.5 to 3.3% of tries.",
+  "independence": "Goldens count as independent though they come from about 12 documents. If a student is 3 points worse on average but unevenly so over the documents, it is let through more often: 4.0% of tries with a spread of 1 point between documents, 6.1% with 2, 9.5% with 3 (simulated; the real spread is not known). The card names the number of documents and the measurements hold the difference on each. The decision rule stays."
+ }
+}

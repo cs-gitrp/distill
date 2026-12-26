@@ -20,3 +20,11 @@ a wrong rollback only costs money for a while.
 ## Consequences
 
 Slower promotions; a clear answer to "what stops your agent from doing something stupid?"; an audit trail per change.
+
+## In the prototype (25 Dec 2026)
+
+There is no sign-in yet, so the approver is whoever holds `DISTILL_APPROVER_KEY`. The server refuses to start if an app
+holds the same key. `POST /v1/slices/start` takes that key and the exact hash of a card whose answer is `promote`; `POST
+/v1/slices/rollback` takes the app's own key. Each move is written to `DISTILL_ROLLOUTS`: after a restart a rollout goes
+on, a rollback stays, and a missing or damaged record means shadow. The free Space wipes its disk, so there every
+restart means shadow.

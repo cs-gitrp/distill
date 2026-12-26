@@ -7,7 +7,7 @@ import time
 import httpx
 import pytest
 from distill_control.rollout import Limits, Rollout, Stage
-from distill_control.routing import Route, Routes, json_with
+from distill_control.routing import Route, Routes
 from distill_core.events import Keep
 from distill_gateway.app import create_app
 from distill_gateway.config import App, Settings, key_digest
@@ -25,7 +25,8 @@ class World:
         if stage is Stage.CANARY:
             self.rollout.start(0.0, CARD)
         student = Student("s1", "http://student/v1", "tiny")
-        routes = Routes({("t", "a", "rewrite"): Route(self.rollout, student, json_with(question=str))})
+        reads = {"question": {"text": [3, 400]}}
+        routes = Routes({("t", "a", "rewrite"): Route(self.rollout, student, "Rewrite", reads)})
         http = httpx.AsyncClient(transport=httpx.MockTransport(self.model))
         self.client = TestClient(create_app(SETTINGS, None, http, router=routes))
 
@@ -40,9 +41,9 @@ class World:
 
         return httpx.Response(200, headers={"content-type": "application/json"}, content=chunks())
 
-    def ask(self, n, task="rewrite"):
+    def ask(self, n, task="rewrite", messages=({"role": "user", "content": "Rewrite this: why?"},)):
         headers = {"Authorization": "Bearer dk", "X-Distill-Task": task, "X-Distill-Conversation": f"c{n}"}
-        r = self.client.post("/v1/chat/completions", headers=headers, json={"model": "big", "messages": []})
+        r = self.client.post("/v1/chat/completions", headers=headers, json={"model": "big", "messages": messages})
         return r.headers["X-Distill-Route"], r.json()["choices"][0]["message"]["content"]
 
 
@@ -83,8 +84,18 @@ def test_other_tasks_are_left_alone():
         assert w.ask(1, task="answer")[0] == "original" and w.ask(1)[0] == "student:s1"
 
 
-def test_what_the_app_can_read():
-    ok = json_with(question=str)
-    assert ok('{"question": "x"}') and ok(' {"question": "x", "more": 1}\n')
-    for bad in ("", "x", "[]", "{}", '{"question": ""}', '{"question": 3}', '```json\n{"question": "x"}\n```'):
-        assert not ok(bad)
+@pytest.mark.parametrize(
+    "messages",
+    [
+        [],
+        "Rewrite",
+        [None],
+        [{"role": "user"}],
+        [{"role": "user", "content": [{"type": "text", "text": "Rewrite this"}]}],
+        [{"role": "user", "content": "Translate this question: Rewrite"}],
+    ],
+)
+def test_another_prompt_under_the_same_name_is_left_alone(messages):
+    w = World()
+    with w.client:
+        assert w.ask(1, messages=messages)[0] == "original"

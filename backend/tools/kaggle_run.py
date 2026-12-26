@@ -7,16 +7,19 @@
 
 A job is a Python file split by `# %%` lines. `# %% [markdown]` starts a text cell, `# %% file: x.py` a cell that writes
 that file on Kaggle. `--set` replaces the value of a top-level `KEY = ...` line, because Kaggle does not pass on our
-environment. GPU jobs always ask for the T4 by name: the default maps to a retired card and can queue for hours.
+environment; a word that isn't Python becomes text. GPU jobs always ask for the T4 by name: the default maps to a
+retired card and can queue for hours.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
 import csv
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 import time
@@ -53,6 +56,10 @@ def with_settings(source: str, settings: list[str]) -> str:
         n = len(line.findall(source))
         if n != 1:
             raise SystemExit(f"--set {key}: expected one `{key} = ...` line in the job, found {n}")
+        try:
+            ast.literal_eval(value)
+        except (ValueError, SyntaxError):
+            value = repr(value)  # a bare word is text: DISTILL=abc123
         source = line.sub(f"{key} = {value}".replace("\\", r"\\"), source)
     return source
 
@@ -86,7 +93,7 @@ def push(a: argparse.Namespace) -> None:
     }
     (folder / "kernel-metadata.json").write_text(json.dumps(meta, indent=1), encoding="utf-8")
     extra = ["--accelerator", ACCELERATOR] if a.gpu else []
-    reply = kaggle("kernels", "push", "-p", str(folder), "-t", str(a.timeout), *extra)
+    reply = kaggle("kernels", "push", "-p", str(folder), "-t", str(a.timeout or (7200 if a.gpu else 43200)), *extra)
     print(reply)
     if "successfully pushed" not in reply.lower():
         sys.exit("push failed")
@@ -108,10 +115,16 @@ def wait(a: argparse.Namespace) -> None:
 
 
 def pull(a: argparse.Namespace) -> None:
-    folder = OUT / a.name / "output"
-    folder.mkdir(parents=True, exist_ok=True)
+    """Replaces what an earlier run left here: an old file among new ones looks like a result."""
+    folder, fresh = OUT / a.name / "output", OUT / a.name / "fresh"
+    shutil.rmtree(fresh, ignore_errors=True)
+    fresh.mkdir(parents=True)
     pattern = ["--file-pattern", a.only] if a.only else []
-    print(kaggle("kernels", "output", f"{OWNER}/{a.name}", "-p", str(folder), "-o", *pattern))
+    print(kaggle("kernels", "output", f"{OWNER}/{a.name}", "-p", str(fresh), "-o", *pattern))
+    if not any(fresh.iterdir()):
+        sys.exit("nothing was downloaded; what was there before is untouched")
+    shutil.rmtree(folder, ignore_errors=True)
+    fresh.rename(folder)
 
 
 def log(a: argparse.Namespace) -> None:
@@ -132,7 +145,7 @@ def main() -> None:
     s.add_argument("--name")
     s.add_argument("--set", action="append", default=[])
     s.add_argument("--from", dest="source", action="append", default=[])
-    s.add_argument("--timeout", type=int, default=7200)
+    s.add_argument("--timeout", type=int, help="seconds; 2 hours with a card, 12 without: those cost nothing")
     s.set_defaults(run=push)
     s = sub.add_parser("wait")
     s.add_argument("name")

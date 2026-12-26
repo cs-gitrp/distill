@@ -1,0 +1,19 @@
+{
+  "registered": "2026-12-25",
+  "phase": "1",
+  "clarifies": "2026-12-24-phase1.json",
+  "bars_touched": ["C4.recall_all", "C4.recall_checksum"],
+  "rule": "Written before the second set was scored once. No bar moves.",
+  "why_a_second_set": "The first test half was scored on 24 Dec 2026 (98.3% and 100%) and is used up. The scrubber has changed a lot since, so today's version has no score.",
+  "set": "backend/evals/src/distill_evals/pii_set_2.py, 1,000 snippets from seed 4051. Written by somebody who had not read the scrubber's rules, and not opened by whoever worked on the scrubber before its score was out. One way of writing one id became known in a report on the set; it is counted, and shown apart.",
+  "scored": "Once, by hand, in GitHub Actions, on the finished scrubber. Whatever it says is published.",
+  "which_details_count": "95% of all details of the kinds the first set had, 99% of Aadhaar, PAN and card numbers: C4.recall_all and C4.recall_checksum, as registered.",
+  "reported_without_bar": [
+    "the kinds the first set did not have (phones abroad, passports, voter ids, licences, bank accounts, IBANs, social security numbers)",
+    "home addresses",
+    "passwords and one-time codes",
+    "every language and name script on its own",
+    "precision"
+  ],
+  "not_covered": "Birth dates are not in the set."
+}

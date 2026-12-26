@@ -1,0 +1,105 @@
+.jump { position: relative; z-index: 1; min-height: 100svh; padding: clamp(5rem, 11.5svh, 7.5rem) var(--side) 2rem; pointer-events: none; }
+.jump :is(button, a) { pointer-events: auto; }
+.jump h1, .key h2 { font-size: 7.6vw; line-height: 0.8; letter-spacing: -0.05em; }
+:is(.jump h1, .key h2) span { display: block; white-space: nowrap; }
+:is(.jump h1, .key h2) span:first-child { font-stretch: 150%; margin-left: -0.04em; }
+:is(.jump h1, .key h2) span:last-child { font-stretch: 52%; font-weight: 800; letter-spacing: 0; word-spacing: 0.1em; margin-top: 0.08em; }
+
+/* everything here is placed by height: --zero is the giant's head, --k one point */
+.field { position: absolute; inset: 0; z-index: -1; height: 100svh; }
+.zero { position: absolute; left: 0; right: 0; top: var(--zero); padding: 0.35rem var(--side); border-top: 3px dashed var(--ink); font-weight: 700; opacity: 0; transition: opacity 0.4s; }
+.field[style*="--zero"] .zero { opacity: 1; }
+.tape { position: absolute; inset: 0; width: 100%; height: 100%; overflow: hidden; }
+.tape path { fill: none; stroke: #0d1440; stroke-width: clamp(34px, 3.2vw, 52px); pointer-events: stroke; cursor: ns-resize; touch-action: none; }
+.tape path:active { cursor: grabbing; }
+.tape text { fill: #ff8a5a; font: 850 clamp(1.05rem, 1.7vw, 1.8rem)/1 var(--loud); font-stretch: 110%; pointer-events: none; user-select: none; white-space: pre; }
+:global([data-theme="dark"]) .tape path { stroke: #ff5a1f; }
+:global([data-theme="dark"]) .tape text { fill: #180700; }
+
+.marks { position: absolute; inset: 0; }
+.marks i { position: absolute; left: calc(var(--x) - var(--wide) * 0.5); width: var(--wide); border-radius: 0.8rem; background: #ff5a1f; opacity: 0; transform: scaleY(0); }
+.marks i[data-tone="bad"] { background: #0d1440; }
+.marks i[data-on] { opacity: 0.42; transform: none; transition: transform 0.7s var(--spring), opacity 0.2s; }
+.marks span { position: absolute; left: calc(var(--x) + var(--wide) * 0.62); translate: 0 -50%; white-space: nowrap; font: 850 clamp(1.2rem, 2vw, 2.2rem)/1 var(--loud); font-stretch: 80%; scale: 0; transform-origin: 0 50%; }
+.marks span::before { content: ""; position: absolute; right: calc(100% + 0.4rem); top: 50%; width: calc(var(--wide) * 1.12); height: 4px; margin-top: -2px; border-radius: 2px; background: var(--ink); }
+.marks span[data-on] { scale: 1; transition: scale 0.5s var(--spring); }
+.marks b { display: block; font-weight: inherit; }
+.marks [data-is="high"] b { translate: 0 var(--up); }
+.marks [data-is="low"] b { translate: 0 var(--down); }
+.marks small { font: 650 0.95rem/1 var(--sans); }
+
+.says { position: absolute; left: var(--side); bottom: 1.9rem; width: min(31vw, 32rem); }
+.says h2 { font-size: clamp(1.5rem, 2.3vw, 2.7rem); font-stretch: 140%; line-height: 0.95; }
+.says p { margin-top: 0.8rem; font-size: clamp(1.05rem, 1.2vw, 1.25rem); }
+.says .act { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+.says :global(.button.quiet) { background: var(--ground); }
+
+.sheet { position: relative; z-index: 1; padding: 22svh 38vw 20svh var(--side); }
+.sheet h2 { font-size: clamp(2.6rem, 5.6vw, 6.4rem); font-stretch: 140%; }
+.lead { margin-top: 1.1rem; max-width: 34em; font-size: clamp(1.05rem, 1.3vw, 1.35rem); }
+.gates { margin-top: 2.6rem; }
+.gates li { display: grid; grid-template-columns: 3.6rem 1fr auto; column-gap: 1.1rem; align-items: center; padding: 1.05rem 0; border-top: 3px solid var(--ink); }
+.gates li:last-child { border-bottom: 3px solid var(--ink); }
+.gates i { grid-row: span 2; width: 3.6rem; height: 3.6rem; border-radius: 50%; background: radial-gradient(circle at 34% 26%, #fff 0 12%, #fff 40%, #cfcbdc 78%, #9d97b0); }
+.gates [data-ok="true"] i { background: radial-gradient(circle at 34% 26%, #fff 0 9%, #ffb48a 26%, #ff5a1f 62%, #c22a00); }
+.gates [data-ok="false"] i { background: radial-gradient(circle at 34% 26%, #9fa6d8 0 6%, #39407a 26%, #0d1440 66%, #04061a); }
+.gates b { font: 850 clamp(1.35rem, 2.3vw, 2.5rem)/1.05 var(--loud); font-stretch: 72%; letter-spacing: -0.01em; }
+.gates span { grid-column: 2; }
+.gates em { grid-column: 3; grid-row: 1 / 3; max-width: 11rem; text-align: right; font: 750 1.05rem/1.15 var(--loud); font-stretch: 84%; }
+.sheet h3 { margin-top: 4.5rem; font-size: clamp(1.7rem, 2.8vw, 3.2rem); font-stretch: 130%; }
+.claim { margin-top: 1rem; font: 750 clamp(1.25rem, 1.8vw, 2rem)/1.2 var(--loud); font-stretch: 78%; }
+.plan { margin-top: 1.2rem; }
+.plan > div { padding: 0.7rem 0; border-top: 2px solid color-mix(in srgb, var(--ink) 35%, transparent); }
+.plan dt { font-weight: 800; }
+.plan dd { margin-top: 0.15rem; overflow-wrap: anywhere; }
+.scroll { margin-top: 1.2rem; overflow-x: auto; }
+.sheet table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.sheet :is(th, td) { text-align: left; padding: 0.7rem 1.1rem 0.7rem 0; border-bottom: 2px solid color-mix(in srgb, var(--ink) 35%, transparent); vertical-align: baseline; }
+.sheet td:not(:last-child) { font: 800 1.3rem/1 var(--loud); font-stretch: 80%; white-space: nowrap; }
+.failures { margin-top: 1rem; }
+.failures summary { cursor: pointer; font-weight: 700; padding: 0.6rem 0; }
+.failures li { margin-top: 1.4rem; }
+.caveats { margin-top: 1rem; }
+.caveats li { padding: 0.6rem 0 0.6rem 1.6rem; position: relative; }
+.caveats li::before { content: ""; position: absolute; left: 0; top: 1.05em; width: 0.7rem; height: 0.7rem; border-radius: 50%; background: #ff5a1f; }
+
+.key { position: relative; z-index: 1; min-height: 100svh; padding: 15svh var(--side) 4rem; }
+.key .lead { max-width: 28em; font-size: clamp(1.1rem, 1.5vw, 1.6rem); }
+.key p + p { margin-top: 1.3rem; }
+.print { max-width: 24em; font-size: 0.98rem; }
+@media (prefers-reduced-motion: no-preference) { .key .lead[data-again] { animation: nudge 0.45s var(--out); } }
+@keyframes nudge { 20% { transform: translateX(-10px); } 50% { transform: translateX(8px); } }
+
+@media (max-width: 819px), (max-aspect-ratio: 1/1) {
+  .jump { padding-top: 4.6rem; }
+  .jump h1, .key h2 { font-size: 13.4vw; }
+  .key h2 span:first-child { white-space: normal; }
+  .key h2 span:last-child { font-size: 1.4em; }
+  .says { position: static; width: auto; }
+  .says h2 { margin-top: 1rem; font-size: clamp(1.25rem, 4.8vw, 2.6rem); font-stretch: 110%; }
+  .says p { margin-top: 0.4rem; font-size: clamp(0.98rem, 2.5vw, 1.5rem); line-height: 1.32; }
+  .zero { padding: 0 var(--side) 0.5rem 62vw; line-height: 1.05; text-align: right; translate: 0 -100%; border-top: 0; border-bottom: 3px dashed var(--ink); }
+  .says .act { position: absolute; right: var(--side); top: calc(100svh - 4.4rem); margin: 0; }
+  .sheet { padding: 16svh var(--side) 14svh; }
+  .gates li { grid-template-columns: 2.6rem 1fr; }
+  .gates i { width: 2.6rem; height: 2.6rem; grid-row: span 3; }
+  .gates em { grid-column: 2; grid-row: auto; text-align: left; margin-top: 0.3rem; max-width: none; }
+  .key { padding-top: 13svh; }
+}
+/* laptops: the words at the bottom have to stay below the tape */
+@media (min-width: 820px) and (min-aspect-ratio: 1/1) and (max-height: 800px) {
+  .jump { padding-top: 4.6rem; }
+  .jump h1 { font-size: min(7.6vw, 12.5svh); }
+  .says { bottom: 1.1rem; width: 34vw; }
+  .says h2 { font-size: 1.35rem; }
+  .says p { margin-top: 0.5rem; font-size: 1rem; line-height: 1.32; }
+  .says .act { margin-top: 0.7rem; }
+}
+/* very low windows: the words come one after the other, and the tape hangs where it can */
+@media (max-height: 560px) {
+  .jump { display: grid; align-content: start; gap: 1rem; }
+  .jump h1, .key h2 { font-size: min(7.6vw, 14svh); }
+  .says { position: static; width: auto; max-width: 34rem; padding: 0.6rem 0; }
+  .says > * { width: fit-content; background: var(--ground); box-shadow: 0 0 0 0.4rem var(--ground); border-radius: 0.6rem; }
+  .says .act { position: static; margin-top: 1rem; }
+}

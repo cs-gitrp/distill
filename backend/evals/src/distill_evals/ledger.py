@@ -49,15 +49,34 @@ class Entry:
         return json.dumps(row | {"hash": self.hash}, ensure_ascii=False)
 
 
+def text(e: Entry) -> str:
+    """Exactly what an entry's hash is made from."""
+    return _text(e.seq, e.at, e.kind, e.body, e.prev)
+
+
 def digest(seq: int, at: str, kind: str, body: dict[str, Any], prev: str) -> str:
-    text = json.dumps([seq, at, kind, body, prev], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
-    return hashlib.sha256(text.encode()).hexdigest()
+    return hashlib.sha256(_text(seq, at, kind, body, prev).encode()).hexdigest()
+
+
+def _text(seq: int, at: str, kind: str, body: dict[str, Any], prev: str) -> str:
+    return json.dumps([seq, at, kind, body, prev], sort_keys=True, ensure_ascii=False, separators=(",", ":"))
 
 
 def read(path: Path) -> list[Entry]:
     if not path.exists():
         return []
-    return [Entry(**json.loads(line)) for line in path.read_text(encoding="utf-8").splitlines()]
+    out = []
+    for n, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
+        if not line:
+            continue
+        try:
+            entry = Entry(**json.loads(line))
+        except (ValueError, TypeError) as e:
+            raise Refused(f"line {n} of the ledger is not an entry") from e
+        if entry.line() != line.rstrip("\r"):  # a key written twice shows people one thing and the hash another
+            raise Refused(f"line {n} of the ledger does not read back as it is written")
+        out.append(entry)
+    return out
 
 
 def problems(entries: list[Entry]) -> list[str]:

@@ -1,34 +1,41 @@
 # Distill: Data, Models, APIs and Licences
 
-**Status:** planned · 24 Dec 2026 · "Verify" means not confirmed from a primary source in this planning pass; check the
-LICENSE file or model card before first use and update this table.
+**Status:** the list for the whole product; each section says what is in use today · 25 Dec 2026 · "Verify" means not
+confirmed from a primary source yet; check the LICENSE file or model card before first use and update this table.
 
 **Rule:** non-commercial or restricted items are fine for the prototype only. Each row says what production would need.
 
 ## 1. Data Distill trains or evaluates on
 
+**In use:** the synthetic traffic (rehearsals only, no usable recording yet), DocuMind's test sets as an exclusion list,
+the seeded PII set and spike A's chat set. **Planned:** the other rows. No trace of a real person has been taken in.
+
 | Data | Source / link | Licence | Size | Used for | Production implication |
 |---|---|---|---|---|---|
-| DocuMind agent traces (real) | Captured by the Distill gateway; Langfuse history import | Chandan's own data; users' content under DocuMind's privacy page | small (personal project traffic) | D1 slices, goldens | DocuMind's privacy page must say traces may train DocuMind's own models; scrubbed before storage |
-| DocuMind traces (synthetic) | Traffic synthesiser (`backend/learning/kaggle/documind_traffic.py`) driving the real agent on 13 US government documents that no DocuMind benchmark or training set uses; gpt-oss-20b self-hosted | own | as needed (budgeted by GPU hours) | D1 volume | Labelled synthetic; reported separately |
-| DocuMind frozen benchmark (54 questions + corpus) | `documind-backend/evals/benchmark` | own | 54 questions | **Exclusion list**; final once-per-model check | Never trained on |
+| DocuMind agent traces (real) | Captured by the Distill gateway; Langfuse history import | Chandan's own data; users' content under DocuMind's privacy page | small (personal project traffic) | D1 slices, goldens | DocuMind's privacy page has said since 24 Dec 2026 that traces may train DocuMind's own models, and its promises bind every use: scrubbed before storage, kept at most 90 days, deletions honoured, models never published |
+| DocuMind traces (synthetic) | Traffic synthesiser (`backend/learning/kaggle/documind_traffic.py`) driving the real agent on 27 US government documents that no DocuMind benchmark or training set uses: 13 for every kind of question, 14 more for follow-ups, the last of which are only in the goldens. A document that fails to download is skipped, so the final count comes from the recording; gpt-oss-20b self-hosted | own | as needed (budgeted by GPU hours) | D1 volume | Labelled synthetic; reported separately |
+| DocuMind's test sets: the frozen benchmark (54 questions + corpus) and its other eval questions | `documind-backend/evals` | own | 454 texts and the documents, registered as hashes | **Exclusion list**; the benchmark is also the final once-per-model check | Never trained on |
 | CardioBot traces | Distill gateway on CardioBot's Groq path | own; CardioSense users' chat text | small | D2 | CardioSense privacy page update; health text is sensitive: scrub, short retention |
 | CardioBot 300-question eval set | `cardiosense_ml/guide/eval` | own | 300 | Must-pass golden | Never trained on |
 | tau2-bench tasks, tools, policies, user simulator | https://github.com/sierra-research/tau2-bench (τ-bench 2.0) | verify (third-party indexes say MIT) | airline/retail/telecom + new domains; task counts: verify per pinned version | D3 train/test, gym env | If MIT, fine; respect train/test split |
 | BFCL V4 | https://gorilla.cs.berkeley.edu/leaderboard.html · `bfcl-eval` on PyPI | verify (Gorilla repo) | thousands of function-calling cases | Forgetting check, public number | Eval only |
 | General tool-use / instruction mix for SFT | Candidates: a permissively licensed function-calling dataset (e.g. Salesforce xLAM-60k: verify licence, it has had CC-BY-NC terms), Glaive function calling v2 (verify), NVIDIA/HF open instruction sets (verify) | **verify each** | 10-60k rows | 10-20% mix to limit forgetting | Production needs a commercially usable mix; prefer Apache/MIT/CC-BY sets |
-| Seeded PII set | Constructed: Faker `en_IN` + hand-written Hinglish and Devanagari snippets | own | 1,000 | C4 recall test | none |
+| Seeded PII set | Constructed: our own name lists + hand-written English, Hinglish and Devanagari sentences | own | 1,000 | C4 recall test; the test half is used up, a second, blind set is not scored yet | none |
+| Small public chat set | https://huggingface.co/datasets/HuggingFaceTB/everyday-conversations-llama3.1-2k | verify | about 2,000 conversations | Spike A only: does each candidate train on a T4? | Not used for any model we keep |
 | Paraphrase / near-miss cache set | Constructed from DocuMind questions with numbers/entities swapped | own | 500 pairs | Cache false-hit test | none |
 | Human labels | Chandan (DocuMind, CardioBot, tau2 human-played set) | own | ~200 per family + 30 tau2 tasks × 2 agents | Judge calibration, PPI, sim2real | Customers label their own in the review queue |
 | AppWorld (optional) | https://appworld.dev (verify) | verify | — | P2 comparison | Eval only |
 
 ## 2. Models
 
+**In use:** GLiNER (the scrubber) and Qwen3.5-2B (the first student, not trained on recorded work yet). Spike A also
+tried Qwen3.5-4B, Gemma 4 E2B and Qwen3-4B-Instruct-2507, spike B Qwen3.5-9B. **Planned:** the others.
+
 | Model | Link | Licence | Role | Production implication |
 |---|---|---|---|---|
 | Qwen3.5-0.8B / 2B / 4B (+ Base) | https://huggingface.co/Qwen/Qwen3.5-2B (and siblings) | Apache-2.0 (0.8B card confirmed; others per release coverage, verify each card) | Students | Fine commercially; keep NOTICE |
 | Qwen3.5-9B | https://huggingface.co/Qwen/Qwen3.5-9B | Apache-2.0 (verify card) | Tutor for OPD | Fine |
-| Gemma 4 E2B / E4B | https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/ | Apache-2.0 (from Gemma 4 on) | Second student family | Fine |
+| Gemma 4 E2B / E4B | https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/ | Apache-2.0 (from Gemma 4 on) | Second student family, still open: vLLM couldn't serve E2B on a T4 (ADR-0002) | Fine |
 | Qwen3-4B-Instruct-2507 | Hugging Face `Qwen/Qwen3-4B-Instruct-2507` (verify) | Apache-2.0 (verify) | Fallback student | Fine |
 | bge-m3 | Hugging Face `BAAI/bge-m3` | MIT (verify) | Signature embeddings (mining, router, cache) | Fine |
 | GLiNER multi PII v1 | https://huggingface.co/urchade/gliner_multi_pii-v1 | Apache-2.0 (card read 24 Dec 2026) | Finds names in English, Hinglish and Devanagari; chosen by a comparison of 8 models (`results/2026-12-24-name-models.json`) | Fine |
@@ -37,6 +44,9 @@ LICENSE file or model card before first use and update this table.
 | EAGLE-3 draft heads | per base model (e.g. vLLM's `qwen3_eagle3` support: https://docs.vllm.ai/en/latest/api/vllm/model_executor/models/qwen3_eagle3/) | per draft (verify) | Speculative decoding | Train our own drafts if licences unclear |
 
 ## 3. Teachers (models whose outputs we learn from)
+
+**In use:** gpt-oss-20b, self-hosted. **Planned:** the gate that enforces this table (L10); until then we keep to it by
+hand.
 
 | Teacher | Where | Weights licence | Output-use terms | Distill policy |
 |---|---|---|---|---|
@@ -49,34 +59,46 @@ LICENSE file or model card before first use and update this table.
 
 ## 4. Software dependencies
 
+**In use:**
+
 | Dependency | Licence | Use |
 |---|---|---|
 | FastAPI, uvicorn, httpx, pydantic | MIT / BSD | gateway, API |
-| LiteLLM (as a library, for provider translation) | MIT (verify; enterprise folder separate) | gateway adapters |
-| TRL | Apache-2.0 | SFT, GRPO, GKD/GOLD (experimental namespace) |
-| Unsloth | Apache-2.0 (verify) | memory-efficient training on T4 |
+| DuckDB | MIT | prototype store |
+| numpy | BSD | statistics |
+| PyTorch, GLiNER | BSD / Apache-2.0 (verify) | finding names |
+| TRL | Apache-2.0 | SFT; later GRPO, GKD/GOLD (experimental namespace) |
 | PEFT, Transformers (v5 for Qwen3.5) | Apache-2.0 | LoRA |
+| vLLM | Apache-2.0 | serving the student on a T4 (Kaggle jobs) |
+| llama.cpp | MIT | the self-hosted teacher; GGUF serving on a CPU |
+| Next.js 16, React 19 | MIT | web app |
+
+Temporal and chDB were tried in spike C only.
+
+**Planned:**
+
+| Dependency | Licence | Use |
+|---|---|---|
+| LiteLLM (as a library, for provider translation) | MIT (verify; enterprise folder separate) | gateway adapters |
+| Unsloth | Apache-2.0 (verify) | memory-efficient training on T4 |
 | OpenPipe ART (alternative GRPO path) | Apache-2.0 | agent RL, credited if used |
 | Prime Intellect `verifiers` | MIT (PyPI classifier; verify repo) | environments |
 | OpenEnv | verify (maintainer and licence) | env interop |
 | DSPy (GEPA) | MIT | prompt optimisation |
 | Inspect AI | MIT | eval harness |
 | promptfoo / PyRIT | MIT / MIT | red team |
-| vLLM | Apache-2.0 | serving |
 | SGLang | Apache-2.0 | serving alternative |
 | XGrammar | Apache-2.0 | structured output |
-| llama.cpp | MIT | GGUF CPU serving |
 | AutoAWQ / llm-compressor | MIT / Apache-2.0 (verify which is maintained) | AWQ quantisation |
 | HDBSCAN, UMAP-learn | BSD-3 | mining |
 | LightGBM | MIT | distillability predictor |
-| scikit-learn, numpy, scipy | BSD | stats, router baseline |
+| scikit-learn, scipy | BSD | router baseline |
 | Evidently | Apache-2.0 | drift |
 | MLflow | Apache-2.0 | registry |
 | DVC | Apache-2.0 | dataset versioning |
 | Temporal (server, Python SDK) | MIT | workflows |
 | OPA | Apache-2.0 | policy |
-| ClickHouse / chDB | Apache-2.0 | trace store |
-| DuckDB | MIT | prototype store |
+| ClickHouse | Apache-2.0 | trace store |
 | Postgres + pgvector | PostgreSQL / PostgreSQL | control plane |
 | Redis / RedisVL | Redis licence changed in 2024-25 (RSAL/SSPL, then AGPL option for Redis 8: verify); RedisVL MIT | cache, limits; Valkey (BSD) is the drop-in if licence matters |
 | Redpanda | BSL 1.1 (source-available; verify) | event bus; Apache Kafka (Apache-2.0) is the alternative |
@@ -86,20 +108,21 @@ LICENSE file or model card before first use and update this table.
 | Kubernetes, Helm, ArgoCD, Argo Rollouts, Kueue, Chaos Mesh, k6 | Apache-2.0 (k6: AGPL-3.0, verify) | infra |
 | Terraform | BSL 1.1 (OpenTofu MPL-2.0 is the alternative) | IaC |
 | Vault | BSL 1.1 (OpenBao MPL-2.0 alternative) | secrets |
-| Next.js 16, React 19 | MIT | web app |
 | MCP Python/TS SDKs | MIT (verify) | MCP server |
 | A2A SDK, AG-UI | Apache-2.0 / MIT (verify) | agent interop |
-| Faker | MIT | surrogates |
 | Stripe SDK | MIT | billing |
 
 ## 5. APIs and accounts
+
+**In use:** Kaggle, GitHub Actions and one Hugging Face Space; Groq, Gemini and OpenRouter only for tests (recorded
+requests, spike B). The workflow for GitHub Pages exists. **Planned:** the others.
 
 | Service | Tier | Card needed? | Used for |
 |---|---|---|---|
 | Kaggle | free, ~30 GPU-h/week shared across projects | no | training, benchmarks |
 | Groq, Gemini (AI Studio), OpenRouter `:free` | free | no | judges, labeller, Engineer planner, GEPA reflection, rung 1 |
 | Hugging Face (Spaces, private datasets, Hub) | free | no | gateway/API host, CPU serving, snapshots, model hosting |
-| Vercel | hobby | no | web app |
+| GitHub Pages | free | no | web app |
 | Neon or Supabase | free | no | Postgres |
 | Upstash | free | no (verify) | Redis |
 | GitHub Actions / Codespaces | free (public repos; Codespaces monthly quota) | no | kind cluster, CI, drills |
@@ -109,8 +132,12 @@ LICENSE file or model card before first use and update this table.
 
 ## 6. Data handling rules
 
-- Customer data is scrubbed before storage; training text uses surrogates; display text uses tags.
-- Scrubbed datasets pushed to Kaggle are **private** Kaggle datasets and contain only Chandan's own (DocuMind,
-  CardioSense, synthetic, tau2) data in the prototype. No third-party customer data goes to Kaggle, ever; production
-  trains in the tenant's region on Distill's own GPUs.
-- Every dataset has a card: source, window, filters, hashes, licence, exclusions applied.
+- Customer data is scrubbed before storage; training text uses surrogates; display text uses tags. What the scrubber
+  doesn't find yet, home addresses and birth dates in a sentence among it, is in TRD §7.4.
+- Anything that holds traces of people is kept for at most 90 days: the store, training sets made from it, and copies on
+  Kaggle.
+- Data on Kaggle is **private** and contains only Chandan's own (DocuMind, CardioSense, synthetic, tau2) data in the
+  prototype. No third-party customer data goes to Kaggle, ever; production trains in the tenant's region on Distill's
+  own GPUs.
+- Every dataset comes with a report (source, settings, what was removed and why) and a hash. Planned: its window and
+  licence.

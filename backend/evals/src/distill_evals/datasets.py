@@ -3,6 +3,8 @@
 - **By time.** The newest calls are goldens, the ones before them development, the rest training: a model is always
   judged on what came after the data it learnt from.
 - **By person.** Someone who appears in the goldens is in neither of the others, and nobody is in both of those.
+- **One conversation, one test.** Questions from the same chat rise and fall together, so development and goldens keep
+  only the last one of each.
 - **No near copies.** A training row that says almost the same as another, or as a development or golden row, goes.
 - **No flooding.** One person supplies at most `user_cap` of the training rows.
 - **No test data.** Rows that hold registered test data are removed and counted; the finished set is checked again.
@@ -22,7 +24,7 @@ from typing import Any
 
 from distill_evals.contamination import Guard, words
 
-VERSION = 1
+VERSION = 2
 SHINGLE = 4  # words
 SKETCH = 64  # the smallest hashes of a text stand for all of them
 COMMON = 0.2  # a piece in more than this share of the rows is the app's own wording
@@ -73,6 +75,8 @@ def build(rows: Sequence[Row], guard: Guard, settings: Settings | None = None) -
     for part in ("dev", "train"):
         hits = guard.check([[_say(r["request"]), _say(r["reply"])] for r in parts[part]])
         keep(part, "holds test data", {parts[part][h.row]["request_id"] for h in hits})
+    for part in ("dev", "golden"):
+        keep(part, "earlier in the same conversation", _earlier(parts[part]))
     copies = _copies([*parts["golden"], *parts["dev"], *parts["train"]], s.near)
     keep("train", "near copy", copies)
     keep("dev", "near copy", copies)
@@ -104,6 +108,11 @@ def goldens_needed(discordant: float, margin: float) -> int:
 def _person(r: Row) -> str:
     """Who asked. When the app didn't say, each run counts as somebody of its own."""
     return str(r.get("user_code") or f"run:{r.get('run_id') or r['request_id']}")
+
+
+def _earlier(rows: Sequence[Row]) -> set[str]:
+    last = {c: r["request_id"] for r in rows if (c := r.get("conversation_code"))}
+    return {r["request_id"] for r in rows if (c := r.get("conversation_code")) and last[c] != r["request_id"]}
 
 
 def _say(body: str) -> str:
