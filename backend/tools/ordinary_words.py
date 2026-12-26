@@ -1,4 +1,4 @@
-"""List the common English words that nobody is called. Makes `distill_learning/ordinary_words.txt`.
+"""List the common English words that nobody is called, or few people. Makes `distill_learning/ordinary_words.txt`.
 
     python -I tools/ordinary_words.py <american-english-small> <given.tsv> <family.tsv> <indians.tsv> <census> > <out>
 
@@ -18,7 +18,7 @@ from collections import Counter
 from pathlib import Path
 
 HEADER = """\
-# Common English words that nobody is called. Made by backend/tools/ordinary_words.py.
+# Common English words, by whether people are called that. Made by backend/tools/ordinary_words.py.
 # Words: SCOWL, copyright 2000-2011 by Kevin Atkinson. Permission to use, copy, modify, distribute and sell these word
 # lists, the associated scripts, the output created from the scripts, and its documentation for any purpose is hereby
 # granted without fee, provided that the above copyright notice appears in all copies and that both that copyright
@@ -45,12 +45,21 @@ def main() -> None:
         if name := [w.lower() for w in re.findall(r"[A-Za-z]{2,}", line.removesuffix("@en"))]:
             first[name[0]] += 1
             later.update(name[1:])
-    files = [Path(sys.argv[5]) / f"dist.{f}" for f in ("all.last", "female.first", "male.first")]
-    census = {line.split()[0].lower() for f in files for line in f.read_text().splitlines() if line}
-    print(HEADER, end="\n\n")
+    folder = Path(sys.argv[5])
+    last, women, men = (
+        {line.split()[0].lower() for line in (folder / f"dist.{f}").read_text().splitlines() if line}
+        for f in ("all.last", "female.first", "male.first")
+    )
+    called, anybody = women | men, women | men | last
+    nobody, rarely = [], []
     for w in words:
-        if given[w] <= 2 and family[w] <= 20 and not first[w] and later[w] <= 2 and w not in census:
-            print(w)
+        if given[w] <= 2 and family[w] <= 20 and not first[w] and later[w] <= 2 and w not in anybody:
+            nobody.append(w)
+        elif given[w] < 100 and first[w] < 2 and later[w] < 5 and w not in called:
+            rarely.append(w)  # "found", "return": somewhere a family name, but in small letters nearly always the word
+    print(HEADER)
+    print("\n[nobody is called this]", *nobody, sep="\n")
+    print("\n[a family name, or rarely a first name]", *rarely, sep="\n")
 
 
 if __name__ == "__main__":

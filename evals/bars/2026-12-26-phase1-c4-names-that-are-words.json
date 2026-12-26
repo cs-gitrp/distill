@@ -1,0 +1,36 @@
+{
+  "registered": "2026-12-26",
+  "phase": "1",
+  "adds_to": "2026-12-24-phase1.json",
+  "rule": "Written before the test half was scored once. No bar moves.",
+  "why": "The first real recording was refused: the scrubber took words like 'Provider' for names and changed DocuMind's own instructions in 6 of 534 calls. The fix leaves words alone that nobody is called. It must not start to miss people called Lucky, Sunny or Honey, least of all in small letters.",
+  "set": "backend/evals/src/distill_evals/word_names.py, split 'test', 600 conversations from seed 2026. Its names, sentences and phrases are not in the half used for building. Written by the builder of the scrubber, so it is no blind set.",
+  "scored": "Once, by hand, in GitHub Actions, with the real name model, on the finished scrubber. Whatever it says is published.",
+  "bars": [
+    {
+      "id": "C4.word_names_small_letters",
+      "metric": "mentions, in small letters, of a person whose name is also a word, hidden whole",
+      "op": ">=",
+      "value": 0.95,
+      "unit": "share",
+      "measured_on": "300 conversations about such a person"
+    },
+    {
+      "id": "C4.word_names_capitals",
+      "metric": "the same, written with capitals",
+      "op": ">=",
+      "value": 0.95,
+      "unit": "share",
+      "measured_on": "the same 300 conversations"
+    },
+    {
+      "id": "C4.phrases_touched",
+      "metric": "conversations that name nobody in which any word was replaced",
+      "op": "<=",
+      "value": 0.01,
+      "unit": "share",
+      "measured_on": "300 conversations about terms in documents"
+    }
+  ],
+  "reported_without_bar": ["how often the same word, meant as a word, is hidden along with the person"]
+}

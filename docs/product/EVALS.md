@@ -47,6 +47,11 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
   a sentence were not in the set and are still not looked for. Names in Hindi script were the weak spot: 109 of 127. The
   scrubber has changed since and that test half is used up, so today's version has no score until it has been through a
   second, blind set.
+- Names that are also words (Lucky, Honey, Baby) and words that look like names ("Authorized Provider") have a set and
+  bars of their own since 26 Dec ([bars](../../evals/bars/2026-12-26-phase1-c4-names-that-are-words.json)): at least 95%
+  of such people found, in small letters too, and at most 1% of the questions about documents changed. The half used
+  for building passes them ([ADR-0015](../../adr/0015-words-that-are-also-names.md)); the other half is scored once,
+  next.
 - Overhead: a first look, not the bar's setup (ADR-0004).
 
 **Checked by unit tests only:** fail-open, no raw PII stored, the contamination guard. **Not measured yet:** stitching.

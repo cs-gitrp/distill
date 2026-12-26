@@ -1,7 +1,7 @@
 """Write down what the name model finds, so that changes to the scrubber can be compared in seconds without it.
 
     python tools/save_findings.py <out.jsonl> [recordings...]     where the model fits: Kaggle or GitHub Actions
-    python tools/compare_scrubbers.py <out.jsonl> [recordings...]  anywhere
+    python tools/measure_scrubber.py <out.jsonl> [recordings...]  anywhere
 
 Reads the practice halves of our own sets and every `rewrites.jsonl` it is given (synthetic recordings only). One line
 per piece of text the model was asked about: its hash, and where it saw a person, with how sure it was.
@@ -36,7 +36,7 @@ def ask(messages: list[str]) -> bytes:
 
 
 def practice() -> list[bytes]:
-    """The same conversations `compare_scrubbers.py` asks about."""
+    """The same conversations `measure_scrubber.py` asks about."""
     return [ask([s.text]) for s in pii_set.build("dev", 1000, 1)] + [
         ask([m]) for t in word_names.build("dev", 600, 1) for m in t.messages
     ]

@@ -508,7 +508,10 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
   ids of six other countries (listed in the file) are found only next to a word that says what they are, or under such a
   heading in a table, a CSV or the rows of a tool result.
 - **Names** in English, Hinglish and Devanagari: GLiNER multi PII, chosen by a comparison
-  ([results](../../results/2026-12-24-name-models.json)).
+  ([results](../../results/2026-12-24-name-models.json)). The model takes many ordinary words for people, so two rules
+  stand around it ([ADR-0015](../../adr/0015-words-that-are-also-names.md)): what consists only of common words that
+  nobody is called ("Authorized Provider") is not a name, by a list held against real name counts, on which Lucky,
+  Sunny and Honey are not; and who says what they are called ("mera naam lucky bisht hai") is found without the model.
 - **Not found yet:** postal addresses and birth dates in running text (only fields that name them); an account, ID or
   phone number that has none of these shapes and no word next to it that says what it is; and the ids of any country not
   listed in the file, not even when a word names them.

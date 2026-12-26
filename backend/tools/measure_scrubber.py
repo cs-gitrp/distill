@@ -1,9 +1,11 @@
-"""Compare ways of hiding names, with what the name model said saved by `save_findings.py`. See ADR-0015.
+"""How well names are hidden.
 
-    python tools/compare_scrubbers.py <findings.jsonl> [recordings...]
+    python tools/measure_scrubber.py <findings.jsonl> [recordings...]  without the model: `save_findings.py` asked it
+    python tools/measure_scrubber.py test                              with the model, on the half kept for the end
 
 Two kinds of mistake. Missing a person: mentions of people left in the practice sets. Swapping an ordinary word:
 replaced words in conversations that name nobody, and in recordings of an app answering questions about documents.
+The four ways compared in ADR-0015 were measured with this at commit 958c409.
 """
 
 from __future__ import annotations
@@ -19,17 +21,10 @@ from distill_learning.exchange import read_reply, read_request
 from distill_learning.must_pass import frame
 from distill_learning.names import NameFinder
 from distill_learning.recorded import events
-from distill_learning.scrub import Rules, Scrubber
+from distill_learning.scrub import Scrubber
 from save_findings import ask, piece_id
 
 FRAME = frame(Path(__file__).resolve().parents[2] / "evals" / "must_pass" / "documind-rewrite.json")
-VARIANTS = {
-    "0 as it is": Rules(),
-    "1 words nobody is called are careful": Rules(careful=True),
-    "2 such words are not hidden alone": Rules(alone=False),
-    "3 ...and such names only where they were seen": Rules(alone=False, whole="place"),
-    "4 ...or not at all": Rules(alone=False, whole="drop"),
-}
 
 
 class Saved:
@@ -53,43 +48,45 @@ def covered(spans: list[Any]) -> set[int]:
 
 
 def practice(scrubber: Scrubber) -> dict[str, Any]:
+    """The half of the first set that is used for building. Its other half was scored once, by `score_scrubber.py`."""
     hit, total = Counter[str](), Counter[str]()
     right = pieces = 0
-    lost: list[str] = []
     for s in pii_set.build("dev", 1000, 1):
         found = scrubber.find(s.text)
         hidden, labelled = covered(found), {i for a, b, _ in s.labels for i in range(a, b)}
         for a, b, kind in s.labels:
-            ok = {i for i in range(a, b) if s.text[i].isalnum()} <= hidden
             for name in ("all", "names") if kind == "PERSON" else ("all",):
                 total[name] += 1
-                hit[name] += ok
+                hit[name] += {i for i in range(a, b) if s.text[i].isalnum()} <= hidden
         for f in found:
             pieces += 1
             right += bool(labelled & set(range(f.start, f.end)))
-    for t in word_names.build("dev", 600, 1):
+    return shares(hit, total) | {"precision": round(right / pieces, 4)}
+
+
+def words_and_names(scrubber: Scrubber, split: str, count: int, seed: int) -> dict[str, Any]:
+    hit, total, lost = Counter[str](), Counter[str](), Counter[str]()
+    for t in word_names.build(split, count, seed):
         spans = scrubber.look([read_request(ask(list(t.messages)))])
         hidden_in = [covered(spans[m, "content"]) for m in t.messages]
         for n, a, b in t.people:
             text = t.messages[n][a:b]
-            name = "small letters" if text.islower() else "capitals"
+            name = "people in small letters" if text.islower() else "people with capitals"
+            ok = {i for i in range(a, b) if t.messages[n][i].isalnum()} <= hidden_in[n]
             total[name] += 1
-            hit[name] += (
-                ok := set(range(a, b)) - {i for i in range(a, b) if not t.messages[n][i].isalnum()} <= hidden_in[n]
-            )
-            if not ok:
-                lost.append(text.lower())
+            hit[name] += ok
+            lost[text.lower()] += not ok
         for n, a, _ in t.words:
             total["the word itself hidden"] += 1
             hit["the word itself hidden"] += a in hidden_in[n]
         if t.kind == "phrases":
             total["phrases touched"] += 1
             hit["phrases touched"] += any(hidden_in)
-            total["app wording touched"] += 1
-            wording = t.messages[-1].partition("Latest message: ")[0]
-            hit["app wording touched"] += any(i < len(wording) for i in hidden_in[-1])
-    out: dict[str, Any] = {k: f"{hit[k]}/{total[k]} {100 * hit[k] / total[k]:.1f}%" for k in total}
-    return out | {"precision": f"{100 * right / pieces:.2f}%", "people missed": dict(Counter(lost).most_common(12))}
+    return shares(hit, total) | {"people missed": dict((+lost).most_common(12))}
+
+
+def shares(hit: Counter[str], total: Counter[str]) -> dict[str, Any]:
+    return {k: [f"{hit[k]}/{total[k]}", round(hit[k] / total[k], 4)] for k in total}
 
 
 def recording(scrubber: Scrubber, calls: list[Any]) -> dict[str, Any]:
@@ -114,20 +111,23 @@ def recording(scrubber: Scrubber, calls: list[Any]) -> dict[str, Any]:
     }
 
 
-if __name__ == "__main__":
+def main() -> None:
+    key = b"measured" * 4
+    if sys.argv[1] == "test":
+        print(json.dumps(words_and_names(Scrubber(NameFinder(), key), "test", 600, 2026), indent=1))
+        return
     model = Saved(Path(sys.argv[1]))
-    recorded = {}
+    scrubber = Scrubber(NameFinder(model), key)
+    print(json.dumps(practice(scrubber) | words_and_names(scrubber, "dev", 600, 1), indent=1))
     for path in map(Path, sys.argv[2:]):
         sides = [
             (read_request(e.request_body), read_reply(e.response_body))
             for e in events(path)
             if e.request_body and e.response_body and e.status == 200 and e.completed
         ]
-        recorded[path.parts[-3]] = sides
-    for name, rules in VARIANTS.items():
-        scrubber = Scrubber(NameFinder(model), b"compared" * 4, rules)
-        print("\n##", name)
-        print(json.dumps(practice(scrubber), indent=1, ensure_ascii=False))
-        for source, sides in recorded.items():
-            print(source, json.dumps(recording(scrubber, sides), ensure_ascii=False))
-    print("\npieces the model was never asked about:", model.unknown)
+        print(path, json.dumps(recording(scrubber, sides), ensure_ascii=False))
+    print("pieces the model was never asked about:", model.unknown)
+
+
+if __name__ == "__main__":
+    main()

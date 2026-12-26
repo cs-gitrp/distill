@@ -11,14 +11,12 @@ import logging
 import re
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Iterable, Iterator
-from dataclasses import dataclass
-from pathlib import Path
 from typing import Any
 
 from distill_core.store import Scrubbed
 
 from distill_learning.exchange import Unreadable, mended, read_reply, read_request
-from distill_learning.names import ROLES
+from distill_learning.names import LITTLE, NO_NAME, RARELY, is_nobody
 from distill_learning.pii_rules import MONTHS, UNLOCKS, Span, find, mentioned, ordinary, rare, without_overlaps
 from distill_learning.stand_ins import JOINED_ON, TITLES, Known, StandIns, plain, split_name
 
@@ -113,14 +111,7 @@ ALSO_WORDS = frozenset(
     woods wright young
     """.split()
 )
-LITTLE = frozenset(
-    """
-    you i we he she it they there here the a an this that these those all any each every no not my your his her our
-    their its in on by to of for from at with up down into over under as be if when where who what how
-    van der den von del bin ibn
-    """.split()
-)
-NEVER_ALONE = LITTLE | ROLES | TITLES | MONTHS | set("january february march april may june july august".split())
+NEVER_ALONE = NO_NAME | TITLES | MONTHS | set("january february march april may june july august".split())
 # "the deposit is", but not "the sharma lease"
 USED_AS_A_WORD = re.compile(
     r"\b(?i:a|an|the|each|every|any) ([a-z]{3,})"
@@ -129,27 +120,10 @@ USED_AS_A_WORD = re.compile(
 )
 
 
-# Common English words that nobody is called: see tools/ordinary_words.py
-NOBODY = frozenset(
-    (Path(__file__).parent / "ordinary_words.txt").read_text(encoding="utf-8").split("\n\n", 1)[1].split()
-)
-
-
-@dataclass(frozen=True)
-class Rules:
-    """Being compared; see tools/compare_scrubbers.py."""
-
-    careful: bool = False  # whether words nobody is called count as ordinary ones too
-    alone: bool = True  # whether a word nobody is called is hidden alone, wherever it stands
-    whole: str = "spread"  # a name made only of such words: "spread", "place" (only where it was seen) or "drop"
-    keys: bool = True  # whether the chat format's own field names are looked at
-
-
 class Scrubber:
     """Matches `distill_core.store.Scrubber`."""
 
-    def __init__(self, names: Names, key: bytes, rules: Rules = Rules()) -> None:
-        self.rules = rules
+    def __init__(self, names: Names, key: bytes) -> None:
         self._names = names
         self._key = key
         self._runs: OrderedDict[str, Known] = OrderedDict()
@@ -179,7 +153,7 @@ class Scrubber:
 
         for side in sides:
             _walk(side, look)
-        _find_again(spans, self._names, self.rules)
+        _find_again(spans, self._names)
         return spans
 
     def _scrub(self, run: str, sides: tuple[dict[str, Any], dict[str, Any]]) -> tuple[Scrubbed, Scrubbed] | None:
@@ -236,9 +210,7 @@ class Scrubber:
         # the field counts as the words before the text: {"account_number": "5010..."} reads "account number: 5010..."
         said = f"{re.sub(r'(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[_-]+', ' ', field)}: " if field else ""
         found = [Span(max(s.start - len(said), 0), s.end - len(said), s.kind) for s in find(said + text)]
-        names = (
-            Span(a, b, "PERSON") for a, b in self._names(text) if self.rules.whole != "drop" or not _nobodys(text[a:b])
-        )
+        names = (Span(a, b, "PERSON") for a, b in self._names(text))
         return without_overlaps([*(s for s in found if s.end > 0), *names])
 
 
@@ -303,16 +275,11 @@ class _Flat:
                     break
 
 
-def _nobodys(name: str) -> bool:
-    words = [plain(w) for w in WORD.findall(name)]
-    return all(w in NOBODY or w in LITTLE or w in ROLES for w in words) and any(w in NOBODY for w in words)
-
-
-def _find_again(spans: Found, finder: Names, rules: Rules) -> None:
+def _find_again(spans: Found, finder: Names) -> None:
     """What was recognised in one place is hidden everywhere, also where nothing next to it says what it is."""
     values = _values(spans)
     words = {w for text, _ in spans for w in USED_AS_A_WORD.findall(text)}
-    names, details = _names_again(values, words, finder, rules), _details_again(values)
+    names, details = _names_again(values, words, finder), _details_again(values)
     kinds = {kind for text, field in spans for kind in mentioned(f"{field or ''}: {text}")}
     for (text, field), found in spans.items():
         flat = _Flat(text)
@@ -374,41 +341,35 @@ def _details_again(values: set[tuple[str | None, str, str]]) -> Again:
     return places
 
 
-def _names_again(values: set[tuple[str | None, str, str]], words_here: set[str], finder: Names, rules: Rules) -> Again:
+def _names_again(values: set[tuple[str | None, str, str]], words_here: set[str], finder: Names) -> Again:
     """A name found once is hidden wherever it appears, in full or by one of its words.
 
     - In full ("Rohan Sharma") it is hidden in any capitals and spacing: ROHAN SHARMA, rohan_sharma, rohansharma99.
     - One word of it is hidden in any capitals too (Sharma, SHARMA, sharma), unless it is an ordinary word as well.
       What is written onto its end stays: "Sharmaji", "रोहनने".
-    - Ordinary words are those in `ALSO_WORDS` (Rose, Mark, Will) and any this request itself uses after "a" or "the".
-      They are hidden only where they are written like a name: with a capital in the middle of a sentence ("ask Mark"),
-      or at its start when no little word follows ("Mark said", but not "Mark the page" or "Will you"). In small
-      letters or in capitals throughout ("LAST WILL") they stay.
-    - Months, titles and little words (May, Dr, van) are never hidden alone.
+    - Ordinary words are those in `ALSO_WORDS` (Rose, Mark, Will), in `RARELY` (Found, Return: a name of few people) and
+      any this request itself uses after "a" or "the". They are hidden only where they are written like a name: with a
+      capital in the middle of a sentence ("ask Mark"), or at its start when no little word follows ("Mark said", but
+      not "Mark the page" or "Will you"). In small letters or in capitals throughout ("LAST WILL") they stay.
+    - Months, titles, little words and words nobody is called (May, Dr, van, provider) are never hidden alone.
     - A tool's "name" field is as often the name of a file or a product. Unless the name model sees a person in it, its
       words count as ordinary ones, and those in small letters are left out.
     So a person called only "will", "MARK" or "May" can be missed here; the name model may still find them.
     """
     full, alone = dict[str, set[tuple[str, ...]]](), set[str]()
-    careful = {*words_here, *ALSO_WORDS}
-    careful |= NOBODY if rules.careful else set()
+    careful = {*words_here, *ALSO_WORDS, *RARELY}
     for field, kind, value in values:
         if kind != "PERSON":
             continue
         bare = (split_name(w)[1] for w in re.split(r"[\s_]+", value))
         words = [w for w in bare if plain(w) and plain(w) not in TITLES]
-        if len(words) > 1 and (rules.whole == "spread" or not _nobodys(value)):
+        if len(words) > 1 and not is_nobody(value):
             parts = tuple(map(plain, words))
             full.setdefault("".join(parts), set()).add(parts)
         unsure = field is not None and _holds(field) == "PERSON" and not finder(value)
         for w in {*words, *WORD.findall(" ".join(words))}:
             low = w.lower()
-            if (
-                len(w) > 2
-                and low not in NEVER_ALONE
-                and not (unsure and w.islower())
-                and (rules.alone or low not in NOBODY)
-            ):
+            if len(w) > 2 and low not in NEVER_ALONE and not (unsure and w.islower()):
                 alone.add(plain(w))
                 if unsure:
                     careful.add(low)

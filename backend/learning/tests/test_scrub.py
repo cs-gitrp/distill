@@ -7,7 +7,7 @@ import time
 import pytest
 from distill_core.events import CaptureEvent, Keep
 from distill_core.store import TraceStore
-from distill_learning.names import ROLES, NameFinder, is_role, windows
+from distill_learning.names import NO_NAME, NOBODY, RARELY, NameFinder, introduced, is_nobody, windows
 from distill_learning.pii_rules import find, iban_check
 from distill_learning.scrub import Scrubber
 from distill_learning.stand_ins import StandIns, plain
@@ -707,17 +707,110 @@ def test_an_apps_own_words_survive_while_the_name_in_them_does_not():
 
 @pytest.mark.parametrize("text", ["You", "user's", "the users", "Customers and staff", "आप", "you’re"])
 def test_words_for_people_in_general(text):
-    assert is_role(text)
+    assert is_nobody(text)
 
 
 @pytest.mark.parametrize("text", ["Asha", "user Asha", "Dr. Rao", "manager ravi", "the Khans", "आशा", "", "42"])
 def test_anything_with_more_in_it_is_still_a_name(text):
-    assert not is_role(text)
+    assert not is_nobody(text)
 
 
-def test_no_name_we_know_of_is_on_the_list():
-    from distill_evals.pii_set import FIRST, LAST, NAGARI
+def test_no_name_we_know_of_is_on_the_lists():
+    from distill_evals import pii_set, word_names
 
-    names = {w.casefold() for lists in (FIRST, LAST) for half in lists.values() for w in half}
-    names |= {w for half in NAGARI.values() for full in half for w in full.split()}
-    assert not names & ROLES
+    lists = [
+        half for all_ in (pii_set.FIRST, pii_set.LAST, word_names.FIRST, word_names.LAST) for half in all_.values()
+    ]
+    names = {w.casefold() for half in lists for w in half}
+    names |= {w for half in pii_set.NAGARI.values() for full in half for w in full.split()}
+    assert not names & NO_NAME
+
+
+def test_the_lists_of_common_words():
+    assert {"provider", "because", "communicate", "identity"} <= NOBODY
+    assert {"found", "return", "heard", "word"} <= RARELY and not NOBODY & RARELY
+    # first names in India, however rare elsewhere, and family names that are common there
+    people = set("lucky sunny happy honey baby simple princess lovely barman dash".split())
+    assert not (NOBODY | RARELY) & people
+
+
+class Sees:
+    """A name model that finds exactly these words, wherever they are."""
+
+    def __init__(self, *words):
+        self.words = words
+
+    def predict_entities(self, text, labels, threshold):
+        found = (m for w in self.words for m in re.finditer(rf"\b{re.escape(w)}\b", text))
+        return [{"start": m.start(), "end": m.end()} for m in found]
+
+
+def test_a_word_nobody_is_called_changes_nothing():
+    asks = 'Name the provider. Return ONLY JSON: {"provider": "...", "choices": 1}'
+    said = "The Authorized Provider files it. Provider and Choices are defined below."
+    model = Sees("Authorized Provider", "Provider", "Choices", "Identity Provider")
+    asked, answered = Scrubber(NameFinder(model), KEY)(
+        "r", request(user(asks + said)), reply('{"provider": "Choices"}')
+    )
+    assert content(asked) == asks + said and not asked.tags and not answered.tags
+    assert json.loads(answered.train)["choices"][0]["message"]["content"] == '{"provider": "Choices"}'
+
+
+def test_a_person_with_such_a_word_in_their_name_is_hidden():
+    said = "John Provider called. provider is a word here."
+    asked, _ = Scrubber(NameFinder(Sees("John Provider")), KEY)("r", request(user(said)), reply())
+    assert "John" not in everything((asked,)) and content(asked).endswith("provider is a word here.")
+
+
+def test_a_word_that_is_a_name_of_few_is_hidden_where_it_is_written_like_one():
+    said = "Asha Found signed. If it is found, return it. Ask Found about it."
+    asked, _ = Scrubber(NameFinder(Sees("Asha Found")), KEY)("r", request(user(said)), reply())
+    assert "If it is found, return it. Ask " in content(asked) and "Found" not in content(asked)
+
+
+def test_the_chat_formats_own_fields_are_never_somebody():
+    said = "Message Choices is a person here, and so is Content."
+    model = Sees("Message Choices", "Content", "Function")
+    out = Scrubber(NameFinder(model), KEY)("r", request(user(said)), reply())
+    assert json.loads(out[1].train)["choices"][0]["message"]["content"] == "ok"
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "hi my name is lucky bisht, i need help",
+        "my name is Lucky and I need help",
+        "my name's lucky",
+        "mera naam lucky bisht hai aur",
+        "main lucky bisht bol raha hoon",
+        "500 bhej do, lucky ke naam se",
+    ],
+)
+def test_people_who_say_what_they_are_called(said):
+    ((start, end),) = introduced(said)
+    assert said[start:end].casefold() in ("lucky", "lucky bisht")
+
+
+@pytest.mark.parametrize(
+    "said",
+    [
+        "my name is on the lease",
+        "my name is not spelled right",
+        "the file name is report",
+        "mera naam galat hai",
+        "mera naam kya hai",
+        "company ke naam se",
+        "main kya bol raha hoon",
+        "The main idea is written there.",
+    ],
+)
+def test_and_those_who_do_not(said):
+    assert introduced(said) == []
+
+
+def test_somebody_called_baby_and_a_baby():
+    finder = NameFinder(Sees("baby", "Baby", "a baby"))
+    said = "Baby signed it. is a baby seat included for my baby"
+    assert [said[a:b] for a, b in finder(said)] == ["Baby"]
+    asked, _ = Scrubber(finder, KEY)("r", request(user("mera naam baby thomas hai"), user("can baby leave")), reply())
+    assert "baby" not in asked.train and "thomas" not in asked.train
