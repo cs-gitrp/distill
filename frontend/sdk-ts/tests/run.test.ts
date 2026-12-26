@@ -67,12 +67,14 @@ test("whatever an app may give fetch, the call arrives whole", async () => {
     await distill.fetch(url, new Request(url, said) as RequestInit);
     await distill.fetch(new Request(url, { ...said, body: "other" }), { body: "{}" });
     await distill.fetch(url, { ...said, headers: Object.entries(said.headers) as [string, string][] });
+    await distill.fetch(url, { ...said, url, agent: 7 } as RequestInit);
+    assert.equal((seen[5]!.init as { agent: number }).agent, 7); // for a fetch that knows more than the standard one
     for (const { headers, method, body } of seen) {
       assert.deepEqual([method, body, headers.get("authorization")], ["POST", "{}", "Bearer dk"]);
       assert.equal(headers.get("x-distill-run"), run.id);
     }
   });
-  assert.equal(seen.length, 5);
+  assert.equal(seen.length, 6);
 });
 
 test("a Request of the app's own kind, for a fetch of its own", async () => {
@@ -180,6 +182,12 @@ test("a redirect inside Distill keeps them, also after a way round", async () =>
   await distill.run("t", { user: "asha", private: true }, () => distill.fetch(request));
   assert.deepEqual(seen.map(({ headers }) => headers.get("x-distill-capture")), ["off", null, "off"]);
   assert.deepEqual(seen.map(({ body }) => body), ["{}", "{}", "{}"]);
+});
+
+test("a Request that became a GET on its way has no body from then on", async () => {
+  const { distill, seen } = make((_, hop) => (hop === 3 ? new Response("ok") : new Response(null, { status: hop === 1 ? 303 : 307, headers: { Location: "/v1/b" } })));
+  await distill.run("t", () => distill.fetch(new Request(`${distill.baseURL}/a`, { method: "POST", body: "{}" })));
+  assert.deepEqual(seen.map(({ method, body }) => [method, body]), [["POST", "{}"], ["GET", null], ["GET", null]]);
 });
 
 test("a redirect is followed as fetch does it", async () => {

@@ -30,7 +30,8 @@ export function labelled(
   input: string | URL | Request,
   init: RequestInit | undefined,
 ): Call | undefined {
-  if (isRequest(init)) [input, init] = [new Request(input, init), undefined]; // allowed, and can't be spread
+  // a Request in the place of the options is allowed, and can't be spread. One's own settings with a `url` in them can
+  if (isRequest(init) && !Object.hasOwn(init, "url")) [input, init] = [new Request(input, init), undefined];
   const request = isRequest(input) ? input : undefined;
   const url = new URL(request ? request.url : String(input));
   const headers = new Headers(init?.headers ?? request?.headers);
