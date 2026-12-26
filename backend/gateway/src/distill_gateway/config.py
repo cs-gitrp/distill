@@ -86,7 +86,10 @@ def from_env(env: Mapping[str, str]) -> Settings:
     """
     apps: dict[str, App] = {}
     for row in json.loads(env.get("DISTILL_APPS", "[]")):
-        apps[key_digest(need(env, row["key_env"]))] = _app(row, env)
+        key = key_digest(need(env, row["key_env"]))
+        if key in apps:
+            raise ValueError("DISTILL_APPS has one key twice: each app needs a key of its own")
+        apps[key] = _app(row, env)
     return Settings(apps=apps, code_key=need(env, "DISTILL_CODE_KEY").encode())
 
 

@@ -45,6 +45,8 @@ def readers_from(env: Mapping[str, str], settings: Settings, name: str = "DISTIL
             raise ValueError(f"an app holds a key of {name}: whoever got hold of the app's key could do that as well")
         if not any((a.tenant, a.name) == (row["tenant"], row["app"]) for a in settings.apps.values()):
             raise ValueError(f"{name} names an app that isn't there: {row['tenant']}/{row['app']}")
+        if key_digest(key) in apps:
+            raise ValueError(f"{name} has one key twice: each app needs a key of its own")
         apps[key_digest(key)] = App(row["tenant"], row["app"], "", "")
     return Settings(apps, settings.code_key)
 
