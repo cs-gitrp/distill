@@ -14,5 +14,8 @@ Other rules need other pairs.
 
 `second/` is such a set, for the rules after they were changed: written by somebody who had seen neither the rules nor the
 first pairs, and read again by somebody who saw no marks (`read_again.tsv`). Only pairs both mark the same way count. It is
-used whole, and once (`evals/bars/2026-12-26-phase4-l1-cache-second-set.json`). Whoever changes the rules afterwards needs a
-third one.
+used whole, and once (`evals/bars/2026-12-26-phase4-l1-cache-second-set.json`):
+`results/2026-12-26-l1-cache-second-set.json`. No near-miss got through, and 3 of 337 rewordings were found.
+
+**The rules are gone since** (ADR-0012). The pairs stay for whatever is tried next. No near-miss of the second set was ever
+listed anywhere, so it is still blind for another method, as long as its author doesn't open it.

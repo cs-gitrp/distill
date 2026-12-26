@@ -181,6 +181,7 @@ One line per failure: what was tried, what happened, what changed.
 | 25 Dec 2026 | The scrubber on an app's own prompts | It took words like "you" and "staff" for names and swapped them | Such words are left alone, and the job stops if an app's own wording changed |
 | 25 Dec 2026 | The first recording that got through, scrubbed | 6 of 534 prompts had words of the app's own instructions swapped, because "Authorized Provider" was taken for a person. The job refused the set, as it should | Words that nobody is called are no longer names. A list of them had to be checked against real people first: Lucky and Honey are words and names |
 | 25 Dec 2026 | The first GPU recording of DocuMind's traffic | 2.75 GPU hours and nothing recorded: the model ran on the processor, and nothing in the job checked | The job has to check the cards and its speed before it records anything |
+| 26 Dec 2026 | Giving a cached answer to a question in other words, by rules | No wrong answer in 1,260 near-misses. It found 14% of the rewordings I had written, and 1% of those written by somebody who didn't know the rules | Taken out again. A test set by the author of the rules had measured the author |
 
 ## 6. Explain it: glossary in plain words
 
@@ -202,7 +203,7 @@ One line per failure: what was tried, what happened, what changed.
 | **Embedding** | A list of numbers that captures what a text means, so similar texts are close together. |
 | **Distillability** | How likely it is that a small model can take over a slice. |
 | **Ladder** | Trying fixes from cheapest to most expensive, stopping at the first that works. |
-| **Answer cache** | Giving an earlier answer again for the same request, or for one that only differs in words that change nothing. |
+| **Answer cache** | Giving an earlier answer again when the same person sends the same request. |
 | **GEPA** | A method that improves prompts by reflecting on failures and keeping the best variants. |
 | **SFT** | Supervised fine-tuning: show the model good examples and train it to produce them. |
 | **LoRA** | Training a small add-on to a model instead of the whole model; cheap and swappable. |

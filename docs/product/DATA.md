@@ -24,7 +24,7 @@ the seeded PII set and spike A's chat set. **Planned:** the other rows. No trace
 | Names that are words | Constructed: conversations about people called Lucky, Honey or Baby, and questions about terms that look like names | own | 600 | C4, the scrubber's two mistakes; half for building, half scored once | none |
 | Common words that nobody is called | SCOWL (Debian `wamerican-small` 2020.12.07), Wikidata, the US census of 1990 | SCOWL's own free licence (notice in the file), CC0, public domain | 39,635 words | Part of the scrubber (ADR-0015) | None; the notice travels with the file |
 | Small public chat set | https://huggingface.co/datasets/HuggingFaceTB/everyday-conversations-llama3.1-2k | verify | about 2,000 conversations | Spike A only: does each candidate train on a T4? | Not used for any model we keep |
-| Questions for the cache | Written by hand: rewordings, and near-misses with another number, name, person or order (`evals/cache/`) | own | 1,423 pairs in English, Hinglish and Hindi | Test of false hits (EVALS §10) | None |
+| Questions for the cache | Written by hand: rewordings, and near-misses with another number, name, person or order (`evals/cache/`) | own | 1,423 pairs in English, Hinglish and Hindi, and 1,110 in a second set by another writer | Test of false hits (EVALS §10) | None |
 | Human labels | Chandan (DocuMind, CardioBot, tau2 human-played set) | own | ~200 per family + 30 tau2 tasks × 2 agents | Judge calibration, PPI, sim2real | Customers label their own in the review queue |
 | AppWorld (optional) | https://appworld.dev (verify) | verify | — | P2 comparison | Eval only |
 
