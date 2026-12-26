@@ -56,7 +56,10 @@ prove the margin, it says "can't tell yet" and won't promote. The rule is code, 
 the sample-size table: proving a 3-point margin with 10% disagreement needs about 870 tasks.
 
 **3. "What about reward hacking?"** Expected, so it's designed for; no RL has run yet. The training judge and the
-evaluation judge will be different model families, and the eval judge calibrated against human labels (κ ≥ 0.7). Rewards
+evaluation judge will be different model families, and the eval judge calibrated against human labels (κ ≥ 0.7, and the
+lower end of its interval at least 0.6). Its verdicts never count raw: people's labels take its mistakes out of every
+rate. I simulated the shortcut most people take, correcting only when the judge looks biased, and it let a worse student
+through in up to 99% of runs. Rewards
 will be mostly verifiable (right tool, right arguments, final state, schema), with a length/cost penalty so verbosity
 doesn't pay. Every 50 steps I'll check the dev golden set; if reward rises while dev quality is flat or falling twice,
 training stops and keeps the best checkpoint. And promotion never relies on the training reward: only on goldens and

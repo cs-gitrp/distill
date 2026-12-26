@@ -144,11 +144,11 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 25 | BFCL forgetting harness; **P8** red-team on students (promptfoo, PyRIT) | Base vs student BFCL subset; red-team paired report |
 | 26 | DocuMind `plan` and `verify` slices end to end; `verify` compared with DocuMind's M2 | **Milestone M2:** two more slices with cards; M2 comparison published |
 
-- [ ] P2 step-level grading + pass^k
+- [ ] P2 step-level grading + pass^k (code done 26 Dec 2026; step agreement on `rewrite` and a 2-step slice still has to be measured)
 - [ ] C6 outcome signals: an app can say how a run went and it joins its run; DocuMind doesn't send its thumbs yet
 - [ ] Review queue UI
 - [ ] 200 DocuMind human labels (Chandan)
-- [ ] P3 judge calibration + PPI
+- [ ] P3 judge calibration + PPI (code done 26 Dec 2026, all 11 bars met on made-up judges; no real judge until there are 200 labels)
 - [ ] S7 sampled judge in the canary
 - [ ] M5 safety tags + must-pass suites
 - [ ] D2 CardioBot through the gateway (CardioSense branch)
