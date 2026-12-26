@@ -15,13 +15,15 @@ the must-pass cases and what counts as slow. Leaving shadow takes the approver's
 is `promote`. An app's own key can look and can roll back, nothing more.
 
 Every move is written down before the next request is judged, and a start that can't be written down doesn't happen. A
-rollback happens either way; until it is on the disk, `/v1/slices` names it under `not_written_yet`.
+rollback happens either way, and waits a moment at most for a disk that hangs; until it is on the disk, `/v1/slices`
+names it under `not_written_yet`.
 After a restart a rollout goes on where it was; one that was ever rolled back with this card stays that way, and one
 whose record is missing or damaged is back in shadow, where it answers nobody.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import logging
@@ -34,13 +36,15 @@ from pathlib import Path
 from typing import Any
 
 from distill_core import clock
+from distill_core.events import Kind
 from distill_core.replies import check_reads
-from distill_evals.card import NotReady, approvable, fingerprint
+from distill_evals.card import MADE_UP, NotReady, approvable, fingerprint
 from distill_gateway.app import SMALL, error, read_within
 from distill_gateway.config import App, Settings, key_digest, need
 from distill_gateway.students import Student
 from distill_learning.must_pass import cases, has_to_pass
 from fastapi import FastAPI, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from distill_control.alerts import Webhook
@@ -48,6 +52,7 @@ from distill_control.rollout import Event, Limits, Rollout, Stage, WrongCard
 from distill_control.routing import Key, Route, Routes
 
 log = logging.getLogger(__name__)
+WAIT_S = 0.2  # for the disk, while every request waits too. A healthy one needs a few milliseconds
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +67,9 @@ class Slice:
     slow_s: float | None = None
     cases: tuple[dict[str, Any], ...] = field(default=(), repr=False)  # must-pass, asked of the live model
     ending: str = ""  # how it ends, from the card
+    from_people: bool = False  # what its small model learned from, from the card
+    weights: str = ""  # which ones it is about, from the card
+    tools: tuple[Mapping[str, Any], ...] | None = None  # the ones of its exam, from the card
     learnt: tuple[float, float] | None = None  # the time its model learnt from
 
     @property
@@ -73,16 +81,23 @@ class Slice:
         return "/".join(self.key)
 
 
-def from_env(env: Mapping[str, str], root: Path | None = None) -> list[Slice]:
-    """`root` is the folder the cards' paths count from: DISTILL_ROOT, or else where the server was started."""
+def from_env(
+    env: Mapping[str, str], root: Path | None = None, owner_says: Mapping[Key, Sequence[Kind]] | None = None
+) -> list[Slice]:
+    """`root` is the folder the cards' paths count from: DISTILL_ROOT, or else where the server was started.
+    `owner_says` is what tasks touch that nobody can put right afterwards (`App.touches`)."""
     root = root or Path(env.get("DISTILL_ROOT", "").strip() or ".")
-    found = [_slice(row, env, root) for row in json.loads(env.get("DISTILL_SLICES", "").strip() or "[]")]
+    found = [
+        _slice(row, env, root, owner_says or {}) for row in json.loads(env.get("DISTILL_SLICES", "").strip() or "[]")
+    ]
     if len({s.key for s in found}) != len(found):
         raise ValueError("DISTILL_SLICES names one task twice")
     return found
 
 
-def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
+def _slice(
+    row: Mapping[str, Any], env: Mapping[str, str], root: Path, owner_says: Mapping[Key, Sequence[Kind]]
+) -> Slice:
     s = row["student"]
     student = Student(
         name=s["model"],
@@ -101,7 +116,7 @@ def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
         return out
     path = root / row["card"]
     try:
-        return _with_card(out, json.loads(path.read_text(encoding="utf-8")), root)
+        return _with_card(out, json.loads(path.read_text(encoding="utf-8")), root, owner_says.get(out.key, ()))
     except NotReady as e:  # it can still run in shadow
         log.warning("%s: its card can't be approved: %s", out.name, e)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
@@ -117,7 +132,7 @@ def _time(span: Sequence[str]) -> tuple[float, float]:
     return since, until
 
 
-def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
+def _with_card(s: Slice, card: Mapping[str, Any], root: Path, owner_says: Sequence[Kind]) -> Slice:
     print_, serves = approvable(card), card["serves"]
     here = {"tenant": s.tenant, "app": s.app, "task": s.task, "reads": dict(s.reads)}
     for what, mine in (here | {"model": s.student.model}).items():
@@ -125,6 +140,8 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
             raise NotReady(f"it is about another {what}: {serves[what]!r}")
     if not serves["opening"].startswith(s.opening):
         raise NotReady(f"it is about another opening: {serves['opening'][:80]!r}")
+    if missed := [k for k in owner_says if k not in card["rule"]["touches"]]:
+        raise NotReady(f"its owner says that it touches {' and '.join(missed)}, and its exam didn't look at that")
     if card["evidence"].get(serves["cases"]) != fingerprint(root / serves["cases"]):
         raise NotReady("the must-pass cases here are not those of its exam: new cases go in a file of their own")
     if s.student.timeout_s <= serves["slow_s"]:
@@ -134,7 +151,9 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
         raise NotReady("it brings no must-pass cases")
     exact = {"opening": serves["opening"], "ending": serves["ending"]}
     student = replace(s.student, add=serves["asks"])
-    return replace(s, student=student, card=print_, slow_s=float(serves["slow_s"]), cases=asked, **exact)
+    people = set(card["learned_from"]) != {MADE_UP}
+    out = replace(s, student=student, card=print_, slow_s=float(serves["slow_s"]), cases=asked, **exact)
+    return replace(out, from_people=people, weights=str(card["model"]["weights"]), tools=tuple(serves.get("tools", ())))
 
 
 class Diary:
@@ -144,26 +163,36 @@ class Diary:
     def __init__(self, path: Path | None) -> None:
         self._path = path
         self._owed: list[tuple[str, str]] = []  # slice, line
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()  # the list
+        self._writing = threading.Lock()  # the file: held for as long as the disk takes
 
-    def add(self, s: Slice, e: Event, now_or_never: bool = False) -> None:
-        """Raises OSError when it can't be written now. `catch_up` tries again, unless it was now or never."""
+    def add(self, s: Slice, e: Event) -> None:
+        """A disk that is full or hangs can't stop this move: `catch_up` writes it later."""
         if not self._path:
             return
-        row = {"slice": s.name, "student": s.student.model, "card": s.card, "at": e.at, "stage": e.stage}
         with self._lock:
-            self._owed.append((s.name, json.dumps(row | {"share": e.share, "why": e.why})))
+            self._owed.append((s.name, _line(s, e)))
+
+        def write() -> None:
             try:
-                self._write(self._path)
-            except OSError:
-                if now_or_never:
-                    self._owed.pop()
-                raise
+                self.catch_up()
+            except OSError as x:
+                log.error("%s: a move to %s could not be written down yet (%s)", s.name, e.stage, type(x).__name__)
+
+        writer = threading.Thread(target=write, name="diary", daemon=True)
+        writer.start()
+        writer.join(WAIT_S)
+
+    def add_or_fail(self, s: Slice, e: Event) -> None:
+        """Waits for the disk as long as it takes. Raises OSError when it can't be written, and then it never is."""
+        if self._path:
+            with self._writing:
+                self._write(self._path, _line(s, e))
 
     def catch_up(self) -> None:
         """Writes what is owed, oldest first."""
-        with self._lock:
-            if self._path and self._owed:
+        with self._writing:
+            if self._path and self.owes():
                 self._write(self._path)
 
     def owes(self) -> set[str]:
@@ -171,10 +200,12 @@ class Diary:
         with self._lock:
             return {name for name, _ in self._owed}
 
-    def _write(self, path: Path) -> None:
+    def _write(self, path: Path, last: str | None = None) -> None:
+        with self._lock:
+            lines = [line for _, line in self._owed]
+        text = "".join(line + "\n" for line in lines + ([last] if last else [])).encode()
         with path.open("ab+", buffering=0) as f:  # unbuffered, so nothing is written after this has failed
             size = f.seek(0, os.SEEK_END)
-            text = "".join(line + "\n" for _, line in self._owed).encode()
             if size:
                 f.seek(-1, os.SEEK_END)
                 if f.read(1) != b"\n":  # the server stopped in the middle of a line
@@ -187,7 +218,8 @@ class Diary:
                 with contextlib.suppress(OSError):  # this works on a full disk too
                     f.truncate(size)
                 raise
-        self._owed.clear()
+        with self._lock:
+            del self._owed[: len(lines)]
 
     def moves(self, s: Slice) -> list[Event]:
         """The moves of this model with this card since the last line that can't be read: that one may have been a
@@ -216,6 +248,11 @@ class Diary:
         return out
 
 
+def _line(s: Slice, e: Event) -> str:
+    row = {"slice": s.name, "student": s.student.model, "card": s.card, "at": e.at, "stage": e.stage}
+    return json.dumps(row | {"share": e.share, "why": e.why})
+
+
 def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) -> Routes:
     routes = {}
     for s in slices:
@@ -228,20 +265,18 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
         hook = Webhook(webhook, s.name) if webhook else None
         rollout.tell = _teller(s, rollout, diary, hook)
         alert = hook.say if hook else None
-        routes[s.key] = Route(rollout, s.student, s.opening, s.reads, list(s.cases), s.ending, alert)
+        cases = list(s.cases)
+        whose = s.from_people, s.weights, s.tools
+        routes[s.key] = Route(rollout, s.student, s.opening, s.reads, cases, s.ending, alert, *whose)
     return Routes(routes)
 
 
 def _teller(s: Slice, rollout: Rollout, diary: Diary, webhook: Webhook | None) -> Callable[[Event], None]:
     def tell(e: Event) -> None:
-        starting = rollout.stage is Stage.SHADOW  # a start is told before it is made
-        try:
-            diary.add(s, e, now_or_never=starting)
-        except OSError as x:
-            if starting:
-                raise
-            # the move itself stands, people still hear of it, and the patrol writes it later
-            log.error("%s: a move to %s could not be written down yet (%s)", s.name, e.stage, type(x).__name__)
+        if rollout.stage is Stage.SHADOW:  # a start is told before it is made
+            diary.add_or_fail(s, e)
+        else:
+            diary.add(s, e)
         if webhook:
             webhook(e)
 
@@ -249,8 +284,14 @@ def _teller(s: Slice, rollout: Rollout, diary: Diary, webhook: Webhook | None) -
 
 
 def add_controls(
-    api: FastAPI, settings: Settings, routes: Routes, approver_key: str | None, diary: Diary | None = None
+    api: FastAPI,
+    settings: Settings,
+    routes: Routes,
+    approver_key: str | None,
+    diary: Diary | None = None,
+    refuses: Callable[[Key], str | None] | None = None,
 ) -> None:
+    """`refuses` says why a task's small model may not start, whatever its card says."""
     approvers = Settings({key_digest(approver_key): App("", "", "", "")}, b"") if approver_key else None
 
     def seen(tenant: str, app: str) -> dict[str, Any]:
@@ -292,14 +333,18 @@ def add_controls(
         key = (str(asked.get("tenant")), str(asked.get("app")), str(asked.get("task")))
         if key not in routes.keys():
             return error(404, "There is no small model for that task.", "unknown_task")
+        if why := await run_in_threadpool(refuses, key) if refuses else None:
+            return error(409, f"It can't start: {why}.", "may_not_answer")
         try:
-            routes.start(key, clock.now(), str(asked.get("card")))
+            await asyncio.to_thread(routes.start, key, clock.now(), str(asked.get("card")))
         except OSError:  # a start nobody can find after a crash is worse than none
             return error(503, "The rollout's record can't be written, so it was not started.", "record_unavailable")
         except WrongCard:
             return error(409, "That is not this task's evidence card, or it has none to approve.", "card_mismatch")
         except ValueError as e:
             return error(409, f"{str(e).capitalize()}.", "wrong_stage")
+        if why := await run_in_threadpool(refuses, key) if refuses else None:  # it came true while this was written
+            routes.roll_back(key, clock.now(), why)
         return JSONResponse(seen(*key[:2]))
 
 

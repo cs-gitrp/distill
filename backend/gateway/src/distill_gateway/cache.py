@@ -3,7 +3,7 @@
 Off, unless the app's setup names the task. Then the same request gets the same answer again, without asking a model:
 
 - **The same request** is everything in it but what can't change the answer (`NOT_THE_ANSWER`). What we don't know
-  counts. With `reworded`, the last message may be worded differently, by the rules in `distill_gateway.wording`.
+  counts.
 - **From the same person**, unless the setup says that a task's answers are the same for everybody. An answer is one
   draw from the model. Shared, one person's bad draw is everybody's, and its speed tells that somebody asked before.
 - **Answered by the original model, whole and readable** (`distill_gateway.answers`). A small model's answers are never
@@ -35,7 +35,6 @@ from distill_core.events import Keep, Links
 from .answers import Unfit, counts, read
 from .capture import can_be_found
 from .config import App, Reuse
-from .wording import plain
 
 log = logging.getLogger(__name__)
 # how it is sent and who is asking
@@ -130,12 +129,6 @@ class Cache:
 
     def _key(self, app: App, task: str | None, terms: Reuse, links: Links, request: dict[str, Any]) -> str:
         asked = {k: request[k] for k in sorted(request) if k not in NOT_THE_ANSWER}
-        *before, last = asked["messages"]
-        # never where a tool could be called: that does something in the world, and has to follow the very words
-        if terms.reworded and last.get("role") == "user" and isinstance(last.get("content"), str):
-            form = None if asked.get("tools") or asked.get("functions") else plain(last["content"])
-            if form:
-                asked["messages"] = [*before, last | {"content": {"plain": form}}]
         # Below the top the order of names stays as it came. In a schema it decides the order of the answer.
         scope = [app.name, task, app.base_url, None if terms.shared else links.user]
         return self._coder.code("cache", app.tenant, json.dumps([scope, asked], allow_nan=False))

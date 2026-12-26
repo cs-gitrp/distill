@@ -1,0 +1,1944 @@
+{
+ "eval": "C1.overhead_production",
+ "date": "2026-12-26",
+ "rule": "evals/bars/2026-12-24-phase1.json",
+ "about": "4 KB asked, 0.7 KB answered, not streamed; the store records counts and timings",
+ "bar": "added p99 < 15 ms, nothing failed, nothing left unsent",
+ "layout": "deploy/helm/distill in a kind cluster: one server, two spares, two fronts",
+ "how_to_read": "Every run there was, the oldest first; the last one is the chart as it is. The first two runs took 0.05 s for every answer and had no step with a slow model. GitHub gives a different processor each time. n counts answers, failed comes on top.",
+ "runs": [
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51900082646",
+   "commit": "7c540d1bb1305b517da6026f35382402fd8c89fd",
+   "where": "GitHub Actions, 4 processors (AMD EPYC 9V74 80-Core Processor), Linux 7.0.0-1020-azure; k6, the stand-in provider, the gateway and Kubernetes share them",
+   "layout": "no limit on what the server is given; spares with strict probes, as in the next three runs",
+   "rates": [
+    {
+     "requests_a_second": 50,
+     "seconds": 120,
+     "not_sent": 0,
+     "direct": {
+      "n": 3001,
+      "failed": 0,
+      "p50": 50.98,
+      "p95": 51.48,
+      "p99": 51.74
+     },
+     "server": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 53.13,
+      "p95": 54.06,
+      "p99": 54.88
+     },
+     "front": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 53.46,
+      "p95": 54.47,
+      "p99": 55.15
+     },
+     "added_by_server": {
+      "p50": 2.15,
+      "p95": 2.58,
+      "p99": 3.14,
+      "p99_of_each_round": [
+       2.96,
+       2.47,
+       3.27,
+       3.3,
+       3.18
+      ]
+     },
+     "added_by_front": {
+      "p50": 2.48,
+      "p95": 2.99,
+      "p99": 3.41,
+      "p99_of_each_round": [
+       3.53,
+       3.29,
+       3.31,
+       3.82,
+       3.39
+      ]
+     },
+     "processors_busy": {
+      "server": 0.27,
+      "front": 0.01,
+      "provider": 0.02
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 200,
+     "seconds": 60,
+     "not_sent": 0,
+     "direct": {
+      "n": 6000,
+      "failed": 0,
+      "p50": 50.81,
+      "p95": 51.38,
+      "p99": 51.77
+     },
+     "server": {
+      "n": 6000,
+      "failed": 0,
+      "p50": 52.96,
+      "p95": 54.47,
+      "p99": 66.18
+     },
+     "front": {
+      "n": 6000,
+      "failed": 0,
+      "p50": 53.24,
+      "p95": 54.95,
+      "p99": 65.2
+     },
+     "added_by_server": {
+      "p50": 2.15,
+      "p95": 3.09,
+      "p99": 14.41,
+      "p99_of_each_round": [
+       14.93,
+       7.84,
+       11.19,
+       14.57,
+       15.74
+      ]
+     },
+     "added_by_front": {
+      "p50": 2.43,
+      "p95": 3.57,
+      "p99": 13.43,
+      "p99_of_each_round": [
+       16.17,
+       10.5,
+       12.41,
+       18.31,
+       14.21
+      ]
+     },
+     "processors_busy": {
+      "server": 0.91,
+      "front": 0.04,
+      "provider": 0.04
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 1000,
+     "seconds": 60,
+     "not_sent": 91285,
+     "direct": {
+      "n": 3878,
+      "failed": 0,
+      "p50": 51.0,
+      "p95": 52.48,
+      "p99": 64.71
+     },
+     "server": {
+      "n": 3866,
+      "failed": 12,
+      "p50": 9484.7,
+      "p95": 33128.03,
+      "p99": 45362.05
+     },
+     "front": {
+      "n": 3866,
+      "failed": 12,
+      "p50": 9375.31,
+      "p95": 33354.87,
+      "p99": 46821.47
+     },
+     "added_by_server": {
+      "p50": 9433.7,
+      "p95": 33075.55,
+      "p99": 45297.34,
+      "p99_of_each_round": [
+       45297.34,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "added_by_front": {
+      "p50": 9324.31,
+      "p95": 33302.39,
+      "p99": 46756.76,
+      "p99_of_each_round": [
+       46756.77,
+       0.0,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "processors_busy": {
+      "server": 1.16,
+      "front": 0.02,
+      "provider": 0.03
+     },
+     "passed": false
+    }
+   ]
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51903033237",
+   "commit": "6f4e4407f69f8c72270c0a4b1c5bed5ec9f065ba",
+   "where": "GitHub Actions, 4 processors (AMD EPYC 9V74 80-Core Processor), Linux 7.0.0-1020-azure; k6, the stand-in provider, the gateway and Kubernetes share them",
+   "layout": "the server is given up to 900 requests at once",
+   "rates": [
+    {
+     "requests_a_second": 50,
+     "seconds": 120,
+     "not_sent": 0,
+     "direct": {
+      "n": 3001,
+      "failed": 0,
+      "p50": 51.0,
+      "p95": 51.5,
+      "p99": 51.78
+     },
+     "front": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 53.57,
+      "p95": 54.58,
+      "p99": 55.67
+     },
+     "server": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 53.19,
+      "p95": 54.3,
+      "p99": 55.05
+     },
+     "added_by_front": {
+      "p50": 2.57,
+      "p95": 3.08,
+      "p99": 3.89,
+      "p99_of_each_round": [
+       4.49,
+       3.46,
+       3.38,
+       4.04,
+       3.97
+      ]
+     },
+     "added_by_server": {
+      "p50": 2.19,
+      "p95": 2.8,
+      "p99": 3.27,
+      "p99_of_each_round": [
+       3.3,
+       2.95,
+       3.36,
+       3.2,
+       3.09
+      ]
+     },
+     "processors_busy": {
+      "server": 0.29,
+      "front": 0.01,
+      "provider": 0.02
+     },
+     "records": {
+      "written": 6500,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 200,
+     "seconds": 60,
+     "not_sent": 0,
+     "direct": {
+      "n": 6001,
+      "failed": 0,
+      "p50": 50.77,
+      "p95": 51.33,
+      "p99": 51.74
+     },
+     "front": {
+      "n": 6000,
+      "failed": 0,
+      "p50": 52.87,
+      "p95": 54.33,
+      "p99": 62.66
+     },
+     "server": {
+      "n": 6000,
+      "failed": 0,
+      "p50": 52.62,
+      "p95": 53.82,
+      "p99": 62.41
+     },
+     "added_by_front": {
+      "p50": 2.1,
+      "p95": 3.0,
+      "p99": 10.92,
+      "p99_of_each_round": [
+       8.22,
+       15.1,
+       11.02,
+       10.52,
+       9.7
+      ]
+     },
+     "added_by_server": {
+      "p50": 1.85,
+      "p95": 2.49,
+      "p99": 10.67,
+      "p99_of_each_round": [
+       8.62,
+       12.91,
+       8.58,
+       8.68,
+       6.93
+      ]
+     },
+     "processors_busy": {
+      "server": 0.8,
+      "front": 0.03,
+      "provider": 0.04
+     },
+     "records": {
+      "written": 14000,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 1000,
+     "seconds": 60,
+     "not_sent": 57571,
+     "direct": {
+      "n": 5160,
+      "failed": 0,
+      "p50": 51.96,
+      "p95": 63.25,
+      "p99": 98.78
+     },
+     "front": {
+      "n": 20641,
+      "failed": 3,
+      "p50": 2360.43,
+      "p95": 16263.66,
+      "p99": 29310.62
+     },
+     "added_by_front": {
+      "p50": 2308.47,
+      "p95": 16200.41,
+      "p99": 29211.84,
+      "p99_of_each_round": [
+       32576.8,
+       18779.64,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "processors_busy": {
+      "server": 1.13,
+      "front": 0.08,
+      "provider": 0.06
+     },
+     "records": {
+      "written": 9421,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    }
+   ]
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51904626315",
+   "commit": "4798a29ec6cb05393ee909c7f44da3894589750b",
+   "where": "GitHub Actions, 4 processors (AMD EPYC 9V74 80-Core Processor), Linux 7.0.0-1020-azure; k6, the stand-in provider, the gateway and Kubernetes share them",
+   "layout": "up to 900",
+   "rates": [
+    {
+     "requests_a_second": 50,
+     "seconds": 120,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3001,
+      "failed": 0,
+      "p50": 50.86,
+      "p95": 51.36,
+      "p99": 51.59
+     },
+     "front": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 53.29,
+      "p95": 54.13,
+      "p99": 54.73
+     },
+     "server": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 52.54,
+      "p95": 53.27,
+      "p99": 53.74
+     },
+     "added_by_front": {
+      "p50": 2.43,
+      "p95": 2.77,
+      "p99": 3.14,
+      "p99_of_each_round": [
+       3.45,
+       3.19,
+       3.09,
+       3.25,
+       3.05
+      ]
+     },
+     "added_by_server": {
+      "p50": 1.68,
+      "p95": 1.91,
+      "p99": 2.15,
+      "p99_of_each_round": [
+       2.29,
+       2.41,
+       2.0,
+       2.11,
+       2.02
+      ]
+     },
+     "processors_busy": {
+      "server": 0.25,
+      "front": 0.01,
+      "provider": 0.01
+     },
+     "records": {
+      "written": 6500,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 200,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 6001,
+      "failed": 0,
+      "p50": 50.75,
+      "p95": 51.32,
+      "p99": 51.62
+     },
+     "front": {
+      "n": 6000,
+      "failed": 0,
+      "p50": 53.15,
+      "p95": 54.42,
+      "p99": 61.98
+     },
+     "server": {
+      "n": 6000,
+      "failed": 0,
+      "p50": 52.41,
+      "p95": 53.41,
+      "p99": 58.91
+     },
+     "added_by_front": {
+      "p50": 2.4,
+      "p95": 3.1,
+      "p99": 10.36,
+      "p99_of_each_round": [
+       17.78,
+       11.76,
+       8.22,
+       7.92,
+       4.85
+      ]
+     },
+     "added_by_server": {
+      "p50": 1.66,
+      "p95": 2.09,
+      "p99": 7.29,
+      "p99_of_each_round": [
+       15.4,
+       6.72,
+       7.12,
+       5.68,
+       3.91
+      ]
+     },
+     "processors_busy": {
+      "server": 0.8,
+      "front": 0.04,
+      "provider": 0.04
+     },
+     "records": {
+      "written": 14000,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 100,
+     "seconds": 60,
+     "the_model_takes_s": 5,
+     "not_sent": 1369,
+     "direct": {
+      "n": 2845,
+      "failed": 0,
+      "p50": 5000.86,
+      "p95": 5001.45,
+      "p99": 5002.28
+     },
+     "front": {
+      "n": 2844,
+      "failed": 0,
+      "p50": 5006.35,
+      "p95": 5013.12,
+      "p99": 5115.63
+     },
+     "server": {
+      "n": 2844,
+      "failed": 0,
+      "p50": 5005.87,
+      "p95": 5012.94,
+      "p99": 5113.81
+     },
+     "added_by_front": {
+      "p50": 5.49,
+      "p95": 11.67,
+      "p99": 113.35,
+      "p99_of_each_round": [
+       61.73,
+       87.01,
+       93.25,
+       135.52,
+       136.11
+      ]
+     },
+     "added_by_server": {
+      "p50": 5.01,
+      "p95": 11.49,
+      "p99": 111.53,
+      "p99_of_each_round": [
+       69.68,
+       94.05,
+       85.48,
+       140.22,
+       126.09
+      ]
+     },
+     "processors_busy": {
+      "server": 0.55,
+      "front": 0.01,
+      "provider": 0.04
+     },
+     "records": {
+      "written": 6088,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    },
+    {
+     "requests_a_second": 1000,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 58329,
+     "direct": {
+      "n": 5561,
+      "failed": 0,
+      "p50": 51.68,
+      "p95": 64.53,
+      "p99": 118.1
+     },
+     "front": {
+      "n": 22247,
+      "failed": 1,
+      "p50": 1968.15,
+      "p95": 15610.53,
+      "p99": 25856.47
+     },
+     "added_by_front": {
+      "p50": 1916.47,
+      "p95": 15546.0,
+      "p99": 25738.37,
+      "p99_of_each_round": [
+       29876.08,
+       20864.19,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "processors_busy": {
+      "server": 1.1,
+      "front": 0.09,
+      "provider": 0.05
+     },
+     "records": {
+      "written": 7722,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    }
+   ]
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51905987531",
+   "commit": "e18c3790b68b8c394cbfd360958b2e7896da379c",
+   "where": "GitHub Actions, 4 processors (AMD EPYC 7763 64-Core Processor), Linux 7.0.0-1020-azure; k6, the stand-in provider, the gateway and Kubernetes share them",
+   "layout": "up to 900. The rollout's diary was broken on purpose in this commit; no rollout moves in this test",
+   "rates": [
+    {
+     "requests_a_second": 50,
+     "seconds": 120,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3001,
+      "failed": 0,
+      "p50": 51.11,
+      "p95": 51.87,
+      "p99": 52.43
+     },
+     "front": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 54.91,
+      "p95": 56.4,
+      "p99": 58.11
+     },
+     "server": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 53.96,
+      "p95": 55.12,
+      "p99": 56.0
+     },
+     "added_by_front": {
+      "p50": 3.8,
+      "p95": 4.53,
+      "p99": 5.68,
+      "p99_of_each_round": [
+       6.24,
+       5.07,
+       5.36,
+       6.67,
+       5.81
+      ]
+     },
+     "added_by_server": {
+      "p50": 2.85,
+      "p95": 3.25,
+      "p99": 3.57,
+      "p99_of_each_round": [
+       4.72,
+       2.8,
+       3.2,
+       3.44,
+       3.25
+      ]
+     },
+     "processors_busy": {
+      "server": 0.37,
+      "spares": 0.0,
+      "front": 0.02,
+      "provider": 0.02,
+      "everything on this machine": 0.77
+     },
+     "records": {
+      "written": 6500,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 200,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 9625,
+     "direct": {
+      "n": 2893,
+      "failed": 0,
+      "p50": 51.09,
+      "p95": 51.93,
+      "p99": 53.15
+     },
+     "front": {
+      "n": 2848,
+      "failed": 44,
+      "p50": 12095.81,
+      "p95": 40115.26,
+      "p99": 54931.04
+     },
+     "server": {
+      "n": 2872,
+      "failed": 21,
+      "p50": 12762.96,
+      "p95": 42060.77,
+      "p99": 53557.44
+     },
+     "added_by_front": {
+      "p50": 12044.72,
+      "p95": 40063.33,
+      "p99": 54877.89,
+      "p99_of_each_round": [
+       57766.33,
+       45263.8,
+       21390.65,
+       0.0,
+       0.0
+      ]
+     },
+     "added_by_server": {
+      "p50": 12711.87,
+      "p95": 42008.84,
+      "p99": 53504.29,
+      "p99_of_each_round": [
+       56676.49,
+       45551.65,
+       21495.29,
+       0.0,
+       0.0
+      ]
+     },
+     "processors_busy": {
+      "server": 1.16,
+      "spares": 0.01,
+      "front": 0.02,
+      "provider": 0.03,
+      "everything on this machine": 1.69
+     },
+     "records": {
+      "written": 7570,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    },
+    {
+     "requests_a_second": 100,
+     "seconds": 60,
+     "the_model_takes_s": 5,
+     "not_sent": 10,
+     "direct": {
+      "n": 3001,
+      "failed": 0,
+      "p50": 5001.14,
+      "p95": 5002.33,
+      "p99": 5003.95
+     },
+     "front": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 5011.9,
+      "p95": 5079.15,
+      "p99": 5225.62
+     },
+     "server": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 5010.44,
+      "p95": 5075.63,
+      "p99": 5207.56
+     },
+     "added_by_front": {
+      "p50": 10.76,
+      "p95": 76.82,
+      "p99": 221.67,
+      "p99_of_each_round": [
+       175.35,
+       292.96,
+       176.93,
+       212.27,
+       250.96
+      ]
+     },
+     "added_by_server": {
+      "p50": 9.3,
+      "p95": 73.3,
+      "p99": 203.61,
+      "p99_of_each_round": [
+       162.12,
+       253.0,
+       160.35,
+       168.48,
+       220.41
+      ]
+     },
+     "processors_busy": {
+      "server": 0.97,
+      "spares": 0.01,
+      "front": 0.02,
+      "provider": 0.06,
+      "everything on this machine": 1.9
+     },
+     "records": {
+      "written": 6993,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    },
+    {
+     "requests_a_second": 1000,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 58362,
+     "direct": {
+      "n": 5271,
+      "failed": 0,
+      "p50": 55.63,
+      "p95": 79.54,
+      "p99": 111.35
+     },
+     "front": {
+      "n": 12589,
+      "failed": 8497,
+      "p50": 4041.35,
+      "p95": 5352.57,
+      "p99": 5914.33
+     },
+     "added_by_front": {
+      "p50": 3985.72,
+      "p95": 5273.03,
+      "p99": 5802.98,
+      "p99_of_each_round": [
+       5910.54,
+       5522.73,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "processors_busy": {
+      "server": 0.89,
+      "spares": 0.95,
+      "front": 0.12,
+      "provider": 0.09,
+      "everything on this machine": 3.62
+     },
+     "records": {
+      "written": 3684,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    }
+   ]
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51909065134",
+   "commit": "03659cd50e7951fa69ea080b46aaf3ce7973d057",
+   "where": "GitHub Actions, 4 processors (AMD EPYC 9V45 96-Core Processor), Linux 7.0.0-1020-azure; k6, the stand-in provider, the gateway and Kubernetes share them",
+   "layout": "up to 300, spares with patient probes. Broken on purpose in the same way",
+   "rates": [
+    {
+     "requests_a_second": 50,
+     "seconds": 120,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3001,
+      "failed": 0,
+      "p50": 50.72,
+      "p95": 51.35,
+      "p99": 51.91
+     },
+     "front": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 52.54,
+      "p95": 53.66,
+      "p99": 54.84
+     },
+     "server": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 51.91,
+      "p95": 52.73,
+      "p99": 53.52
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 1.82,
+      "p95": 2.31,
+      "p99": 2.93,
+      "p99_of_each_round": [
+       3.12,
+       2.9,
+       2.37,
+       3.55,
+       3.53
+      ]
+     },
+     "added_by_server": {
+      "p50": 1.19,
+      "p95": 1.38,
+      "p99": 1.61,
+      "p99_of_each_round": [
+       2.67,
+       1.42,
+       1.26,
+       1.84,
+       1.7
+      ]
+     },
+     "processors_busy": {
+      "server": 0.19,
+      "spares": 0.0,
+      "front": 0.01,
+      "provider": 0.01,
+      "everything on this machine": 0.38
+     },
+     "records": {
+      "written": 6500,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 200,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 50.88,
+      "p95": 51.36,
+      "p99": 51.79
+     },
+     "front": {
+      "n": 12001,
+      "failed": 0,
+      "p50": 52.83,
+      "p95": 54.3,
+      "p99": 65.55
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 1.95,
+      "p95": 2.94,
+      "p99": 13.76,
+      "p99_of_each_round": [
+       21.66,
+       4.5,
+       17.97,
+       5.29,
+       13.79
+      ]
+     },
+     "processors_busy": {
+      "server": 0.76,
+      "spares": 0.0,
+      "front": 0.06,
+      "provider": 0.03,
+      "everything on this machine": 1.25
+     },
+     "records": {
+      "written": 14001,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 100,
+     "seconds": 60,
+     "the_model_takes_s": 5,
+     "not_sent": 0,
+     "direct": {
+      "n": 1500,
+      "failed": 0,
+      "p50": 5000.71,
+      "p95": 5001.28,
+      "p99": 5001.5
+     },
+     "front": {
+      "n": 6001,
+      "failed": 0,
+      "p50": 5004.31,
+      "p95": 5007.08,
+      "p99": 5017.36
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 3.6,
+      "p95": 5.8,
+      "p99": 15.86,
+      "p99_of_each_round": [
+       45.55,
+       9.8,
+       10.27,
+       21.42,
+       10.75
+      ]
+     },
+     "processors_busy": {
+      "server": 0.29,
+      "spares": 0.1,
+      "front": 0.03,
+      "provider": 0.03,
+      "everything on this machine": 0.84
+     },
+     "records": {
+      "written": 4200,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    },
+    {
+     "requests_a_second": 1000,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 51932,
+     "direct": {
+      "n": 6136,
+      "failed": 0,
+      "p50": 51.81,
+      "p95": 69.12,
+      "p99": 106.49
+     },
+     "front": {
+      "n": 24542,
+      "failed": 2,
+      "p50": 1780.76,
+      "p95": 14976.4,
+      "p99": 25948.24
+     },
+     "failed_with_status": {
+      "0": 2
+     },
+     "added_by_front": {
+      "p50": 1728.95,
+      "p95": 14907.28,
+      "p99": 25841.75,
+      "p99_of_each_round": [
+       29482.8,
+       22375.73,
+       6410.4,
+       0.0,
+       0.0
+      ]
+     },
+     "processors_busy": {
+      "server": 1.05,
+      "spares": 1.44,
+      "front": 0.1,
+      "provider": 0.05,
+      "everything on this machine": 3.25
+     },
+     "records": {
+      "written": 9648,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    }
+   ]
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51910451204",
+   "commit": "18c692d8ec8a799f4968fefbcc80cdb0ef86e69b",
+   "where": "GitHub Actions, 4 processors (INTEL(R) XEON(R) PLATINUM 8573C), Linux 7.0.0-1020-azure; k6, the stand-in provider, the gateway and Kubernetes share them",
+   "layout": "up to 300",
+   "rates": [
+    {
+     "requests_a_second": 50,
+     "seconds": 120,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3001,
+      "failed": 0,
+      "p50": 50.91,
+      "p95": 51.43,
+      "p99": 51.69
+     },
+     "front": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 53.34,
+      "p95": 54.1,
+      "p99": 54.81
+     },
+     "server": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 52.52,
+      "p95": 53.24,
+      "p99": 53.69
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 2.43,
+      "p95": 2.67,
+      "p99": 3.12,
+      "p99_of_each_round": [
+       3.36,
+       3.47,
+       2.88,
+       3.19,
+       2.91
+      ]
+     },
+     "added_by_server": {
+      "p50": 1.61,
+      "p95": 1.81,
+      "p99": 2.0,
+      "p99_of_each_round": [
+       2.09,
+       1.97,
+       2.02,
+       2.06,
+       1.66
+      ]
+     },
+     "processors_busy": {
+      "server": 0.26,
+      "spares": 0.0,
+      "front": 0.01,
+      "provider": 0.01,
+      "everything on this machine": 0.51
+     },
+     "records": {
+      "written": 6500,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 200,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 50.85,
+      "p95": 51.4,
+      "p99": 51.74
+     },
+     "front": {
+      "n": 12001,
+      "failed": 0,
+      "p50": 53.92,
+      "p95": 55.11,
+      "p99": 63.38
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 3.07,
+      "p95": 3.71,
+      "p99": 11.64,
+      "p99_of_each_round": [
+       7.34,
+       17.81,
+       4.99,
+       10.52,
+       10.26
+      ]
+     },
+     "processors_busy": {
+      "server": 1.04,
+      "spares": 0.0,
+      "front": 0.06,
+      "provider": 0.04,
+      "everything on this machine": 1.63
+     },
+     "records": {
+      "written": 14002,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 100,
+     "seconds": 60,
+     "the_model_takes_s": 5,
+     "not_sent": 0,
+     "direct": {
+      "n": 1500,
+      "failed": 0,
+      "p50": 5000.82,
+      "p95": 5001.45,
+      "p99": 5001.83
+     },
+     "front": {
+      "n": 6000,
+      "failed": 0,
+      "p50": 5005.77,
+      "p95": 5008.26,
+      "p99": 5017.81
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 4.95,
+      "p95": 6.81,
+      "p99": 15.98,
+      "p99_of_each_round": [
+       29.81,
+       11.01,
+       19.37,
+       14.21,
+       11.29
+      ]
+     },
+     "processors_busy": {
+      "server": 0.4,
+      "spares": 0.13,
+      "front": 0.03,
+      "provider": 0.03,
+      "everything on this machine": 1.09
+     },
+     "records": {
+      "written": 4200,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    },
+    {
+     "requests_a_second": 1000,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 54529,
+     "direct": {
+      "n": 5620,
+      "failed": 0,
+      "p50": 51.59,
+      "p95": 63.41,
+      "p99": 92.88
+     },
+     "front": {
+      "n": 22476,
+      "failed": 5,
+      "p50": 1843.29,
+      "p95": 16863.82,
+      "p99": 31111.79
+     },
+     "failed_with_status": {
+      "0": 5
+     },
+     "added_by_front": {
+      "p50": 1791.7,
+      "p95": 16800.41,
+      "p99": 31018.91,
+      "p99_of_each_round": [
+       36191.71,
+       24262.49,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "processors_busy": {
+      "server": 1.09,
+      "spares": 1.42,
+      "front": 0.09,
+      "provider": 0.05,
+      "everything on this machine": 3.22
+     },
+     "records": {
+      "written": 9570,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    }
+   ]
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51911707887",
+   "commit": "3764cd3c05226e8f160b0b7dcae39141ce174f0b",
+   "where": "GitHub Actions, 4 processors (AMD EPYC 9V45 96-Core Processor), Linux 7.0.0-1020-azure; k6, the stand-in provider, the gateway and Kubernetes share them",
+   "layout": "up to 300",
+   "rates": [
+    {
+     "requests_a_second": 50,
+     "seconds": 120,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3001,
+      "failed": 0,
+      "p50": 50.82,
+      "p95": 51.34,
+      "p99": 51.58
+     },
+     "front": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 52.61,
+      "p95": 53.57,
+      "p99": 54.58
+     },
+     "server": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 52.0,
+      "p95": 52.62,
+      "p99": 53.49
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 1.79,
+      "p95": 2.23,
+      "p99": 3.0,
+      "p99_of_each_round": [
+       3.41,
+       2.36,
+       4.05,
+       2.94,
+       2.61
+      ]
+     },
+     "added_by_server": {
+      "p50": 1.18,
+      "p95": 1.28,
+      "p99": 1.91,
+      "p99_of_each_round": [
+       1.92,
+       1.59,
+       2.41,
+       1.71,
+       1.49
+      ]
+     },
+     "processors_busy": {
+      "server": 0.18,
+      "spares": 0.0,
+      "front": 0.01,
+      "provider": 0.01,
+      "everything on this machine": 0.4
+     },
+     "records": {
+      "written": 6500,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 200,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 50.89,
+      "p95": 51.31,
+      "p99": 51.57
+     },
+     "front": {
+      "n": 12000,
+      "failed": 0,
+      "p50": 52.6,
+      "p95": 53.62,
+      "p99": 61.0
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 1.71,
+      "p95": 2.31,
+      "p99": 9.43,
+      "p99_of_each_round": [
+       9.94,
+       15.19,
+       2.69,
+       8.97,
+       8.24
+      ]
+     },
+     "processors_busy": {
+      "server": 0.7,
+      "spares": 0.0,
+      "front": 0.05,
+      "provider": 0.03,
+      "everything on this machine": 1.16
+     },
+     "records": {
+      "written": 14000,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 100,
+     "seconds": 60,
+     "the_model_takes_s": 5,
+     "not_sent": 0,
+     "direct": {
+      "n": 1500,
+      "failed": 0,
+      "p50": 5000.7,
+      "p95": 5001.27,
+      "p99": 5001.45
+     },
+     "front": {
+      "n": 6001,
+      "failed": 0,
+      "p50": 5004.48,
+      "p95": 5007.46,
+      "p99": 5015.01
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 3.78,
+      "p95": 6.19,
+      "p99": 13.56,
+      "p99_of_each_round": [
+       18.02,
+       11.58,
+       15.33,
+       12.34,
+       13.89
+      ]
+     },
+     "processors_busy": {
+      "server": 0.3,
+      "spares": 0.11,
+      "front": 0.03,
+      "provider": 0.03,
+      "everything on this machine": 0.84
+     },
+     "records": {
+      "written": 4200,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 1000,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 48109,
+     "direct": {
+      "n": 6648,
+      "failed": 0,
+      "p50": 51.85,
+      "p95": 72.31,
+      "p99": 115.68
+     },
+     "front": {
+      "n": 26593,
+      "failed": 0,
+      "p50": 1502.73,
+      "p95": 14215.55,
+      "p99": 25793.2
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 1450.88,
+      "p95": 14143.24,
+      "p99": 25677.52,
+      "p99_of_each_round": [
+       29875.57,
+       22692.79,
+       9783.98,
+       0.0,
+       0.0
+      ]
+     },
+     "processors_busy": {
+      "server": 1.08,
+      "spares": 1.38,
+      "front": 0.11,
+      "provider": 0.05,
+      "everything on this machine": 3.25
+     },
+     "records": {
+      "written": 10873,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    }
+   ]
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51913023772",
+   "commit": "4960bc301dc053fc119d01c964fd35ec7aa0aa72",
+   "where": "GitHub Actions, 4 processors (AMD EPYC 7763 64-Core Processor), Linux 7.0.0-1020-azure; k6, the stand-in provider, the gateway and Kubernetes share them",
+   "layout": "up to 300, after the merge with main",
+   "rates": [
+    {
+     "requests_a_second": 50,
+     "seconds": 120,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3001,
+      "failed": 0,
+      "p50": 51.28,
+      "p95": 52.09,
+      "p99": 52.63
+     },
+     "front": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 55.36,
+      "p95": 56.87,
+      "p99": 58.37
+     },
+     "server": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 54.33,
+      "p95": 55.5,
+      "p99": 56.4
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 4.08,
+      "p95": 4.78,
+      "p99": 5.74,
+      "p99_of_each_round": [
+       5.74,
+       5.3,
+       5.44,
+       6.53,
+       5.31
+      ]
+     },
+     "added_by_server": {
+      "p50": 3.05,
+      "p95": 3.41,
+      "p99": 3.77,
+      "p99_of_each_round": [
+       5.22,
+       3.65,
+       3.19,
+       3.61,
+       3.59
+      ]
+     },
+     "processors_busy": {
+      "server": 0.41,
+      "spares": 0.0,
+      "front": 0.02,
+      "provider": 0.02,
+      "everything on this machine": 0.81
+     },
+     "records": {
+      "written": 6500,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 200,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 51.17,
+      "p95": 52.71,
+      "p99": 66.07
+     },
+     "front": {
+      "n": 12001,
+      "failed": 0,
+      "p50": 720.79,
+      "p95": 5694.96,
+      "p99": 9258.55
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 669.62,
+      "p95": 5642.25,
+      "p99": 9192.48,
+      "p99_of_each_round": [
+       9781.53,
+       10423.71,
+       8911.83,
+       8878.07,
+       7142.18
+      ]
+     },
+     "processors_busy": {
+      "server": 1.23,
+      "spares": 0.25,
+      "front": 0.09,
+      "provider": 0.05,
+      "everything on this machine": 2.25
+     },
+     "records": {
+      "written": 9028,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    },
+    {
+     "requests_a_second": 100,
+     "seconds": 60,
+     "the_model_takes_s": 5,
+     "not_sent": 0,
+     "direct": {
+      "n": 1500,
+      "failed": 0,
+      "p50": 5000.97,
+      "p95": 5001.78,
+      "p99": 5002.66
+     },
+     "front": {
+      "n": 6001,
+      "failed": 0,
+      "p50": 5007.73,
+      "p95": 5013.94,
+      "p99": 5051.71
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 6.76,
+      "p95": 12.16,
+      "p99": 49.05,
+      "p99_of_each_round": [
+       53.82,
+       26.48,
+       38.21,
+       70.38,
+       15.17
+      ]
+     },
+     "processors_busy": {
+      "server": 0.51,
+      "spares": 0.17,
+      "front": 0.04,
+      "provider": 0.04,
+      "everything on this machine": 1.42
+     },
+     "records": {
+      "written": 4200,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    },
+    {
+     "requests_a_second": 1000,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 63937,
+     "direct": {
+      "n": 4030,
+      "failed": 0,
+      "p50": 52.57,
+      "p95": 127.23,
+      "p99": 204.28
+     },
+     "front": {
+      "n": 16114,
+      "failed": 6,
+      "p50": 3203.99,
+      "p95": 21583.1,
+      "p99": 34665.74
+     },
+     "failed_with_status": {
+      "0": 6
+     },
+     "added_by_front": {
+      "p50": 3151.42,
+      "p95": 21455.87,
+      "p99": 34461.46,
+      "p99_of_each_round": [
+       36822.11,
+       21957.73,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "processors_busy": {
+      "server": 0.98,
+      "spares": 1.5,
+      "front": 0.09,
+      "provider": 0.05,
+      "everything on this machine": 3.32
+     },
+     "records": {
+      "written": 6812,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    }
+   ]
+  },
+  {
+   "run": "https://github.com/cs-gitrp/distill/actions/runs/51916764186",
+   "commit": "3f82f44fe0407894dd65de2d950b473c4d24f81f",
+   "where": "GitHub Actions, 4 processors (AMD EPYC 9V74 80-Core Processor), Linux 7.0.0-1020-azure; k6, the stand-in provider, the gateway and Kubernetes share them",
+   "layout": "up to 100: the chart as it is",
+   "rates": [
+    {
+     "requests_a_second": 50,
+     "seconds": 120,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3001,
+      "failed": 0,
+      "p50": 51.06,
+      "p95": 51.71,
+      "p99": 52.4
+     },
+     "front": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 54.35,
+      "p95": 55.29,
+      "p99": 56.82
+     },
+     "server": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 53.47,
+      "p95": 54.37,
+      "p99": 55.32
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 3.29,
+      "p95": 3.58,
+      "p99": 4.42,
+      "p99_of_each_round": [
+       4.37,
+       5.33,
+       3.56,
+       4.99,
+       3.53
+      ]
+     },
+     "added_by_server": {
+      "p50": 2.41,
+      "p95": 2.66,
+      "p99": 2.92,
+      "p99_of_each_round": [
+       3.52,
+       3.27,
+       2.57,
+       2.6,
+       2.3
+      ]
+     },
+     "processors_busy": {
+      "server": 0.33,
+      "spares": 0.0,
+      "front": 0.01,
+      "provider": 0.02,
+      "everything on this machine": 0.64
+     },
+     "records": {
+      "written": 6500,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": true
+    },
+    {
+     "requests_a_second": 200,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 0,
+     "direct": {
+      "n": 3000,
+      "failed": 0,
+      "p50": 50.92,
+      "p95": 51.79,
+      "p99": 52.78
+     },
+     "front": {
+      "n": 12001,
+      "failed": 0,
+      "p50": 54.89,
+      "p95": 58.29,
+      "p99": 103.54
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 3.97,
+      "p95": 6.5,
+      "p99": 50.76,
+      "p99_of_each_round": [
+       63.6,
+       50.74,
+       44.69,
+       36.48,
+       48.02
+      ]
+     },
+     "processors_busy": {
+      "server": 1.11,
+      "spares": 0.0,
+      "front": 0.09,
+      "provider": 0.05,
+      "everything on this machine": 1.78
+     },
+     "records": {
+      "written": 14002,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    },
+    {
+     "requests_a_second": 100,
+     "seconds": 60,
+     "the_model_takes_s": 5,
+     "not_sent": 0,
+     "direct": {
+      "n": 1500,
+      "failed": 0,
+      "p50": 5000.96,
+      "p95": 5001.74,
+      "p99": 5003.2
+     },
+     "front": {
+      "n": 6000,
+      "failed": 0,
+      "p50": 5007.61,
+      "p95": 5014.01,
+      "p99": 5119.33
+     },
+     "failed_with_status": {},
+     "added_by_front": {
+      "p50": 6.65,
+      "p95": 12.27,
+      "p99": 116.13,
+      "p99_of_each_round": [
+       401.03,
+       26.88,
+       29.06,
+       13.63,
+       85.76
+      ]
+     },
+     "processors_busy": {
+      "server": 0.14,
+      "spares": 0.42,
+      "front": 0.04,
+      "provider": 0.05,
+      "everything on this machine": 1.25
+     },
+     "records": {
+      "written": 1400,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    },
+    {
+     "requests_a_second": 1000,
+     "seconds": 60,
+     "the_model_takes_s": 0.05,
+     "not_sent": 61523,
+     "direct": {
+      "n": 4451,
+      "failed": 0,
+      "p50": 52.18,
+      "p95": 102.22,
+      "p99": 171.56
+     },
+     "front": {
+      "n": 17771,
+      "failed": 36,
+      "p50": 1066.91,
+      "p95": 25029.46,
+      "p99": 41933.0
+     },
+     "failed_with_status": {
+      "0": 36
+     },
+     "added_by_front": {
+      "p50": 1014.73,
+      "p95": 24927.24,
+      "p99": 41761.44,
+      "p99_of_each_round": [
+       45016.42,
+       23217.06,
+       0.0,
+       0.0,
+       0.0
+      ]
+     },
+     "processors_busy": {
+      "server": 1.02,
+      "spares": 1.41,
+      "front": 0.1,
+      "provider": 0.05,
+      "everything on this machine": 3.21
+     },
+     "records": {
+      "written": 8301,
+      "dropped": 0,
+      "failed": 0
+     },
+     "passed": false
+    }
+   ]
+  }
+ ],
+ "on_our_own_pc": {
+  "where": "Windows 10, 4 threads, other work going on: good for comparing, not for a promise",
+  "how_long_the_last_in_line_waits": {
+   "about": "that many requests always open at the server, the model takes 0.05 s; seconds at p99",
+   "open": {
+    "25": 0.19,
+    "50": 1.5,
+    "100": 3.7,
+    "200": 4.5,
+    "300": 8.4
+   }
+  },
+  "processor_time_of_the_store_per_record_ms": {
+   "two records in a transaction, as at a steady trickle": 2.11,
+   "100 in a transaction": 1.37,
+   "100 rows in one statement": 0.31
+  },
+  "connection_pool_of_the_http_client_per_request_ms": {
+   "about": "httpcore looks at every open connection for each request; under the profiler, which slows it down",
+   "10 open": 0.2,
+   "200 open": 4.4
+  },
+  "before_and_after_the_merge_with_main": {
+   "about": "processor time of the server per request in ms at 50 a second, in turns. The last run needed more than earlier ones on the same type of processor: it was the machine, not the code",
+   "3764cd3": [
+    5.82,
+    7.15,
+    8.24,
+    8.48,
+    6.6
+   ],
+   "3f82f44": [
+    5.7,
+    6.68,
+    7.97,
+    9.26,
+    6.09
+   ]
+  }
+ }
+}

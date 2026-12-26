@@ -4,6 +4,12 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from enum import StrEnum
+from typing import Literal, get_args
+
+# what a task can touch that nobody can put right afterwards: somebody's health, their money, something that is gone for
+# good, who gets in where
+Kind = Literal["health", "money", "loss", "access"]
+KINDS: tuple[Kind, ...] = get_args(Kind)
 
 
 class Keep(StrEnum):

@@ -75,7 +75,15 @@ def env(tmp_path, models):
     (tmp_path / "cases.json").write_text(cases)
     names = {"tenant": "documind", "app": "web", "task": "rewrite", "opening": OPENING, "reads": READS}
     serves = names | {"model": MODEL, "asks": {"thinking": False}, "slow_s": 2.0, "cases": "cases.json", "ending": ""}
-    card = {"slice": "documind/rewrite", "serves": serves, "answer": "promote", "gates": [{"name": "q", "ok": True}]}
+    card = {
+        "slice": "documind/rewrite",
+        "serves": serves,
+        "answer": "promote",
+        "learned_from": {"synthetic": 9},
+        "gates": [{"name": "q", "ok": True}],
+        "rule": {"touches": []},
+        "model": {"name": MODEL, "weights": "sha256:w"},
+    }
     card["evidence"] = {"cases.json": "sha256:" + hashlib.sha256(cases.encode()).hexdigest()}
     (tmp_path / "card.json").write_text(json.dumps(card | {"hash": digest(card)}))
     student = {"base_url": f"{url}/small/v1", "model": MODEL}

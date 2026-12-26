@@ -12,9 +12,11 @@ from __future__ import annotations
 import json
 import re
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from dataclasses import dataclass
 from typing import Any
+
+from distill_core.tools import offered
 
 SHINGLE = 4  # words
 REPEATED = 3  # wording is the app's own once this many different people sent it; a person nobody named is their run
@@ -100,10 +102,11 @@ def mine(calls: Sequence[Call]) -> Mined:
 
 def shape(request: dict[str, Any]) -> str:
     """What the answer has to look like: free text, JSON of some kind, or a choice of tools."""
-    tools = sorted(t["function"]["name"] for t in request.get("tools") or [] if isinstance(t.get("function"), dict))
-    wanted = request.get("response_format") or {}
-    schema = (wanted.get("json_schema") or {}).get("name") or ""
-    return "|".join([wanted.get("type") or "text", schema, *tools])
+    wanted = request.get("response_format")
+    wanted = wanted if isinstance(wanted, dict) else {}
+    schema = wanted.get("json_schema")
+    name = schema.get("name") if isinstance(schema, dict) else None
+    return "|".join([str(wanted.get("type") or "text"), str(name or ""), *sorted(offered(request))])
 
 
 def purity(found: dict[str, int], truth: dict[str, str]) -> float:
@@ -132,16 +135,23 @@ def _likeness(wording: Wording, group: tuple[str, Counter[Piece], list[int]]) ->
 
 def _shingles(request: dict[str, Any]) -> Wording:
     out: set[Piece] = set()
-    for m in request.get("messages") or []:
-        if m.get("role") in ("assistant", "tool"):  # what was said before isn't the task
-            continue
-        content = m.get("content") or ""
-        text = content if isinstance(content, str) else "\n".join(p.get("text", "") for p in content)
-        part = "user" if m.get("role") == "user" else "system"
-        for line in text.splitlines():
-            w = [x.casefold() for x in WORD.findall(line)]
-            out |= {(part, " ".join(w[i : i + SHINGLE])) for i in range(len(w) - SHINGLE + 1)}
+    for part, w in lines(request):
+        out |= {(part, " ".join(w[i : i + SHINGLE])) for i in range(len(w) - SHINGLE + 1)}
     return frozenset(out)
+
+
+def lines(request: dict[str, Any]) -> Iterator[tuple[str, list[str]]]:
+    """What the task is said to be, line by line in words, and whether it stands in a "system" or a "user" message.
+    What was said before by the model or a tool isn't the task."""
+    messages = request.get("messages")
+    for m in messages if isinstance(messages, list) else []:
+        if not isinstance(m, dict) or m.get("role") in ("assistant", "tool"):
+            continue
+        content = m.get("content")
+        parts = content if isinstance(content, list) else [{"text": content}]
+        for text in (p.get("text") for p in parts if isinstance(p, dict)):
+            for line in text.splitlines() if isinstance(text, str) else ():
+                yield "user" if m.get("role") == "user" else "system", [x.casefold() for x in WORD.findall(line)]
 
 
 def read(request_id: str, run: str, request: str, person: str | None = None) -> Call:

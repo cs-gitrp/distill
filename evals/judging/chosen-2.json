@@ -1,0 +1,19 @@
+{
+  "chosen": "2026-12-26",
+  "bars": [
+    "evals/bars/2026-12-26-phase2-p3-correction.json",
+    "evals/bars/2026-12-26-phase2-p3-correction-added-1.json",
+    "evals/bars/2026-12-26-phase2-p3-judge-gate.json",
+    "evals/bars/2026-12-26-phase2-p3-judge-gate-deviation-1.json"
+  ],
+  "choice": "As in chosen.json, with these changes after a review: a made-up item weighs the square root of the labels in a typical conversation; no interval on labels that count for fewer than 20 conversations and no answer about a judge on fewer than 50; a judge is only refused for its kappa where the labels can tell; the number of labels asked for is foreseen with the interval's own parts",
+  "code": "sha256:299ed08dd5aa68a24a3da4a48c9d96cad4e2c16b1473e1328316ae3fb1db5827",
+  "practice": {
+    "run": "on the PC it was written on, 4,000 samples per cell, root 1",
+    "commit": "09d4ebf0c9fee96c44b2c897616627f7c94c7ca6",
+    "changed_since": "nothing",
+    "bars_met": "22/22",
+    "nearest": {"P3.few_kappa_coverage": 0.938, "P3.gate_080": 0.9295, "P3.few_not_too_wide": 1.0851}
+  },
+  "note": "Written before the scoring seed was used. `backend/tools/measure_judging.py score` refuses any other code."
+}

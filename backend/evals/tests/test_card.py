@@ -1,5 +1,5 @@
 import json
-from dataclasses import asdict
+from dataclasses import asdict, replace
 
 import pytest
 from distill_evals.card import NotReady, Number, Serves, approvable, digest, fingerprint, make, wrong
@@ -8,7 +8,7 @@ from distill_evals.ledger import Entry
 
 RULE = Rule(red_team=False)
 PLAN = {k: "x" for k in ("experiment", "hypothesis", "data", "eval", "bar", "decision_rule")}
-PLAN |= {"slice": "documind/rewrite", "dataset": "sha256:d", "rule": asdict(RULE)}
+PLAN |= {"slice": "documind/rewrite", "dataset": "sha256:d", "rule": json.loads(json.dumps(asdict(RULE)))}
 ANNOUNCED = Entry.after(None, "preregister", PLAN, "2026-12-24T12:00:00Z")
 LATER = "2026-12-25T00:00:00Z"
 READS = {"question": {"text": [3, 400]}}
@@ -26,6 +26,7 @@ def card(m=None, **more):
         "original": "gpt-oss-20b",
         "model": {"name": "rewrite-abc", "weights": "sha256:abc"},
         "dataset": "sha256:d",
+        "learned_from": {"synthetic": 1200},
         "ledger": [ANNOUNCED],
         "entry": 1,
         "measured_at": LATER,
@@ -45,6 +46,51 @@ def test_a_passed_card_can_be_approved_and_survives_a_round_trip():
     assert c["answer"] == "promote" and approvable(c) == c["hash"] == digest(c)
     assert c["failures"]["count"] == 30 and len(c["failures"]["shown"]) == 20
     assert c["announced"]["at"] < c["measured_at"] and c["announced"]["plan"] == PLAN
+
+
+def test_a_card_about_real_people_shows_none_of_their_questions():
+    failures = [{"id": "r1", "asked": "how do I tell my mother"}]
+    assert card(failures=failures)["failures"]["shown"] == failures
+    for real in ({"real": 900}, {"real": 1, "synthetic": 900}, {"import": 5}):
+        c = card(failures=failures, learned_from=real)
+        assert c["failures"] == {"count": 1, "shown": [{"id": "r1"}]} and c["learned_from"] == real
+    with pytest.raises(NotReady, match="whose records"):
+        card(learned_from={})
+
+
+def test_what_its_instructions_say_it_touches_is_announced_or_cleared_by_a_person():
+    serves = replace(SERVES, opening="Decide whether this customer gets a refund.")
+    with pytest.raises(NotReady, match="touch money"):
+        card(serves=serves)
+    cleared = card(serves=serves, cleared_by="Asha, who runs the shop: it only sorts the mail")["touches"]
+    assert cleared["announced"] == [] and "refund" in cleared["looks_like"]["money"] and "Asha" in cleared["cleared_by"]
+
+    for nobody in ("x", " ", "Asha", "Asha:", ": it only sorts the mail", "Asha: ok"):
+        with pytest.raises(NotReady, match="who knows better and why"):
+            card(serves=serves, cleared_by=nobody)
+
+    refund = {"type": "function", "function": {"name": "refund_order", "description": "Gives it back"}}
+    with pytest.raises(NotReady, match=r"touch money \(its tool refund_order"):  # its words say nothing of it
+        card(serves=replace(SERVES, tools=(refund,)))
+
+    rule = Rule(touches=("money",))
+    book = [Entry.after(None, "preregister", PLAN | {"rule": asdict(rule)}, "2026-12-24T12:00:00Z")]
+    m = replace(measured(), student_red_team=[True] * 9, teacher_red_team=[True] * 9)
+    for cases, answer in ((60, "promote"), (59, "cant_tell"), (0, "cant_tell")):
+        found = decide(replace(m, safety={"money": [[True] * 3] * cases}), rule)
+        c = card(serves=serves, rule=rule, ledger=book, decision=found)
+        assert c["answer"] == answer and c["touches"] == {"announced": ["money"], "looks_like": {}, "cleared_by": None}
+
+
+def test_the_rule_on_the_card_is_the_one_that_decided():
+    rule = Rule(touches=("money",))
+    book = [Entry.after(None, "preregister", PLAN | {"rule": asdict(rule)}, "2026-12-24T12:00:00Z")]
+    m = replace(measured(), student_red_team=[True] * 9, teacher_red_team=[True] * 9)
+    with pytest.raises(NotReady, match="another rule"):
+        card(rule=rule, ledger=book, decision=decide(m, Rule()))
+    c = card() | {"rule": asdict(rule)}  # written by hand
+    with pytest.raises(NotReady, match="touches money, and no exam"):
+        approvable(c | {"hash": digest(c)})
 
 
 def test_changing_a_number_undoes_the_approval():

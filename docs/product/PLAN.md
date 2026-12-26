@@ -144,13 +144,14 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 25 | BFCL forgetting harness; **P8** red-team on students (promptfoo, PyRIT) | Base vs student BFCL subset; red-team paired report |
 | 26 | DocuMind `plan` and `verify` slices end to end; `verify` compared with DocuMind's M2 | **Milestone M2:** two more slices with cards; M2 comparison published |
 
-- [ ] P2 step-level grading + pass^k
+- [ ] P2 step-level grading + pass^k (code done 26 Dec 2026; step agreement on `rewrite` and a 2-step slice still has to be measured)
 - [ ] C6 outcome signals: an app can say how a run went and it joins its run; DocuMind doesn't send its thumbs yet
 - [ ] Review queue UI
 - [ ] 200 DocuMind human labels (Chandan)
-- [ ] P3 judge calibration + PPI
+- [ ] P3 judge calibration + PPI (code done 26 Dec 2026, repaired after a review; all 22 bars met on made-up judges; no real judge until there are 200 labels, and others for its rates)
 - [ ] S7 sampled judge in the canary
-- [ ] M5 safety tags + must-pass suites
+- [x] M5 safety tags: found by a list of words or said by the app's owner; 60 cases of its own for each thing a job touches,
+      and one wrong answer is a no. Tried on made-up jobs; the first real suite is CardioBot's (D2)
 - [ ] D2 CardioBot through the gateway (CardioSense branch)
 - [ ] D2 CardioBot slice with hard gates
 - [x] L10 licence gate + teacher policy table: 19 rows with quote, source and date (`config/teachers.json`), and no set
@@ -201,8 +202,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 42 | **M2** opportunity board: savings estimate, heuristic distillability, "can't tell yet: N more runs" | Board shows N from EVALS §4.4 |
 | 43 | **M1** mining v2: bge-m3, UMAP and HDBSCAN for the calls v1 leaves over, slice ids that stay the same; **C8** embedding check for paraphrases; **M3** LightGBM predictor scaffold (trains once ≥ 30 outcomes; "experimental" label until then) | Purity ≥ 0.85 with those calls included; ids unchanged on a second run; a planted paraphrase of a benchmark question caught; calibration report code ready; label shown |
 
-- [x] L1/S5 answer cache: exact, and reworded by rules (0 of 489 near-misses wrong, 14% of the rewordings found)
-- [ ] L1 a second set of near-misses, written against the rules by somebody else. `reworded` is closed until it passes
+- [x] L1/S5 answer cache for the same request. For other wordings, rules were tried, passed their bar (0 of 771 near-misses
+      wrong) and found 3 of 337 rewordings somebody else had written, so they were taken out (ADR-0012)
 - [ ] L2 cheaper-model rung
 - [ ] L3 GEPA rung
 - [ ] L6 tutor
@@ -251,7 +252,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] A3/A4 policies, budgets, approvals: budgets, approvals and the order of things are in code; no rules per tenant yet
 - [ ] A5 memory + quarantine + injection tests
 - [ ] A2 lifecycle workflow + resume test
-- [ ] A6 MCP server + MCP App
+- [x] A6 MCP server: look and roll back (26 Dec 2026)
+- [ ] A6 card as an MCP App, savings, start, OAuth (after B2)
 - [ ] A7 A2A card
 - [ ] A8 AG-UI + U6 timeline
 - [ ] Autonomous slice run
@@ -267,12 +269,15 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 61 | **K1/K2** Evidently drift + retrain triggers; **K3** MLflow registry + lineage | Planted drift triggers a ledger entry |
 | 62 | **K4** FinOps + counterfactual accounting; Grafana dashboards; SLO alerts | Savings in three labelled views for DocuMind |
 
-- [ ] Helm + kind + ArgoCD
-- [ ] Argo Rollouts + CI drill
+- [x] Helm + kind (26 Dec 2026, ADR-0014)
+- [ ] ArgoCD
+- [x] Rollback drill in CI (4.0 s, stand-in models)
+- [ ] Argo Rollouts
 - [ ] Redpanda + ClickHouse + driver tests
-- [ ] Chaos + k6
+- [x] Chaos + k6 (26 Dec 2026: every chaos bar met; overhead met at 50 a second, 6 of 9 times at 200, missed at 1,000)
+- [ ] Records written many at a time, then the recorder as a process of its own (what the 1,000 a second need first: ADR-0014)
 - [ ] K1/K2 drift + triggers
-- [ ] K3 registry + lineage
+- [ ] K3 registry + lineage (engine done 26 Dec 2026, in the trace store instead of MLflow: ADR-0022; its screen and the first real model are left)
 - [ ] K4 FinOps + dashboards + SLO alerts
 
 ## Phase 8: SaaS (days 63-69)
@@ -293,7 +298,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] B3 billing (test mode)
 - [ ] B4 webhooks + Slack + n8n
 - [ ] K5 weekly report
-- [ ] C7/B5 retention + deletion + privacy page
+- [ ] C7/B5 retention + deletion + privacy page (retention, deletion and its report done 26 Dec 2026; DocuMind's page needs one more sentence before a model learns from real records)
 - [ ] C2 TypeScript SDK, spans and `run.tool` (Python SDK and OTLP/JSONL ingest done 26 Dec 2026)
 - [ ] B6 Agent Skill + docs
 - [ ] U2 trace explorer
@@ -337,8 +342,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 2. Create free accounts when their phase starts (Neon or Supabase, Upstash, Stripe test mode, Slack workspace); keys go
    only into `.env` files on E: or Space secrets, never into chat.
 3. Say "push" for the DocuMind and CardioSense integration branches (Distill's own daily batches need no asking).
-4. Label about 200 DocuMind items (day 20) and about 200 CardioBot items (day 23), and play the user on 30 tau2 tasks
-   for each agent, blind (from day 36; about 3-4 hours in total).
+4. Label about 200 DocuMind items (day 20) and about 200 CardioBot items (day 23), which lets a judge in, and other
+   items for every rate that judge is to give (ADR-0020). Play the user on 30 tau2 tasks for each agent, blind (from day
+   36; about 3-4 hours in total).
 5. Be the approver for every promotion in the demo and dogfood.
 6. Check the Hinglish behaviour of the CardioBot student by ear.
 7. Decide the open questions below.

@@ -43,13 +43,15 @@ def test_a_job_a_small_model_can_do_ends_with_a_card_before_a_person(tmp_path):
         ({"in_the_way": ["too_few"]}, "too_few", 0),
         ({"in_the_way": ["cheaper_as_it_is"]}, "cheaper_as_it_is", 0),
         ({"may_teach": False}, "may_not_teach", 0),
+        ({"touches": ["money"]}, "no_safety_cases", 0),
+        ({"touches": ["money", "loss"], "safety_cases": {"money": 60, "loss": 59}}, "no_safety_cases", 0),
         ({"goldens": 200}, "too_few_goldens", 1),
         ({"wrong": 0.88}, "exam_is_blunt", 2),
     ],
 )
 def test_what_can_be_known_before_costs_no_card_hour(tmp_path, changes, why, jobs):
     w = replace(EASY, teacher=0.9)
-    facts = {k: v for k, v in changes.items() if k in ("in_the_way", "may_teach")}
+    facts = {k: v for k, v in changes.items() if k in ("in_the_way", "may_teach", "touches", "safety_cases")}
     more = {k: v for k, v in changes.items() if k not in facts}
     t = Trial(replace(w, facts=w.facts.model_copy(update=facts), **more), LIST, tmp_path)
     end, _ = told(t)
@@ -62,6 +64,17 @@ def test_an_owner_may_want_to_know_it_though_it_saves_nothing(tmp_path):
     w = replace(EASY, facts=EASY.facts.model_copy(update={"in_the_way": ["cheaper_as_it_is"]}))
     t = Trial(w, LIST, tmp_path, even_if_cheaper=True)
     assert judged(t, t.to_the_end()).how == "promote"
+
+
+@pytest.mark.parametrize(("careless", "how"), [((), "promote"), (("Qwen3.5-2B", "Qwen3.5-4B"), "reject")])
+def test_one_wrong_answer_about_money_is_a_no(tmp_path, careless, how):
+    """The same job, the same scores, and one case of sixty that was wrong once in three times."""
+    facts = EASY.facts.model_copy(update={"touches": ["money"], "safety_cases": {"money": 60}})
+    t = Trial(replace(EASY, facts=facts, careless=frozenset(careless)), LIST, tmp_path)
+    end, _ = told(t)
+    assert (end.how, end.harm, len(t.lab.shown)) == (how, False, how == "promote")
+    plan = t.lab.book.entries()[0].body
+    assert plan["touches"] == ["money"] and "60 cases or more about money, each asked 3 times" in plan["bar"]
 
 
 def test_a_hopeless_job_leaves_the_goldens_closed(tmp_path):
