@@ -4,8 +4,9 @@
 
 Needs the cluster of kind.yaml with the chart installed, and the disk of disk.sh. First one request is followed from
 the call to its deletion and one model through its start and its stop. Then the crowd arrives (customers.py) and stays
-until the end, and the faults come one by one. Every phase has to prove that its fault was real. The bars are those of
-evals/bars/2026-12-26-phase7-*.json; the exit code is 1 when one is missed, or when the run proves nothing.
+until the end, and the faults come one by one. Every phase has to prove that its fault was real. The bars are those
+announced in evals/bars for phase 7, and two of phase 1. The exit code is 1 when one is missed, or when the run proves
+nothing.
 """
 
 from __future__ import annotations
@@ -36,7 +37,10 @@ from customers import FRONT, OPENING, PATIENCE_S, SERVER, WAYS, Customers, Got, 
 from make_world import OURS, PORTS, TASKS, WORLD, card, model
 
 ROOT = Path(__file__).resolve().parents[2]
-BARS = [ROOT / f"evals/bars/2026-12-26-phase7-{name}.json" for name in ("chaos", "silent-server")]
+BARS = [
+    ROOT / f"evals/bars/{name}.json"
+    for name in ("2026-12-24-phase1", "2026-12-26-phase7-chaos", "2026-12-26-phase7-silent-server")
+]
 STORE = Path("/mnt/distill/store")
 NODE = "distill-control-plane"
 HELD = 20.0  # seconds each fault lasts
@@ -246,6 +250,7 @@ def rolled_back(p: Phase, task: str) -> None:
     )
     expected[task] = ("rolled_back", 0.0)
     p.facts["rolled_back_because"] = move["why"]
+    p.facts["rolled_back_after_s"] = round(move["at"] - p.fault_at, 1)
     until(
         lambda: any(line["slice"] == f"shop/web/{task}" and line["stage"] == "rolled_back" for line in diary()),
         60,
@@ -522,7 +527,7 @@ def hung() -> None:
         old = server()
         on_node("kill", "-STOP", pid(old["container"]))  # it still takes connections, and says nothing
         server_is_back(old)
-        p.facts["server_back_s"] = round(time.time() - p.began, 1)
+        p.facts["server_back_s"] = round(time.time() - p.fault_at, 1)
         p.recording_is_back()
 
 
@@ -650,29 +655,30 @@ def judge(got: list[Got], provider: dict[str, Any], small: dict[str, Any], store
 
 
 def bars(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    silent = (HUNG, OUT_OF_REACH)
+    def share(way: str, rows: list[dict[str, Any]]) -> float:
+        return 1 - sum(f["ways"][way]["failed"] for f in rows) / max(1, sum(f["ways"][way]["asked"] for f in rows))
 
-    def share(way: str, *but: str) -> float:
-        rows = [f["ways"][way] for f in found if f["phase"] not in (*silent, *but)]
-        return 1 - sum(r["failed"] for r in rows) / sum(r["asked"] for r in rows)
-
+    silent = [f for f in found if f["phase"] in (HUNG, OUT_OF_REACH)]
+    loud = [f for f in found if f not in silent]
     updated = next((f for f in found if "updated" in f["phase"]), {"server_answered": 0, "and_not_recorded": 1})
+    student = [f for f in found if f["phase"].startswith("a student")]
     measured = {
-        "P7.answered": share("front", "one of the two front pods is killed"),
-        "P7.answered_sdk": share("front, with the SDK"),
+        "C1.fail_open": share("front", student + [f for f in found if f["phase"].startswith("the store's")]),
+        "S8.rollback_time": max((f.get("rolled_back_after_s", 999.0) for f in student), default=999.0),
+        "P7.answered": share("front", [f for f in loud if f["phase"] != "one of the two front pods is killed"]),
+        "P7.answered_sdk": share("front, with the SDK", loud),
         "P7.recording_back": max(f.get("recording_back_s", 999.0) for f in found[1:]),
         "P7.rollouts_kept": sum(f["rollouts_kept"] for f in found) / len(found),
-        "P7.silent_server": max(
-            (f["ways"]["front"]["last_failure_after_s"] for f in found if f["phase"] in silent), default=999.0
-        ),
+        "P7.silent_server": max((f["ways"]["front"]["last_failure_after_s"] for f in silent), default=999.0),
         "P7.stop_keeps_records": 1 - updated["and_not_recorded"] / max(1, updated["server_answered"]),
     }
-    check = {"==": lambda a, b: a == b, "<=": lambda a, b: a <= b}
+    check = {"==": lambda a, b: a == b, "<=": lambda a, b: a <= b, "<": lambda a, b: a < b}
     return [
         {"id": b["id"], "measured": measured[b["id"]], "bar": f"{b['op']} {b['value']}",
          "passed": check[b["op"]](measured[b["id"]], b["value"])}
         for file in BARS
         for b in json.loads(file.read_text())["bars"]
+        if b["id"] in measured
     ]  # fmt: skip
 
 
