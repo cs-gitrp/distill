@@ -1,0 +1,87 @@
+{
+ "about": "Made-up words for made-up traffic, written by hand on 26 Dec 2026, before the drift checks and before any score. This half is for tuning. {n} is a thing from a topic, {x} a number.",
+ "topics": {
+  "rent": {
+   "en": ["the security deposit", "the notice period", "the monthly rent", "the lock-in clause", "the painting charge", "the maintenance fee", "the rent increase", "the subletting rule", "the parking space", "the broken geyser", "the landlord's visit", "the rent receipt"],
+   "hinglish": ["security deposit", "notice period", "kiraya", "lock-in", "painting ka charge", "maintenance", "makaan malik ki visit", "parking"],
+   "hi": ["जमानत की रकम", "नोटिस की अवधि", "किराया", "मकान मालिक का दौरा", "रंगाई का खर्च", "रखरखाव का शुल्क", "किराये की रसीद", "पार्किंग की जगह"]
+  },
+  "insurance": {
+   "en": ["the claim form", "the waiting period", "the no-claim bonus", "the hospital list", "the policy number", "the premium", "the accident cover", "the surveyor's report", "the deductible", "the nominee", "the renewal date", "the cashless treatment"],
+   "hinglish": ["claim form", "waiting period", "no-claim bonus", "hospital ki list", "premium", "accident cover", "nominee", "renewal ki date"],
+   "hi": ["दावे का फॉर्म", "प्रतीक्षा अवधि", "अस्पतालों की सूची", "प्रीमियम", "दुर्घटना का कवर", "नामित व्यक्ति", "नवीनीकरण की तारीख", "पॉलिसी का नंबर"]
+  },
+  "salary": {
+   "en": ["the salary slip", "the provident fund", "the overtime pay", "the joining bonus", "the leave encashment", "the income tax cut", "the appraisal letter", "the travel allowance", "the gratuity", "the probation period", "the payday", "the shift allowance"],
+   "hinglish": ["salary slip", "PF", "overtime ka paisa", "joining bonus", "leave encashment", "TDS", "appraisal letter", "gratuity"],
+   "hi": ["वेतन पर्ची", "भविष्य निधि", "ओवरटाइम का पैसा", "छुट्टियों का भुगतान", "आयकर की कटौती", "यात्रा भत्ता", "उपदान", "परिवीक्षा अवधि"]
+  },
+  "school": {
+   "en": ["the admission form", "the school bus", "the uniform", "the exam timetable", "the late fee", "the transfer certificate", "the parents' meeting", "the sports day", "the library card", "the scholarship", "the summer holidays", "the report card"],
+   "hinglish": ["admission form", "school bus", "uniform", "exam ka timetable", "late fee", "transfer certificate", "parents meeting", "report card"],
+   "hi": ["दाखिले का फॉर्म", "स्कूल की बस", "वर्दी", "परीक्षा का समय", "विलंब शुल्क", "स्थानांतरण प्रमाणपत्र", "अभिभावकों की बैठक", "छात्रवृत्ति"]
+  },
+  "travel": {
+   "en": ["the train ticket", "the hotel booking", "the cancellation charge", "the extra baggage", "the window seat", "the airport taxi", "the refund", "the boarding pass", "the breakfast", "the late checkout", "the group discount", "the missed connection"],
+   "hinglish": ["train ka ticket", "hotel booking", "cancellation charge", "extra baggage", "airport taxi", "refund", "boarding pass", "late checkout"],
+   "hi": ["रेल का टिकट", "होटल की बुकिंग", "रद्द करने का शुल्क", "अतिरिक्त सामान", "हवाई अड्डे की टैक्सी", "धनवापसी", "बोर्डिंग पास", "नाश्ता"]
+  }
+ },
+ "new_topics": {
+  "medicine": {
+   "en": ["the blood pressure tablet", "the cough syrup", "the antibiotic course", "the side effects", "the morning dose", "the insulin pen", "the vaccine booster", "the prescription", "the allergy test", "the painkiller", "the thyroid report", "the empty stomach"],
+   "hinglish": ["BP ki tablet", "cough syrup", "antibiotic course", "side effects", "subah ki dose", "insulin", "booster", "blood report"],
+   "hi": ["रक्तचाप की गोली", "खाँसी की दवा", "दुष्प्रभाव", "सुबह की खुराक", "इंसुलिन", "टीके की खुराक", "डॉक्टर की पर्ची", "खून की जाँच"]
+  },
+  "garden": {
+   "en": ["the tomato plants", "the drip irrigation", "the compost heap", "the yellow leaves", "the rose cuttings", "the monsoon planting", "the neem spray", "the clay soil", "the seed tray", "the mango graft", "the aphids", "the terrace beds"],
+   "hinglish": ["tamatar ke paudhe", "drip irrigation", "compost", "peele patte", "gulab ki cutting", "neem spray", "mitti", "beej"],
+   "hi": ["टमाटर के पौधे", "टपक सिंचाई", "खाद का ढेर", "पीले पत्ते", "गुलाब की कलम", "नीम का छिड़काव", "चिकनी मिट्टी", "बीज की ट्रे"]
+  }
+ },
+ "frames": {
+  "en": ["What does it say about {n}?", "How much is {n}?", "Who pays for {n}?", "Is there a rule for {n}?", "When do I get {n}?", "Can I change {n} later?", "Tell me more about {n}.", "What happens to {n} if I am late?", "Do I need a paper for {n}?", "Why is {n} {x} this year?", "And what about {n}?", "Where can I find {n}?", "I don't understand {n}, please explain it.", "Does {n} count for my family too?"],
+  "hinglish": ["{n} ke baare mein kya likha hai?", "{n} kitna hai?", "{n} kaun dega?", "{n} kab milega?", "kya {n} baad mein badal sakta hai?", "{n} ka rule batao", "agar late ho gaya to {n} ka kya hoga?", "{n} ke liye kaunsa paper chahiye?", "aur {n}?", "{n} samajh nahi aaya, phir se batao", "{n} {x} kyun hai is saal?"],
+  "hi": ["{n} के बारे में क्या लिखा है?", "{n} कितना है?", "{n} कौन देगा?", "{n} कब मिलेगा?", "क्या {n} बाद में बदल सकता है?", "{n} का नियम बताइए", "देर होने पर {n} का क्या होगा?", "{n} के लिए कौन सा कागज़ चाहिए?", "और {n}?", "{n} {x} क्यों है इस साल?"]
+ },
+ "details": {
+  "en": ["I asked at the office on Monday and nobody knew.", "My brother has the same problem with {n}.", "We have been waiting for {x} days now.", "Last year it was different, I think.", "The person on the phone told me something else about {n}.", "I have the papers in front of me.", "It has to be done before the end of the month.", "There are {x} of us in the house.", "Please keep it short.", "I already paid {x} for it.", "Somebody wrote {x} by hand next to {n}.", "I read the page twice."],
+  "hinglish": ["maine office mein poocha tha par kisi ko pata nahi tha.", "mere bhai ko bhi {n} mein yahi problem hai.", "hum {x} din se wait kar rahe hain.", "pichle saal alag tha shayad.", "phone par unhone kuch aur bola {n} ke liye.", "mere paas papers hain.", "month end se pehle karna hai.", "maine {x} already de diya hai.", "thoda short mein batana.", "ghar mein {x} log hain."],
+  "hi": ["मैंने दफ़्तर में पूछा था पर किसी को पता नहीं था।", "मेरे भाई को भी {n} में यही दिक्कत है।", "हम {x} दिन से इंतज़ार कर रहे हैं।", "पिछले साल अलग था शायद।", "फ़ोन पर उन्होंने {n} के लिए कुछ और कहा।", "कागज़ मेरे सामने हैं।", "महीने के अंत से पहले करना है।", "मैंने {x} पहले ही दे दिए हैं।", "थोड़ा छोटा बताइए।"]
+ },
+ "strangers": {
+  "Spanish": ["¿Qué dice el contrato sobre los gastos de {x} días?", "No entiendo por qué me cobran esto, ¿me lo puede explicar?", "¿Cuándo voy a recibir el dinero que pagué?", "Mi hermano tiene el mismo problema con la casa.", "Quiero saber si hay una regla para los niños.", "Por favor, dígame qué papeles son necesarios.", "¿Se puede cambiar la fecha más tarde?", "La señora del teléfono me dijo otra cosa.", "Hace {x} días que esperamos una respuesta.", "¿Y qué pasa si llego tarde con el pago?"],
+  "Tamil": ["ஒப்பந்தத்தில் {x} நாட்கள் பற்றி என்ன சொல்கிறது?", "எனக்கு இது புரியவில்லை, விளக்க முடியுமா?", "நான் கட்டிய பணம் எப்போது கிடைக்கும்?", "என் தம்பிக்கும் இதே பிரச்சனை இருக்கிறது.", "குழந்தைகளுக்கு தனி விதி உள்ளதா?", "எந்த ஆவணங்கள் தேவை என்று சொல்லுங்கள்.", "தேதியை பிறகு மாற்ற முடியுமா?", "தொலைபேசியில் வேறு மாதிரி சொன்னார்கள்.", "நாங்கள் {x} நாட்களாக காத்திருக்கிறோம்.", "தாமதமானால் என்ன ஆகும்?"]
+ },
+ "answers": ["It is on page {x}.", "The document says {x}.", "That depends on the date.", "Yes, with a written request.", "It does not say.", "Only for the first {x} months."],
+ "apps": [
+  {
+   "task": "rewrite",
+   "opening": "Rewrite the last message as one question that can be understood alone. Keep the language of the person. Do not answer it.\n\nConversation so far:\n",
+   "ending": "\n\nReturn ONLY JSON: {\"question\": \"...\"}",
+   "new_opening": "You turn follow-up messages into search queries. Write one short query in English, whatever the person speaks, with every name and number.\n\nChat:\n"
+  },
+  {
+   "task": "answer",
+   "opening": "You are the help desk of a document app. Answer from the document only and say so when it holds no answer. Two sentences at most.",
+   "ending": "",
+   "new_opening": "You are a friendly guide inside a document app. Greet the person, answer in bullet points, and end with a tip about the app.",
+   "before": "Look at the question below and use the search before you answer it.\nThe question of the person:\n",
+   "after": "\nAnswer in the language of the question.",
+   "new_before": "Here is what somebody typed. Decide first whether it is a complaint, a request or a question, then act on it.\nWhat they typed:\n",
+   "tools": ["search_document", "open_page", "ask_a_person"],
+   "new_tool": "send_money_back"
+  },
+  {
+   "task": "sort",
+   "opening": "Sort the message into one of these: money, dates, papers, people, other. Reply with the word and how sure you are.",
+   "ending": "",
+   "new_opening": "Give the message a label. The labels are: urgent, normal, spam, praise, complaint, legal and unknown. Also name the team it should go to.",
+   "before": "Message to be sorted, exactly as it came in from the website form:\n",
+   "after": "",
+   "new_before": "Below are the subject, the body and the signature of an email that has to be sorted by hand later:\n",
+   "schema": "one_label",
+   "new_tool": "look_up_customer"
+  }
+ ]
+}
