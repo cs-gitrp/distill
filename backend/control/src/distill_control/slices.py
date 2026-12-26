@@ -12,13 +12,15 @@ the must-pass cases and what counts as slow. Leaving shadow takes the approver's
 is `promote`. An app's own key can look and can roll back, nothing more.
 
 Every move is written down before the next request is judged, and a start that can't be written down doesn't happen. A
-rollback happens either way; until it is on the disk, `/v1/slices` names it under `not_written_yet`.
+rollback happens either way, and waits a moment at most for a disk that hangs; until it is on the disk, `/v1/slices`
+names it under `not_written_yet`.
 After a restart a rollout goes on where it was; one that was ever rolled back with this card stays that way, and one
 whose record is missing or damaged is back in shadow, where it answers nobody.
 """
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import logging
@@ -44,6 +46,7 @@ from distill_control.rollout import Event, Limits, Rollout, Stage, WrongCard
 from distill_control.routing import Key, Route, Routes
 
 log = logging.getLogger(__name__)
+WAIT_S = 0.2  # for the disk, while every request waits too. A healthy one needs a few milliseconds
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,26 +131,36 @@ class Diary:
     def __init__(self, path: Path | None) -> None:
         self._path = path
         self._owed: list[tuple[str, str]] = []  # slice, line
-        self._lock = threading.Lock()
+        self._lock = threading.Lock()  # the list
+        self._writing = threading.Lock()  # the file: held for as long as the disk takes
 
-    def add(self, s: Slice, e: Event, now_or_never: bool = False) -> None:
-        """Raises OSError when it can't be written now. `catch_up` tries again, unless it was now or never."""
+    def add(self, s: Slice, e: Event) -> None:
+        """A disk that is full or hangs can't stop this move: `catch_up` writes it later."""
         if not self._path:
             return
-        row = {"slice": s.name, "student": s.student.model, "card": s.card, "at": e.at, "stage": e.stage}
         with self._lock:
-            self._owed.append((s.name, json.dumps(row | {"share": e.share, "why": e.why})))
+            self._owed.append((s.name, _line(s, e)))
+
+        def write() -> None:
             try:
-                self._write(self._path)
-            except OSError:
-                if now_or_never:
-                    self._owed.pop()
-                raise
+                self.catch_up()
+            except OSError as x:
+                log.error("%s: a move to %s could not be written down yet (%s)", s.name, e.stage, type(x).__name__)
+
+        writer = threading.Thread(target=write, name="diary", daemon=True)
+        writer.start()
+        writer.join(WAIT_S)
+
+    def add_or_fail(self, s: Slice, e: Event) -> None:
+        """Waits for the disk as long as it takes. Raises OSError when it can't be written, and then it never is."""
+        if self._path:
+            with self._writing:
+                self._write(self._path, _line(s, e))
 
     def catch_up(self) -> None:
         """Writes what is owed, oldest first."""
-        with self._lock:
-            if self._path and self._owed:
+        with self._writing:
+            if self._path and self.owes():
                 self._write(self._path)
 
     def owes(self) -> set[str]:
@@ -155,10 +168,12 @@ class Diary:
         with self._lock:
             return {name for name, _ in self._owed}
 
-    def _write(self, path: Path) -> None:
+    def _write(self, path: Path, last: str | None = None) -> None:
+        with self._lock:
+            lines = [line for _, line in self._owed]
+        text = "".join(line + "\n" for line in lines + ([last] if last else [])).encode()
         with path.open("ab+", buffering=0) as f:  # unbuffered, so nothing is written after this has failed
             size = f.seek(0, os.SEEK_END)
-            text = "".join(line + "\n" for _, line in self._owed).encode()
             if size:
                 f.seek(-1, os.SEEK_END)
                 if f.read(1) != b"\n":  # the server stopped in the middle of a line
@@ -171,7 +186,8 @@ class Diary:
                 with contextlib.suppress(OSError):  # this works on a full disk too
                     f.truncate(size)
                 raise
-        self._owed.clear()
+        with self._lock:
+            del self._owed[: len(lines)]
 
     def moves(self, s: Slice) -> list[Event]:
         """The moves of this model with this card since the last line that can't be read: that one may have been a
@@ -200,6 +216,11 @@ class Diary:
         return out
 
 
+def _line(s: Slice, e: Event) -> str:
+    row = {"slice": s.name, "student": s.student.model, "card": s.card, "at": e.at, "stage": e.stage}
+    return json.dumps(row | {"share": e.share, "why": e.why})
+
+
 def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) -> Routes:
     routes = {}
     for s in slices:
@@ -218,14 +239,10 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
 
 def _teller(s: Slice, rollout: Rollout, diary: Diary, webhook: Webhook | None) -> Callable[[Event], None]:
     def tell(e: Event) -> None:
-        starting = rollout.stage is Stage.SHADOW  # a start is told before it is made
-        try:
-            diary.add(s, e, now_or_never=starting)
-        except OSError as x:
-            if starting:
-                raise
-            # the move itself stands, people still hear of it, and the patrol writes it later
-            log.error("%s: a move to %s could not be written down yet (%s)", s.name, e.stage, type(x).__name__)
+        if rollout.stage is Stage.SHADOW:  # a start is told before it is made
+            diary.add_or_fail(s, e)
+        else:
+            diary.add(s, e)
         if webhook:
             webhook(e)
 
@@ -277,7 +294,7 @@ def add_controls(
         if key not in routes.keys():
             return error(404, "There is no small model for that task.", "unknown_task")
         try:
-            routes.start(key, clock.now(), str(asked.get("card")))
+            await asyncio.to_thread(routes.start, key, clock.now(), str(asked.get("card")))
         except OSError:  # a start nobody can find after a crash is worse than none
             return error(503, "The rollout's record can't be written, so it was not started.", "record_unavailable")
         except WrongCard:
