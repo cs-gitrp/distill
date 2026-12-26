@@ -262,23 +262,26 @@ def model(port, slots, context, cards, extra=""):
     return p if up(f"http://127.0.0.1:{port}/health", p, log) else None
 
 
-def speed(port):
+def speed(port, patience):
     """Tokens a second for one short answer."""
     body = {"messages": [{"role": "user", "content": "Count from 1 to 60 in words."}], "max_tokens": 120}
     url = f"http://127.0.0.1:{port}/v1/chat/completions"
     req = urllib.request.Request(url, json.dumps(body).encode(), {"content-type": "application/json"})
     t = time.time()
-    with urllib.request.urlopen(req, timeout=60) as r:
-        return json.load(r)["usage"]["completion_tokens"] / (time.time() - t)
+    with urllib.request.urlopen(req, timeout=patience) as r:
+        return round(json.load(r)["usage"]["completion_tokens"] / (time.time() - t), 1)
 
 
 def on_the_cards(ports):
+    """The first answer of a fresh server took over a minute on a T4, the next words of it none: it isn't judged."""
     used = run("nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits").split()
     try:
-        rates = [round(speed(p), 1) for p in ports]
+        with ThreadPoolExecutor(len(ports)) as pool:
+            first = list(pool.map(lambda p: speed(p, 420), ports))
+        rates = [speed(p, 60) for p in ports]
     except OSError as e:
-        rates = [0.0, str(e)]
-    print("card memory in MB:", used, "| tokens a second for one answer:", rates, flush=True)
+        first, rates = [], [0.0, str(e)]
+    print("card memory in MB:", used, "| tokens a second, first answer:", first, "| then:", rates, flush=True)
     return sum(map(int, used)) > 10_000 and all(isinstance(r, float) and r > 15 for r in rates)
 
 

@@ -4,3 +4,4 @@ date_utc,week,kernel,purpose,accelerator,gpu_hours,status,note
 2026-12-24,2026-W52,distill-spike-a-serve,spike A: serve the 4 adapters in vLLM 0.34.0,T4 x2,0.21,complete,Qwen3-4B-Instruct-2507 serves; the other three stopped at start-up
 2026-12-24,2026-W52,distill-spike-a-serve,"spike A: serve the 3 that stopped, setup fixed",T4 x2,0.34,complete,Qwen3.5-2B and 4B serve; Gemma 4 E2B needs 96 KB of shared memory in vLLM's Triton kernel and a T4 has 64 KB
 2026-12-25,2026-W52,distill-traffic,record DocuMind's calls (follow-up rewriter),T4 x2,2.75,error,"wasted: llama.cpp ran on the processor, not the cards, at 0.5 tokens/s, and nothing in the job checked; stopped by Kaggle's time limit with nothing recorded"
+2026-12-26,2026-W52,distill-followups,record DocuMind's calls (follow-up rewriter),T4 x2,0.09,error,"the check of the cards gave up after 60 s; a fresh server needs that long for its first answer, once; the job stopped itself, nothing recorded"

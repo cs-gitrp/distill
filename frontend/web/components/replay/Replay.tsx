@@ -5,7 +5,7 @@ import data from "@/data/runs.json";
 import { clock, given, length, number, said, spent, stage as look, type Recording, type Run, type Step } from "@/lib/replay";
 import { count, day } from "@/lib/format";
 import { Money, useMoney } from "../Currency";
-import { big, SCALE, small, upright, type Play } from "../stage";
+import { big, low, right, SCALE, small, upright, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import { Rain } from "./rain";
 import css from "./replay.module.css";
@@ -19,17 +19,19 @@ const play: Play<Chapter> = {
   ground: { light: { meals: "#ffc6d6", receipt: "#b9e4c9" }, dark: { meals: "#3a1424", receipt: "#0a2a20" } },
   pose(chapter, W, H) {
     const tall = upright(W, H);
+    const side = low(W, H) ? right(W, H) : null;
     if (chapter === "meals") {
+      if (side) return { big: big(side.x, H * 0.17 + side.r, side.r, { lid: 0.12, up: 0.66, tilt: -0.05 }), small: small(W * 1.4, H, side.you) };
       const r = tall ? Math.max(W * 0.72, H * 0.42) : Math.max(W * 0.3, H * 0.6);
       return {
         big: big(W * (tall ? 0.5 : 0.735), (tall ? Math.max(H * 0.61, Math.min(H * 0.7, 425)) : H * 0.3) + r, r, { lid: 0.12, up: tall ? 0.72 : 0.66, tilt: -0.05 }),
         small: small(W * 1.4, H, r / SCALE),
       };
     }
-    const r = tall ? W * 0.56 : Math.max(W * 0.3, H * 0.5);
+    const r = tall ? W * 0.56 : side ? side.r * 0.75 : Math.max(W * 0.3, H * 0.5);
     return {
-      big: big(W * (tall ? 0.86 : 0.98), H * (tall ? 0.78 : 0.6) + r, r, { lid: 0.62 }),
-      small: small(W * (tall ? 0.26 : 0.6), H - (r / SCALE) * 0.86, r / SCALE),
+      big: big(W * (tall ? 0.86 : 0.98), H * (tall ? 0.78 : side ? 0.74 : 0.6) + r, r, { lid: 0.62 }),
+      small: small(W * (tall ? 0.26 : side ? 0.7 : 0.6), H - (r / SCALE) * 0.86, r / SCALE),
     };
   },
 };
