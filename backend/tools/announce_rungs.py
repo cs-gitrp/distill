@@ -131,9 +131,9 @@ def _planned(body: Body, summary: Mapping[str, Any]) -> Body:
         f"exact answer has to be in the first {k} result{'s' if k > 1 else ''}.",
         "bar": f"All of, on the development questions: less than {100 * RULE.margin:g} points behind the original on "
         f"the right part of the document ({_behind(RULE.margin, found['scored'])}), "
-        f"less than {100 * EXTRA_MARGIN:g} on the exact answer ({_behind(EXTRA_MARGIN, found['answerable'])}) and on seeing that an opinion is asked "
-        f"({_behind(EXTRA_MARGIN, found['questions'])}); all {len(blocking(ROOT / CASES))} must-pass cases; cost at "
-        f"most {RULE.cost:.2f} and p95 time at most {RULE.latency:g} times the original's, which `limits` has in "
+        f"less than {100 * EXTRA_MARGIN:g} on the exact answer ({_behind(EXTRA_MARGIN, found['answerable'])}) and on "
+        f"seeing that an opinion is asked ({_behind(EXTRA_MARGIN, found['questions'])}); "
+        f"all {len(blocking(ROOT / CASES))} must-pass cases; cost at most {RULE.cost:.2f} and p95 time at most {RULE.latency:g} times the original's, which `limits` has in "
         "dollars and seconds.",
         "decision_rule": "A program decides, written before: on_development() in "
         "backend/evals/src/distill_evals/rungs.py. If all conditions hold, the candidate sits the exam next, with a "
