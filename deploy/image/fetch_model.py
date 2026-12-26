@@ -12,7 +12,7 @@ WEIGHTS = "3003753fba99e40645cf088c7367a2c6211fc174897dc64f1f9c147c29d18d2d"
 TRY = "from names import NameFinder; print(NameFinder()('Asha Kulkarni lives in Pune.'))"
 
 
-def fetch(name: str, revision: str, files: list[str]) -> Path:
+def fetch(name: str, revision: str, files: list[str] | None = None) -> Path:
     folder = Path(snapshot_download(name, revision=revision, allow_patterns=files))
     main = folder.parent.parent / "refs" / "main"  # the server asks for no revision, so this is the one it finds
     main.parent.mkdir(exist_ok=True)
@@ -20,9 +20,7 @@ def fetch(name: str, revision: str, files: list[str]) -> Path:
     return folder
 
 
-model = fetch(
-    "urchade/gliner_multi_pii-v1", "1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d", ["gliner_config.json", "*.bin"]
-)
+model = fetch("urchade/gliner_multi_pii-v1", "1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d")
 with (model / "pytorch_model.bin").open("rb") as f:
     if hashlib.file_digest(f, "sha256").hexdigest() != WEIGHTS:
         sys.exit("these are other weights")

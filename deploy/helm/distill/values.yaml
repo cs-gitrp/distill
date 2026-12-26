@@ -1,0 +1,73 @@
+# Everything secret is named, never written here: {secret: <name of a Secret>, key: <key in it>}.
+# values.schema.json refuses what it doesn't know, so a typing mistake can't pass for a setting.
+
+image:
+  repository: distill
+  tag: ""  # or the digest, which wins
+  digest: ""
+  pullPolicy: IfNotPresent
+
+codeKey: {}  # {secret, key}. What the codes of people and documents are made with: at least 32 bytes, never changed
+approverKey: {}  # {secret, key}. May start a rollout. Held by a person; an app's key is refused
+webhook: {}  # {secret, key}. A Slack-style address that hears about every move of a rollout
+
+# Who may call:
+#   - tenant: documind
+#     name: web
+#     upstream: groq  # or gemini, openrouter, an https address, or a service inside the cluster
+#     key: {secret: distill, key: documind-web}  # what the app sends to us
+#     upstreamKey: {secret: distill, key: groq}  # what we send to the provider
+#     keep: metadata  # off, metadata or content
+#     explicitContent: true
+apps: []
+
+# Tasks that have a small model (distill_control/slices.py), with the student's key by reference:
+#   - {tenant: documind, app: web, task: rewrite, opening: "...", reads: {question: {text: [3, 400]}}, card: card.json,
+#      student: {model: rewrite-0123456789ab, base_url: "http://...", key: {secret: distill, key: student}}}
+slices: []
+cards:  # a ConfigMap with the evidence cards and their must-pass cases; `items` gives them their folders back
+  configMap: ""
+  items: []
+
+keepText: false  # also keep scrubbed text. Needs the image's `text` flavour
+retentionDays: 90  # the most there is
+
+# The one process that records and decides about rollouts. There is no `replicas`: its store has one writer (ADR-0014).
+server:
+  # Memory has a limit and holds up to 400 MB of records that wait for a slow disk. The `text` flavour needs 4Gi.
+  # Processor time has no limit on purpose: the scrubber shares it, and a limit would hold up requests as well.
+  resources:
+    requests: {cpu: 500m, memory: 512Mi}
+    limits: {memory: 2Gi}
+  # What a stop waits for, in seconds: requests that are being answered, then records that are not written yet.
+  stop: {requests: 120, records: 60}
+  scrubberThreads: 1
+
+store:
+  size: 10Gi
+  storageClass: null  # null means the cluster's own default
+
+# Answers with the customer's own model while the server is away. Records nothing and has no small models.
+spare:
+  replicas: 2
+  resources:
+    requests: {cpu: 250m, memory: 128Mi}
+    limits: {memory: 1Gi}
+
+# What customers talk to. Sends a request to the server, and to a spare when the server can't be reached.
+# It speaks plain HTTP: put TLS in front of it.
+front:
+  replicas: 2
+  image: docker.io/nginxinc/nginx-unprivileged:1.30-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
+  resources:
+    requests: {cpu: 100m, memory: 32Mi}
+    limits: {memory: 256Mi}
+  service: {type: ClusterIP, port: 80, nodePort: null, annotations: {}}
+
+networkPolicy:
+  enabled: true
+  from: null  # who may call the front: a list of peers, or null for everybody
+  egress: []  # more places the gateway may reach, as rules. It reaches public addresses on 443 anyway
+  toServer: []  # peers that may reach the server around the front
+
+podAnnotations: {}

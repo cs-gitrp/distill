@@ -1,0 +1,157 @@
+{{- $name := include "distill.name" . }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ $name }}-front
+  labels: {{- include "distill.labels" . | nindent 4 }}
+data:
+  nginx.conf: |
+    worker_processes 2;
+    pid /tmp/nginx.pid;
+    error_log stderr warn;
+    events { worker_connections 8192; }
+    http {
+      client_body_temp_path /tmp/body;
+      proxy_temp_path /tmp/proxy;
+      fastcgi_temp_path /tmp/fastcgi;
+      uwsgi_temp_path /tmp/uwsgi;
+      scgi_temp_path /tmp/scgi;
+      server_tokens off;
+
+      # one line for each request that the server didn't simply answer: no address, no header, no text
+      map "$status $upstream_status" $odd { default 1; "~^[1-4]\d\d \d+$" 0; }
+      log_format odd escape=json '{"at":"$time_iso8601","status":$status,"tried":"$upstream_addr","said":"$upstream_status","took":"$upstream_response_time"}';
+      access_log /dev/stdout odd if=$odd;
+
+      upstream gateway {
+        zone gateway 64k;
+        # after three failures it is left alone for two seconds, then tried again
+        server {{ $name }}-server:8080 max_fails=3 fail_timeout=2s;
+        server {{ $name }}-spare:8080 backup max_fails=0;
+        keepalive 64;
+      }
+      upstream server { server {{ $name }}-server:8080 max_fails=0; }
+
+      server {
+        listen 8080;
+        # the limits are the gateway's own, which answers in the API's words: nothing is refused here that it would take
+        client_max_body_size 21m;
+        client_body_buffer_size 256k;
+        large_client_header_buffers 8 64k;
+        underscores_in_headers on;
+
+        proxy_set_header Host $host;
+        proxy_set_header Connection "";
+        proxy_buffering off;  # a streamed answer goes out word by word
+        proxy_connect_timeout 1s;
+        proxy_read_timeout 1h;  # how long a model may think is for the gateway to say
+
+        location / {
+          proxy_pass http://gateway;
+          # A request whose server went away before the first byte of an answer is sent once more, to a spare. The
+          # provider may then have worked, and billed, twice; the customer gets an answer.
+          proxy_next_upstream error timeout non_idempotent;
+          proxy_next_upstream_tries 2;
+        }
+        # Orders are for the server alone. A spare would say "done" to a stop that stopped nothing.
+        location ~ ^/v1/(forget|slices) { proxy_pass http://server; }
+        location = /front { access_log off; return 200 "ok\n"; }
+
+        error_page 413 @large;
+        error_page 502 504 @away;
+        location @large {
+          internal;
+          default_type application/json;
+          add_header X-Distill-Error request_too_large always;
+          return 413 '{"error":{"message":"The request is too large.","type":"request_too_large","param":null,"code":"request_too_large"}}';
+        }
+        location @away {
+          internal;
+          default_type application/json;
+          add_header X-Distill-Error distill_unreachable always;
+          return 503 '{"error":{"message":"Distill could not be reached. Send it again.","type":"distill_unreachable","param":null,"code":"distill_unreachable"}}';
+        }
+      }
+    }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}-front
+  labels: {{- include "distill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: front
+spec:
+  replicas: {{ .Values.front.replicas }}
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {{- include "distill.labels" . | nindent 6 }}
+      app.kubernetes.io/component: front
+  template:
+    metadata:
+      labels: {{- include "distill.labels" . | nindent 8 }}
+        app.kubernetes.io/component: front
+      annotations:
+        checksum/config: {{ toJson (list .Values.front $name) | sha256sum }}
+        {{- with .Values.podAnnotations }}{{ toYaml . | nindent 8 }}{{ end }}
+    spec:
+      {{- include "distill.podSecurity" (dict "user" 101) | nindent 6 }}
+      terminationGracePeriodSeconds: {{ add .Values.server.stop.requests 15 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "distill.labels" . | nindent 14 }}
+              app.kubernetes.io/component: front
+      containers:
+        - name: nginx
+          image: {{ .Values.front.image }}
+          command: [nginx, -c, /etc/distill/nginx.conf, -g, "daemon off;"]
+          {{- include "distill.containerSecurity" . | nindent 10 }}
+          ports: [{name: http, containerPort: 8080}]
+          readinessProbe:  # about itself only: with the server and the spares away it still has something to say
+            httpGet: {path: /front, port: http}
+            periodSeconds: 2
+          livenessProbe:
+            httpGet: {path: /front, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          lifecycle:
+            preStop: {sleep: {seconds: 5}}
+          resources: {{- toYaml .Values.front.resources | nindent 12 }}
+          volumeMounts:
+            - {name: config, mountPath: /etc/distill, readOnly: true}
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        - {name: config, configMap: {name: {{ $name }}-front}}
+        - {name: tmp, emptyDir: {sizeLimit: 2Gi}}  # requests that don't fit in memory wait here
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "distill.labels" . | nindent 4 }}
+  annotations: {{- toYaml .Values.front.service.annotations | nindent 4 }}
+spec:
+  type: {{ .Values.front.service.type }}
+  selector: {{- include "distill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: front
+  ports:
+    - name: http
+      port: {{ .Values.front.service.port }}
+      targetPort: http
+      {{- with .Values.front.service.nodePort }}
+      nodePort: {{ . }}
+      {{- end }}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}-front
+  labels: {{- include "distill.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "distill.labels" . | nindent 6 }}
+      app.kubernetes.io/component: front

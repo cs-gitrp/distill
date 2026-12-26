@@ -1,0 +1,30 @@
+# `helm test`: the front answers, it is the server that answers behind it and it has its store, and a stranger's key is
+# refused. It asks no provider, which would cost the customer money.
+apiVersion: v1
+kind: Pod
+metadata:
+  name: {{ include "distill.name" . }}-test
+  labels: {{- include "distill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: test
+  annotations:
+    helm.sh/hook: test
+    helm.sh/hook-delete-policy: before-hook-creation,hook-succeeded
+spec:
+  restartPolicy: Never
+  {{- include "distill.podSecurity" (dict "user" 65532) | nindent 2 }}
+  containers:
+    - name: ask
+      image: {{ include "distill.image" . }}
+      imagePullPolicy: {{ .Values.image.pullPolicy }}
+      {{- include "distill.containerSecurity" . | nindent 6 }}
+      command: [/app/bin/python, -c]
+      args:
+        - |
+          import httpx
+          http = httpx.Client(base_url="http://{{ include "distill.name" . }}:{{ .Values.front.service.port }}", timeout=10)
+          health = http.get("/v1/health").json()
+          assert health["ok"] and health["store"], health
+          r = http.post("/v1/chat/completions", headers={"Authorization": "Bearer nobody"}, json={})
+          assert r.status_code == 401 and r.headers["x-distill-error"] == "invalid_api_key", (r.status_code, r.text)
+          assert http.get("/v1/slices").status_code == 401
+          print("ok", health)

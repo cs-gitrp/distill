@@ -1,0 +1,9 @@
+Customers call http://{{ include "distill.name" . }}.{{ .Release.Namespace }}:{{ .Values.front.service.port }}/v1 inside the cluster, with their Distill key. It speaks plain
+HTTP: put TLS in front of it before anyone calls from outside.
+{{- if not .Values.apps }}
+
+No app is set up yet, so every call but /v1/health is refused.
+{{- end }}
+
+While the server restarts, a spare passes requests on to the customer's own model. They are answered, not recorded, and
+no small model takes part. Is it recording? `capture.failed` and `store` in /v1/health say so.

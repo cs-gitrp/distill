@@ -1,0 +1,108 @@
+{{- include "distill.check" . }}
+{{- $name := printf "%s-server" (include "distill.name" .) }}
+{{- $stop := .Values.server.stop }}
+# A StatefulSet, because it never runs two of them: the old one is gone before the new one starts. Two would fight over
+# the store's file, and the new one could miss a rollback that the old one made in its last moments.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: {{ $name }}
+  labels: {{- include "distill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+spec:
+  replicas: 1
+  serviceName: {{ $name }}
+  selector:
+    matchLabels: {{- include "distill.labels" . | nindent 6 }}
+      app.kubernetes.io/component: server
+  template:
+    metadata:
+      labels: {{- include "distill.labels" . | nindent 8 }}
+        app.kubernetes.io/component: server
+      annotations: {{- toYaml .Values.podAnnotations | nindent 8 }}
+    spec:
+      {{- include "distill.podSecurity" (dict "user" 65532) | nindent 6 }}
+      terminationGracePeriodSeconds: {{ add $stop.requests $stop.records 10 }}
+      containers:
+        - name: server
+          image: {{ include "distill.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- include "distill.containerSecurity" . | nindent 10 }}
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            {{- include "distill.appsEnv" . | nindent 12 }}
+            - {name: DISTILL_DB, value: /data/traces.duckdb}
+            - {name: DISTILL_ROLLOUTS, value: /data/rollouts.jsonl}
+            - {name: DISTILL_KEEP_DAYS, value: {{ .Values.retentionDays | quote }}}
+            - {name: DISTILL_KEEP_TEXT, value: {{ ternary "1" "0" .Values.keepText | quote }}}
+            - {name: DISTILL_ROOT, value: /cards}
+            - name: DISTILL_SLICES
+              value: {{ include "distill.slices" . }}
+            {{- range $i, $slice := .Values.slices }}
+            {{- with $slice.student.key }}
+            {{- include "distill.secretEnv" (list (printf "SLICE_%d_KEY" $i) .) | nindent 12 }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.approverKey }}
+            {{- include "distill.secretEnv" (list "DISTILL_APPROVER_KEY" .) | nindent 12 }}
+            {{- end }}
+            {{- with .Values.webhook }}
+            {{- include "distill.secretEnv" (list "DISTILL_WEBHOOK" .) | nindent 12 }}
+            {{- end }}
+            - {name: UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN, value: {{ $stop.requests | quote }}}
+            - {name: OMP_NUM_THREADS, value: {{ .Values.server.scrubberThreads | quote }}}
+          # All three only ask whether it answers at all. A store that is full, broken or slow is no reason to stop a
+          # gateway that works: /v1/health says "ok" all the same, and what is not recorded is counted there.
+          startupProbe:
+            httpGet: {path: /v1/health, port: http}
+            periodSeconds: 1
+            timeoutSeconds: 5
+            failureThreshold: 300  # it loads the name finder, and waits 30 s for a store that is still in use
+          readinessProbe:
+            httpGet: {path: /v1/health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 2
+          livenessProbe:
+            httpGet: {path: /v1/health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
+          resources: {{- toYaml .Values.server.resources | nindent 12 }}
+          volumeMounts:
+            - {name: data, mountPath: /data}
+            - {name: tmp, mountPath: /tmp}
+            - {name: cards, mountPath: /cards, readOnly: true}
+      volumes:
+        - name: tmp
+          emptyDir: {sizeLimit: 256Mi}
+        - name: cards
+          {{- if .Values.cards.configMap }}
+          configMap:
+            name: {{ .Values.cards.configMap }}
+            {{- with .Values.cards.items }}
+            items: {{- toYaml . | nindent 14 }}
+            {{- end }}
+          {{- else }}
+          emptyDir: {sizeLimit: 1Mi}
+          {{- end }}
+  # it holds the only list of what was deleted, so it stays when the release goes
+  persistentVolumeClaimRetentionPolicy: {whenDeleted: Retain, whenScaled: Retain}
+  volumeClaimTemplates:
+    - metadata: {name: data}
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.store.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources: {requests: {storage: {{ .Values.store.size }}}}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "distill.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "distill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: server
+  ports: [{name: http, port: 8080, targetPort: http}]

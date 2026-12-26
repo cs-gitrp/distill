@@ -1,0 +1,79 @@
+{{- $name := printf "%s-spare" (include "distill.name" .) }}
+# The same image with no store and no small models: it passes every request on to the customer's own model.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $name }}
+  labels: {{- include "distill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: spare
+spec:
+  replicas: {{ .Values.spare.replicas }}
+  strategy:
+    rollingUpdate: {maxSurge: 1, maxUnavailable: 0}
+  selector:
+    matchLabels: {{- include "distill.labels" . | nindent 6 }}
+      app.kubernetes.io/component: spare
+  template:
+    metadata:
+      labels: {{- include "distill.labels" . | nindent 8 }}
+        app.kubernetes.io/component: spare
+      annotations: {{- toYaml .Values.podAnnotations | nindent 8 }}
+    spec:
+      {{- include "distill.podSecurity" (dict "user" 65532) | nindent 6 }}
+      terminationGracePeriodSeconds: {{ add .Values.server.stop.requests 15 }}
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: {{- include "distill.labels" . | nindent 14 }}
+              app.kubernetes.io/component: spare
+      containers:
+        - name: gateway
+          image: {{ include "distill.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          {{- include "distill.containerSecurity" . | nindent 10 }}
+          ports: [{name: http, containerPort: 8080}]
+          env:
+            {{- include "distill.appsEnv" . | nindent 12 }}
+            - {name: UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN, value: {{ .Values.server.stop.requests | quote }}}
+          startupProbe:
+            httpGet: {path: /v1/health, port: http}
+            periodSeconds: 1
+            timeoutSeconds: 5
+            failureThreshold: 60
+          readinessProbe:
+            httpGet: {path: /v1/health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /v1/health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
+          lifecycle:
+            preStop: {sleep: {seconds: 5}}  # until nobody sends it anything new
+          resources: {{- toYaml .Values.spare.resources | nindent 12 }}
+          volumeMounts: [{name: tmp, mountPath: /tmp}]
+      volumes: [{name: tmp, emptyDir: {sizeLimit: 16Mi}}]
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $name }}
+  labels: {{- include "distill.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "distill.labels" . | nindent 4 }}
+    app.kubernetes.io/component: spare
+  ports: [{name: http, port: 8080, targetPort: http}]
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: {{ $name }}
+  labels: {{- include "distill.labels" . | nindent 4 }}
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels: {{- include "distill.labels" . | nindent 6 }}
+      app.kubernetes.io/component: spare
