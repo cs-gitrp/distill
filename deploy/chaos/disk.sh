@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # A small disk of its own for the store, so that it can fill up, stop answering and break the way a cloud volume does.
-#   sudo deploy/chaos/disk.sh make | fill | empty | stall | go | break | mend | remove
+#   sudo deploy/chaos/disk.sh make | fill | empty | stall | go | break | heal | mend | remove
 # It is a real ext4 on a real block device (device mapper over a file), so the errors are the kernel's own.
 set -euo pipefail
 at=/mnt/distill-store image=/var/tmp/distill-store.img name=distill-store
@@ -29,6 +29,7 @@ empty) rm -f $at/fill $at/fill2 ;;
 stall) dmsetup suspend --nolockfs --noflush $name ;; # every read and write waits, none fails
 go) dmsetup resume $name ;;
 break) swap "0 $(size) error" ;; # every read and write fails; ext4 then turns itself read-only
+heal) swap "0 $(size) linear $(loop) 0" ;; # it answers again, and ext4 may not have noticed
 mend) # what a cloud does when it attaches the volume again. Nothing may be using it
   swap "0 $(size) linear $(loop) 0"
   umount $at

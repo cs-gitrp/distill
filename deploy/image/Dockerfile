@@ -25,7 +25,7 @@ COPY deploy/image/names.txt deploy/image/fetch_model.py backend/learning/src/dis
 RUN uv export -q --frozen --no-dev --no-emit-workspace --package distill-control --no-hashes -o locked.txt \
     && uv pip install --python /app --torch-backend cpu --require-hashes -r names.txt -c locked.txt
 ENV HF_HOME=/model
-RUN /app/bin/python fetch_model.py
+RUN SSL_CERT_FILE=$(/app/bin/python -m certifi) /app/bin/python fetch_model.py
 
 FROM packages AS code
 COPY backend/core/src backend/gateway/src backend/control/src backend/learning/src backend/evals/src /code/
