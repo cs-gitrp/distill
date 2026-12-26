@@ -1,7 +1,7 @@
 name: Cache score
 
-# The practice half, on every change to what it depends on. The test half, once a choice is written down: the tool
-# refuses when the rules or the pairs are not the chosen ones.
+# The practice half, on every change to what it depends on. The test half, once: when a choice is
+# written down and there is no result yet. The tool refuses rules or pairs that are not the chosen ones.
 on:
   workflow_dispatch:
   push:
@@ -30,7 +30,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
       - run: uv sync --locked
       - run: uv run --no-sync python tools/score_cache.py practice | tee practice.json
-      - if: hashFiles('evals/cache/chosen.json') != ''
+      - if: hashFiles('evals/cache/chosen.json') != '' && hashFiles('results/*-l1-cache.json') == ''
         run: uv run --no-sync python tools/score_cache.py test | tee test.json
       - uses: actions/upload-artifact@v4
         with:

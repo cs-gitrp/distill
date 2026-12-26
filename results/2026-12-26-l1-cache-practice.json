@@ -76,7 +76,27 @@
         "one_question_ms": {
           "p50_ms": 14.8,
           "p95_ms": 16.1
-        }
+        },
+        "near_misses_of_483_let_through_at": {
+          "0.8": 482,
+          "0.85": 480,
+          "0.9": 465,
+          "0.95": 312
+        },
+        "two_near_misses": [
+          {
+            "alike": 0.9986,
+            "rewordings_closer_than_that": "8/222",
+            "cached": "Can I cancel my order after 24 hours?",
+            "asked": "Can you cancel my order after 24 hours?"
+          },
+          {
+            "alike": 0.998,
+            "rewordings_closer_than_that": "19/222",
+            "cached": "राधा ने मोहन को कितने पैसे दिए?",
+            "asked": "मोहन ने राधा को कितने पैसे दिए?"
+          }
+        ]
       },
       {
         "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
@@ -123,7 +143,27 @@
         "one_question_ms": {
           "p50_ms": 13.9,
           "p95_ms": 15.5
-        }
+        },
+        "near_misses_of_483_let_through_at": {
+          "0.8": 359,
+          "0.85": 313,
+          "0.9": 209,
+          "0.95": 86
+        },
+        "two_near_misses": [
+          {
+            "alike": 0.9777,
+            "rewordings_closer_than_that": "90/222",
+            "cached": "Can I cancel my order after 24 hours?",
+            "asked": "Can you cancel my order after 24 hours?"
+          },
+          {
+            "alike": 0.9954,
+            "rewordings_closer_than_that": "13/222",
+            "cached": "राधा ने मोहन को कितने पैसे दिए?",
+            "asked": "मोहन ने राधा को कितने पैसे दिए?"
+          }
+        ]
       }
     ]
   },

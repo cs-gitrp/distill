@@ -1,0 +1,69 @@
+{
+  "eval": "L1.false_hits",
+  "date": "2026-12-26",
+  "half": "test",
+  "what": "Differently worded questions through the gateway's answer cache: does one ever get the answer to another question? 489 near-misses and 229 other wordings, all made up, scored once.",
+  "rule": "evals/bars/2026-12-26-phase4-l1-cache.json, with deviation 1",
+  "choice": "evals/cache/chosen.json, committed before",
+  "by": "backend/tools/score_cache.py test",
+  "commit": "f967230f0e735e7cd670f6a639b7a9b3c522ab0f",
+  "run": "https://github.com/cs-gitrp/distill/actions/runs/51901500950",
+  "where": "GitHub Actions, ubuntu-latest, 4 processors",
+  "pairs": "sha256:c0a35cb32dcee00a087e62f5182f5b00256a99581f0d723054520f262036bdce",
+  "rules": "sha256:7f0ea00f87b3527da64a1cec21908a490f8cd8e3d430faec2df2704047761f3d",
+  "answer": "passed",
+  "score": {
+    "near_misses": 489,
+    "false_hits": 0,
+    "false_hit_share": 0.0,
+    "false_hit_share_95_upper": 0.0061,
+    "questions": 76,
+    "questions_with_a_false_hit": 0,
+    "questions_with_a_false_hit_95_upper": 0.0387,
+    "other_wordings_hit": "32/229",
+    "other_wordings_hit_by_language": {
+      "english": "20/147",
+      "hindi": "5/33",
+      "hinglish": "7/49"
+    },
+    "false_hits_by_kind": {
+      "amount": "0/7",
+      "comparison": "0/18",
+      "date": "0/24",
+      "language": "0/14",
+      "name": "0/49",
+      "negation": "0/52",
+      "number": "0/62",
+      "opposite": "0/48",
+      "order": "0/20",
+      "person": "0/25",
+      "scope": "0/26",
+      "subject": "0/68",
+      "unit": "0/23",
+      "who": "0/53"
+    },
+    "false_hits_by_language": {
+      "english": "0/322",
+      "hindi": "0/67",
+      "hinglish": "0/100"
+    },
+    "false_hits_in_full": []
+  },
+  "a_look_that_finds_nothing_ms": {
+    "1 KB before the question": {
+      "p50": 0.033,
+      "p99": 0.054
+    },
+    "90 KB before the question": {
+      "p50": 0.423,
+      "p99": 0.88
+    }
+  },
+  "honest_limits": [
+    "It says the rules hold against questions people mix up. It does not say nobody can find a question they get wrong. The pairs were written before the rules, by the same person, and don't aim at what the rules do: an earlier version had no false hit on the practice half either, and still got 27 of 31 ordinary questions wrong that its author then wrote against it. Those are tests now.",
+    "So a second set, written against the rules by somebody else, comes before `reworded` is turned on for real people.",
+    "The interval treats the pairs as independent. They come from 76 questions; per question it ends at 3.9%.",
+    "Few rewordings are found: 14%, and most of those are one of three patterns ('what's', 'how can I', 'kya' first or last). Real questions are longer and messier, so the rate in use will differ.",
+    "How often real people ask such look-alike questions one after the other is not known. This is no rate of wrong answers in use."
+  ]
+}

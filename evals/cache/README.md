@@ -9,4 +9,5 @@ roles), `language`, `subject`, `who` (another question word), `person` (whose), 
 
 `backend/evals/src/distill_evals/cache_pairs.py` reads the files and draws a practice half and a test half, by family and
 language, with a fixed seed. Rules are only tuned on the practice half. The test half is scored once
-(`evals/bars/2026-12-26-phase4-l1-cache.json`).
+(`evals/bars/2026-12-26-phase4-l1-cache.json`), with what `chosen.json` names. It has been: `results/2026-12-26-l1-cache.json`.
+Other rules need other pairs.
