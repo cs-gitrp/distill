@@ -48,6 +48,7 @@ JUDGES = {
 }
 KAPPAS = (0.60, 0.65, 0.70, 0.75, 0.80, 0.85, 0.90)
 GOOD_SHARES = (0.5, 0.8, 0.9, 0.97)
+WAYS = ("corrected", "labels alone", "ppi", "as published", "judge alone", "corrected if biased")
 RNG = np.random.Generator
 
 
@@ -108,8 +109,7 @@ def correction(cell: tuple[int, int, int, str, bool, float, float | None, int]) 
     seed, at, samples, judge, talks, rate, gap, labels = cell
     r = np.random.default_rng([seed, 1, at])
     made_up = A_RATE if gap is None else A_DIFFERENCE
-    ways = ("corrected", "labels alone", "ppi", "as published", "judge alone", "corrected if biased")
-    held, above, width, passed = (dict.fromkeys(ways, 0.0) for _ in range(4))
+    held, width, passed = (dict.fromkeys(WAYS, 0.0) for _ in range(3))
     trust = 0.0
     kinds = np.zeros(TASKS, dtype=np.intp)
     everything = np.ones(TASKS, dtype=bool)
@@ -129,9 +129,8 @@ def correction(cell: tuple[int, int, int, str, bool, float, float | None, int]) 
             best.of if bias.low > 0 or bias.high < 0 else judge_alone,
         )
         trust += best.trust
-        for way, e in zip(ways, found, strict=True):
+        for way, e in zip(WAYS, found, strict=True):
             held[way] += e.low <= truth + 1e-9 and e.high >= truth - 1e-9
-            above[way] += e.low > truth + 1e-9
             width[way] += e.high - e.low
             passed[way] += e.low > -MARGIN + 1e-9
     where = {"judge": judge, "conversations": talks, "rate": rate, "labels": labels}
@@ -139,13 +138,12 @@ def correction(cell: tuple[int, int, int, str, bool, float, float | None, int]) 
         where["student"] = "3 points worse" if gap else "as good"
     out: dict[str, Any] = {
         **where,
-        "holds": {w: round(held[w] / samples, 4) for w in ways},
-        "too_high": {w: round(above[w] / samples, 4) for w in ways},
-        "width": {w: round(width[w] / samples, 4) for w in ways},
+        "holds": {w: round(held[w] / samples, 4) for w in WAYS},
+        "width": {w: round(width[w] / samples, 4) for w in WAYS},
         "trust": round(trust / samples, 3),
     }
     if gap is not None:
-        out["let_through"] = {w: round(passed[w] / samples, 4) for w in ways}
+        out["let_through"] = {w: round(passed[w] / samples, 4) for w in WAYS}
     return out
 
 
@@ -295,6 +293,13 @@ def against(bars: Mapping[str, Any], m: Mapping[str, Any]) -> list[dict[str, Any
     return out
 
 
+def table(cells: Sequence[Mapping[str, Any]]) -> str:
+    """One line per cell under one line of names, or the file would be mostly names."""
+    names = list(max(cells, key=len))
+    lines = [names] + [[list(v.values()) if isinstance(v := c.get(n), dict) else v for n in names] for c in cells]
+    return ",\n  ".join(json.dumps(line, separators=(",", ":")) for line in lines)
+
+
 def code() -> str:
     """The files that decide what comes out, however a checkout ends its lines."""
     files = [Path(m.__file__ or "") for m in (corrected, agreement, tries)] + [Path(__file__)]
@@ -327,12 +332,10 @@ def main(args: Sequence[str]) -> None:
         "answer": "passed" if all(b["met"] for b in bars) else "missed",
         "bars": bars,
     }
+    head["order of holds, width and let_through"] = WAYS
     parts = [f"{json.dumps(k)}: {json.dumps(v, ensure_ascii=False)}" for k, v in head.items() if k != "bars"]
-    lists = {"bars": bars, **m}
-    parts += [
-        f"{json.dumps(k)}: [\n  " + ",\n  ".join(json.dumps(row, ensure_ascii=False) for row in rows) + "\n ]"
-        for k, rows in lists.items()
-    ]
+    parts.append('"bars": [\n  ' + ",\n  ".join(json.dumps(bar, ensure_ascii=False) for bar in bars) + "\n ]")
+    parts += [f"{json.dumps(k)}: [\n  {table(cells)}\n ]" for k, cells in m.items()]
     out.write_text("{\n " + ",\n ".join(parts) + "\n}\n", encoding="utf-8", newline="\n")
     print(json.dumps(bars, indent=1, ensure_ascii=False))
 

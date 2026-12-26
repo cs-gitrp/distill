@@ -67,3 +67,20 @@ def test_every_registered_bar_is_answered():
     }
     bars = json.loads((m.ROOT / m.BARS).read_text(encoding="utf-8"))
     assert [b["id"] for b in m.against(bars, found)] == [b["id"] for b in bars["bars"]]
+
+
+def test_the_published_file_is_small_and_reads_back(tmp_path, monkeypatch):
+    cells = {
+        "one_model": [m.correction((1, 0, 2, "good", False, 0.5, None, 200))],
+        "two_models": [m.correction((1, 0, 2, "good", True, 0.97, -0.03, 50))],
+        "gate": [m.gated((1, 0, 2, k, 0.5, False)) for k in (0.6, 0.65, 0.8, None)],
+        "tries": [m.reliability((1, 0, 2, "middling", 50, 4))],
+    }
+    monkeypatch.setattr(m, "measure", lambda seed, samples: cells)
+    m.main(["practice", str(tmp_path / "out.json"), "2"])
+    body = json.loads((tmp_path / "out.json").read_text(encoding="utf-8"))
+    names, *rows = body["two_models"]
+    assert dict(zip(names, rows[0], strict=True))["let_through"] == list(cells["two_models"][0]["let_through"].values())
+    names, *rows = body["gate"]
+    assert [dict(zip(names, r, strict=True))["through"] for r in rows] == [c["through"] for c in cells["gate"]]
+    assert body["answer"] in ("passed", "missed") and len(body["bars"]) == 11
