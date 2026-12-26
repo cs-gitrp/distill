@@ -106,7 +106,8 @@ def _timed(original: Body, dataset: str) -> Body:
     slow day, it would be easier to beat."""
     if original.get("dataset") != dataset:
         raise NotReady("the original was timed on other questions than these: measure it again")
-    return {k: original[k] for k in ("measured", "questions", "p50_s", "p95_s", "tokens")}
+    kept = ("provider", "timer", "measured", "questions", "p50_s", "p95_s", "waited_in_the_queue_p50_s", "tokens")
+    return {k: original[k] for k in kept}
 
 
 def _behind(margin: float, questions: int) -> str:
@@ -128,7 +129,7 @@ def _planned(body: Body, summary: Mapping[str, Any]) -> Body:
             "usd_for_a_million_questions": round(RULE.cost * dollars, 2),
         },
         "eval": "DocuMind's own code reads each reply and searches with it, as in every other test of this slice. The "
-        f"exact answer has to be in the first {k} result{'s' if k > 1 else ''}.",
+        f"exact answer has to be in the first {f'{k} results' if k > 1 else 'result'}.",
         "bar": f"All of, on the development questions: less than {100 * RULE.margin:g} points behind the original on "
         f"the right part of the document ({_behind(RULE.margin, found['scored'])}), "
         f"less than {100 * EXTRA_MARGIN:g} on the exact answer ({_behind(EXTRA_MARGIN, found['answerable'])}) and on "

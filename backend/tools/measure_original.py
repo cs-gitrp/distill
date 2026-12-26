@@ -2,10 +2,11 @@
 
     python tools/measure_original.py <dev.jsonl> <env file with GROQ_API_KEY> <out.json> [questions]
 
-Uses the provider's own timer (`usage.total_time`): it leaves out the way over the internet, which a student on our own
-machine wouldn't have in the test either. Synthetic questions only. Waits when the free tier asks for it. What each
-question used is kept next to `out.json` as it comes: started again after a stop, it asks only what is missing.
-dataset.json has to lie beside dev.jsonl, so that the numbers say which questions they are of.
+Uses the provider's own timer (`usage.total_time`): it leaves out the way over the internet and the wait in the queue,
+which a student on our own machine wouldn't have in the test either. The wait is written down beside it. Synthetic
+questions only. Waits when the free tier asks for it. What each question used is kept next to `out.json` as it comes:
+started again after a stop, it asks only what is missing. dataset.json has to lie beside dev.jsonl, so that the numbers
+say which questions they are of.
 """
 
 from __future__ import annotations
@@ -79,17 +80,19 @@ def measure(
     return [have[r["request_id"]] for r in rows]
 
 
-def summary(used: list[dict[str, Any]], dev: Path) -> dict[str, Any]:
+def summary(used: list[dict[str, Any]], dev: Path, at: float | None = None) -> dict[str, Any]:
+    """`at`: when the last question was asked, if that isn't now."""
     seconds = [u["total_time"] for u in used]
     return {
         "model": MODEL,
         "provider": "Groq, free tier",
         "dataset": json.loads((dev.parent / "dataset.json").read_text(encoding="utf-8"))["id"],
-        "measured": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "measured": datetime.fromtimestamp(at or time.time(), UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "questions": len(used),
-        "timer": "usage.total_time, without the network",
+        "timer": "the provider's own (usage.total_time): without the network and the wait in its queue",
         "p50_s": within(seconds, 0.5),
         "p95_s": within(seconds, 0.95),
+        "waited_in_the_queue_p50_s": within([u["queue_time"] for u in used], 0.5),
         "tokens": tokens(used),
     }
 
@@ -99,7 +102,8 @@ if __name__ == "__main__":
     most = int(sys.argv[4]) if len(sys.argv) > 4 else 100
     rows = [json.loads(x) for x in dev.read_text(encoding="utf-8").split("\n") if x][:most]
     with httpx.Client(headers={"Authorization": f"Bearer {key_in(env, 'GROQ_API_KEY')}"}, timeout=60) as client:
-        used = measure(rows, lambda prompt: ask(client, prompt), out.with_suffix(".asked.jsonl"))
-    made = summary(used, dev)
+        kept = out.with_suffix(".asked.jsonl")
+        used = measure(rows, lambda prompt: ask(client, prompt), kept)
+    made = summary(used, dev, kept.stat().st_mtime)
     out.write_text(json.dumps(made, indent=1) + "\n", encoding="utf-8")
     print(json.dumps(made, indent=1))

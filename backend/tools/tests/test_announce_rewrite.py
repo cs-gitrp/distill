@@ -14,7 +14,8 @@ def summary(teacher, wrong, **more):
     found = {
         f"in_first_{k}": who | {"teacher": t, "wrong": w} for k, t, w in zip((1, 3, 5), teacher, wrong, strict=True)
     }
-    return {"part": "dev", "dataset": "sha256:d", "all": {"about_the_subject": who} | found}
+    counted = {"questions": 250, "scored": 240, "answerable": 170}
+    return {"part": "dev", "dataset": "sha256:d", "all": counted | {"about_the_subject": who} | found}
 
 
 def test_the_first_place_that_tells_right_from_wrong_is_taken():
@@ -39,6 +40,8 @@ def test_the_entry_has_what_the_ledger_and_the_card_ask_for():
     assert (body["slice"], body["dataset"]) == ("documind/rewrite", "sha256:d")
     assert (make_card.ROOT / announce_rewrite.BARS).is_file() and "1100 goldens" in body["data"]
     assert (make_card.ROOT / announce_rewrite.ADDED).is_file() and "1745 calls to learn from" in body["data"]
+    assert body["before_training"]["questions"] == 170  # the shares are of these, not of all development questions
+    assert "in the first result." in body["eval"]
     assert "above -3 points" in body["bar"] and "all 36 must-pass cases" in body["bar"]
     assert body["cases"].startswith("sha256:") and body["prices"]["original"]["model"] == make_card.ORIGINAL
 

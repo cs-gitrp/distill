@@ -11,7 +11,7 @@ ROWS = [{"request_id": f"q{i}", "prompt": [{"role": "user", "content": f"q{i}"}]
 
 def used(i):
     hidden = {"completion_tokens_details": {"reasoning_tokens": 5}}
-    return {"prompt_tokens": 10, "completion_tokens": 20, "total_time": 0.1 * i} | hidden
+    return {"prompt_tokens": 10, "completion_tokens": 20, "total_time": 0.1 * i, "queue_time": 0.3} | hidden
 
 
 def test_a_run_that_is_cut_off_asks_nothing_twice(tmp_path):
@@ -45,3 +45,10 @@ def test_it_says_which_questions_were_timed(tmp_path):
     made = measure_original.summary([used(i) for i in range(1, 4)], tmp_path / "dev.jsonl")
     assert made["dataset"] == "sha256:d" and made["questions"] == 3 and made["p50_s"] == 0.2
     assert made["tokens"] == {"in": 10, "out": 20, "thinking": 5}
+
+
+def test_a_wait_in_the_queue_is_not_in_the_time_and_is_said(tmp_path):
+    (tmp_path / "dataset.json").write_text(json.dumps({"id": "sha256:d"}))
+    made = measure_original.summary([used(i) for i in range(1, 4)], tmp_path / "dev.jsonl")
+    assert made["p95_s"] == 0.3 and made["waited_in_the_queue_p50_s"] == 0.3
+    assert "queue" in made["timer"]

@@ -75,8 +75,12 @@ def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, A
         "training": "LoRA rank 16, 2 epochs, batch 16, learning rate 0.0002, seed 0, on two cards; the first is the "
         "candidate whatever the second shows.",
         "eval": "DocuMind's own code reads each reply and searches with it. How everything is counted: "
-        f"{BARS} and {ADDED}. The exact answer has to be in the first {k} result{'s' if k > 1 else ''}.",
-        "before_training": {"measured_on": "development questions", "exact_answer_found": dev},
+        f"{BARS} and {ADDED}. The exact answer has to be in the first {f'{k} results' if k > 1 else 'result'}.",
+        "before_training": {
+            "measured_on": "the development questions whose answer stands whole in one piece of the document",
+            "questions": summary["all"]["answerable"],
+            "exact_answer_found": dev,
+        },
         "bar": f"All of: 95% interval of the difference above -{points['margin']} points on the right part of the "
         f"document, and above -{points['extra']} points on the exact answer and on seeing that an opinion is asked; on "
         "the questions that do ask for one, nearer to the teacher than to a model that never sees it; a model that is "

@@ -27,6 +27,7 @@ SHARP = {"part": "dev", "dataset": "sha256:d"}
 SHARP |= {"all": {"questions": 100, "scored": 100, "answerable": 60, "about_the_subject": WHO}}
 SHARP["all"] |= {f"in_first_{k}": WHO for k in (1, 3, 5)}
 ORIGINAL = {"dataset": "sha256:d", "model": make_card.ORIGINAL, "measured": "2026-12-26T11:00:00Z", "questions": 100}
+ORIGINAL |= {"provider": "Groq, free tier", "timer": "its own", "waited_in_the_queue_p50_s": 0.2}
 ORIGINAL |= {"p50_s": 0.3, "p95_s": 0.5, "tokens": {"in": 500, "out": 150, "thinking": 100}}
 APP = Frame(*frame(make_card.ROOT / make_card.CASES))
 PRICES = {"models": [make_card.prices_now()["original"]], "offers": []}
@@ -129,7 +130,8 @@ def test_the_search_is_announced_after_rung_1_and_opens_no_goldens(lists):
 def test_what_the_original_needs_is_fixed_before_the_search(lists):
     """Timed again afterwards, on a slow day, it would be easier to beat."""
     body = announce_rungs.rung_2(DATASET, SHARP, skipped(lists))
-    assert body["original"]["p95_s"] == 0.5
+    assert body["original"]["p95_s"] == 0.5 and body["original"]["timer"] == "its own"
+    assert "in the first result." in body["eval"]
     price = PRICES["models"][0]
     assert body["limits"]["p95_s"] == 0.55 and body["limits"]["usd_for_a_million_questions"] == pytest.approx(
         (500 * price["in"] + 150 * price["out"]) / 3, abs=0.01
