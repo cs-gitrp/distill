@@ -6,6 +6,8 @@ same scrubber and store. So a deletion finds it, and what was deleted stays out 
 - **Live calls go first.** An import works in the recorder's own place, and only while no live call waits to be written.
 - **It ends in time.** After `WORK_S` the answer says how much is left. Sending the same lines again goes on from there,
   because a call that is here already is known by its id. Only a 200 means that every line was dealt with.
+- **A mistake can be mended.** A call of which only counts were kept, say because its line named no user, gets its text
+  when it is sent again and text may be kept now.
 - **It can't be used to read.** The answer has counts, line numbers and reasons in our words, never a word of a line.
 """
 
@@ -168,7 +170,7 @@ class Batch:
     ) -> None:
         self._app, self._coder, self._store, self._run_for = app, coder, store, run_for
         self._most_text, self._now = most_text, now
-        self._here: set[str] = set()
+        self._here: dict[str, str | None] = {}  # with the reason why there is no text
         self.waiting: deque[tuple[int, CaptureEvent]] = deque()
         self.refused: list[tuple[int, str]] = []
         self.kept = self.without_text = self.already_here = self.skipped = 0
@@ -217,7 +219,7 @@ class Batch:
             except Refused as e:
                 self.refused.append((n, str(e)))
         self.waiting.extend(sorted(events, key=lambda x: x[1].at))  # the stitcher follows a run from its beginning
-        self._here = set(self._store.found(self._app.tenant, [e.request_id for _, e in events]))
+        self._here = self._store.found(self._app.tenant, [e.request_id for _, e in events])
 
     # storing, in the recorder's place
 
@@ -234,7 +236,8 @@ class Batch:
         try:
             # one that is here already is looked at too: the later calls of its run are found by it
             run = e.run_id or self._run_for(e)
-            if e.request_id in self._here:
+            mends = e.keep is Keep.CONTENT and self._store.keeps_text and self._here.get(e.request_id) == "counts only"
+            if e.request_id in self._here and not mends:
                 self.already_here += 1
                 return
             self._store.write([replace(e, run_id=run)])
@@ -248,7 +251,7 @@ class Batch:
         if e.request_id not in found:
             self.refused.append((n, "its user, conversation, run or one of its documents was deleted"))
             return
-        self._here.add(e.request_id)
+        self._here |= found
         if found[e.request_id] is None:
             self.kept += 1
         else:

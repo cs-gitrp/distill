@@ -134,6 +134,21 @@ def test_the_same_file_twice_adds_nothing(server):
     assert server.add(*history, app="two").json()["kept"] == 5  # another app's ids are its own
 
 
+def test_a_forgotten_name_can_be_filled_in_later(db):
+    unnamed, half = call(1, "a peculiar hamster", user=...), call(2, status=500)
+    with running(db) as server:
+        assert server.add(unnamed, half).json()["without_text"] == 2
+        assert server.add(unnamed, half).json()["already_here"] == 2
+        assert server.add(call(1, "a peculiar hamster", sources=["d1", "d2"]), call(2)).json() == {
+            "kept": 1, "without_text": 0, "already_here": 1, "refused": [], "more_refused": 0,
+        }  # fmt: skip
+        assert server.add(call(1, "another text")).json()["already_here"] == 1  # what has a text keeps it
+        assert [(r["calls"], r["with_text"]) for r in server.read("/v1/runs")["runs"]] == [(1, 0), (1, 1)]
+        gone = server.post("/v1/forget", headers=key("dk_web"), json={"kind": "source", "id": "d2"})
+        assert gone.json() == {"removed": 1}
+    assert not on_disk(db, b"peculiar hamster")
+
+
 def test_a_run_goes_on_when_its_beginning_was_sent_before(server):
     said, history = [], []
     for n in range(4):
@@ -412,3 +427,179 @@ def test_a_client_that_never_finishes_is_let_go(db, monkeypatch):
         time.sleep(0.1)
         after = httpx.post(f"{url}/v1/ingest/jsonl", content=lines(call(1)), headers=key("dk_web"))
         assert after.json()["kept"] == 1
+
+
+# spans
+
+
+def plain(value):
+    """A value as OTLP writes it."""
+    if isinstance(value, bool):
+        return {"boolValue": value}
+    if isinstance(value, int):
+        return {"intValue": str(value)}
+    if isinstance(value, float):
+        return {"doubleValue": value}
+    if isinstance(value, list):
+        return {"arrayValue": {"values": [plain(v) for v in value]}}
+    if isinstance(value, dict):
+        return {"kvlistValue": {"values": attributes(value)}}
+    return {"stringValue": value}
+
+
+def attributes(said):
+    return [{"key": k, "value": plain(v)} for k, v in said.items()]
+
+
+def text(content, role="user", **more):
+    return {"role": role, "parts": [{"type": "text", "content": content}]} | more
+
+
+ASKED = [text("Asha Kulkarni asks: may she keep a dog?")]
+ANSWERED = [text("Only with a written yes.", "assistant", finish_reason="stop")]
+WHOSE = {"user.id": "u1", "gen_ai.conversation.id": "c1", "distill.sources": ["d1"]}
+
+
+def span(n, name="chat", trace="ab" * 16, more=(), asked=ASKED, answered=ANSWERED, **fields):
+    began = time.time() - 86_400 + n
+    said = {
+        "gen_ai.operation.name": name, "gen_ai.provider.name": "openai", "gen_ai.request.model": "big",
+        "gen_ai.usage.input_tokens": 1000, "gen_ai.usage.output_tokens": 100, "gen_ai.request.temperature": 0.5,
+        "gen_ai.input.messages": asked, "gen_ai.output.messages": answered,
+    }  # fmt: skip
+    said = {k: v for k, v in (said | WHOSE | dict(more)).items() if v is not None}
+    times = {"startTimeUnixNano": str(int(began * 1e9)), "endTimeUnixNano": str(int(began * 1e9) + 1_500_000_000)}
+    return {"traceId": trace, "spanId": f"{n:016x}", "kind": 3, **times, "attributes": attributes(said)} | fields
+
+
+def export(*spans, resource=()):
+    about = {"attributes": attributes({"service.name": "support"} | dict(resource))}
+    return {"resourceSpans": [{"resource": about, "scopeSpans": [{"scope": {}, "spans": list(spans)}]}]}
+
+
+def spans(server, body, app="web", **headers):
+    headers = key(f"dk_{app}") | {"Content-Type": "application/json"} | headers
+    return server.post("/v1/ingest/otlp/v1/traces", content=json.dumps(body), headers=headers)
+
+
+def test_the_spans_of_a_traced_app_become_runs(server):
+    looks_up = [
+        {
+            "role": "assistant",
+            "finish_reason": "tool_call",
+            "parts": [
+                {"type": "reasoning", "content": "The lease will say."},
+                {"type": "tool_call", "id": "1", "name": "find", "arguments": {"about": "pets"}},
+            ],
+        }
+    ]
+    found = {"role": "tool", "parts": [{"type": "tool_call_response", "id": "1", "response": {"page": 4}}]}
+    picture = {"role": "user", "parts": [
+        {"type": "text", "content": "And this one?"}, {"type": "blob", "modality": "image", "content": "zebra"},
+    ]}  # fmt: skip
+    tools = [{"type": "function", "name": "find", "parameters": {"type": "object"}}]
+    rules = [{"type": "text", "content": "Answer from the lease."}]
+    more = {"gen_ai.tool.definitions": tools, "gen_ai.system_instructions": rules, "gen_ai.prompt.name": "answer"}
+    second = [*ASKED, {k: v for k, v in looks_up[0].items() if k != "finish_reason"}, found, picture]
+    r = spans(
+        server,
+        export(
+            span(1, more=more, answered=looks_up),
+            span(2, "execute_tool"),
+            {"traceId": "ab" * 16, "spanId": "77", "name": "GET /", "startTimeUnixNano": "1"},
+            span(3, more=more, asked=json.dumps(second), answered=json.dumps(ANSWERED)),  # as older libraries write it
+        ),
+    )
+    assert r.status_code == 200 and "partialSuccess" not in r.json()
+    assert (r.json()["kept"], r.json()["skipped"], r.json()["refused"]) == (2, 2, [])
+    run = server.read("/v1/runs/" + "ab" * 16)
+    first, last = run["calls"]
+    assert (first["task"], first["took_s"], first["input_tokens"], first["output_tokens"]) == ("answer", 1.5, 1000, 100)
+    assert [m["role"] for m in first["request"]["messages"]] == ["system", "user"]
+    assert "<PERSON_" in first["request"]["messages"][1]["content"] and first["request"]["tools"] == ["find"]
+    assert first["request"]["settings"] == {"temperature": 0.5}
+    assert first["reply"]["finish_reason"] == "tool_calls" and first["reply"]["reasoning"] == "The lease will say."
+    assert first["reply"]["tool_calls"][0]["function"] == {"name": "find", "arguments": '{"about": "pets"}'}
+    assert last["request"]["repeats"] == 3
+    assert [m["role"] for m in last["request"]["messages"]] == ["tool", "user"]
+    assert last["request"]["messages"][0]["content"] == '{"page": 4}'
+    assert last["request"]["messages"][1]["content"][1] == {"type": "text", "text": "[image_url]"}
+    assert "zebra" not in json.dumps(run)
+
+
+@pytest.mark.parametrize(
+    ("made", "no_text"),
+    [
+        (span(1, asked=None, answered=None), "counts only"),
+        (span(1, asked='[{"role": "user", "parts": [{"type": "te'), "counts only"),  # cut to a length on the way
+        (span(1, more={"user.id": None}), "counts only"),
+        (span(1, more={"distill.sources": None}), "counts only"),
+        (span(1, status={"code": 2}), "no whole answer"),
+        (span(1, more={"error.type": "429"}), "no whole answer"),
+        (span(1, answered=[text("Only with", "assistant", finish_reason="error")]), "no whole answer"),
+    ],
+)
+def test_a_span_without_a_whole_answer_keeps_its_counts(server, made, no_text):
+    assert spans(server, export(made)).json()["without_text"] == 1
+    (step,) = server.read("/v1/runs/" + "ab" * 16)["calls"]
+    assert (step["no_text"], step["input_tokens"]) == (no_text, 1000)
+    assert step["status"] == (429 if "error.type" in json.dumps(made) else 200)
+
+
+def test_spans_that_are_not_taken_say_so_the_way_exporters_expect(server):
+    twice = span(4)
+    twice["attributes"] += attributes({"distill.private": True}) + attributes({"distill.private": False})
+    r = spans(
+        server,
+        export(
+            span(1, more={"distill.private": True}), span(2, droppedAttributesCount=1), {"spanId": 3, "attributes": 5},
+            twice, span(5, startTimeUnixNano="yesterday"), span(6, more={"gen_ai.request.temperature": float("nan")}),
+            span(7), span(7),
+        ),
+    )  # fmt: skip
+    assert r.status_code == 400  # NaN isn't JSON
+    r = spans(
+        server, export(span(1, more={"distill.private": True}), span(2, droppedAttributesCount=1), twice, span(7))
+    )
+    said = r.json()
+    assert (r.status_code, said["kept"], said["partialSuccess"]["rejectedSpans"]) == (200, 1, "3")
+    assert {x["span"]: x["why"] for x in said["refused"]} == {
+        1: "private", 2: "some of its attributes were dropped before it got here", 3: "the same attribute twice",
+    }  # fmt: skip
+    odd = spans(
+        server, export({"spanId": 3, "attributes": 5}, span(5, startTimeUnixNano="yesterday"), span(7), span(7))
+    )
+    assert (odd.json()["already_here"], odd.json()["partialSuccess"]["errorMessage"]) == (
+        2, "not a span as OTLP describes it",
+    )  # fmt: skip
+    private = spans(server, export(span(8, more={"distill.private": False}), resource={"distill.private": True}))
+    assert private.json()["refused"] == [{"span": 1, "why": "private"}]
+
+
+@pytest.mark.parametrize(
+    ("body", "headers", "status"),
+    [
+        ({}, {"Content-Type": "application/x-protobuf"}, 415),
+        ({}, {"Content-Encoding": "gzip"}, 415),
+        ([], {}, 400),
+        ({"resourceSpans": 5}, {}, 400),
+        ({"resourceSpans": [{"scopeSpans": [5]}]}, {}, 400),
+        ({}, {}, 200),
+        (export(*[span(n) for n in range(MOST_CALLS + 1)]), {}, 413),
+    ],
+)
+def test_what_is_no_export_of_spans(server, body, headers, status):
+    r = spans(server, body, **headers)
+    assert r.status_code == status
+    if status == 415 and "Content-Type" in headers:
+        assert "application/json" in r.json()["error"]["message"] and "protobuf" in r.json()["error"]["message"]
+
+
+def test_an_exporter_is_asked_to_send_again_what_there_was_no_time_for(server, monkeypatch):
+    monkeypatch.setattr(ingest, "OTLP_WORK_S", 0.2)
+    slow = TraceStore.write
+    monkeypatch.setattr(TraceStore, "write", lambda self, events: (time.sleep(0.15), slow(self, events)))
+    body = export(*[span(n) for n in range(4)])
+    answers = [spans(server, body) for _ in range(6)]
+    assert answers[0].status_code == 503 and answers[0].headers["retry-after"] == "1"
+    assert answers[-1].json()["already_here"] == 4

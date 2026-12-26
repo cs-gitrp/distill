@@ -173,7 +173,11 @@ class TraceStore:
             e.completed, e.total_ms, e.upstream_ms, e.overhead_ms, e.first_byte_ms, used_in, used_out, self._source,
             e.links.user, e.links.conversation, e.shadow_of, e.first_word_ms, why_not,
         ]  # fmt: skip
-        self._db.execute(f"INSERT INTO requests VALUES ({', '.join('?' * len(row))})", row)  # noqa: S608
+        insert = "INSERT"
+        if e.route == "import":  # it may bring the text of a call of which only counts were kept before
+            insert = "INSERT OR REPLACE"
+            self._db.execute("DELETE FROM sources WHERE tenant = ? AND request_id = ?", [e.tenant, e.request_id])
+        self._db.execute(f"{insert} INTO requests VALUES ({', '.join('?' * len(row))})", row)
         for code in e.links.sources:
             self._db.execute("INSERT INTO sources VALUES (?, ?, ?)", [e.tenant, e.request_id, code])
         for side, text in zip(("request", "reply"), sides, strict=False):
