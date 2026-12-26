@@ -182,12 +182,18 @@ def test_how_far_people_agree_is_reported():
     assert FINE.people is None
 
 
-def test_trying_one_prompt_after_another_on_the_same_labels_shows():
+def test_trying_one_prompt_after_another_shows_also_when_labels_are_added_in_between():
     base = {"model": "m", "question": Q, "tasks": "t", "worth": WORTH, "draw": D, "at": "", "rows": rows(TRUTH)}
     done = []
     for name in ("A", "B", "B", "C"):
         done.append(calibrate(judge=name, tried=verdicts(TRUTH, by=name), earlier=done, **base))
     assert [c.nth for c in done] == [1, 2, 2, 3]
+    fewer = D.without([D.items[-1]])
+    assert fewer.frame != D.frame
+    more = {i: TRUTH.get(i, "yes") for i in fewer.items}
+    again = base | {"draw": fewer, "rows": rows(more), "tried": verdicts(more, by="D"), "earlier": done}
+    assert calibrate(judge="D", **again).nth == 4
+    assert calibrate(judge="D", **again | {"tasks": "another family"}).nth == 1
 
 
 def test_a_file_that_claims_more_than_its_numbers_is_void():

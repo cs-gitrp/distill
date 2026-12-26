@@ -52,7 +52,7 @@ class Calibration:
     question: str  # `Rubric.name`
     tasks: str  # the family of tasks, such as "documind-answers"
     frame: str  # `Draw.frame`: the list the items were drawn from, with the seed
-    nth: int  # so many judges have now been tried on these labels. The best of several looks better than it is
+    nth: int  # so many judges have now been tried on this question. The best of several looks better than it is
     listed: int
     drawn: int
     items: int  # people settled on a label for
@@ -179,7 +179,8 @@ def calibrate(
     earlier: Sequence[Calibration] = (),
 ) -> Calibration:
     """Compares a judge with people. `tried` has every item people settled on; `earlier` are all comparisons made
-    before, so that trying one prompt after another on the same labels shows."""
+    before, so that trying one prompt after another shows. They count whatever draw they were made on: a larger one
+    begins with the same labels."""
     found = standing(draw, rows)
     if draw.question != question:
         raise Refused(f"these labels answer another question: {draw.question}")
@@ -213,7 +214,7 @@ def calibrate(
         question=question,
         tasks=tasks,
         frame=draw.frame,
-        nth=1 + len({c.judge for c in earlier if c.frame == draw.frame} - {judge}),
+        nth=1 + len({c.judge for c in earlier if (c.question, c.tasks) == (question, tasks)} - {judge}),
         listed=len(talk),
         drawn=len(draw.items),
         items=len(items),
