@@ -42,16 +42,19 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
 
 - Conformance: the first 100 of the 500 requests, all identical
   ([a test](../../backend/gateway/tests/test_conformance.py) that runs on every pull request).
-- PII recall: 98.3% of the kinds it looked for and 100% for Aadhaar, PAN and card numbers, scored once on 24 Dec 2026 on
-  sentences we wrote ourselves ([results](../../results/2026-12-24-c4-scrubber.json)). Home addresses and birth dates in
-  a sentence were not in the set and are still not looked for. Names in Hindi script were the weak spot: 109 of 127. The
-  scrubber has changed since and that test half is used up, so today's version has no score until it has been through a
-  second, blind set.
+- PII recall: 743 of 750 details (99.1%) of the kinds the bar is about, and all 225 Aadhaar, PAN and card numbers,
+  scored once on 26 Dec 2026 on a second set that nobody who built the scrubber had opened
+  ([results](../../results/2026-12-26-c4-second-set.json)). With the newer kinds it is 959 of 972. Names in Hindi
+  script, the weak spot of the [first score](../../results/2026-12-24-c4-scrubber.json) (109 of 127), are now 66 of 66.
+  Home addresses are still not looked for (0 of 30), nor are birth dates. The sentences are made up; real chats are
+  messier. How blind it was, with every slip, is in the results file.
 - Names that are also words (Lucky, Honey, Baby) and words that look like names ("Authorized Provider") have a set and
   bars of their own since 26 Dec ([bars](../../evals/bars/2026-12-26-phase1-c4-names-that-are-words.json)): at least 95%
   of such people found, in small letters too, and at most 1% of the questions about documents changed. The half used
-  for building passes them ([ADR-0015](../../adr/0015-words-that-are-also-names.md)); the other half is scored once,
-  next.
+  for building passed them ([ADR-0015](../../adr/0015-words-that-are-also-names.md)). **The other half, scored once on 26
+  Dec, misses one of the three** ([results](../../results/2026-12-26-c4-names-that-are-words.json)): in small letters 590
+  of 659 mentions were hidden (89.5%). 55 of the 69 misses are two names, "star" and "bright". With a capital it is 541
+  of 541, and no question about documents was changed (0 of 300).
 - Overhead: a first look, not the bar's setup (ADR-0004).
 
 **Checked by unit tests only:** fail-open, no raw PII stored, the contamination guard. **Not measured yet:** stitching.

@@ -9,9 +9,9 @@ evidence card: the answer with its confidence intervals and conditions, failures
 The Proof page shows only cards made from these files. Home and Replay also show a rehearsal and a simulated drill, from
 `frontend/web/data/`.
 
-`2026-12-24-c4-scrubber.json` scores the scrubber of that day on the kinds of detail it looked for. It has changed
-since, and its test half can't be scored again: today's version has no score until it has been through a second, blind
-test set.
+`2026-12-26-c4-second-set.json` scores today's scrubber on a second set that its builder had not opened: both bars met.
+`2026-12-26-c4-names-that-are-words.json` is about people called Lucky or Star: **one bar of the three is missed**, for
+such names in small letters. `2026-12-24-c4-scrubber.json` is the version of that day; it has changed since.
 
 `2026-12-25-s6-shadow-isolation.json`: whether a shadow copy makes anyone wait. The widths of its intervals say how small
 a delay it could have seen.

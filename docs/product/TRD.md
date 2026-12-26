@@ -536,9 +536,11 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
   switch on for support (Vault transit, per-tenant key).
 - **Before anything is written.** Raw text exists only in the server's memory. Planned for production: an encrypted
   Redpanda topic in between, kept 24 h.
-- **Score:** 98.3% of the kinds it looked for then, measured once on 24 Dec 2026 on sentences we wrote ourselves
-  ([results](../../results/2026-12-24-c4-scrubber.json)). The scrubber has changed since and that test half is used up,
-  so today's version has no score until it has been through a second, blind test set.
+- **Score:** 99.1% of the details the bar is about (743 of 750), and every Aadhaar, PAN and card number, measured once on
+  26 Dec 2026 on a second set its builder had not opened ([results](../../results/2026-12-26-c4-second-set.json)).
+  **Known gap:** a person whose first name is an English word that is hardly a name in the census, such as Star or
+  Bright, is missed about one time in ten when it is written in small letters; the bar for that is missed
+  ([results](../../results/2026-12-26-c4-names-that-are-words.json)).
 
 ### 7.5 Trace store
 

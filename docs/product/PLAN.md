@@ -95,15 +95,17 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 - [x] C1 gateway pass-through + conformance subset (100 of 100 identical)
 - [x] C1 capture + fail-open
+- [ ] C4 people called Star or Bright, in small letters (ADR-0015): close the gap and score it on a new set, before the
+      first trace from real users
 - [ ] D1 DocuMind provider + headers: written in DocuMind (PR #70) and off by default; a run through it is still to be
       shown
 - [x] C5 import of JSON lines, OpenTelemetry (JSON) and Langfuse exports, on made-up data. DocuMind's own history stays
       out: it is from before its privacy page told people about training
 - [ ] C5 scores of an export as outcomes (which score means success is the app's to say)
-- [x] C4 scrubber v1 + seeded PII set: 98.3% of the kinds it looked for, 100% of Aadhaar/PAN/card numbers, scored once
-      on 24 Dec on sentences we made up (`results/2026-12-24-c4-scrubber.json`). Home addresses and birth dates in a
-      sentence aren't looked for. It has changed since and that test half is used up: a second, blind test set comes
-      next, and today's version has no score yet. It used to take ordinary phrases for names ("Where Based Paint") and
+- [x] C4 scrubber v1 + seeded PII set: 743 of 750 details and all Aadhaar/PAN/card numbers, scored once on 26 Dec on a
+      blind second set (`results/2026-12-26-c4-second-set.json`). Home addresses and birth dates in a sentence aren't
+      looked for. Names that are also words miss one of their three bars: 89.5% in small letters, against 95%
+      (`results/2026-12-26-c4-names-that-are-words.json`). It used to take ordinary phrases for names ("Where Based Paint") and
       swap those words everywhere, also in the app's own instructions: a rehearsal on 25 Dec lost 6 of 534 prompts to
       this (1.1%; the job stops above 1%, and did). Now 1 of the same 534 (ADR-0015)
 - [ ] C3 stitcher: built; to be scored on the recording

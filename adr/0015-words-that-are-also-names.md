@@ -1,6 +1,6 @@
 # ADR-0015: A word that nobody is called is not hidden
 
-**Status:** accepted, 26 Dec 2026
+**Status:** accepted, 26 Dec 2026. Its last check, on names it had never seen, misses one bar of three: see the end
 
 ## Context
 
@@ -78,3 +78,13 @@ holiday, cities and months, no person.
   "tax preparer", and Hindi words. They garble the text, the same way in question and answer. No detail leaks by it.
 - Somebody whose whole name is a word on the list is not hidden. We know of three or four such names in 30,055.
 - The rules for introductions know English and Hindi in Latin letters.
+
+## The last check, and what it decides
+
+The half of the names nobody had tuned on was scored once, on the finished scrubber
+([results](../results/2026-12-26-c4-names-that-are-words.json)): with a capital 541 of 541 mentions are hidden, no
+question about documents is changed (0 of 300), but **in small letters 590 of 659 (89.5%), under the bar of 95%**. "star"
+and "bright", alone, are 55 of the 69 misses: ordinary English words that few people are called, written like the word.
+
+The rewriter's recording is about public documents and holds no private person, so its training set stays. Nothing from
+real users is taken in before this gap is closed and a new set, written by somebody else, says so.
