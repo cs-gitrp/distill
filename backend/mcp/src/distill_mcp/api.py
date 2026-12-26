@@ -4,6 +4,7 @@ no way to say start or approve, whoever asks and whichever key they bring."""
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 from typing import Any
@@ -25,6 +26,10 @@ class Refused(ToolError):
     """What the caller is told when it didn't work: always our own words, never an exception's. Those can hold a key."""
 
 
+class NotLetIn(Refused):
+    """The Distill server doesn't know the key, or it opens something else."""
+
+
 class Distill:
     def __init__(self, url: str, transport: httpx.AsyncBaseTransport | None = None, whole_s: float = WHOLE_S) -> None:
         self._url, self._whole_s = url, whole_s
@@ -38,6 +43,15 @@ class Distill:
 
     async def health(self) -> dict[str, Any]:
         return await self._send("GET", "/v1/health")
+
+    async def let_in(self, which: str, key: str) -> None:
+        """Raises when the server doesn't know this key. Whatever else is wrong there is no fault of the key's."""
+        try:
+            await (self.runs(key, {"limit": 1}) if which == "reading" else self.slices(key))
+        except NotLetIn:
+            raise
+        except Refused:
+            return
 
     async def slices(self, app_key: str) -> dict[str, Any]:
         return await self._send("GET", "/v1/slices", app_key)
@@ -83,7 +97,9 @@ class Distill:
         if isinstance(said, str) and 400 <= reply.status_code < 600:
             said = one_line(said.replace(key, "...") if key else said)
             unsure = unsure if reply.status_code >= 500 else ""  # a refusal of its own changes nothing
-            raise Refused(f"The Distill server refused ({reply.status_code}): {said}{unsure}")
+            nobody_has_one = isinstance(why, dict) and why.get("code") == "no_reader"  # so this can't be one
+            kind = NotLetIn if reply.status_code in (401, 403) or nobody_has_one else Refused
+            raise kind(f"The Distill server refused ({reply.status_code}): {said}{unsure}")
         raise Refused(f"The Distill server answered {reply.status_code} with something that can't be read.{unsure}")
 
 
@@ -99,6 +115,8 @@ def address(url: str) -> str:
         raise ValueError("DISTILL_URL has to look like https://distill.example.com")
     if parts.username is not None or parts.password is not None:
         raise ValueError("DISTILL_URL must not hold a name or password")
-    if parts.scheme == "http" and host not in LOCAL and "." in host:
+    # over http only to this machine or a name without a dot, which a network of one's own gives. Not to a bare number:
+    # http://134744072 is 8.8.8.8
+    if parts.scheme == "http" and host not in LOCAL and not re.fullmatch("[a-z][a-z0-9_-]*", host):
         raise ValueError("DISTILL_URL has to be https: over http the keys could be read on the way")
     return url.strip().rstrip("/")

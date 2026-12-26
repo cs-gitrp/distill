@@ -75,6 +75,9 @@ def test_over_http_the_keys_of_its_own_surroundings_are_nobodys(tmp_path):
         ({"DISTILL_URL": "https://x.example/?key=secret-1"}, "DISTILL_URL has to look like"),
         ({"DISTILL_URL": "https://me:secret-1@x.example"}, "must not hold a name or password"),
         ({"DISTILL_URL": "http://distill.example.com"}, "has to be https"),
+        ({"DISTILL_URL": "http://[2001:4860:4860::8888]"}, "has to be https"),
+        ({"DISTILL_URL": "http://134744072"}, "has to be https"),  # 8.8.8.8, and so is the next one
+        ({"DISTILL_URL": "http://0x08080808"}, "has to be https"),
         ({"DISTILL_URL": "http://x:port"}, "is not an address"),
         ({"DISTILL_URL": "https://x.example"}, "set DISTILL_READING_KEY, DISTILL_APP_KEY, or both"),
         ({"DISTILL_URL": "https://x.example", "DISTILL_APP_KEY": "secret-1 é"}, "DISTILL_APP_KEY holds characters"),

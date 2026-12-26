@@ -6,10 +6,25 @@ import socket
 
 import httpx
 import pytest
+from distill_control.server import build as control
 from distill_core import clock
 from distill_mcp.api import Distill
 from distill_mcp.server import APP_HEADER, http_app
-from helper_mcp import CARD, TOOLS, URL, Wire, ask, call, distill_server, over_http, recorded, serve, small_model
+from helper_mcp import (
+    APPS,
+    CARD,
+    READERS,
+    TOOLS,
+    URL,
+    Wire,
+    ask,
+    call,
+    distill_server,
+    over_http,
+    recorded,
+    serve,
+    small_model,
+)
 
 WEB = {"Authorization": "Bearer rk_web", APP_HEADER: "dk_web"}
 TWO = {"Authorization": "Bearer rk_two", APP_HEADER: "dk_two"}
@@ -181,3 +196,29 @@ def test_keys_are_nowhere_but_in_the_question_to_the_distill_server(tmp_path, ca
         "/v1/runs": "Bearer rk_web",
         "/v1/runs/of-web": "Bearer rk_web",
     }
+
+
+@pytest.mark.parametrize("header", ["Authorization", "X-Distill-App-Key"])
+@pytest.mark.parametrize("readers", [READERS, None])
+def test_a_made_up_key_learns_nothing_about_the_server(tmp_path, header, readers):
+    async def look(url):
+        async with over_http(f"{url}/mcp", {header: "Bearer made-up" if header == "Authorization" else "made-up"}) as c:
+            failed, text = await ask(c, "check_health")
+            assert failed and "The Distill server refused" in text and "calls_written" not in text
+
+    app = distill_server(tmp_path, call(1), readers=readers)
+    with serve(http_app(Distill(URL, Wire(app)))) as url:
+        asyncio.run(look(url))
+
+
+def test_health_is_told_to_a_known_key_when_nothing_else_works(tmp_path):
+    """A reading key opens nothing on a server without a store, and that is what its owner needs to hear."""
+
+    async def look(url):
+        async with over_http(f"{url}/mcp", WEB) as client:
+            failed, text = await ask(client, "check_health")
+            assert not failed and "has no store" in text
+
+    app = control(APPS, None, readers=READERS)
+    with serve(http_app(Distill(URL, Wire(app)))) as url:
+        asyncio.run(look(url))
