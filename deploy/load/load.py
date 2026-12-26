@@ -3,8 +3,10 @@
     python load.py <folder from make_world.py> <result.json>
 
 k6, the provider, the gateway and Kubernetes share one small machine, so this says what the gateway costs there, not
-what it costs on a server of its own. The three ways take turns request by request (ask.js). What is added at the 99th
+what it costs on a server of its own. The ways take turns request by request (ask.js). What is added at the 99th
 percentile is the difference of the two percentiles, and the rounds of each rate show how far that number wanders.
+At 1,000 a second everything goes through the front, as customers do: one process can't take that much, and what the
+front makes of it is the question.
 """
 
 from __future__ import annotations
@@ -16,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.request
 from pathlib import Path
 from typing import Any
 
@@ -25,7 +28,8 @@ BAR = next(
     for b in json.loads((ROOT / "evals/bars/2026-12-24-phase1.json").read_text())["bars"]
     if b["id"] == "C1.overhead_production"
 )
-RATES = {50: 120, 200: 60, 1000: 60}  # requests a second at the server -> for how long
+EACH, MOSTLY_FRONT = "direct server front", "front front front front direct"
+RATES = {50: (120, EACH), 200: (60, EACH), 1000: (60, MOSTLY_FRONT)}  # requests a second -> seconds, and who gets them
 ROUNDS = 5
 OURS = "app.kubernetes.io/component="
 PARTS = {
@@ -54,15 +58,23 @@ def processors_used() -> dict[str, float]:
     return out
 
 
-def measure(rate: int, seconds: int, key: str) -> dict[str, Any]:
+def recorded() -> dict[str, int]:
+    with urllib.request.urlopen("http://127.0.0.1:30081/v1/health", timeout=60) as r:
+        about: dict[str, int] = json.load(r)["capture"]
+    return about
+
+
+def measure(rate: int, seconds: int, turns: str, key: str) -> dict[str, Any]:
     out = Path(tempfile.mkdtemp()) / "k6.json"
-    env = {"RATE": rate, "SECONDS": seconds, "ROUNDS": ROUNDS, "KEY": key, "OUT": out}
-    before, began = processors_used(), time.monotonic()
+    env = {"RATE": rate, "SECONDS": seconds, "ROUNDS": ROUNDS, "TURNS": turns, "KEY": key, "OUT": out}
+    before, had, began = processors_used(), recorded(), time.monotonic()
     subprocess.run(
         ["k6", "run", "--quiet", *(x for k, v in env.items() for x in ("-e", f"{k}={v}")), str(HERE / "ask.js")],
         check=True,
     )
     used, took = processors_used(), time.monotonic() - began
+    while (have := recorded())["waiting"] and time.monotonic() - began < took + 60:
+        time.sleep(1)
     k6 = json.loads(out.read_text())
 
     def at(name: str, what: str) -> float:
@@ -70,17 +82,19 @@ def measure(rate: int, seconds: int, key: str) -> dict[str, Any]:
 
     found: dict[str, Any] = {"requests_a_second": rate, "seconds": seconds}
     found["not_sent"] = int(at("dropped_iterations", "count"))  # k6 had nobody free to send it
-    for way in ("direct", "server", "front"):
+    ways = sorted(set(turns.split()))
+    for way in ways:
         found[way] = {"n": int(at(way, "count")), "failed": int(at(f"{way}_failed", "count"))}
         found[way] |= {k: round(at(way, stat), 2) for k, stat in (("p50", "med"), ("p95", "p(95)"), ("p99", "p(99)"))}
-    for way in ("server", "front"):
+    ours = [way for way in ways if way != "direct"]
+    for way in ours:
         rounds = [at(f"{way}_{r}", "p(99)") - at(f"direct_{r}", "p(99)") for r in range(ROUNDS)]
         added = {k: round(found[way][k] - found["direct"][k], 2) for k in ("p50", "p95", "p99")}
         found[f"added_by_{way}"] = added | {"p99_of_each_round": [round(x, 2) for x in rounds]}
     found["processors_busy"] = {part: round((used[part] - before[part]) / took, 2) for part in used}
-    whole = found["server"]["failed"] == 0 and found["front"]["failed"] == 0 and found["not_sent"] == 0
-    found["passed"] = (
-        whole and found["added_by_front"]["p99"] < BAR["value"] and found["added_by_server"]["p99"] < BAR["value"]
+    found["records"] = {k: have[k] - had[k] for k in ("written", "dropped", "failed")}  # with the ten seconds before
+    found["passed"] = found["not_sent"] == 0 and all(
+        found[way]["failed"] == 0 and found[f"added_by_{way}"]["p99"] < BAR["value"] for way in ours
     )
     return found
 
@@ -88,7 +102,7 @@ def measure(rate: int, seconds: int, key: str) -> dict[str, Any]:
 if __name__ == "__main__":
     folder, out = Path(sys.argv[1]), Path(sys.argv[2])
     key = json.loads((folder / "keys.json").read_text())["web"]
-    found = [measure(rate, seconds, key) for rate, seconds in RATES.items()]
+    found = [measure(rate, seconds, turns, key) for rate, (seconds, turns) in RATES.items()]
     model = next(line for line in Path("/proc/cpuinfo").read_text().splitlines() if line.startswith("model name"))
     made = {
         "eval": "C1.overhead_production",
@@ -110,7 +124,7 @@ if __name__ == "__main__":
         f"{f['requests_a_second']} a second: {f[w]['failed']} failed"
         for f in found
         for w in ("server", "front")
-        if f[w]["failed"]
+        if f.get(w, {}).get("failed")
     ]
     # a slow shared machine is no reason to stop a change; a request that fails is
     sys.exit("; ".join(broken) if broken else 0)

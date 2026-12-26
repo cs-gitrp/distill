@@ -1,28 +1,30 @@
 // The same request in turns: straight to the provider, through the server alone, and through the front. One after the
-// other within milliseconds, so whatever else the machine does hits all three. RATE is what the server gets a second.
+// other within milliseconds, so whatever else the machine does hits all of them. RATE is what Distill gets a second.
 import http from "k6/http";
 import exec from "k6/execution";
 import { Counter, Trend } from "k6/metrics";
 
 const [RATE, SECONDS, ROUNDS] = [Number(__ENV.RATE), Number(__ENV.SECONDS), Number(__ENV.ROUNDS)];
 const WAYS = { direct: 30090, server: 30081, front: 30080 };
+const TURNS = __ENV.TURNS.split(" ");
 const names = Object.keys(WAYS);
 const took = {};
 for (const way of names) {
   took[way] = new Trend(way, true);
   for (let r = 0; r < ROUNDS; r++) took[way + r] = new Trend(`${way}_${r}`, true);
 }
+const ALL = (RATE * TURNS.length) / TURNS.filter((way) => way !== "direct").length;
 const failed = Object.fromEntries(names.map((way) => [way, new Counter(`${way}_failed`)]));
 
 export const options = {
   discardResponseBodies: true,
   summaryTrendStats: ["count", "med", "p(95)", "p(99)", "max"],
   scenarios: {
-    warm: { executor: "constant-arrival-rate", exec: "warm", rate: RATE * 1.5, duration: "10s", preAllocatedVUs: 300 },
+    warm: { executor: "constant-arrival-rate", exec: "warm", rate: ALL, timeUnit: "1s", duration: "10s", preAllocatedVUs: 300 },
     ask: {
       executor: "constant-arrival-rate",
       startTime: "11s",
-      rate: RATE * 1.5, // two of three go through the server
+      rate: ALL,
       duration: `${SECONDS}s`,
       preAllocatedVUs: 300,
       maxVUs: 1500,
@@ -35,7 +37,7 @@ const body = JSON.stringify({ model: "big", messages: [{ role: "user", content: 
 const headers = { "Content-Type": "application/json", Authorization: `Bearer ${__ENV.KEY}` };
 
 function ask(n) {
-  const way = names[n % 3];
+  const way = TURNS[n % TURNS.length];
   const r = http.post(`http://127.0.0.1:${WAYS[way]}/v1/chat/completions`, body, { headers });
   return [way, r];
 }
@@ -48,7 +50,7 @@ export default function () {
   const n = exec.scenario.iterationInTest;
   const [way, r] = ask(n);
   if (r.status !== 200) return failed[way].add(1);
-  const round = Math.min(ROUNDS - 1, Math.floor((n / (RATE * 1.5 * SECONDS)) * ROUNDS));
+  const round = Math.min(ROUNDS - 1, Math.floor((n / (ALL * SECONDS)) * ROUNDS));
   took[way].add(r.timings.duration);
   took[way + round].add(r.timings.duration);
 }
