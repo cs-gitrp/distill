@@ -82,8 +82,8 @@ const field: Shot = (m) => {
     const r = you * SCALE;
     return { big: big(W * 0.86, Math.max(m.under() + H * 0.1, H * 0.56) + r, r, { lid: 0.2, turn: -0.2 }), small: small(W * 0.24, stand(m, you), you) };
   }
-  const r = size(m, 0.6, 0.36);
-  const you = r / SCALE;
+  const you = Math.min(size(m, 0.6, 0.36) / SCALE, (H * 0.925 - m.under()) / 1.96); // it has to fit under the words, and hop
+  const r = you * SCALE;
   return { big: big(W * 0.87, Math.max(H * 0.45, m.under() + H * 0.07) + r, r, { lid: 0.2, turn: -0.3 }), small: small(W * 0.3, stand(m, you), you) };
 };
 

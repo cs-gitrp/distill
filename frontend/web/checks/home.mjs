@@ -1,9 +1,12 @@
 // Plays the home page through in a real browser, the way a visitor would, and checks every step of it:
 //   node checks/home.mjs [--sizes 390x844,1440x900] [--themes light,dark] [--shots folder] [--still] [--keys]
-// The first visit also waits: nothing may be answered for a visitor who does nothing. At each step: nothing sideways, no text cut off or under the menu, axe clean, no console errors. Also the frame rate.
+// The first visit also waits: nothing may be answered for a visitor who does nothing. At each step: nothing sideways, no text cut off
+// or under the menu, every word on a ground it can be read on (see.mjs), axe clean, no console errors. The same words are looked at
+// in the middle of the film, of a jump and of the whole way down the page. Also the frame rate.
 // --still asks for reduced motion, --keys answers with the keyboard only. Needs puppeteer-core and axe-core from SHOTS.
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync } from "node:fs";
+import { see, stoppable, sweep } from "./see.mjs";
 const require = createRequire(process.env.SHOTS ?? "E:/chandan/.tools/shots/");
 const puppeteer = require("puppeteer-core");
 const axe = require.resolve("axe-core/axe.min.js");
@@ -22,6 +25,9 @@ async function visit(size, theme, waits) {
   const low = height <= 560; // there the page scrolls like paper
   const browser = await puppeteer.launch({ executablePath: process.env.CHROME ?? "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true, args: ["--use-angle=d3d11", "--ignore-gpu-blocklist"] });
   const page = await browser.newPage();
+  const lab = await browser.newPage(); // where the pictures are taken apart
+  await page.bringToFront();
+  await stoppable(page);
   const faults = new Set();
   page.on("console", (m) => m.type() === "error" && faults.add(`console: ${m.text().slice(0, 200)}`));
   page.on("pageerror", (e) => faults.add(`error: ${String(e).slice(0, 200)}`));
@@ -40,7 +46,7 @@ async function visit(size, theme, waits) {
       const now = document.querySelector(`section[data-chapter="${document.documentElement.dataset.chapter}"]`);
       for (const e of now.querySelectorAll("h1 span, h2, p, a, button, [role=button], legend, label")) {
         const r = e.getBoundingClientRect();
-        if (!r.width || getComputedStyle(e).visibility === "hidden") continue;
+        if (r.width < 2 || getComputedStyle(e).visibility === "hidden") continue; // or only for somebody who listens
         const name = `"${e.textContent.trim().slice(0, 30)}"`;
         if (r.left < -1 || r.right > innerWidth + 1) out.push(`cut at the side: ${name}`);
         if (!low && r.bottom > innerHeight + 1) out.push(`below the screen by ${Math.round(r.bottom - innerHeight)}: ${name}`);
@@ -50,7 +56,14 @@ async function visit(size, theme, waits) {
       for (const v of violations) out.push(`axe ${v.id} x${v.nodes.length}: ${v.nodes[0].target} ${v.nodes[0].failureSummary.split("\n")[1] ?? ""}`);
       return out;
     }, low);
-    for (const f of found) faults.add(`${name}: ${f}`);
+    for (const f of [...found, ...(await see(page, lab, { low }))]) faults.add(`${name}: ${f}`);
+  };
+  /** Looks again and again while something moves. */
+  const during = async (name, times, wait) => {
+    for (let i = 0; i < times; i++) {
+      await sleep(wait);
+      for (const f of await see(page, lab, { low })) faults.add(`${name}, ${i + 1} of ${times}: ${f}`);
+    }
   };
   const go = async (id) => {
     await page.evaluate((i) => {
@@ -73,7 +86,7 @@ async function visit(size, theme, waits) {
   };
 
   if (!still) {
-    await sleep(700);
+    await during("film", waits ? 16 : 6, 300);
     if (folder) await page.screenshot({ path: `${folder}/${size}-${theme}-${String(n++).padStart(2, "0")}-film.jpg`, type: "jpeg" });
     await page.keyboard.press("Shift"); // any key ends the film
   }
@@ -93,7 +106,8 @@ async function visit(size, theme, waits) {
   }
   for (const c of lesson.copy) {
     await press(c.right);
-    await sleep(900);
+    if (!still) await during("jump", 6, 90);
+    await sleep(500);
     await look("copied");
     await sleep(1300);
   }
@@ -138,11 +152,12 @@ async function visit(size, theme, waits) {
   await look("caught");
   await go("end");
   await look("end");
+  for (const f of await sweep(page, lab, { low })) faults.add(f);
   await browser.close();
   bad += faults.size;
   console.log(faults.size ? "BAD " : "ok  ", size, theme, `${fps} fps`, ...[...faults].map((f) => `\n       ${f}`));
 }
-const jobs = arg("--sizes", "1440x900,360x640,390x844,820x1180,1366x625,1536x730,1920x1080").split(",").flatMap((s) => arg("--themes", "light,dark").split(",").map((t) => [s, t]));
+const jobs = arg("--sizes", "1564x880,360x640,390x844,820x1180,844x390,1024x768,1366x625,1564x730,1920x1080").split(",").flatMap((s) => arg("--themes", "light,dark").split(",").map((t) => [s, t]));
 let first = true;
 const lane = async () => { for (let j; (j = jobs.shift()); ) await visit(...j, first && !(first = false)); };
 await Promise.all([lane(), lane()]); // two at once: more and the frame rate says nothing

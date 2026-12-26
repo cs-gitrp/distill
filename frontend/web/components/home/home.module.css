@@ -5,7 +5,7 @@
   grid-area: 1 / 1; padding: 0.22em 0.55em 0.3em; background: var(--ground); font: 900 var(--lead)/1 var(--loud); font-stretch: 118%;
   letter-spacing: -0.04em; text-align: center; border-radius: 0.24em; max-width: 92vw; scale: 0.6; opacity: 0; transition: scale 0.25s var(--out), opacity 0.15s;
 }
-.titles[data-scene="bead"] [data-for="bead"], .titles[data-scene="you"] [data-for="you"], .titles[data-scene="teacher"] [data-for="teacher"] { scale: 1; opacity: 1; transition: scale 0.6s var(--spring), opacity 0.1s; }
+.titles[data-scene="bead"] [data-for="bead"], .titles[data-scene="you"] [data-for="you"], .titles[data-scene="teacher"] [data-for="teacher"] { scale: 1; opacity: 1; transition: scale 0.6s var(--spring) 0.16s, opacity 0.1s 0.16s; } /* when the last one is gone */
 
 .home section { position: relative; min-height: 170svh; }
 .home section:first-of-type { min-height: 130svh; }
@@ -62,6 +62,9 @@ section[id="hundred"] .game > :nth-child(n + 3) { grid-column: 2; }
 /* a long one runs over two lines like the words around it, and is cut in two there */
 .answer [data-long], .hole[data-put][data-long] { display: inline; line-height: inherit; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 .answer [aria-disabled="true"] { cursor: default; }
+/* the full stop after it doesn't start a line on its own */
+.held { white-space: nowrap; }
+.answer [role="button"] + span { margin-left: 0.07em; } /* a comma stands clear of the paper */
 .answer [data-wrong] { background: var(--slot); color: inherit; text-decoration: line-through; text-decoration-thickness: 0.09em; }
 .answer [data-gone] { background: var(--slot); color: transparent; }
 .answer [data-hint] { animation: itch 1.3s infinite; }
@@ -76,7 +79,7 @@ section[id="hundred"] .game > :nth-child(n + 3) { grid-column: 2; }
   .hole[data-put] { display: inline-block; animation: pop 0.5s var(--spring); }
 }
 @keyframes itch { 0%, 72%, 100% { rotate: 0deg; } 76%, 84%, 92% { rotate: -2.4deg; } 80%, 88% { rotate: 2.4deg; } }
-@keyframes pop { from { scale: 1.35 0.7; } }
+@keyframes pop { from { scale: 0.84 0.62; } } /* flat where it lands, and never over the word next to it */
 
 /* one line in, the same line out: set the same way, so the eye finds what changed */
 .said > :is(.old, .new) { font: 650 var(--say)/1.2 var(--sans); letter-spacing: -0.015em; }

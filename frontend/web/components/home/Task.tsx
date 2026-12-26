@@ -12,6 +12,9 @@ type Props = {
   onPick: (right: boolean, words: string) => void;
 };
 
+/** What comes right after a word stays with it at the end of a line. */
+const MARK = /^[.,;:!?)]+/;
+
 /**
  * One question of the job. A person said something that leans on what came before ("explain the last one"), and the
  * words it leans on have to be found and put in.
@@ -36,6 +39,7 @@ export function Task({ c, once, onStuck, onPick }: Props) {
       ghost.className = css.ghost!;
       ghost.style.cssText = `left:${start.left}px;top:${start.top}px;max-width:${start.width}px`;
       ghost.ariaHidden = "true";
+      ghost.dataset.flies = "";
       document.body.append(ghost);
       const [dx, dy] = [to.left + to.width / 2 - start.left - start.width / 2, to.top - start.top];
       await ghost.animate(
@@ -81,11 +85,12 @@ export function Task({ c, once, onStuck, onPick }: Props) {
       <p className={css.answer}>
         {c.answer.map((piece, i) => {
           const w = pick(piece);
-          if (!w) return <span key={i}>{piece}</span>;
+          if (!w) return <span key={i}>{pick(c.answer[i - 1] ?? "") ? piece.replace(MARK, "") : piece}</span>;
+          const mark = c.answer[i + 1]?.match(MARK)?.[0];
           // not a real <button>: those can't break over two lines like the words around them
-          return (
+          const loose = (
             <span
-              key={i} role="button" tabIndex={shut ? -1 : 0} aria-disabled={shut} ref={(el) => void (el && words.current.set(w, el))}
+              role="button" tabIndex={shut ? -1 : 0} aria-disabled={shut} ref={(el) => void (el && words.current.set(w, el))}
               data-gone={put === w || undefined} data-wrong={wrong === w || undefined} data-hint={(hint && w === c.right) || undefined} data-long={w.length > 24 || undefined}
               aria-description={hint && w === c.right ? "The giant is looking at this one" : undefined} onClick={() => void choose(w)}
               onKeyDown={(e) => {
@@ -97,6 +102,7 @@ export function Task({ c, once, onStuck, onPick }: Props) {
               {w}
             </span>
           );
+          return <span key={i} className={w.length > 24 ? undefined : css.held}>{loose}{mark && <span>{mark}</span>}</span>;
         })}
       </p>
       <p className={css.message} aria-live="polite">

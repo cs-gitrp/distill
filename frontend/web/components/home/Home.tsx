@@ -11,7 +11,7 @@ import { needed, said, type Case } from "@/lib/lesson";
 import type { Run } from "@/lib/replay";
 import { count } from "@/lib/format";
 import css from "./home.module.css";
-import { upright } from "@/lib/room";
+import { low, upright } from "@/lib/room";
 import type { Stage } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import { GROUND, pose, type Chapter } from "./poses";
@@ -307,7 +307,8 @@ function Hundred({ stage, active }: On) {
     }, { signal: off.signal });
     s.acts.hundred = (dt) => {
       const r = s.small.body.r;
-      const [lo, hi] = upright(innerWidth, innerHeight) ? [r, innerWidth * 0.6] : [r * 1.1, innerWidth * 0.56];
+      // in a low window the words have the left half
+      const [lo, hi] = upright(innerWidth, innerHeight) ? [r, innerWidth * 0.6] : low(innerWidth, innerHeight) ? [innerWidth * 0.5 + r, innerWidth * 0.5 + r * 3] : [r * 1.1, innerWidth * 0.56];
       if (performance.now() - hand > 3500) {
         const next = [...mine].sort((a, b) => a.at - b.at)[0];
         if (next) to = next.x - home();

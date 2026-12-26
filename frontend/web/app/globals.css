@@ -59,7 +59,7 @@ h2 { font-size: clamp(2.5rem, 6.1vw, 7rem); }
 /* a word that stands between the two: see components/Through.tsx */
 [data-through] { position: relative; display: inline-block; white-space: nowrap; }
 [data-cut="ground"] { display: block; }
-[data-cut="giant"] { position: absolute; inset: 0; color: #ffffff; clip-path: polygon(0 0, 0 0, 0 0); }
+[data-cut="giant"] { position: absolute; inset: 0; color: var(--print); clip-path: polygon(0 0, 0 0, 0 0); }
 .piece { background: var(--yours); color: #180700; border-radius: var(--cut); padding: 0 0.28em 0.08em; }
 /* A chapter is a stretch of the page. Its words don't travel: they stand in their place while the two stand in theirs, go
    before the two walk on, and the next ones come when they have arrived. */
@@ -77,7 +77,9 @@ h2 { font-size: clamp(2.5rem, 6.1vw, 7rem); }
 [data-open] [data-arrives] { opacity: 1; transition: opacity 0.3s; }
 /* in a window this low, and without scripts, they scroll like paper */
 @media (max-height: 560px) {
+  body { transition: none; }
   [data-held] { position: static; opacity: 1; }
+  section:has(> [data-held]) { position: relative; z-index: 1; }
   [data-held] > * > * { translate: none !important; }
   [data-held] :is(button, a, label, input, [role="button"]) { pointer-events: auto; }
 }

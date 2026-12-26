@@ -38,13 +38,16 @@ export function eyes(b: Who): Box {
   const [mid, wide, y] = [b.x + b.r * aside, b.r * (b.gap * Math.cos(b.turn) + b.eye * 1.2), b.y - b.r * b.up];
   return { left: mid - wide, right: mid + wide, top: y - b.r * b.eye * 1.2, bottom: y + b.r * b.eye * 1.2 };
 }
-/** Nobody stands in front of the giant's eyes: it steps aside, to the left (-1) or the right (1), and if that isn't enough the small one does, if it `may`. */
+/** Nobody stands in front of the giant's eyes: it steps aside, to the left (-1) or the right (1), and where that isn't
+ *  enough or would bring it to the words, the small one does, if it `may`. */
 export function faces(m: Room, p: Pose, way: 1 | -1, may = true): Pose {
   let { big: him, small: me } = p;
   const step = m.W * 0.004;
   for (let i = 0; i < 120 && touches(me, eyes(him)); i++) {
     const e = eyes(him);
-    if (way > 0 ? e.right < m.W * 0.985 : e.left > m.W * 0.02) him = { ...him, x: him.x + way * step };
+    const aside = { ...him, x: him.x + way * step };
+    const free = m.words.every((w) => !touches(aside, w) || touches(him, w));
+    if (free && (way > 0 ? e.right < m.W * 0.985 : e.left > m.W * 0.02)) him = aside;
     else if (may && !m.words.some((w) => touches({ ...me, x: me.x - way * step }, w, 10)) && me.x - me.r > 0 && me.x + me.r < m.W) me = { ...me, x: me.x - way * step };
     else break;
   }
@@ -485,7 +488,8 @@ export class Stage<C extends string = string> {
     this.props?.(dt);
     this.always?.(dt);
     const to = rgb(this.groundOf(this.chapter));
-    const k = 1 - Math.exp(-dt * 9);
+    // in a low window the words scroll with the page: there a light ground becomes a dark one at once, like a cut in a film
+    const k = innerHeight <= 560 && Math.abs(light(to) - light(this.ground)) > 0.3 ? 1 : 1 - Math.exp(-dt * 9);
     this.ground = this.ground.map((v, i) => mix(v, to[i]!, k)) as Rgb;
     this.air();
     const idle = this.time - this.pointer.seen;

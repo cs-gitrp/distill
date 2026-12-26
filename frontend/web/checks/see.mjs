@@ -10,10 +10,14 @@ export const stoppable = (page) =>
     const waiting = [];
     let held = false;
     globalThis.requestAnimationFrame = (f) => raf((t) => (held ? waiting.push(f) : f(t)));
+    let paused = []; // kept here: one that is stopped on its last frame is no longer among the page's animations
     globalThis.stopTime = (stop) => {
       held = stop;
-      for (const a of document.getAnimations()) stop ? a.playState === "running" && (a.pause(), (a.waits = true)) : a.waits && (a.play(), (a.waits = false));
+      if (stop) for (const a of document.getAnimations()) a.playState === "running" && (a.pause(), paused.push(a));
+      else for (const a of paused.splice(0)) a.play();
+      const still = Promise.all(paused.map((a) => a.ready.catch(() => {}))); // a pause takes until the next frame
       if (!stop) for (const f of waiting.splice(0)) globalThis.requestAnimationFrame(f);
+      return still.then(() => {});
     };
   });
 
@@ -59,10 +63,13 @@ export async function see(page, lab, { low = false } = {}) {
     const range = document.createRange();
     for (let n; (n = walk.nextNode()); ) {
       const e = n.parentElement;
-      if (!n.data.trim() || e.closest("script, style, noscript, svg, .skip, option, nextjs-portal, [data-may-overflow], [data-drawn]") || shown(e) < 0.35 || e.clientWidth === 1 || fading(e)) continue;
+      if (!/[\p{L}\p{N}]/u.test(n.data) || e.closest("script, style, noscript, svg, .skip, option, nextjs-portal, [data-may-overflow], [data-drawn]") || shown(e) < 0.35 || e.clientWidth === 1 || fading(e)) continue;
       const s = getComputedStyle(e);
+      if (/, 0\)$/.test(s.webkitTextFillColor)) continue; // left empty on purpose, like the place a word was taken from
       const block = e.closest("p, h1, h2, h3, li, dt, dd, button, a, legend, label, summary, th, td") ?? e;
-      range.selectNodeContents(n);
+      // the letters without the spaces around them: a space may reach under the paper next to it
+      range.setStart(n, n.data.search(/\S/));
+      range.setEnd(n, n.data.trimEnd().length);
       for (const r of range.getClientRects()) {
         const [left, right, top, bottom] = [Math.max(0, r.left), Math.min(innerWidth, r.right), Math.max(0, r.top), Math.min(innerHeight, r.bottom)];
         if (right - left < 4 || bottom - top < r.height * 0.6) continue;
@@ -75,10 +82,13 @@ export async function see(page, lab, { low = false } = {}) {
           colour: s.webkitTextFillColor, alpha: shown(e), big: size >= 24 || (size >= 18.6 && +s.fontWeight >= 700), through: Boolean(e.closest("[data-through], [data-on-body]")), cuts: cuts(e),
           // letters with an edge of their own are read against that edge
           rim: parseFloat(s.webkitTextStrokeWidth) > 2.5 && s.paintOrder.startsWith("stroke") ? s.webkitTextStrokeColor : null,
-          block: (block.id0 ??= `b${Math.random()}`), head: Boolean(e.closest(".head")), moving: Boolean(e.closest("[data-pill]")),
+          block: (block.id0 ??= `b${Math.random()}`), head: Boolean(e.closest(".head")), moving: Boolean(e.closest("[data-pill], [data-flies]")),
         });
       }
     }
+    // what is under a word on its way from one place to the other is covered for a moment: that word is what one looks at
+    const flying = [...document.querySelectorAll("[data-flies]")].map((e) => e.getBoundingClientRect());
+    for (let i = lines.length; i--; ) if (flying.some((f) => !lines[i].moving && lines[i].left < f.right && lines[i].right > f.left && lines[i].top < f.bottom && lines[i].bottom > f.top)) lines.splice(i, 1);
     // a word on another word
     for (const [i, a] of lines.entries())
       for (const b of lines.slice(i + 1))
