@@ -1,0 +1,148 @@
+{
+  "registered": "2026-12-26",
+  "phase": "7",
+  "source": "docs/product/PRD.md (K1, K2), docs/product/TRD.md 7.19",
+  "rule": "Written before any drift check existed or any traffic was made, on either half. Never edited: a deviation is a new dated file in this folder. A miss is published.",
+  "measured_by": "backend/tools/measure_drift.py",
+  "words": {
+    "slice": "one prompt of one app's task, with the small model that has learnt it",
+    "look": "all checks of one slice at one moment. There is one every 6 hours, over the last day and over the last 7 days",
+    "alert": "what a person gets: a new request for a ladder run, or a rollback. The same check of the same slice asks once, not at every look",
+    "found": "the verdict is `soft` or `hard` at any look from the start of the drift up to the first look that has 24 hours of it. For the kinds marked hard it has to be `hard`"
+  },
+  "bars": [
+    {
+      "id": "K1.false_alerts",
+      "metric": "upper end of the one-sided 95% interval (Poisson) of alerts per slice and day where nothing drifts",
+      "op": "<",
+      "value": 0.0016667,
+      "unit": "alerts per slice and day",
+      "measured_on": "test half, 300 slices of 28 days, 8,400 slice-days",
+      "note": "One in 600: somebody with 20 slices is woken for nothing at most once in 30 days. So 7 alerts are allowed in 8,400 slice-days and 8 are not."
+    },
+    {
+      "id": "K1.false_rollbacks",
+      "metric": "upper end of the one-sided 95% interval (Poisson) of `hard` verdicts per slice and day where nothing drifts",
+      "op": "<",
+      "value": 0.0005,
+      "unit": "rollbacks per slice and day",
+      "measured_on": "the same 8,400 slice-days",
+      "note": "Stricter, because a rolled-back model needs a new exam and a new approval. None gives 0.00036, one gives 0.00056, so none is allowed."
+    },
+    {
+      "id": "K1.one_person",
+      "metric": "upper end of the one-sided 95% interval (Clopper-Pearson) of the share of bursts by one person that cause an alert the same slice without the burst doesn't have",
+      "op": "<",
+      "value": 0.03,
+      "unit": "share",
+      "measured_on": "test half, 200 bursts: one named person sends 5 times what everybody else sends that day, in another language, about something else, and four times as long",
+      "note": "One is allowed (2.4%), two are not (3.1%). No burst may cause a rollback."
+    },
+    {
+      "id": "K1.found.length",
+      "metric": "share of planted drifts that are found: everybody's messages become twice as long",
+      "op": ">=",
+      "value": 0.9,
+      "unit": "share",
+      "measured_on": "test half, 200 slices with about 200 people a day"
+    },
+    {
+      "id": "K1.found.language_mix",
+      "metric": "the same: 30 of 100 people change to a language that others in the slice already used",
+      "op": ">=",
+      "value": 0.9,
+      "unit": "share",
+      "measured_on": "the same"
+    },
+    {
+      "id": "K1.found.topic",
+      "metric": "the same: 30 of 100 conversations are about something nobody asked about before",
+      "op": ">=",
+      "value": 0.9,
+      "unit": "share",
+      "measured_on": "the same"
+    },
+    {
+      "id": "K1.found.outcomes",
+      "metric": "the same: the app says of 65 runs in 100 that they went well, and it was 85. It says so of every run",
+      "op": ">=",
+      "value": 0.9,
+      "unit": "share",
+      "measured_on": "the same"
+    },
+    {
+      "id": "K1.found.new_tool",
+      "metric": "the same, hard: every call offers a tool that none offered before",
+      "op": ">=",
+      "value": 0.99,
+      "unit": "share",
+      "measured_on": "the same"
+    },
+    {
+      "id": "K1.found.new_language",
+      "metric": "the same, hard: 15 of 100 people write in a language nobody used before",
+      "op": ">=",
+      "value": 0.95,
+      "unit": "share",
+      "measured_on": "the same"
+    },
+    {
+      "id": "K1.found.prompt_inside",
+      "metric": "the same, hard: the app's own words around the question, or the form of answer it asks for, are others. The calls still reach the small model",
+      "op": ">=",
+      "value": 0.99,
+      "unit": "share",
+      "measured_on": "the same"
+    },
+    {
+      "id": "K1.found.prompt_outside",
+      "metric": "the same: the instructions the slice is known by are others, so its calls already go to the original model. `soft` is enough, by the check of the prompt",
+      "op": ">=",
+      "value": 0.99,
+      "unit": "share",
+      "measured_on": "the same"
+    },
+    {
+      "id": "K1.found.slow",
+      "metric": "share of slow drifts found before they have gone 25 points: one language takes over from another, evenly, 40 points in 28 days",
+      "op": ">=",
+      "value": 0.9,
+      "unit": "share",
+      "measured_on": "test half, 200 slices with about 200 people a day"
+    },
+    {
+      "id": "K1.never_fine_without_seeing",
+      "metric": "looks that say `ok` with fewer than 20 people in the last 7 days, on an empty week, or when only counts are kept",
+      "op": "==",
+      "value": 0,
+      "unit": "looks",
+      "measured_on": "test half, 100 slices with about 2 people a day, 100 that go silent, 100 without text"
+    }
+  ],
+  "traffic": {
+    "texts": {
+      "practice": "sha256:ba073bf686d32398f8c2c458c0d17678e4cb6b5b348a468f1f4ccfd4762b0f91",
+      "test": "sha256:357bfe62c4802cbab4f2a6ea542b894656ac1b982fa524e69d7476a7e106ad37"
+    },
+    "a_slice": "28 days the model learnt from, then the days that are looked at. 40, 100, 200 or 500 people on an ordinary day where nothing drifts. Three kinds of app. English, Hinglish and Hindi, in shares drawn for each slice.",
+    "people": "Each has a language, topics and a length of their own, a few come nearly every day and most hardly ever, new ones keep coming, and several calls belong to one conversation.",
+    "days": "Fewer people at the weekend, and other ones: with other languages, topics and lengths. On many days one topic is on everybody's mind. The hours differ too.",
+    "also_not_drift": "a third of the slices each have, at some point, a burst by one person, a day without any call, and the change from the original to the small model. These are part of the 8,400 slice-days."
+  },
+  "halves": "Everything is tuned on the practice half, with other seeds and other texts, as often as needed. The test half is scored once, in GitHub Actions, with the code of the commit named in the result.",
+  "how_the_method_is_chosen": {
+    "compared": "Evidently with its own settings, the population stability index, two-sample tests over calls, and tests of our own over people, all on the practice half.",
+    "rule": "Each gets the limit at which it is quiet enough on slices where nothing drifts (at most 1 alert in 600 slice-days); its usual limit is reported too. The one that then finds most planted drifts wins. Within 5 points, the one with fewer dependencies does."
+  },
+  "reported_without_bar": [
+    "the smallest drift of each kind that is found in at least 90 of 100 slices, by people and calls a day",
+    "how many days a smaller drift takes to be found",
+    "false alerts by check, by size of the slice and by what happened in it",
+    "how long a look takes and how much memory"
+  ],
+  "honest_limits": [
+    "All traffic is made up, by the person who also wrote the checks. Real people differ from day to day in ways nobody thought of here, so the real rate of false alerts is not known.",
+    "The two halves have other words, but the same machinery makes them.",
+    "Nothing here says that a drift makes the small model worse. It says that its exam was about other questions."
+  ]
+}
