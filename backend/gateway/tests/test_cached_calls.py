@@ -387,3 +387,39 @@ def test_an_answer_is_only_kept_when_the_app_can_read_it(world, router):
     with world(router=router) as w:
         assert [w.ask()[0] for _ in range(2)] == ["original", "original"]
         assert w.http.get("/v1/health").json()["cache"]["answers"] == 0
+
+
+def test_two_people_whose_names_are_encoded_the_old_way_stay_two(world):
+    """`escape("Müller")` in JavaScript, or a server that encodes in Latin-1, sends M%FCller. Möller is M%F6ller."""
+    with world() as w:
+        assert w.ask({"X-Distill-User": "M%FCller"}) == ("original", "Answer 1, ₹5")
+        assert w.ask({"X-Distill-User": "M%F6ller"}) == ("original", "Answer 2, ₹5")
+
+
+def test_a_file_with_a_percent_code_in_its_name_can_be_deleted(world):
+    """A download is often called report%20final.pdf. In the header the app encodes that name, as the TRD says. In the
+    JSON of a deletion there is nothing to encode, so it sends the name as it is."""
+    with world() as w:
+        source = {"X-Distill-Sources": "report%2520final.pdf"}
+        assert w.ask(source)[0] == "original" and w.ask(source)[0] == "cache"
+        assert w.forget("source", "report%20final.pdf").status_code == 200
+        assert w.ask(source)[0] == "original"
+
+
+RAW = '{"model": "big", %s"messages": [{"role": "user", "content": "\U0001f600"}]}'
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        (RAW % "").encode("utf-16"),
+        (RAW % "").encode().replace("\U0001f600".encode(), b"\xed\xa0\xbd\xed\xb8\x80"),  # not UTF-8
+        (RAW % '"stream": 0, ').encode(),
+    ],
+    ids=["utf-16", "halves", "stream-0"],
+)
+def test_a_request_the_provider_would_refuse_shares_no_answer(world, body):
+    with world() as w:
+        assert w.http.post("/v1/chat/completions", content=(RAW % "").encode(), headers=HEADERS).status_code == 200
+        r = w.http.post("/v1/chat/completions", content=body, headers=HEADERS)
+        assert r.headers["X-Distill-Route"] == "original"

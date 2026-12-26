@@ -217,7 +217,7 @@ def _names(links: Links) -> list[tuple[str, str | None]]:
 
 def _readable(body: bytes) -> dict[str, Any]:
     """The request, when it is one whose answer can be given again: text only, one answer, nothing more than that."""
-    request: dict[str, Any] = json.loads(body, object_pairs_hook=_once)
+    request: dict[str, Any] = json.loads(body.decode(), object_pairs_hook=_once)  # a provider takes nothing but UTF-8
     if not request["messages"] or not all(_is_text(message.get("content")) for message in request["messages"]):
         raise ValueError("not a conversation in text")
     if any(tool["type"] != "function" for tool in request.get("tools") or ()):
@@ -225,11 +225,11 @@ def _readable(body: bytes) -> dict[str, Any]:
     if any(request.get(name) for name in MORE_THAN_AN_ANSWER) or request.get("n") not in (None, 1):
         raise ValueError("more than one answer in text")
     # Left out of the key, or read below: one the provider would refuse must not get an answer.
-    streamed = request.get("stream") or False
-    if not isinstance(streamed, bool) or (request.get("stream_options") and not streamed):
-        raise ValueError("a stream that is none")
-    if not all(isinstance(request.get(name) or {}, dict) for name in ("stream_options", "response_format")):
-        raise ValueError("options that are not options")
+    for name, kind in (("stream", bool), ("stream_options", dict), ("response_format", dict)):
+        if not isinstance(request.get(name), kind | None):
+            raise ValueError(f"{name} is none")
+    if request.get("stream_options") and not request.get("stream"):
+        raise ValueError("options for a stream that is none")
     return request
 
 

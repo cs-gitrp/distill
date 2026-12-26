@@ -6,6 +6,7 @@ from distill_evals.ledger import NEEDED
 
 DATASET = {"id": "sha256:d", "teacher": "gpt-oss-20b-Q8_0.gguf", "rows": {"train": 1800, "dev": 250, "golden": 1100}}
 DATASET |= {"teacher_reply_unusable": {"train": 55, "dev": 3}}
+DATASET |= {"teachers": [{"model": "gpt-oss-20b", "provider": "self-hosted", "policy": "yes"}]}
 
 
 def summary(teacher, wrong, **more):
@@ -40,6 +41,11 @@ def test_the_entry_has_what_the_ledger_and_the_card_ask_for():
     assert (make_card.ROOT / announce_rewrite.ADDED).is_file() and "1745 calls to learn from" in body["data"]
     assert "above -3 points" in body["bar"] and "all 36 must-pass cases" in body["bar"]
     assert body["cases"].startswith("sha256:") and body["prices"]["original"]["model"] == make_card.ORIGINAL
+
+
+def test_nothing_is_announced_for_what_nobody_may_have_taught():
+    with pytest.raises(NotReady, match="nothing says that this was allowed"):
+        announce_rewrite.entry(DATASET | {"teachers": []}, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)))
 
 
 @pytest.mark.parametrize("other", [{"part": "golden"}, {"dataset": "sha256:rehearsal"}])
