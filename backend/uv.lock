@@ -437,6 +437,7 @@ version = "0.0.0"
 source = { editable = "evals" }
 dependencies = [
     { name = "distill-core" },
+    { name = "distill-envs" },
     { name = "distill-learning" },
     { name = "numpy" },
 ]
@@ -444,6 +445,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "distill-core", editable = "core" },
+    { name = "distill-envs", editable = "envs" },
     { name = "distill-learning", editable = "learning" },
     { name = "numpy", specifier = ">=2.1" },
 ]

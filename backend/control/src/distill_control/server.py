@@ -12,6 +12,9 @@ DISTILL_ROOT                     the folder their evidence cards' paths count fr
 DISTILL_ROLLOUTS                 the file every move of a rollout is written to; without it a restart means shadow
 DISTILL_APPROVER_KEY             the key that may start a rollout. Held by a person, never by an app
 DISTILL_READERS                  who may read what was recorded, and which keys they hold (see distill_control.runs)
+DISTILL_TRAINERS                 who may say what a model is about to learn from (see distill_control.registry)
+DISTILL_REPLACE_DAYS             how long a model may go on answering after somebody it learned from has deleted their
+                                 records: 7 days, or up to 30
 DISTILL_PRICES                   a file with what the providers charge, to say what a run cost (config/prices.json)
 DISTILL_WEBHOOK                  a Slack-style address that hears about every move
 """
@@ -29,6 +32,8 @@ from pathlib import Path
 
 import duckdb
 import httpx
+from distill_core.codes import Coder
+from distill_core.lineage import REPLACE_WITHIN_DAYS, Lineage
 from distill_core.store import Scrubber as Scrub
 from distill_core.store import TraceStore
 from distill_gateway.app import create_app
@@ -42,6 +47,7 @@ from distill_control import slices
 from distill_control.apart import Apart, Jobs
 from distill_control.ingest import Stitchers, add_ingest
 from distill_control.patrol import Patrol
+from distill_control.registry import Watch, add_registry
 from distill_control.routing import Routes
 from distill_control.runs import Prices, add_runs, prices_from, readers_from
 from distill_control.slices import Diary, add_controls, routes_for
@@ -64,6 +70,8 @@ def build(
     wait_for_store_s: float = WAIT_FOR_STORE_S,
     readers: Settings | None = None,
     prices: Prices | None = None,
+    trainers: Settings | None = None,
+    replace_days: float = REPLACE_WITHIN_DAYS,
 ) -> FastAPI:
     """`helper` scrubs in a process of its own; `names` alone does it in this one, for tests."""
     routes = routes or Routes({})
@@ -80,8 +88,13 @@ def build(
         api = create_app(settings, sink, client, routes, store.delete, stop)
     else:
         api = create_app(settings, client=client, router=routes, on_stop=stop)
-    add_controls(api, settings, routes, approver_key, diary)
-    add_runs(api, settings, readers or Settings({}, settings.code_key), store, prices)
+    lineage = Lineage(store, replace_days) if store else None
+    watch, nobody = Watch(routes, lineage), Settings({}, settings.code_key)
+    if routes.keys():
+        watch.keep_going()
+    add_controls(api, settings, routes, approver_key, diary, watch.refuses)
+    add_registry(api, trainers or nobody, readers or nobody, Coder(settings.code_key), routes, lineage)
+    add_runs(api, settings, readers or nobody, store, prices)
     add_ingest(api, settings, store, run_for)
     return api
 
@@ -150,6 +163,8 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
         diary=diary,
         helper=Apart(partial(recorder, settings.code_key)) if keep_text else None,
         readers=readers_from(env, settings),
+        trainers=readers_from(env, settings, "DISTILL_TRAINERS"),
+        replace_days=float(_set(env, "DISTILL_REPLACE_DAYS") or REPLACE_WITHIN_DAYS),
         prices=prices_from(json.loads(Path(listed).read_text(encoding="utf-8"))) if listed else None,
     )
 

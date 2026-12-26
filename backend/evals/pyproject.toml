@@ -5,12 +5,14 @@ description = "Pass bars, decision rule, scorers, evidence cards"
 requires-python = ">=3.12"
 dependencies = [
     "distill-core",
+    "distill-envs",
     "distill-learning",
     "numpy>=2.1",
 ]
 
 [tool.uv.sources]
 distill-core = { workspace = true }
+distill-envs = { workspace = true }
 distill-learning = { workspace = true }
 
 [build-system]

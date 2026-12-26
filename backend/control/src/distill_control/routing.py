@@ -33,6 +33,7 @@ class Route:
     cases: list[dict[str, Any]] = field(default_factory=list)  # must-pass cases, for the live model
     ending: str = ""
     alert: Callable[[str], object] | None = None  # tells people something that is no move of the rollout
+    from_people: bool = False  # it learned from people's records, so a deletion may reach it (distill_control.registry)
 
     def covers(self, body: Mapping[str, Any]) -> bool:
         messages = body.get("messages")
@@ -70,6 +71,9 @@ class Routes:
 
     def keys(self) -> list[Key]:
         return list(self._routes)
+
+    def route(self, key: Key) -> Route:
+        return self._routes[key]
 
     def live(self) -> dict[Key, Route]:
         with self._lock:

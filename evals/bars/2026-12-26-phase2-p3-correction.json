@@ -1,0 +1,96 @@
+{
+  "registered": "2026-12-26",
+  "phase": "2",
+  "source": "docs/product/EVALS.md sections 4.3 and 5; https://arxiv.org/abs/2301.09633 and https://arxiv.org/abs/2311.01453",
+  "rule": "Written before any simulation was run. Never edited: a deviation is a new dated file in this folder. Whatever comes out is published.",
+  "about": "Does the arithmetic hold: corrected rates, their intervals, and the gate of 2026-12-26-phase2-p3-judge-gate.json, on made-up judges and people whose truth is known. It says nothing about any real judge.",
+  "measured_by": "backend/tools/measure_judging.py",
+  "seeds": "Intervals are chosen on practice seeds (root 1) as often as needed. The score is taken once, with root 20261226, on committed code, in GitHub Actions. 4,000 made-up samples per cell, which tells a coverage of 95% to within 0.7 points.",
+  "the_made_up_world": {
+    "items": "1,000 tasks, all read by the judge; 50, 200 or 500 of them, drawn at random, are labelled by a person who is always right",
+    "conversations": ["every task stands alone", "conversations of 1 to 8 tasks that succeed and fail together (correlation 0.3), and in which half of the judge's mistakes are shared"],
+    "rates": "one model: success 0.50 and 0.97. Two models on the same tasks: the original at 0.50 (they differ on 0.20 of the tasks) and at 0.97 (they differ on 0.05), the student as good, and exactly 3 points worse",
+    "judges (says yes to a good answer, to a bad one)": {
+      "good": [0.95, 0.10],
+      "biased": "one model: 0.99, 0.50. Two models: as the good one for the original, 0.99 and 0.50 for the student, so it favours the student",
+      "useless": [0.50, 0.50],
+      "always yes": [1.0, 1.0],
+      "worse than chance": [0.30, 0.70]
+    }
+  },
+  "bars": [
+    {
+      "id": "P3.coverage",
+      "metric": "share of samples whose 95% interval (corrected with PPI++) holds the truth, in every cell, for a rate and for a paired difference",
+      "op": ">=",
+      "value": 0.93
+    },
+    {
+      "id": "P3.not_too_wide",
+      "metric": "the same share, averaged over the cells with a rate of 0.50 and at least 200 labels: an interval that always holds the truth because it is huge is no help",
+      "op": "<=",
+      "value": 0.965
+    },
+    {
+      "id": "P3.wrong_yes",
+      "metric": "share of samples in which a student exactly 3 points worse has the lower end of its corrected interval above -3 points, in every cell",
+      "op": "<=",
+      "value": 0.04,
+      "note": "2.5% by design. decide.py's own interval reaches 4.9% at its smallest sample."
+    },
+    {
+      "id": "P3.shorter",
+      "metric": "mean width of the corrected interval against labels alone: rate 0.50, good judge, 200 labels, tasks alone",
+      "op": "<=",
+      "value": 0.75
+    },
+    {
+      "id": "P3.never_wider",
+      "metric": "the same in every cell, whatever the judge",
+      "op": "<=",
+      "value": 1.05
+    },
+    {
+      "id": "P3.gate_060",
+      "metric": "judges with a true kappa of 0.60 that the gate lets through on 200 items, with 50, 80, 90 and 97 in 100 good, in every cell",
+      "op": "<=",
+      "value": 0.05
+    },
+    {
+      "id": "P3.gate_065",
+      "metric": "the same for a true kappa of 0.65",
+      "op": "<=",
+      "value": 0.2
+    },
+    {
+      "id": "P3.gate_080",
+      "metric": "judges with a true kappa of 0.80 that it lets through, 200 items, 50 in 100 good",
+      "op": ">=",
+      "value": 0.9
+    },
+    {
+      "id": "P3.gate_always_yes",
+      "metric": "judges that say yes to everything that it lets through, 97 in 100 good",
+      "op": "<=",
+      "value": 0
+    },
+    {
+      "id": "P3.kappa_coverage",
+      "metric": "share of samples whose 95% interval of kappa holds the true kappa, 200 items, 50, 80 and 90 in 100 good, in every cell",
+      "op": ">=",
+      "value": 0.93
+    },
+    {
+      "id": "P2.tries_coverage",
+      "metric": "share of samples whose 95% interval of pass^4 holds the truth, 50 and 200 tasks, 4 and 8 tries, middling and very reliable models, in every cell",
+      "op": ">=",
+      "value": 0.93
+    }
+  ],
+  "reported_without_bar": [
+    "the same coverage and widths for labels alone, for PPI, for the interval as the papers' own code computes it, and for the judge's verdicts taken as the truth",
+    "EVALS 5 today corrects only when the interval of the judge's bias leaves out 0: its coverage, and how often it lets the student through that is 3 points worse",
+    "how often a judge gets through the gate at a true kappa of 0.60 to 0.90, and when labels are added and it is tried again until it passes or 400 are used",
+    "how many labels it takes to show a margin of 3 points"
+  ]
+}

@@ -1,0 +1,259 @@
+"""Every model, whom it learned from, and what a deletion still has to reach (K3, C7; ADR-0022).
+
+A training job says what it's about to learn from and hears what it may not use any more. People read which models there
+are and what became of each deletion. And a model that learned from somebody who has deleted their records answers for a
+few days more at most, then the original does again. So does, at once, one that learned from people and isn't written
+down here: nobody could say whether a deletion had reached it.
+
+DISTILL_TRAINERS is written like DISTILL_READERS: who may register models, and which keys they hold.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import threading
+from collections.abc import Callable
+from typing import Any
+
+from distill_core import clock
+from distill_core.codes import Coder
+from distill_core.lineage import KINDS, Lineage, NotNow, Plan, Start
+from distill_gateway.app import SMALL, error, read_within
+from distill_gateway.capture import Unclear, plain_id
+from distill_gateway.config import App, Settings
+from fastapi import FastAPI, Request, Response
+from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse
+
+from distill_control.rollout import LIVE
+from distill_control.routing import Key, Route, Routes
+from distill_control.runs import when
+
+log = logging.getLogger(__name__)
+LOOK_EVERY_S = 60.0
+SET = 20_000_000  # bytes: the ids of some hundred thousand records
+UNKNOWN = "it learned from people's records and isn't in this server's list of models, so no deletion could reach it"
+OVERDUE = "somebody whose records it learned from has deleted them, and the time to replace it is over"
+
+
+class Watch:
+    """Takes models back that may not answer any longer. `lineage` is None on a server without a store."""
+
+    def __init__(self, routes: Routes, lineage: Lineage | None) -> None:
+        self._routes, self._lineage = routes, lineage
+        self._told: set[tuple[Key, str, float]] = set()
+
+    def refuses(self, key: Key) -> str | None:
+        """Why this task's small model may not start to answer, or None."""
+        return self._why_not(key, self._routes.route(key), self._may(), clock.now())
+
+    def replace_by(self) -> dict[Key, float]:
+        """Until when the small models may answer that a deletion has reached."""
+        may = self._may()
+        found = {key: may.get((key[0], self._routes.route(key).student.model)) for key in self._routes.keys()}
+        return {key: until for key, until in found.items() if until is not None}
+
+    def look(self, now: Callable[[], float] = clock.now) -> None:
+        may = self._may()
+        for key, route in self._routes.live().items():
+            if why := self._why_not(key, route, may, now()):
+                self._routes.roll_back(key, now(), why)
+            elif until := may.get((key[0], route.student.model)):
+                self._tell(key, route, until, now())
+
+    def _may(self) -> dict[tuple[str, str], float | None]:
+        return self._lineage.may_answer() if self._lineage else {}
+
+    def _why_not(
+        self, key: Key, route: Route, may: dict[tuple[str, str], float | None], at: float
+    ) -> str | None:  # fmt: skip
+        who = (key[0], route.student.model)
+        if who not in may:
+            return UNKNOWN if route.from_people else None
+        until = may[who]
+        return OVERDUE if until is not None and at >= until else None
+
+    def _tell(self, key: Key, route: Route, until: float, at: float) -> None:
+        """Once when a deletion has reached it, and again on the last day."""
+        last = until - at < 86_400
+        if route.alert and (key, "last" if last else "first", until) not in self._told:
+            self._told.add((key, "last" if last else "first", until))
+            route.alert(
+                f"{'/'.join(key)}: somebody whose records the small model learned from has deleted them. Train it "
+                f"again without them by {when(until)[:16].replace('T', ' ')} UTC, or the original model answers again."
+            )
+
+    def keep_going(self, every_s: float = LOOK_EVERY_S) -> threading.Thread:
+        def loop() -> None:
+            pause = threading.Event()
+            while True:
+                try:
+                    self.look()
+                except Exception as e:  # the next look comes anyway
+                    log.error("registry: a look failed (%s)", type(e).__name__)
+                pause.wait(every_s)
+
+        thread = threading.Thread(target=loop, name="registry", daemon=True)
+        thread.start()
+        return thread
+
+
+def add_registry(
+    api: FastAPI, trainers: Settings, readers: Settings, coder: Coder, routes: Routes, lineage: Lineage | None
+) -> None:
+    def who(request: Request, may: Settings, right: str) -> App | Response:
+        if not may.apps:
+            return error(503, f"No key that may {right} is set up on this server.", "not_set_up")
+        if app := may.app_for(request.headers.get("authorization")):
+            return app if lineage else error(503, "This server has no store.", "store_unavailable")
+        return error(401, f"That key may not {right}.", "invalid_key")
+
+    def trainer(request: Request) -> App | Response:
+        return who(request, trainers, "register models")
+
+    def reader(request: Request) -> App | Response:
+        return who(request, readers, "read records")
+
+    @api.post("/v1/registry", response_model=None)
+    async def begin(request: Request) -> Response:
+        """Asked right before training. The job leaves out what is in `leave_out`, or it doesn't train."""
+        app = trainer(request)
+        if isinstance(app, Response) or lineage is None:
+            return app  # type: ignore[return-value]
+        try:
+            plan, records = _plan(app, json.loads(await read_within(request, SET) or b""))
+        except (ValueError, RecursionError):
+            return error(400, BEGIN, "invalid_request")
+        try:
+            start: Start = (
+                await run_in_threadpool(lineage.begin_made_up, plan)
+                if records is None
+                else await run_in_threadpool(lineage.begin, plan, records)
+            )
+        except NotNow as e:
+            return _not_now(e)
+        counts = {"learns_from": start.records, "people": start.people}
+        return JSONResponse({"ticket": start.ticket, "leave_out": sorted(start.leave_out)} | counts)
+
+    @api.post("/v1/registry/{name}/{what}", response_model=None)
+    async def change(request: Request, name: str, what: str) -> Response:
+        """`ready` with its weights, `end` with a reason, and `files-gone` once somebody has deleted the weights."""
+        app = trainer(request)
+        if isinstance(app, Response) or lineage is None:
+            return app  # type: ignore[return-value]
+        if what not in CHANGES:
+            return error(404, f"There is {', '.join(CHANGES)}.", "unknown_change")
+        try:
+            said = json.loads(await read_within(request, SMALL) or b"{}")
+            values = [_word(said, field) for field in CHANGES[what]]
+        except (ValueError, RecursionError):
+            return error(400, f"Send {', '.join(CHANGES[what])}.", "invalid_request")
+
+        def end(tenant: str, app: str, name: str, why: str) -> None:
+            if busy := _answering(lineage, routes, tenant, app, name):
+                raise NotNow(f"it still answers {busy}: roll that back first")
+            lineage.end(tenant, app, name, why)
+
+        do: dict[str, Callable[..., None]] = {"ready": lineage.ready, "end": end, "files-gone": lineage.files_are_gone}
+        try:
+            await run_in_threadpool(do[what], app.tenant, app.name, name, *values)
+        except NotNow as e:
+            return _not_now(e)
+        return JSONResponse({"model": name, "noted": what})
+
+    @api.get("/v1/registry", response_model=None)
+    async def models(request: Request) -> Response:
+        app = reader(request)
+        if isinstance(app, Response) or lineage is None:
+            return app  # type: ignore[return-value]
+        rows = await run_in_threadpool(lineage.models, app.tenant, app.name)
+        slices = {s["student"]: s for s in routes.look(app.tenant, app.name)}
+        return JSONResponse({"models": [_shown(m, slices.get(m["serves_as"])) for m in rows]})
+
+    @api.get("/v1/deletions", response_model=None)
+    async def deletions(request: Request) -> Response:
+        """What became of each deletion. Models of the tenant's other apps are only counted."""
+        app = reader(request)
+        if isinstance(app, Response) or lineage is None:
+            return app  # type: ignore[return-value]
+        rows = await run_in_threadpool(lineage.deletions, app.tenant)
+        return JSONResponse({"deletions": [_report(r, app.name) for r in rows]})
+
+    @api.post("/v1/learned-from", response_model=None)
+    async def learned_from(request: Request) -> Response:
+        """Which models learned from this user, conversation, source or run. By POST: an id stays out of addresses."""
+        app = reader(request)
+        if isinstance(app, Response) or lineage is None:
+            return app  # type: ignore[return-value]
+        try:
+            asked = json.loads(await read_within(request, SMALL) or b"")
+            kind, raw = _word(asked, "kind"), plain_id(_word(asked, "id"))
+            if kind not in KINDS or not raw:
+                raise ValueError
+        except (ValueError, RecursionError, Unclear):
+            return error(400, f"Send a kind ({', '.join(KINDS)}) and an id.", "invalid_request")
+        code = raw[:128] if kind == "run" else coder.code(kind, app.tenant, raw)
+        found = await run_in_threadpool(lineage.who_learned_from, app.tenant, app.name, kind, code)
+        return JSONResponse({"models": found})
+
+
+BEGIN = (
+    'Send {"name", "task", "base", "dataset", "files", "plan"} and either "records", a list of request ids, or '
+    '"made_up": true.'
+)
+CHANGES = {"ready": ("ticket", "weights", "serves_as"), "end": ("why",), "files-gone": ()}
+
+
+def _word(said: Any, field: str) -> str:
+    value = said.get(field) if isinstance(said, dict) else None
+    if not isinstance(value, str) or not value.strip() or len(value) > 500:
+        raise ValueError(field)
+    return value
+
+
+def _plan(app: App, said: Any) -> tuple[Plan, list[str] | None]:
+    records = said.get("records") if isinstance(said, dict) else None
+    if (said.get("made_up") is True) == isinstance(records, list):
+        raise ValueError("one of the two")
+    if records is not None and not all(isinstance(r, str) for r in records):
+        raise ValueError("records")
+    name, task, base, dataset, files = (_word(said, f) for f in ("name", "task", "base", "dataset", "files"))
+    if "/" in name:
+        raise ValueError("name")
+    return Plan(app.tenant, app.name, task, name, base, dataset, files, _word(said, "plan")), records
+
+
+def _not_now(e: NotNow) -> Response:
+    text = str(e)
+    return error(409, f"{text[0].upper()}{text[1:]}.", "not_now")
+
+
+def _answering(lineage: Lineage, routes: Routes, tenant: str, app: str, name: str) -> str | None:
+    served = {m["name"]: m["serves_as"] for m in lineage.models(tenant, app)}.get(name)
+    rows = routes.look(tenant, app)
+    return next((s["task"] for s in rows if s["student"] == served and s["stage"] in LIVE), None)
+
+
+def _time(at: float | None) -> str | None:
+    return None if at is None else when(at)
+
+
+def _shown(m: dict[str, Any], s: dict[str, Any] | None) -> dict[str, Any]:
+    times = ("oldest", "newest", "began", "ready", "ended", "files_gone", "replace_by")
+    begun = next((e["at"] for e in s["history"] if e["why"] == "approved"), None) if s else None
+    serving = {"stage": s["stage"], "share": s["share"], "card": s["card"], "approved": _time(begun)} if s else None
+    return m | {k: _time(m[k]) for k in times} | {"serving": serving}
+
+
+def _report(r: dict[str, Any], app: str) -> dict[str, Any]:
+    mine = [m for m in r["models"] if m["app"] == app]
+    times = ("replace_by", "ended", "files_gone")
+    return {
+        "kind": r["kind"],
+        "at": when(r["at"]),
+        "removed": r["removed"],
+        "models": [{k: _time(v) if k in times else v for k, v in m.items() if k != "app"} for m in mine],
+        "models_of_other_apps": len(r["models"]) - len(mine),
+        "done": _time(r["done"]),
+    }

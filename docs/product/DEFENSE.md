@@ -56,7 +56,10 @@ prove the margin, it says "can't tell yet" and won't promote. The rule is code, 
 the sample-size table: proving a 3-point margin with 10% disagreement needs about 870 tasks.
 
 **3. "What about reward hacking?"** Expected, so it's designed for; no RL has run yet. The training judge and the
-evaluation judge will be different model families, and the eval judge calibrated against human labels (κ ≥ 0.7). Rewards
+evaluation judge will be different model families, and the eval judge calibrated against human labels (κ ≥ 0.7, and the
+lower end of its interval at least 0.6). Its verdicts never count raw: people's labels take its mistakes out of every
+rate. I simulated the shortcut most people take, correcting only when the judge looks biased, and it let a worse student
+through in up to 99% of runs. Rewards
 will be mostly verifiable (right tool, right arguments, final state, schema), with a length/cost penalty so verbosity
 doesn't pay. Every 50 steps I'll check the dev golden set; if reward rises while dev quality is flat or falling twice,
 training stops and keeps the best checkpoint. And promotion never relies on the training reward: only on goldens and
@@ -68,8 +71,14 @@ realistic made-up values for training, so the model learns from natural text. Ra
 and is never written down, and records go after 90 days at most. On 24 December it found 98.3% of the kinds it looked
 for, in a test I wrote myself; the scrubber has changed since, and a second, blind test comes next. It doesn't look for
 home addresses or birth dates in a sentence yet. Each tenant's data trains only that tenant's models. Deletion removes
-the records and keeps them out of every later training set; retiring or retraining models that used them is planned. I
-don't claim "unlearning".
+the records and keeps them out of every later training set.
+
+*"And the model that already learned from them?"* It has to be replaced within seven days, or the original model answers
+again. Before a training starts, the store notes for every person in it a hash with that model's own salt: a list that
+can be asked and not read. A deletion is matched against those lists, so it finds the models even after the records
+themselves are long gone, and it only counts as done when somebody confirmed that the last file is deleted. A model that
+learned from people and isn't on the list can't be started at all. I don't claim "unlearning": the new model is trained
+without them. So far this has run on made-up records only.
 
 **5. "Tool replay is unrealistic."**
 Agreed, which is why every environment will say how real it is. None is built yet. Read-only tools will run live
@@ -181,6 +190,7 @@ One line per failure: what was tried, what happened, what changed.
 | 25 Dec 2026 | The scrubber on an app's own prompts | It took words like "you" and "staff" for names and swapped them | Such words are left alone, and the job stops if an app's own wording changed |
 | 25 Dec 2026 | The first recording that got through, scrubbed | 6 of 534 prompts had words of the app's own instructions swapped, because "Authorized Provider" was taken for a person. The job refused the set, as it should | Words that nobody is called are no longer names. A list of them had to be checked against real people first: Lucky and Honey are words and names |
 | 25 Dec 2026 | The first GPU recording of DocuMind's traffic | 2.75 GPU hours and nothing recorded: the model ran on the processor, and nothing in the job checked | The job has to check the cards and its speed before it records anything |
+| 26 Dec 2026 | Giving a cached answer to a question in other words, by rules | No wrong answer in 1,260 near-misses. It found 14% of the rewordings I had written, and 1% of those written by somebody who didn't know the rules | Taken out again. A test set by the author of the rules had measured the author |
 
 ## 6. Explain it: glossary in plain words
 
@@ -202,7 +212,7 @@ One line per failure: what was tried, what happened, what changed.
 | **Embedding** | A list of numbers that captures what a text means, so similar texts are close together. |
 | **Distillability** | How likely it is that a small model can take over a slice. |
 | **Ladder** | Trying fixes from cheapest to most expensive, stopping at the first that works. |
-| **Answer cache** | Giving an earlier answer again for the same request, or for one that only differs in words that change nothing. |
+| **Answer cache** | Giving an earlier answer again when the same person sends the same request. |
 | **GEPA** | A method that improves prompts by reflecting on failures and keeping the best variants. |
 | **SFT** | Supervised fine-tuning: show the model good examples and train it to produce them. |
 | **LoRA** | Training a small add-on to a model instead of the whole model; cheap and swappable. |
@@ -244,8 +254,9 @@ One line per failure: what was tried, what happened, what changed.
 | **Sabotage drill** | Deliberately shipping a broken model to prove rollback works. |
 | **Drift** | When the jobs coming in change over time, so a trained model may fall behind. |
 | **Evidently** | A tool that measures drift. |
-| **MLflow registry** | A catalogue of model versions and which one is live. |
+| **Model registry** | A catalogue of models: what each learned from, which one is live, until when it may answer. |
 | **Lineage** | Which data made which model, so deletions and audits can be traced. |
+| **Salt** | A random value mixed in before hashing, so that the same person has another hash in every list. |
 | **Temporal** | Runs long jobs as workflows that survive crashes and restarts. |
 | **OPA** | A policy engine: rules like "no training over budget" checked on every action. |
 | **MCP** | A standard way for AI apps to call tools on a server; Distill is to offer its tools through it. |

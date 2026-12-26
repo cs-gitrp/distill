@@ -2,11 +2,15 @@
 that only look like it, which may not. See `evals/cache/README.md`.
 
 A question and everything written around it stay in one half, so nothing the rules were tuned on comes back in the test.
+
+The second set (`evals/cache/second`) was written by somebody who didn't know the rules, and is used whole. Somebody
+else then said of every pair, without the marks and in another order, whether it may share an answer (`read_again.tsv`).
 """
 
 from __future__ import annotations
 
 import hashlib
+import json
 import random
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -66,7 +70,25 @@ def _line(line: str) -> tuple[str, str]:
     return kind, text
 
 
+def second(folder: Path = FOLDER / "second") -> tuple[list[Pair], int]:
+    """The pairs both readers mark the same way, and how many they don't agree on."""
+    pairs = [p for n in LANGUAGES for family in read(folder / f"{n}.txt", n) for p in family]
+    lines = (folder / "read_again.tsv").read_text(encoding="utf-8").splitlines()
+    said = {number(p): "" for p in pairs} | dict(line.split("\t") for line in lines)
+    if len(said) != len(pairs) or not set(said.values()) <= {"share", "not"}:
+        raise ValueError("the second reader has to say 'share' or 'not' of every pair, once")
+    agreed = [p for p in pairs if said[number(p)] == ("share" if p.may_share else "not")]
+    return agreed, len(pairs) - len(agreed)
+
+
+def number(p: Pair) -> str:
+    """A name for a pair that doesn't tell how it is marked."""
+    return hashlib.sha256(json.dumps([p.language, p.cached, p.asked]).encode()).hexdigest()[:12]
+
+
 def fingerprint(folder: Path = FOLDER) -> str:
-    """Of the pairs themselves, however a checkout ends its lines."""
-    whole = b"\0".join((folder / f"{n}.txt").read_bytes().replace(b"\r\n", b"\n") for n in LANGUAGES)
+    """Of the pairs themselves, and of what the second reader said, however a checkout ends its lines."""
+    files = [folder / f"{n}.txt" for n in LANGUAGES]
+    files += [again] if (again := folder / "read_again.tsv").exists() else []
+    whole = b"\0".join(f.read_bytes().replace(b"\r\n", b"\n") for f in files)
     return f"sha256:{hashlib.sha256(whole).hexdigest()}"
