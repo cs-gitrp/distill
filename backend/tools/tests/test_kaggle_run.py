@@ -30,6 +30,21 @@ def test_a_setting_replaces_exactly_one_line():
         kaggle_run.with_settings(JOB, ["MISSING=1"])
 
 
+def test_a_file_goes_along_byte_for_byte(tmp_path):
+    mine = tmp_path / "dev-hosted-1.jsonl"
+    mine.write_bytes('{"text": "क्या \\u2028 \'\'\' \u2028"}\r\n\n'.encode())
+    source = kaggle_run.carrying([str(mine)], JOB, where=str(tmp_path / "given"))
+    cells = kaggle_run.notebook(source)["cells"]
+    assert [c["cell_type"] for c in cells] == ["code", "markdown", "code", "code"]
+    exec(cells[0]["source"], {})  # noqa: S102 (our own cell)
+    assert (tmp_path / "given" / mine.name).read_bytes() == mine.read_bytes()
+    assert kaggle_run.carrying([], JOB) == JOB
+    with pytest.raises(SystemExit, match="same name"):
+        kaggle_run.carrying([str(mine), str(mine)], JOB)
+    score = (BACKEND / "learning" / "kaggle" / "rewrite_score.py").read_text(encoding="utf-8")
+    assert 'Path("/tmp/w")' in score and 'W / "given"' in score and kaggle_run.GIVEN.endswith("/w/given")
+
+
 @pytest.mark.parametrize("job", sorted((BACKEND / "learning" / "kaggle").glob("*.py")), ids=lambda p: p.stem)
 def test_every_cell_of_every_job_compiles(job):
     for part in re.split(r"^# %%", job.read_text(encoding="utf-8"), flags=re.M)[1:]:

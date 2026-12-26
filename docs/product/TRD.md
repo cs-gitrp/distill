@@ -92,7 +92,7 @@ flowchart LR
     ENV[Environment builder<br/>replay / simulate / live]
     RW[Reward library + judge]
     TR[Trainer<br/>TRL + Unsloth: SFT, GRPO, OPD]
-    GEPA[Prompt optimiser<br/>DSPy GEPA]
+    GEPA[Prompt optimiser<br/>GEPA]
     EV[Evaluator<br/>Inspect AI, non-inferiority]
   end
 
@@ -101,7 +101,7 @@ flowchart LR
     TMP[Temporal<br/>slice lifecycle workflows]
     ENG[Distill Engineer<br/>agent harness]
     OPA[OPA policies<br/>budgets, approvals]
-    REG[MLflow registry<br/>+ lineage]
+    REG[Registry<br/>+ lineage]
     LED[(Experiment ledger<br/>hash-chained)]
     PG[(Postgres + pgvector)]
     DRIFT[Drift monitor<br/>Evidently]
@@ -341,7 +341,6 @@ flowchart TB
       TW[Temporal workers]
       ENGW[Engineer workers]
       OPAD[OPA]
-      MLF[MLflow]
     end
     subgraph ns-obs["ns: observability"]
       OTC[OTel Collector]
@@ -392,7 +391,7 @@ by hand (`tools/kaggle_run.py`). **Planned:** the rest of this table.
 | Training, OPD, GRPO, vLLM benchmarks | Kaggle T4 notebooks pushed via the Kaggle API with `--accelerator NvidiaTeslaT4` | Temporal activity pushes, polls, downloads (§7.12). Budget §8.13. |
 | Student serving (live) | llama.cpp GGUF on CPU in a free Space | Fine for short-output roles (rewrite, plan, verify). vLLM multi-LoRA is proven in Kaggle benchmark runs, not served live for free. |
 | Kubernetes, Helm, Argo Rollouts, Redpanda, ClickHouse | `kind` cluster in GitHub Actions and Codespaces | A CI job will run the full rollback drill (S8) on every main-branch change. |
-| LLM calls (judge, labeller, Engineer planner, GEPA reflection) | Free tiers behind Distill's own gateway (Groq, Gemini, OpenRouter `:free`) | Quota governor as in DocuMind (`services/quota.py` pattern); keep 10% of free quota for Chandan. |
+| LLM calls (judge, labeller, Engineer planner) | Free tiers behind Distill's own gateway (Groq, Gemini, OpenRouter `:free`) | Quota governor as in DocuMind (`services/quota.py` pattern); keep 10% of free quota for Chandan. |
 | Observability | Grafana Cloud free / Langfuse Cloud hobby | Sampled when near caps |
 
 ---
@@ -616,17 +615,23 @@ finished set, DVC and the review queue.
 
 ### 7.9 Ladder runner (L1-L6)
 
-**Planned.** Only the SFT rung has code (§7.12). The first slice is trained before rungs 0-2 exist (PLAN phase 4), so
-its card can't say yet whether a cheaper hosted model or a better prompt would have done.
+**Built:** the cache ([ADR-0012](../../adr/0012-the-answer-cache.md)), rungs 1 and 2
+([ADR-0024](../../adr/0024-fixes-without-training.md)) and the SFT job (§7.12). None of the last three has run on a real
+recording, so nothing says yet whether a cheaper hosted model or a better prompt would do. **Planned:** GRPO, OPD, and a
+runner that climbs by itself; today each rung is started by hand.
 
 Order: **cache → cheaper existing model → prompt optimisation → SFT → GRPO → OPD.** Rules:
 
 - Each rung is an experiment with its own pre-registered bar (the slice's δ and cost target).
 - The ladder stops at the first rung that passes on the dev set; that candidate then goes to the golden set once.
 - A rung may be skipped only by a recorded rule (e.g., cache skipped when the slice's exact-repeat rate is < 1%).
-- Rung 1 ("cheaper existing model") tries the slice on hosted open models (e.g. gpt-oss-20b instead of 120b, Qwen3.5-9B
-  on a provider) **before any training**. This is the direct answer to "why not just use a cheaper API": Distill tries
-  it first and keeps the result.
+- Rung 1 ("cheaper existing model") comes **before any training** and is the direct answer to "why not just use a
+  cheaper API". `tools/announce_rungs.py existing` works out who may be asked at all: `config/prices.json` against a
+  third of today's cost, then `config/companies.json` for who may see the questions and what the terms say. Nobody left:
+  `skipped`, with the reason for each. Otherwise they are announced, `tools/ask_hosted.py` asks them the development
+  questions, and the same job scores them as everybody else.
+- Rung 2 is announced only after rung 1 is on record. `announce_rungs.py result` checks that plan, answers and scores
+  belong together, applies the [bar of both rungs](../../evals/bars/2026-12-26-phase4-rungs.json) and writes the entry.
 
 ### 7.10 Environment builder (L7)
 
@@ -695,7 +700,7 @@ has carried spike A and the first recording, which recorded nothing ([GPU ledger
   Unsloth for memory-efficient LoRA on T4, PEFT. OpenPipe ART is the alternative GRPO path if TRL's multi-turn tool
   rollouts are weaker on our envs (decide in Phase 3; credited either way).
 - **Job contract:** input = (dataset hash, env id, base model, config, seed, ledger entry id); output = adapter
-  (safetensors), training curves, model card draft, all written to object storage and MLflow.
+  (safetensors), training curves, model card draft, all written to object storage.
 - **Prototype runner:** a Temporal activity renders a Kaggle notebook from a template with the job contract baked in,
   pushes it (`kaggle kernels push` with `--accelerator NvidiaTeslaT4`), heartbeats while polling `kaggle kernels
   status`, then pulls outputs. Idempotent by (ledger id, attempt). Datasets reach Kaggle as private Kaggle datasets
@@ -708,8 +713,10 @@ has carried spike A and the first recording, which recorded nothing ([GPU ledger
 **Built:** the decision rule (`decide.py`, tested on simulated models), the evidence card and its hash (`card.py`), and
 the rewriter's must-pass cases, scoring job and speed test (total time, not time to first token). The job that holds the
 goldens opens them only for a model with one open plan in the ledger on GitHub and good enough development scores of its
-own (`exam.py`), and does so before it spends any card time. No candidate has been measured yet. **Planned:** the rest of
-this section.
+own (`exam.py`), and does so before it spends any card time. No candidate has been measured yet. For slices code can't
+grade: labels by people from a random draw (`labels.py`), a judge that has to quote what it saw (`judge.py`), the gate it
+has to pass (`agreement.py`), rates with its mistakes taken out (`corrected.py`), pass^k and step agreement (`tries.py`);
+the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020). **Planned:** the rest of this section.
 
 - Inspect AI as the eval harness (tasks, solvers, scorers, logs), with Distill scorers wrapping the reward library and
   the judge.
@@ -722,11 +729,26 @@ this section.
 
 ### 7.14 Registry and lineage (K3)
 
-**Planned.**
+**Built and tested with made-up records; no real model is in it yet** (`core/lineage.py`, `control/registry.py`,
+`learning/ask_first.py`; ADR-0022 says why it isn't MLflow).
 
-- MLflow model registry: model = (tenant, slice, base); versions with aliases `candidate`, `shadow`, `canary`,
-  `production`, `archived`. Model card per version.
-- Lineage edges in Postgres: `trace → dataset → experiment → model version → deployment`. Erasure (C7) walks this graph.
+| Call | Whose key | What it does |
+|---|---|---|
+| `POST /v1/registry` | `DISTILL_TRAINERS` | Right before training: name, task, base, dataset, plan (the ledger entry's hash), where the files will be, and the ids of the records. Answers which to leave out, and a ticket. `made_up: true` instead of ids for data nobody real wrote |
+| `POST /v1/registry/{name}/ready` | the same | The weights' hash and the name they are served as. Only with the ticket of the last start |
+| `POST /v1/registry/{name}/end`, `/files-gone` | the same | Out of use (not while it answers), and later: every copy of its files is deleted |
+| `GET /v1/registry` | `DISTILL_READERS` | Every model: what it learned from, its plan, how far it's rolled out, its card, how many deletions reached it, and until when it may answer |
+| `GET /v1/deletions` | the same | For each deletion: records removed, models reached, what is still to do, and when it was done |
+| `POST /v1/learned-from` | the same | Which models learned from this user, conversation, source or run |
+
+- **The way from a record to a rollout:** record → model (with the dataset's hash and the plan) → served name → card →
+  approval and every later move. The person who approved gets a name with accounts (ADR-0023).
+- **Two tables beside the traces,** `models` and `learned_from` (a hash for each person, conversation, source and run,
+  with a salt of the model's own). What a deletion reached is a join with `blocked`, worked out each time.
+- **The watch** looks every minute at the models that answer. One whose time is over, or that learned from people and
+  isn't in the registry, is rolled back and the reason stands in its history. `/v1/slices/start` refuses both.
+- **Not built:** a screen, copying to MLflow, handing out a training set, and training jobs that ask. The rewriter's
+  job refuses real people's records until then.
 
 ### 7.15 Serving (S1-S3)
 
@@ -765,7 +787,7 @@ router below.
 
 ### 7.17 Cache (L1, S5)
 
-**Built, off until an app's setup names the task** (`cache.py`, `answers.py`, `wording.py`,
+**Built, off until an app's setup names the task** (`cache.py`, `answers.py`,
 [ADR-0012](../../adr/0012-the-answer-cache.md)).
 
 - The same person gets the same answer to the same request again, from memory, for up to a day. The key covers the whole
@@ -773,9 +795,8 @@ router below.
 - Only whole answers of the original model that the app can read are kept. A student's never are, so a rollback leaves
   none behind.
 - `/v1/forget` empties the cache before it says 200. A call that a deletion couldn't find again isn't cached.
-- `reworded` also takes a last message in other words, when its plain form is the same. Rules decide that, and no
-  embedding model: two were compared, and neither was safe. The gateway refuses to start with it until the rules pass a
-  second set of pairs, written against them by somebody else.
+- A question in other words goes to the model. Embedding models couldn't tell it from a near-miss, and rules that could
+  found 1% of the rewordings somebody else had written.
 
 **Not there yet:** sharing the cache between gateway processes.
 
@@ -954,9 +975,19 @@ See §7.10; the bars are in EVALS §6.
 
 ### 8.8 Prompt optimisation (rung 2)
 
-- `dspy.GEPA` with the slice's reward as the metric, the small model (or a cheaper hosted model) as the task model and a
-  stronger free model as the reflection model. Budget: a fixed number of metric calls per slice (default 600).
-- Output: an optimised system prompt and few-shot set, stored as a "prompt adapter" served by the router like any model.
+**Built** ([ADR-0024](../../adr/0024-fixes-without-training.md)), run only with stand-ins for both models.
+
+- The `gepa` library alone (0.1.4, no dependencies), in one Kaggle job, `learning/kaggle/rewrite_prompt.py`. The small
+  model as it is on one T4; gpt-oss-20b, run by us, reads its mistakes on the other and writes new instructions.
+- The metric is the slice's own: a third each for the right part of the document, the exact answer among the first
+  results, and seeing that an opinion is asked. A reply the app can't read is worth nothing. At most 600 questions,
+  and it stops 80 minutes into the job.
+- Only the app's words before and after the conversation change. The result is a "prompt adapter": the old and the new
+  pieces, and a hash over all four (`distill_core.frames`). `Student.words` applies it in the gateway, the card carries
+  it as `serves.words`, and a request in other words than the old ones never gets there.
+- Text copied from a conversation makes instructions lose (`distill_learning.copied`): 5 words in a row, or a name or
+  number, that fewer than 5 people said. No few-shot examples from recorded calls, for the same reason.
+- **Not yet:** the golden exam for a candidate of this kind. `rewrite_serve.py` serves a trained model only.
 
 ### 8.9 Router risk model (S4)
 
@@ -980,7 +1011,8 @@ See §7.10; the bars are in EVALS §6.
 - Rubric judge prompt per slice family, pinned (hash in the ledger). Free-tier model (gpt-oss-120b on Groq first, router
   fallback) in the prototype; production uses the strongest model the tenant allows.
 - Calibration: 200 human-labelled items per slice family (Chandan labels DocuMind and CardioBot items; customers label
-  their own through the review queue). Report κ, bias (judge rate − human rate), and use PPI for corrected estimates.
+  their own through the review queue). Report κ, bias (judge rate − human rate), and use PPI++ for every judged rate.
+  200 labels can admit a judge and rarely prove "within 3 points": that takes about 500.
 - **Distil the judge (P2):** once calibrated, train a small judge (Qwen3.5-2B) on judge labels + human labels; same
   calibration bar. Cuts eval cost; a recursive dogfood case.
 
@@ -1197,8 +1229,12 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 
 ### 11.4 MCP server (spec 2026-07-28)
 
-Streamable HTTP, stateless; OAuth 2.1 with Client ID Metadata Documents (CIMD); scopes mirror RBAC; read tools are
-annotated read-only.
+**Built** (`backend/mcp`, ADR-0021): `check_health`, `list_slices`, `get_board`, `list_runs`, `get_run` and
+`rollback(task | every_task)`, with both prompts, over stateless HTTP and stdio. The caller brings the app's two keys with
+each request and the server keeps none. Recorded text comes behind a fence with a mark nobody can know beforehand, and
+only on request. Tried with the protocol's own client, its conformance checks and its Inspector, on made-up records; not
+yet in a chat client. **Planned:** the rest of the table, resources, and OAuth 2.1 with Client ID Metadata Documents
+(CIMD) once there are accounts, with scopes that mirror RBAC.
 
 | Tool | Args | Returns | Notes |
 |---|---|---|---|
@@ -1425,14 +1461,17 @@ other controls.
 - **Purpose limitation:** a tenant's traces train only that tenant's models. Cross-tenant use is limited to opt-in
   metadata features (§7.7), never content.
 - **Retention:** at most 90 days for anything that holds traces of people, training sets made from them included. A
-  tenant can ask for less, never for more. **Built:** the store refuses more, and can say which records of an
-  exported training set may no longer be used (`gone`). **Not built:** a training job that asks. Each one has to, right
-  before it starts, from the first real trace on.
+  tenant can ask for less, never for more. **Built:** the store refuses more. A training job has to ask right before it
+  starts which records it may still use (§7.14), and `ask_first` doesn't let it train without an answer.
 - **Erasure.** **Built:** `/v1/forget` deletes the records of a user, conversation or document, for every call that
-  named them (§7.1), and keeps them out of every training set built later. **Planned:** `deletion_requests` → rebuild
-  affected datasets → retrain or retire affected model versions → report (C7), within 7 days (target). Removing a
-  person's influence from a trained model means retraining without their data; Distill is to do that rather than claim
-  "unlearning".
+  named them (§7.1), and keeps them out of every training set built later. A model that learned from them has 7 days to
+  be replaced, then the original answers again. `/v1/deletions` reports on each deletion until the last file of the last
+  model is gone (§7.14, ADR-0022). Removing a person's influence from a trained model means training again without their
+  records; Distill does that rather than claim "unlearning". **Planned:** deletion by date, and starting the new training
+  by itself.
+- **After the 90 days** a model's list of whom it learned from stays as long as the model or its files exist, as hashes
+  that can only be asked, so that a later deletion still finds it. DocuMind's privacy page has to say so before a model
+  learns from real DocuMind records.
 - **Region:** India region option for data and training (production).
 - **Children's data, consent:** the customer's responsibility as fiduciary; Distill provides tags (`X-Distill-User`)
   so erasure by user works. Verify obligations against the DPDP Rules in force before launch.

@@ -24,7 +24,7 @@ the seeded PII set and spike A's chat set. **Planned:** the other rows. No trace
 | Names that are words | Constructed: conversations about people called Lucky, Honey or Baby, and questions about terms that look like names | own | 600 | C4, the scrubber's two mistakes; half for building, half scored once (26 Dec) and used up | none |
 | Common words that nobody is called | SCOWL (Debian `wamerican-small` and `wamerican` 2020.12.07), Wikidata, the US census of 1990 | SCOWL's own free licence (notice in the file), CC0, public domain | 63,143 words | Part of the scrubber (ADR-0015) | None; the notice travels with the file |
 | Small public chat set | https://huggingface.co/datasets/HuggingFaceTB/everyday-conversations-llama3.1-2k | verify | about 2,000 conversations | Spike A only: does each candidate train on a T4? | Not used for any model we keep |
-| Questions for the cache | Written by hand: rewordings, and near-misses with another number, name, person or order (`evals/cache/`) | own | 1,423 pairs in English, Hinglish and Hindi | Test of false hits (EVALS §10) | None |
+| Questions for the cache | Written by hand: rewordings, and near-misses with another number, name, person or order (`evals/cache/`) | own | 1,423 pairs in English, Hinglish and Hindi, and 1,110 in a second set by another writer | Test of false hits (EVALS §10) | None |
 | Human labels | Chandan (DocuMind, CardioBot, tau2 human-played set) | own | ~200 per family + 30 tau2 tasks × 2 agents | Judge calibration, PPI, sim2real | Customers label their own in the review queue |
 | AppWorld (optional) | https://appworld.dev (verify) | verify | — | P2 comparison | Eval only |
 
@@ -87,6 +87,7 @@ the table is refused ([ADR-0016](../../adr/0016-who-may-teach.md)).
 | TRL | Apache-2.0 | SFT; later GRPO, GKD/GOLD (experimental namespace) |
 | PEFT, Transformers (v5 for Qwen3.5) | Apache-2.0 | LoRA |
 | vLLM | Apache-2.0 | serving the student on a T4 (Kaggle jobs) |
+| gepa | MIT | better instructions for the small model, in one Kaggle job; nothing in the workspace needs it |
 | llama.cpp | MIT | the self-hosted teacher; GGUF serving on a CPU |
 | Next.js 16, React 19 | MIT | web app |
 
@@ -100,7 +101,6 @@ Temporal and chDB were tried in spike C only.
 | Unsloth | Apache-2.0 (verify) | memory-efficient training on T4 |
 | OpenPipe ART (alternative GRPO path) | Apache-2.0 | agent RL, credited if used |
 | Prime Intellect `verifiers` | MIT (PyPI classifier; verify repo) | an adapter for our environments, run in GitHub Actions only |
-| DSPy (GEPA) | MIT | prompt optimisation |
 | Inspect AI | MIT | eval harness |
 | promptfoo / PyRIT | MIT / MIT | red team |
 | SGLang | Apache-2.0 | serving alternative |
@@ -110,7 +110,6 @@ Temporal and chDB were tried in spike C only.
 | LightGBM | MIT | distillability predictor |
 | scikit-learn, scipy | BSD | router baseline |
 | Evidently | Apache-2.0 | drift |
-| MLflow | Apache-2.0 | registry |
 | DVC | Apache-2.0 | dataset versioning |
 | Temporal (server, Python SDK) | MIT | workflows |
 | OPA | Apache-2.0 | policy |
@@ -136,7 +135,7 @@ requests, spike B). The workflow for GitHub Pages exists. **Planned:** the other
 | Service | Tier | Card needed? | Used for |
 |---|---|---|---|
 | Kaggle | free, ~30 GPU-h/week shared across projects | no | training, benchmarks |
-| Groq, Gemini (AI Studio), OpenRouter `:free` | free | no | judges, labeller, Engineer planner, GEPA reflection, rung 1 |
+| Groq, Gemini (AI Studio), OpenRouter `:free` | free | no | judges, labeller, Engineer planner; rung 1, if one of their models qualifies |
 | Hugging Face (Spaces, private datasets, Hub) | free | no | gateway/API host, CPU serving, snapshots, model hosting |
 | GitHub Pages | free | no | web app |
 | Neon or Supabase | free | no | Postgres |

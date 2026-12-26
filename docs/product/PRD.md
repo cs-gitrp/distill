@@ -106,9 +106,9 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 ### 5.1 Capture: record every agent run
 
 **Built:** C1 (the first 100 of the 500 test requests come back identical), C4 (what it doesn't find yet: TRD §7.4), C8,
-and of C7 the 90-day limit and deletion by user, conversation or document. **Built, not scored yet:** C3 and C9.
+and C7 but for deletion by date: a deletion reaches the models as well, tried with made-up records only (TRD §7.14). **Built, not scored yet:** C3 and C9.
 C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without spans; C5 for JSON lines, OpenTelemetry
-(JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2, C5 and C7.
+(JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2 and C5, and deletion by date.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -137,14 +137,15 @@ and no screen. **Planned:** M3 and M5, whose hard gate is already in the decisio
 
 ### 5.3 Train: the cheapest-first ladder
 
-**Built:** L9, and the training job of L4 for one slice, rehearsed but not yet run for real. **Planned:** the rest. That
-first slice is trained before rungs 0-2 exist, so its card can't answer "why not a cheaper model?" yet.
+**Built:** L1, L8, L9 and L10, and L7 in part; L2, L3 and the training job of L4 for one slice, rehearsed but not yet run
+for real. **Planned:** L5 and L6. So nothing says yet whether a cheaper model or a better prompt would have done
+([ADR-0024](../../adr/0024-fixes-without-training.md)).
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
-| L1 | **Rung 0: cache** | P1 | Gives an earlier answer again for repeated work, also when it is worded differently. | False-hit rate < 1% on a paraphrase / near-miss set. |
-| L2 | **Rung 1: cheaper existing model** (added in planning) | P0 | Before any training, try the slice on cheaper hosted models. Often the answer to "why not just a cheaper API?" is "we tried it first". | Every ladder run records this rung's result. |
-| L3 | **Rung 2: prompt optimisation (DSPy GEPA)** | P0 | Optimised prompt for a small model, no training. | Runs within a token budget; result in the ledger either way. |
+| L1 | **Rung 0: cache** | P1 | Gives an earlier answer again when the same person sends the same request. Not when it is worded differently: what we tried was safe and found 1% of the rewordings, so it was left out (ADR-0012). | False-hit rate < 1% on a paraphrase / near-miss set, for anything that takes other wordings. |
+| L2 | **Rung 1: cheaper existing model** (added in planning) | P0 | Before any training, look at cheaper hosted models: what each would cost on this slice, who would see the questions, what its terms say. Those that are left are tried. Often the answer to "why not just a cheaper API?" is "we looked there first". | Every ladder run records this rung's result. |
+| L3 | **Rung 2: prompt optimisation (GEPA)** | P0 | Better instructions for a small model, no training. Only the app's own words change, and never by copying from somebody's conversation. | Runs within a token budget; result in the ledger either way. |
 | L4 | **Rung 3: SFT (LoRA)** | P0 | Fine-tune a small model on good runs (filtered by outcome, deduped, capped per end user). | Reproducible from dataset hash + config; model card generated. |
 | L5 | **Rung 4: GRPO in an environment** | P0 | RL inside an environment rebuilt from the slice's traces, with verifiable rewards. | Reward on a held-out env split rises and the golden set does not fall; reward-hacking checks pass (TRD §8.6). |
 | L6 | **Rung 5: on-policy distillation** | P1 | The student samples; a teacher grades every token. Uses an open "tutor" model when the frontier teacher gives no token probabilities. | Beats or matches SFT at equal GPU budget on at least one slice, or the ledger records that it didn't. |
@@ -156,7 +157,8 @@ first slice is trained before rungs 0-2 exist, so its card can't answer "why not
 ### 5.4 Prove: show it is as good
 
 **Built:** P4, tested on simulated models, and for the first slice the code of P1, P6 (total time, not TTFT) and P7. No
-candidate has been measured yet. **Planned:** P2, P3, P5 and P8.
+candidate has been measured yet. The machinery of P2 and P3 is built and tried on made-up judges; it waits for a written
+question and 200 labels by people. **Planned:** P5 and P8.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -188,20 +190,20 @@ answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond a re
 
 ### 5.6 Keep learning
 
-**Planned.**
+**Built:** K3 without its screen; the approver has no name yet, and no real model is in it. **Planned:** the rest.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
 | K1 | **Drift detection (Evidently)** | P1 | Alerts when a slice's inputs or quality signals shift. | Planted drift detected within one day of traffic in a test. |
 | K2 | **Retraining triggers** | P1 | Drift, new slices or falling online scores start a new ladder run (still needs approval to promote). | Trigger → ledger entry → candidate, end to end in a test. |
-| K3 | **Model registry and lineage (MLflow)** | P0 | Every model links to its dataset, its traces, its eval, its approver. | Lineage query answers "which models used this user's data". |
+| K3 | **Model registry and lineage** | P0 | Every model links to its dataset, its traces, its eval, its approver. | Lineage query answers "which models used this user's data". |
 | K4 | **FinOps dashboard** | P0 | Cost per task, per slice, per team; savings vs what it would have cost. | Counterfactual method documented (TRD §14.2). |
 | K5 | **Weekly report** | P1 | Email/Slack: savings, promotions, rollbacks, drift. | Sent from n8n or a webhook. |
 
 ### 5.7 The Engineer: Distill as an agent
 
 **Planned.** **Built:** of A1, everything up to the card for one job, tried in a made-up lab and not yet with real training;
-of A3, a separate approver's key without which no rollout starts; of A4, budgets per job.
+of A3, a separate approver's key without which no rollout starts; of A4, budgets per job; of A6, looking and rolling back.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -210,7 +212,7 @@ of A3, a separate approver's key without which no rollout starts; of A4, budgets
 | A3 | **Human approval gate** | P0 | Promotion beyond shadow, and any spend above a threshold, wait for a named human. | No code path promotes without an approval row (test). |
 | A4 | **Budgets and policy (OPA)** | P0 | GPU hours, judge tokens and experiments per slice are capped per tenant. | Over-budget actions are refused with a reason. |
 | A5 | **Memory: the ledger as lessons** | P1 | The Engineer reads past experiments ("GRPO collapsed at this LR on this slice") before planning. | Measured: fewer failed runs per promotion over time (reported, not promised). |
-| A6 | **MCP server (spec 2026-07-28)** | P0 | Tools: list slices, savings, start, status, rollback; the evidence card as an MCP App inside chat clients. Approval stays human. | Passes the MCP conformance checks the SDK offers (verify tooling); OAuth 2.1 + CIMD. |
+| A6 | **MCP server (spec 2026-07-28)** | P0 | Tools: list slices, savings, start, status, rollback; the evidence card as an MCP App inside chat clients. Approval stays human. | Passes the protocol's conformance scenarios that apply; no tool can approve or start. OAuth 2.1 + CIMD with B2, the card as an app once the API serves cards. |
 | A7 | **A2A agent card** | P1 | Other agents can delegate "make this agent cheaper". | Card validates; a sample client delegates a task. |
 | A8 | **Live activity (AG-UI)** | P1 | The Engineer's steps stream to the web app as they happen. | Timeline updates under 1 s after each step. |
 | A9 | **Distill distils itself** (added in planning) | P2 | The Engineer's own planner calls go through the gateway and become a slice. | Reported as a case study, not a promise. |

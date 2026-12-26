@@ -1,0 +1,45 @@
+{
+ "note": "Which companies may see an app's questions, and what the terms of a hosted model say about using it for people (rung 1 of the ladder, ADR-0024). Nothing is allowed by default: a company that isn't listed for the app stays out, and so does a model whose terms weren't read. Whether a model may be trained on answers is another question: config/teachers.json.",
+ "apps": {
+  "documind": {
+   "sends_questions_to": ["Groq", "Google", "OpenRouter"],
+   "says": "The app's privacy page names these three. It uses only free models today, so a paid one also needs its owner's yes to the bill.",
+   "source": "https://documind-ai-ashy-ten.vercel.app/privacy",
+   "seen": "2026-12-26",
+   "allows_note": "One exact model at one exact company that the owner said yes to: {model, provider, via, by, at, why}. That stands in for a company that isn't named above and for terms that say `ask`, never for terms that say `no` or that nobody read.",
+   "allows": []
+  }
+ },
+ "terms": [
+  {
+   "company": "Groq", "models": ["openai/gpt-oss-20b", "openai/gpt-oss-120b"], "use": "yes",
+   "says": "Listed as a production model.",
+   "quote": "Production models are intended for use in your production environments.",
+   "source": "https://console.groq.com/docs/models", "seen": "2026-12-26"
+  },
+  {
+   "company": "Groq", "models": ["qwen/qwen3.8-27b"], "use": "no",
+   "says": "A preview: for trying out only.",
+   "quote": "Preview models are intended for evaluation purposes only and should not be used in production environments as they may be discontinued at short notice.",
+   "source": "https://console.groq.com/docs/models", "seen": "2026-12-26"
+  },
+  {
+   "company": "Groq", "models": ["meta-llama/*"], "use": "ask",
+   "says": "Meta's own licence counts as well, and somebody has to accept it.",
+   "quote": "By accessing a Third-Party Offering, Customer agrees to the applicable Third-Party Offering terms.",
+   "source": "https://console.groq.com/docs/legal/services-agreement", "seen": "2026-12-26"
+  },
+  {
+   "company": "Google", "models": ["gemini-*"], "use": "ask",
+   "says": "Not for an app that people under 18 are likely to use, which only its owner can vouch for.",
+   "quote": "You also will not use the Services as part of a website, application, or other service (collectively, \"API Clients\") that is directed towards or is likely to be accessed by individuals under the age of 18.",
+   "source": "https://aistudio.google.com/docs/terms", "seen": "2026-12-26"
+  },
+  {
+   "company": "OpenRouter", "models": ["*"], "use": "ask",
+   "says": "A middleman: it leaves reading the terms of the model, and of whoever runs it, to its customer.",
+   "quote": "You are solely responsible for reviewing the Model Terms applicable to each Model before accessing or using that Model",
+   "source": "https://openrouter.ai/terms", "seen": "2026-12-26"
+  }
+ ]
+}

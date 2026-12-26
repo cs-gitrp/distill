@@ -10,7 +10,7 @@ giving out something that was deleted. Nobody notices, because a wrong answer fr
 
 ## Decision
 
-**Off, until an app's setup names the task:** `"cache": {"faq": {"minutes": 60, "shared": false, "reworded": false}}` in
+**Off, until an app's setup names the task:** `"cache": {"faq": {"minutes": 60, "shared": false}}` in
 its row of `DISTILL_APPS`. A setting that is misspelt or unclear stops the start.
 
 - **The same request.** The key is a keyed hash of tenant, app, task, provider address, person and the whole request.
@@ -46,43 +46,32 @@ its row of `DISTILL_APPS`. A setting that is misspelt or unclear stops the start
 
 Waiting pays when hundreds ask the same in one second. Then it belongs in front of `shared` tasks only, with a limit.
 
-### Different words: rules, and no embedding model
+### The same question in other words: tried twice, and left out
 
-With `reworded`, the last message of the user counts in its *plain form*: "What's the fee?", "Tell me the fee" and "The
-fee?" are one. Everything before it has to match exactly, and it never applies where a tool could be called. The rest of
-this design was an embedding model with a threshold and a check of numbers and names. We measured two first, on the
-practice half (`results/2026-12-26-l1-cache-practice.json`, 222 rewordings, 483 near-misses):
+"What's the fee?" and "Tell me the fee" could share an answer. "Can I cancel after 24 hours?" and "after 48 hours" must
+not. We wrote pairs of both kinds and registered a bar before scoring anything.
 
-- To both models "Can **I** cancel my order after 24 hours?" and "Can **you** cancel…" are closer than most real
-  rewordings are to each other. So are, in Hindi, what Radha gave Mohan and what Mohan gave Radha.
-- By the rule we had registered, neither got a threshold: at 0.995 near-misses still came through every check. Allowing
-  no false hit at all, the better one found 11 of 222 rewordings by itself.
-- A check strict enough to stop them does the work alone. And a model costs every miss 14 to 15 ms on a GitHub runner
-  (the middle one), and its place in memory. The plain form is part of the key: one look, no second index, no threshold to drift.
+**An embedding model with a threshold** was the design. Two were compared on the practice half (222 rewordings, 483
+near-misses, [results](../results/2026-12-26-l1-cache-practice.json)). To both, "Can **I** cancel my order?" and "Can
+**you** cancel my order?" are closer than most real rewordings are to each other. With thresholds from 0.80 to 0.95, 86
+to 482 of the 483 near-misses got through.
 
-Then the author attacked the rules themselves and got 27 of 31 ordinary questions wrong, with **no** false hit among the
-483 pairs. "How is the pay?" had the plain form of "How do I pay?". Rules had to go until all of them held; the pairs
-are tests now. What is left, on the test half (`results/2026-12-26-l1-cache.json`, scored once):
+**Rules without a model** came next: a question was brought to a plain form, and equal forms shared an answer.
 
-| | |
-|---|---|
-| Near-misses that got the wrong answer | 0 of 489. The one-sided 95% interval ends at 0.61%, and the bar is under 1% |
-| Rewordings found | 32 of 229 (14%): English 20 of 147, Hinglish 7 of 49, Hindi 5 of 33 |
+| Scored once each | Near-misses that got a wrong answer (bar: the 95% interval ends under 1%) | Rewordings found |
+|---|---|---|
+| [The author's own test half](../results/2026-12-26-l1-cache.json) | 0 of 489, up to 0.61% | 32 of 229 (14%) |
+| [A second set](../results/2026-12-26-l1-cache-second-set.json), by a writer who didn't know the rules, with marks a second reader agreed on. The rules were stricter by then, after a review | 0 of 771, up to 0.39% | **3 of 337 (1%)** |
 
-A reviewer then found six more ordinary pairs that shared an answer, "zeros in 100!" and "zeros in 100?" among them. The
-rules are stricter since: they find 38 of the 222 rewordings of the practice half instead of 40, still with no false hit.
-Today's version has no score of its own on the test half, which is used up.
-
-The first version met the bar. But one person wrote the pairs, the rules and the attacks, and the rules have changed since,
-so **`reworded` is closed: the gateway doesn't start with it.** It opens when the rules pass a second set, written against
-them by somebody else.
-
+So the rules were safe and nearly useless. They knew how their author rewords a question. 170 lines of English, Hindi
+and Hinglish in the gateway for one hit in a hundred is a bad trade, so they are gone (last in commit `58f0b01`). The
+pairs stay in `evals/cache/`: whoever tries again can be measured on them.
 ## Alternatives
 
 | Option | Why not |
 |---|---|
-| Embeddings with a threshold (RedisVL, GPTCache and the like) | See above. With thresholds from 0.80 to 0.95, 86 to 482 of the 483 near-misses came through, depending on the model |
-| Ask a small model whether two questions mean the same | A call that costs what the cache should save, and one more model to examine. Could follow for `shared` tasks |
+| Embeddings with a threshold, or rules for other wordings | See above |
+| Ask a small model whether two questions mean the same | A call that costs what the cache should save, and one more model to examine. It is the next thing to try, for `shared` tasks with a long prompt, once there is traffic that shows how often people reword |
 | Redis | A second place deletions have to reach, and one more server. Worth it with more than one gateway process |
 | Keep the provider's bytes and play them back | Only serves callers who ask the same way, with the same id each time |
 | Share between people by default | More hits, for the wrong reasons |

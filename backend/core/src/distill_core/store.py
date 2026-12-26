@@ -8,7 +8,8 @@ What it guarantees, whoever calls it:
   text isn't left in it, and leaves a block, so a record of the same thing arriving later (a retry, an answer that was
   still on its way) is refused. The blocks are in the same file: an old copy of the file knows nothing of deletions made
   since, so backups of it are not made.
-- **Copies can be checked.** `gone` says which records of an exported set may no longer be used.
+- **Copies can be checked.** `gone` says which records of an exported set may no longer be used, and
+  `distill_core.lineage` which models have learned from somebody.
 - **People read tags.** `runs` and `run` hand out the display text only, never the stand-ins made for training.
 """
 
@@ -53,8 +54,14 @@ CREATE TABLE IF NOT EXISTS outcomes (
     value VARCHAR NOT NULL, told_at DOUBLE NOT NULL, PRIMARY KEY (tenant, app, run_id, kind));
 CREATE TABLE IF NOT EXISTS blocked (
     tenant VARCHAR NOT NULL, kind VARCHAR NOT NULL, code VARCHAR NOT NULL, deleted_at DOUBLE NOT NULL);
+ALTER TABLE blocked ADD COLUMN IF NOT EXISTS removed INTEGER;
 CREATE TABLE IF NOT EXISTS unclean (since DOUBLE NOT NULL);
 """
+
+# What a model may learn from: only what the original model wrote for this very request. A student must not learn from
+# its own answers, and one from the cache is a copy, perhaps of the answer to other words. A new route stays out until
+# it is named here. `import` is what the app's model answered before Distill was there; that is the app's word.
+MAY_TEACH = "r.shadow_of IS NULL AND (r.route IN ('original', 'import') OR r.route LIKE 'escalated:%')"
 
 FIND = {
     "user": "user_code = ?",
@@ -108,6 +115,9 @@ class TraceStore:
     def kept_for_days(self) -> float:
         return self._keep_s / DAY
 
+    def now(self) -> float:
+        return self._clock()
+
     @property
     def keeps_text(self) -> bool:
         return self._scrub is not None
@@ -129,6 +139,12 @@ class TraceStore:
                     raise
                 self._reopen()
             yield
+
+    @contextlib.contextmanager
+    def transaction(self) -> Iterator[duckdb.DuckDBPyConnection]:
+        """For what belongs in the same file and has to fit with it (distill_core.lineage)."""
+        with self._held(), self._together():
+            yield self._db
 
     # writing
 
@@ -217,17 +233,22 @@ class TraceStore:
         """Remove every record of a user, conversation, source or run, and block it. Returns how many went."""
         where = FIND[kind]
         with self._held():
-            blocked = [tenant, kind, code, self._clock()]
-            self._db.execute("INSERT INTO blocked VALUES (?, ?, ?, ?)", blocked)
+            blocked = [tenant, kind, code, at := self._clock()]
+            self._db.execute("INSERT INTO blocked (tenant, kind, code, deleted_at) VALUES (?, ?, ?, ?)", blocked)
             # what became of these runs goes too, and word of it that is still on its way is refused
             theirs = f"SELECT DISTINCT run_id FROM requests WHERE tenant = ? AND {where} AND run_id IS NOT NULL"  # noqa: S608
             runs = [r[0] for r in self._db.execute(theirs, [tenant, code]).fetchall()] + [code] * (kind == "run")
             if runs:
-                late = "INSERT INTO blocked SELECT ?, 'outcome', unnest(?::VARCHAR[]), ?"
+                late = (
+                    "INSERT INTO blocked (tenant, kind, code, deleted_at) SELECT ?, 'outcome', unnest(?::VARCHAR[]), ?"
+                )
                 self._db.execute(late, [tenant, runs, self._clock()])
                 of_these = "tenant = ? AND run_id IN (SELECT unnest(?::VARCHAR[]))"
                 self._db.execute(f"DELETE FROM outcomes WHERE {of_these}", [tenant, runs])  # noqa: S608
-            return self._remove(f"tenant = ? AND {where}", [tenant, code])
+            removed = self._remove(f"tenant = ? AND {where}", [tenant, code])
+            noted = "UPDATE blocked SET removed = ? WHERE tenant = ? AND kind = ? AND code = ? AND deleted_at = ?"
+            self._db.execute(noted, [removed, tenant, kind, code, at])
+            return removed
 
     def purge(self) -> int:
         """Remove everything past its keeping time."""
@@ -304,22 +325,16 @@ class TraceStore:
     # reading
 
     def training_rows(self, tenant: str, task: str | None = None, app: str | None = None) -> list[dict[str, Any]]:
-        """Scrubbed text of the records that may still be used, oldest first.
-
-        Only what the original model wrote for this very request: a student must not learn from its own answers, and one
-        from the cache is a copy, perhaps of the answer to other words. A new route stays out until it is named here.
-        `import` is what the app's model answered before Distill was there; that is the app's word.
-        """
-        sql = """
+        """Scrubbed text of the records that may still be used and may teach a model, oldest first."""
+        sql = f"""
             SELECT r.request_id, r.run_id, r.task, r.started_at, r.model, r.host, r.source, r.user_code,
                 r.conversation_code, q.train, a.train
             FROM requests r
             JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
             JOIN texts a ON a.request_id = r.request_id AND a.tenant = r.tenant AND a.side = 'reply'
-            WHERE r.tenant = ? AND r.started_at >= ? AND r.shadow_of IS NULL
-              AND (r.route IN ('original', 'import') OR r.route LIKE 'escalated:%')
+            WHERE r.tenant = ? AND r.started_at >= ? AND {MAY_TEACH}
               AND r.task IS NOT DISTINCT FROM coalesce(?, r.task) AND r.app = coalesce(?, r.app)
-            ORDER BY r.started_at, r.request_id"""
+            ORDER BY r.started_at, r.request_id"""  # noqa: S608
         names = (
             "request_id", "run_id", "task", "at", "model", "host", "source", "user_code", "conversation_code",
             "request", "reply",
@@ -372,16 +387,15 @@ class TraceStore:
     def calls(self, tenant: str, app: str) -> list[dict[str, Any]]:
         """Every call the original model answered, oldest first, to work out what kinds of work there are. With the
         text only of those the app gave no name, since for the others its name says what they are."""
-        sql = """
+        sql = f"""
             SELECT r.request_id AS id, coalesce(r.run_id, r.request_id) AS run, r.task, r.started_at AS at, r.model,
                 r.input_tokens, r.output_tokens, r.total_ms, r.user_code AS person, r.conversation_code AS conversation,
                 md5(q.train) AS text_code, CASE WHEN r.task IS NULL THEN q.train END AS request
             FROM requests r
             LEFT JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
-            WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ? AND r.shadow_of IS NULL AND r.status = 200
-                AND r.completed AND (r.route IN ('original', 'import') OR r.route LIKE 'escalated:%')
+            WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ? AND r.status = 200 AND r.completed AND {MAY_TEACH}
                 AND r.endpoint = 'chat/completions'
-            ORDER BY r.started_at, r.request_id"""
+            ORDER BY r.started_at, r.request_id"""  # noqa: S608
         with self._held():
             return self._rows(sql, [tenant, app, self._clock() - self._keep_s])
 

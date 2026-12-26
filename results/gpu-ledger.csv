@@ -6,3 +6,6 @@ date_utc,week,kernel,purpose,accelerator,gpu_hours,status,note
 2026-12-25,2026-W52,distill-traffic,record DocuMind's calls (follow-up rewriter),T4 x2,2.75,error,"wasted: llama.cpp ran on the processor, not the cards, at 0.5 tokens/s, and nothing in the job checked; stopped by Kaggle's time limit with nothing recorded"
 2026-12-26,2026-W52,distill-followups,record DocuMind's calls (follow-up rewriter),T4 x2,0.09,error,"the check of the cards gave up after 60 s; a fresh server needs that long for its first answer, once; the job stopped itself, nothing recorded"
 2026-12-26,2026-W52,distill-followups,record DocuMind's calls (follow-up rewriter),T4 x2,1.45,complete,"1,614 rewrites by the self-hosted gpt-oss-20b, 1,130 conversations of 1,755 tried; both cards 53 tokens/s"
+2026-12-26,2026-W52,distill-prompt-check,"check the search for better instructions (rung 2), twice, without a card",none,0.00,complete,
+2026-12-26,2026-W52,distill-prompt-score,"score that check's answers, to see that the files fit",none,0.00,complete,
+2026-12-26,2026-W52,distill-search-threads,time DocuMind's search by processes and threads,none,0.00,complete,

@@ -30,7 +30,7 @@ touches traffic."
 | Mining | Nothing yet; later bge-m3, UMAP, HDBSCAN | Grouping calls by the app's own repeated wording; later stable slices, a quarantined labeller, a distillability score with "can't tell" | A first version, not scored |
 | Environments | Adapters for TRL and Prime Intellect's `verifiers`; later tau2's gym | Building environments from recorded runs with fidelity levels F0-F4, each measured per tool, and rewards that can't be farmed | Yes; nothing has been trained in one |
 | Training | TRL, PEFT; later Unsloth, ART as an alternative | The first SFT job and a Kaggle runner; later the ladder, reward library, tutor ladder for closed teachers, stop rules | SFT job written, not run for real |
-| Prompt optimisation | Later DSPy GEPA | Later: using it as a rung with the slice's reward | No |
+| Prompt optimisation | The `gepa` library | Using it as a rung with the slice's own score, changing only the app's words, and a check that throws out text copied from a conversation | Yes; not run for real |
 | Evals | numpy; later Inspect AI, promptfoo, PyRIT, tau2-bench, BFCL | Non-inferiority decision rule, golden builder, evidence card, contamination guard, ledger; later judge calibration with PPI | Yes, no candidate measured yet |
 | Serving | vLLM, llama.cpp; later XGrammar, EAGLE-3 | Handing back to the original when the student fails; later adapters per tenant, cache salts, a risk-controlled router | The hand-back; nothing is served live |
 | Rollout | Nothing yet; later Argo Rollouts, Temporal | Canary per task with statistical stop rules, rollback that survives a restart, a drill with simulated replies | Yes; on the free Space, whose disk is wiped, a restart puts everything back to shadow |
@@ -39,12 +39,16 @@ touches traffic."
 
 ## 3. The hardest questions
 
-**1. "Why not just use a cheaper API model?"** Often you should, and the ladder is designed to check that first: rung 1
-tries cheaper hosted models on the slice before any training, and keeps the result. That rung isn't built yet. My first
-slice goes straight to training, to prove the loop end to end, and its card will compare the trained model with the
-untrained one and with doing nothing. Training should win when the job is narrow and high-volume: a 2-4B model that only
-does "rewrite this follow-up" may match a large model on that job, can run on a cheap GPU or even a CPU, and is yours
-(no price changes, no rate limits, no data leaving). The answer is to be measured per slice, not argued.
+**1. "Why not just use a cheaper API model?"** Often you should, and the ladder checks that first. Rung 1 takes the
+slice's own token counts and a dated price list, throws out every model that can't cost a third of today's, then asks
+who would see people's questions and what the terms say. Who is left gets the same questions as everybody; if nobody is,
+the logbook has the reason for each. Rung 2 looks for better instructions for the untrained small model. Both are built,
+and neither has run on a real recording. The price list already holds an uncomfortable fact: the same gpt-oss-20b is
+sold elsewhere for 0.03 and 0.14 USD per million tokens, against 0.17 and 0.36 at Groq (26 Dec 2026). Then the reason to
+train isn't price alone: it is that no other company sees the questions. Training should win when the job is narrow and
+high-volume: a 2-4B model that only does "rewrite this follow-up" may match a large model on that job, can run on a
+cheap GPU or even a CPU, and is yours (no price changes, no rate limits, no data leaving). The answer is to be measured
+per slice, not argued.
 
 **2. "How do you know the small model is as good?"** I don't yet; no model has been through it. The test has four parts.
 (a) Held-out work: the golden set is the newest calls, from other end users, never trained on. For the first slice those
@@ -56,7 +60,10 @@ prove the margin, it says "can't tell yet" and won't promote. The rule is code, 
 the sample-size table: proving a 3-point margin with 10% disagreement needs about 870 tasks.
 
 **3. "What about reward hacking?"** Expected, so it's designed for; no RL has run yet. The training judge and the
-evaluation judge will be different model families, and the eval judge calibrated against human labels (κ ≥ 0.7). Rewards
+evaluation judge will be different model families, and the eval judge calibrated against human labels (κ ≥ 0.7, and the
+lower end of its interval at least 0.6). Its verdicts never count raw: people's labels take its mistakes out of every
+rate. I simulated the shortcut most people take, correcting only when the judge looks biased, and it let a worse student
+through in up to 99% of runs. Rewards
 will be mostly verifiable (right tool, right arguments, final state, schema), with a length/cost penalty so verbosity
 doesn't pay. Every 50 steps I'll check the dev golden set; if reward rises while dev quality is flat or falling twice,
 training stops and keeps the best checkpoint. And promotion never relies on the training reward: only on goldens and
@@ -68,9 +75,15 @@ realistic made-up values for training, so the model learns from natural text. Ra
 and is never written down, and records go after 90 days at most. In a blind test on 26 December it found 743 of 750
 details, and every Aadhaar, PAN and card number. In a second test it missed its bar: people called Star or Bright, in
 small letters, are found 89.5% of the time, and I want 95%. It doesn't look for home addresses or birth dates in a
-sentence yet. Each tenant's data trains only that tenant's models. Deletion removes
-the records and keeps them out of every later training set; retiring or retraining models that used them is planned. I
-don't claim "unlearning".
+sentence yet. Each tenant's data trains only that tenant's models. Deletion removes the records and keeps them out of
+every later training set.
+
+*"And the model that already learned from them?"* It has to be replaced within seven days, or the original model answers
+again. Before a training starts, the store notes for every person in it a hash with that model's own salt: a list that
+can be asked and not read. A deletion is matched against those lists, so it finds the models even after the records
+themselves are long gone, and it only counts as done when somebody confirmed that the last file is deleted. A model that
+learned from people and isn't on the list can't be started at all. I don't claim "unlearning": the new model is trained
+without them. So far this has run on made-up records only.
 
 **5. "Tool replay is unrealistic."**
 Agreed, which is why every environment will say how real it is. None is built yet. Read-only tools will run live
@@ -183,6 +196,7 @@ One line per failure: what was tried, what happened, what changed.
 | 25 Dec 2026 | The scrubber on an app's own prompts | It took words like "you" and "staff" for names and swapped them | Such words are left alone, and the job stops if an app's own wording changed |
 | 25 Dec 2026 | The first recording that got through, scrubbed | 6 of 534 prompts had words of the app's own instructions swapped, because "Authorized Provider" was taken for a person. The job refused the set, as it should | Words that nobody is called are no longer names. A list of them had to be checked against real people first: Lucky and Honey are words and names |
 | 25 Dec 2026 | The first GPU recording of DocuMind's traffic | 2.75 GPU hours and nothing recorded: the model ran on the processor, and nothing in the job checked | The job has to check the cards and its speed before it records anything |
+| 26 Dec 2026 | Giving a cached answer to a question in other words, by rules | No wrong answer in 1,260 near-misses. It found 14% of the rewordings I had written, and 1% of those written by somebody who didn't know the rules | Taken out again. A test set by the author of the rules had measured the author |
 
 ## 6. Explain it: glossary in plain words
 
@@ -204,7 +218,7 @@ One line per failure: what was tried, what happened, what changed.
 | **Embedding** | A list of numbers that captures what a text means, so similar texts are close together. |
 | **Distillability** | How likely it is that a small model can take over a slice. |
 | **Ladder** | Trying fixes from cheapest to most expensive, stopping at the first that works. |
-| **Answer cache** | Giving an earlier answer again for the same request, or for one that only differs in words that change nothing. |
+| **Answer cache** | Giving an earlier answer again when the same person sends the same request. |
 | **GEPA** | A method that improves prompts by reflecting on failures and keeping the best variants. |
 | **SFT** | Supervised fine-tuning: show the model good examples and train it to produce them. |
 | **LoRA** | Training a small add-on to a model instead of the whole model; cheap and swappable. |
@@ -246,11 +260,12 @@ One line per failure: what was tried, what happened, what changed.
 | **Sabotage drill** | Deliberately shipping a broken model to prove rollback works. |
 | **Drift** | When the jobs coming in change over time, so a trained model may fall behind. |
 | **Evidently** | A tool that measures drift. |
-| **MLflow registry** | A catalogue of model versions and which one is live. |
+| **Model registry** | A catalogue of models: what each learned from, which one is live, until when it may answer. |
 | **Lineage** | Which data made which model, so deletions and audits can be traced. |
+| **Salt** | A random value mixed in before hashing, so that the same person has another hash in every list. |
 | **Temporal** | Runs long jobs as workflows that survive crashes and restarts. |
 | **OPA** | A policy engine: rules like "no training over budget" checked on every action. |
-| **MCP** | A standard way for AI apps to call tools on a server; Distill is to offer its tools through it. |
+| **MCP** | A standard way for AI apps to call tools on a server; Distill offers a look at its runs and small models through it, and a way back, but no way to approve. |
 | **MCP App** | A small UI an MCP server can show inside a chat app (the evidence card). |
 | **A2A** | A standard for agents to delegate tasks to other agents; an agent card describes what one can do. |
 | **AG-UI** | A standard for streaming an agent's steps to a web UI. |

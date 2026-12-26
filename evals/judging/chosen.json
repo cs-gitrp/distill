@@ -1,0 +1,14 @@
+{
+  "chosen": "2026-12-26",
+  "bars": ["evals/bars/2026-12-26-phase2-p3-correction.json", "evals/bars/2026-12-26-phase2-p3-judge-gate.json"],
+  "choice": "PPI++ over whole conversations, with one made-up item of every kind, ends that only move outwards and as many degrees of freedom as the failures allow. Kappa's interval from conversations drawn again (BCa), its lower end never above the kappa with one more of every mistake",
+  "code": "sha256:ab852c32b6838aa6742efa469910b67e3bc2db933f1a7e945c2e117abf7a26e3",
+  "practice": {
+    "run": "https://github.com/cs-gitrp/distill/actions/runs/51910884760",
+    "commit": "9eaedf08e3377ef01b3c6a320050c9c6c7d22848",
+    "changed_since": "only which columns the file has",
+    "bars_met": "11/11",
+    "nearest": {"P3.wrong_yes": 0.0348, "P3.kappa_coverage": 0.9397, "P3.gate_080": 0.9295}
+  },
+  "note": "Written before the scoring seed was used. `backend/tools/measure_judging.py score` refuses any other code."
+}

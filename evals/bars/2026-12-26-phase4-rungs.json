@@ -1,0 +1,69 @@
+{
+  "registered": "2026-12-26",
+  "phase": "4",
+  "source": "docs/product/EVALS.md sections 4.3 and 9.1, adr/0006 and adr/0024",
+  "rule": "Written before any existing model or any other instructions were tried on a real recording. Never edited: a deviation is a new dated file in this folder. Whatever comes out is in the ledger, passed or not. No other bar moves.",
+  "about": "When the two rungs before training count as good enough on a slice, so that nothing is trained before their candidate has sat the exam. First used for DocuMind's follow-up rewriter.",
+  "measured_on": "The development questions, once for each candidate, scored by the same job as every other model (backend/learning/kaggle/rewrite_score.py). Training questions are what a search may learn from. The goldens are not read.",
+  "why_no_interval": "About 250 questions can't show a margin of 3 points. So the measured difference counts here. The 95% interval, enough goldens and the model that is wrong on purpose come in the exam, and a wrong pass costs one exam. The candidate of rung 2 is the best of four, which makes its number a little too good: the exam has the last word on that too.",
+  "bars": [
+    {
+      "id": "L2-L3.about",
+      "metric": "finds the right part of the document: share of questions, candidate minus original",
+      "op": ">",
+      "value": -0.03
+    },
+    {
+      "id": "L2-L3.exact",
+      "metric": "the exact answer is among the first results, as many as the plan names: the same difference",
+      "op": ">",
+      "value": -0.05
+    },
+    {
+      "id": "L2-L3.opinion",
+      "metric": "sees rightly whether an opinion is asked: the same difference",
+      "op": ">",
+      "value": -0.05
+    },
+    {
+      "id": "L2-L3.must_pass",
+      "metric": "blocking must-pass cases of evals/must_pass/documind-rewrite.json that are right",
+      "op": "==",
+      "value": 1.0
+    },
+    {
+      "id": "L2-L3.cost",
+      "metric": "cost of a question against the original's. Our own model: a machine that is always busy, at the busiest load that is still quick enough. A hosted one: its own tokens, hidden ones too, at its list price",
+      "op": "<=",
+      "value": 0.3333
+    },
+    {
+      "id": "L2-L3.time",
+      "metric": "time within which 95% of the answers come, against the original's, at that same load. A hosted one: the provider's own timer where it has one, or else the clock here, which counts the network against it",
+      "op": "<=",
+      "value": 1.1
+    }
+  ],
+  "outcomes": {
+    "passed": "All six hold. The candidate sits the golden exam next, with a plan of its own, and no model is trained before that is over.",
+    "missed": "One doesn't. The ladder goes on.",
+    "undecided": "None is missed and one could not be measured. The ladder goes on, and the entry says what is missing.",
+    "skipped": "Rung 1 only: every listed model was ruled out before anything was asked, by its price, by who would see the questions or by its terms. The entry has the reason for each and the hash of both lists."
+  },
+  "rung_1": {
+    "looked_at": "every row of config/prices.json that names a model, against config/companies.json",
+    "price": "the least it could cost: the original's own question tokens and the visible part of its replies, on the development questions, at list prices"
+  },
+  "rung_2": {
+    "search": "gepa 0.1.4, 600 questions put to the small model at most, seed 0, on training questions only. 40 of them, from people whose other questions it doesn't learn from, choose inside the search.",
+    "instructions": "Only the app's words before and after the conversation may change. They lose if they hold text copied from a conversation: 5 words in a row, or a name or number, that fewer than 5 people said and the app didn't (backend/learning/src/distill_learning/copied.py).",
+    "finalists": "The three best of the search are asked the development questions, and so is the small model with the app's own words: it may need no others. One that passes stands before one that doesn't; then the exact answer decides, then the right part, then the order: the app's own words first, then as the search ranked them.",
+    "tries": "One search for one set of data. A second needs new data, because the development questions have been used to choose."
+  },
+  "reported_without_bar": [
+    "every finalist, and the small model with the app's own words, so that it shows what the better ones brought",
+    "how many questions each share stands on, and how often a question that asks for an opinion is seen",
+    "how many instructions were thrown away for copied text",
+    "what the search cost in card hours"
+  ]
+}

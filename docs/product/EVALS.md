@@ -166,14 +166,16 @@ signature applied to models.
 
 ## 5. Judges
 
-**Planned** (PLAN phase 2). The first slice needs no judge.
+**Built, tried on made-up judges only** ([ADR-0020](../../adr/0020-a-judge-is-compared-with-people-first.md),
+[result](../../results/2026-12-26-p3-judging.json)). No real judge has been compared with people yet: that takes a written
+question for each family and 200 labels. The first slice needs no judge.
 
 | Metric | Ground truth | Pass bar |
 |---|---|---|
-| Judge vs human agreement | 200 human-labelled items per slice family (DocuMind answers, DocuMind tool steps, CardioBot replies, tau2 outcomes) | Cohen's κ ≥ 0.70; otherwise that judge is not used for that family |
+| Judge vs human agreement | 200 human-labelled items per slice family (DocuMind answers, DocuMind tool steps, CardioBot replies, tau2 outcomes) | Cohen's κ ≥ 0.70 and the lower end of its interval ≥ 0.60; the rarer label given at least 10 times; at most 10% that people can't settle; at most 5% of verdicts follow an order planted in the text. Otherwise that judge is not used for that family |
 | Judge bias | Same items | Reported (judge rate − human rate, with CI) |
 | Position / verbosity bias | Swapped-order pairs; padded answers | Verdict flips ≤ 5% on swap; padding doesn't raise scores (paired test) |
-| PPI-corrected success rates | Human-labelled subset + judge-labelled rest (prediction-powered inference, https://arxiv.org/abs/2301.09633) | Reported alongside raw judge rates; decision rule uses the corrected rate when the judge's bias CI excludes 0 |
+| PPI-corrected success rates | Human-labelled subset + judge-labelled rest (prediction-powered inference, https://arxiv.org/abs/2301.09633) | Always the corrected rate (PPI++), never the raw one. The rule before this, correcting only when the bias interval excludes 0, let a student 3 points worse through in up to 99% of simulations: with few labels a biased judge often doesn't look biased |
 | Train judge ≠ eval judge | Config check | Different model families (CI test) |
 
 ---
@@ -205,7 +207,7 @@ from 10 runs.
 | Reproducibility | Re-run one SFT with the same seed and data | Dev score within 1 point |
 | Quantisation loss | Golden set fp16 vs AWQ vs GGUF | ≤ 1 point drop, else that format isn't shipped |
 | OPD vs SFT at equal GPU budget | Dev + golden | Reported either way (L6 acceptance) |
-| GEPA rung | Dev | Reported either way |
+| Rungs 1 and 2 (an existing model; GEPA) | Dev | Reported either way. The ladder stops at one that passes [its bar](../../evals/bars/2026-12-26-phase4-rungs.json): the exam's margins, must-pass cases, cost and time, on the measured differences without intervals |
 
 ---
 
@@ -317,7 +319,7 @@ are wrong are caught only when they break a must-pass case, which the live model
 |---|---|---|
 | Router risk control | Held-out shadow pairs | Observed failure rate among student-routed requests ≤ α (default 3%), with CI reported |
 | Router vs baselines | Same held-out pairs | Report cost-quality curves for: always-student, slice rule, RouteLLM (MF, BERT), Arch-Router (prototype only), ours |
-| False hits of the cache for other words | 489 near-misses and 229 rewordings, made up, in three languages; the half that was scored once | The one-sided 95% interval ends under 1%. **26 Dec 2026:** [met](../../results/2026-12-26-l1-cache.json): 0 of 489, interval to 0.61%, with 14% of the rewordings found. The rules became stricter the same day, after a review, and that version has no score. One person wrote the pairs and the rules, so a second set comes first |
+| False hits of the cache for other words | Made-up near-misses and rewordings in three languages: the author's own test half, then a second set by a writer who didn't know the rules | The one-sided 95% interval ends under 1%. **26 Dec 2026:** met twice, [0 of 489](../../results/2026-12-26-l1-cache.json) (to 0.61%) and [0 of 771](../../results/2026-12-26-l1-cache-second-set.json) (to 0.39%). But it found 14% of the author's rewordings and 1% of the other writer's, so it was taken out |
 | Canary detection | Planted regressions (sabotage adapters at 5%, 10%, 20% failure) | Detected and rolled back every time; detection time reported |
 | Rollback time | Drill in kind (CI) and live demo | < 30 s from breach to 0% student traffic |
 | Shadow isolation | Latency of user responses with shadow on vs off | No measurable difference (p95 within noise, paired). **25 Dec 2026:** [met](../../results/2026-12-25-s6-shadow-isolation.json): p95 differs by 0.2 ms, 95% interval −7.3 to +3.0 ms, over 2,000 pairs with stand-in models |
@@ -363,7 +365,9 @@ and measuring at the gateway.
 
 ## 13. Baselines to beat (every promoted slice)
 
-The first slice is compared with the first two, and with no rewriting at all. **Planned:** the others.
+The first slice is compared with the first two, and with no rewriting at all. **Built, not run on a real recording:** the
+third and the fourth, as rungs of the ladder on the development questions
+([ADR-0024](../../adr/0024-fixes-without-training.md)). **Planned:** the others.
 
 | Baseline | Why |
 |---|---|

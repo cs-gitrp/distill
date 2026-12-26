@@ -1,0 +1,4 @@
+# What the suite can only see with its own test tool, which this server has no reason to offer.
+server:
+  - server-stateless:sep-2575-server-rejects-undeclared-capability
+  - server-stateless:sep-2575-missing-capability-http-400

@@ -30,13 +30,15 @@ from pathlib import Path
 from typing import Any
 
 from distill_core import clock
+from distill_core.frames import Frame, Swap
 from distill_core.replies import check_reads
-from distill_evals.card import NotReady, approvable, fingerprint
+from distill_evals.card import MADE_UP, NotReady, approvable, fingerprint
 from distill_gateway.app import SMALL, error, read_within
 from distill_gateway.config import App, Settings, key_digest, need
 from distill_gateway.students import Student
 from distill_learning.must_pass import cases, has_to_pass
 from fastapi import FastAPI, Request, Response
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from distill_control.alerts import Webhook
@@ -58,6 +60,7 @@ class Slice:
     slow_s: float | None = None
     cases: tuple[dict[str, Any], ...] = field(default=(), repr=False)  # must-pass, asked of the live model
     ending: str = ""  # how it ends, from the card
+    from_people: bool = False  # what its small model learned from, from the card
 
     @property
     def key(self) -> Key:
@@ -117,8 +120,14 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
     if not asked:
         raise NotReady("it brings no must-pass cases")
     exact = {"opening": serves["opening"], "ending": serves["ending"]}
-    student = replace(s.student, add=serves["asks"])
-    return replace(s, student=student, card=print_, slow_s=float(serves["slow_s"]), cases=asked, **exact)
+    words = Swap(Frame(**exact), Frame(**serves["words"])) if serves.get("words") else None
+    if words:
+        for case in asked:
+            words.put(case["prompt"])  # raises when the cases aren't in the words that it replaces
+    student = replace(s.student, add=serves["asks"], words=words)
+    people = set(card["learned_from"]) != {MADE_UP}
+    out = replace(s, student=student, card=print_, slow_s=float(serves["slow_s"]), cases=asked, **exact)
+    return replace(out, from_people=people)
 
 
 class Diary:
@@ -212,7 +221,8 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
         hook = Webhook(webhook, s.name) if webhook else None
         rollout.tell = _teller(s, rollout, diary, hook)
         alert = hook.say if hook else None
-        routes[s.key] = Route(rollout, s.student, s.opening, s.reads, list(s.cases), s.ending, alert)
+        cases = list(s.cases)
+        routes[s.key] = Route(rollout, s.student, s.opening, s.reads, cases, s.ending, alert, s.from_people)
     return Routes(routes)
 
 
@@ -233,8 +243,14 @@ def _teller(s: Slice, rollout: Rollout, diary: Diary, webhook: Webhook | None) -
 
 
 def add_controls(
-    api: FastAPI, settings: Settings, routes: Routes, approver_key: str | None, diary: Diary | None = None
+    api: FastAPI,
+    settings: Settings,
+    routes: Routes,
+    approver_key: str | None,
+    diary: Diary | None = None,
+    refuses: Callable[[Key], str | None] | None = None,
 ) -> None:
+    """`refuses` says why a task's small model may not start, whatever its card says."""
     approvers = Settings({key_digest(approver_key): App("", "", "", "")}, b"") if approver_key else None
 
     def seen(tenant: str, app: str) -> dict[str, Any]:
@@ -276,6 +292,8 @@ def add_controls(
         key = (str(asked.get("tenant")), str(asked.get("app")), str(asked.get("task")))
         if key not in routes.keys():
             return error(404, "There is no small model for that task.", "unknown_task")
+        if why := await run_in_threadpool(refuses, key) if refuses else None:
+            return error(409, f"It can't start: {why}.", "may_not_answer")
         try:
             routes.start(key, clock.now(), str(asked.get("card")))
         except OSError:  # a start nobody can find after a crash is worse than none
