@@ -105,12 +105,13 @@ class TraceStore:
 
     @contextlib.contextmanager
     def _held(self) -> Iterator[None]:
-        """The store, for one caller at a time. If another program had the file when it was swapped (see `_compact`),
-        the connection is closed since, and is opened again here."""
+        """The store, for one caller at a time. A connection that is of no use any more is opened again here: it was
+        closed when another program had the file while it was swapped (see `_compact`), or the disk failed once, after
+        which DuckDB refuses everything."""
         with self._lock:
             try:
                 self._db.execute("SELECT 1")
-            except duckdb.ConnectionException:
+            except duckdb.Error:
                 if self._over:
                     raise
                 self._reopen()

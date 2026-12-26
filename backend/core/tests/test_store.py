@@ -226,6 +226,24 @@ def test_an_error_inside_a_deletion_does_not_block_the_store(make):
     assert store.count("documind") == 2
 
 
+def test_one_disk_error_does_not_end_the_recording(make, tmp_path):
+    """After a failed fsync DuckDB refuses everything until the file is opened again, however well the disk is since."""
+
+    class Invalidated:
+        def execute(self, *_):
+            raise duckdb.FatalException("the database has been invalidated because of a previous fatal error")
+
+        def close(self):
+            pass
+
+    store = make()
+    store.write([event(1)])
+    store._db.close()
+    store._db = Invalidated()
+    store.write([event(2)])
+    assert store.count("documind") == 2
+
+
 def test_a_deletion_does_not_wait_for_the_scrubber_and_still_reaches_what_it_is_working_on(make):
     working, go = threading.Event(), threading.Event()
 
