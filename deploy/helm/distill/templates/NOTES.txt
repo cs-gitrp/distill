@@ -6,4 +6,6 @@ No app is set up yet, so every call but /v1/health is refused.
 {{- end }}
 
 While the server restarts, a spare passes requests on to the customer's own model. They are answered, not recorded, and
-no small model takes part. Is it recording? `capture.failed` and `store` in /v1/health say so.
+no small model takes part. The same goes for what is over front.serverTakes ({{ .Values.front.serverTakes }} requests at once). Is it recording?
+`capture.failed` and `store` in /v1/health say so, and each POST in the spares' logs is a request that wasn't recorded:
+  kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/component=spare --tail=-1 | grep -c POST

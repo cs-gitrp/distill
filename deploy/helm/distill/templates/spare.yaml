@@ -36,6 +36,7 @@ spec:
           ports: [{name: http, containerPort: 8080}]
           env:
             {{- include "distill.appsEnv" (dict "Values" .Values "spare" true) | nindent 12 }}
+            - {name: UVICORN_ACCESS_LOG, value: "true"}  # a line for each request, because nothing else knows of it
             - {name: UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN, value: {{ .Values.server.stop.requests | quote }}}
           startupProbe:
             httpGet: {path: /v1/health, port: http}
