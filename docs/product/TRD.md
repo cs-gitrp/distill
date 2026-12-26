@@ -706,8 +706,9 @@ the rewriter's must-pass cases, scoring job and speed test (total time, not time
 goldens opens them only for a model with one open plan in the ledger on GitHub and good enough development scores of its
 own (`exam.py`), and does so before it spends any card time. No candidate has been measured yet. For slices code can't
 grade: labels by people from a random draw (`labels.py`), a judge that has to quote what it saw (`judge.py`), the gate it
-has to pass (`agreement.py`), rates with its mistakes taken out (`corrected.py`), pass^k and step agreement (`tries.py`);
-the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020). **Planned:** the rest of this section.
+has to pass (`agreement.py`), rates with its mistakes taken out by other labels than those that chose it
+(`corrected.py`), pass^k and step agreement (`tries.py`); tried on made-up judges, and on no real one (ADR-0020).
+**Planned:** the rest of this section.
 
 - Inspect AI as the eval harness (tasks, solvers, scorers, logs), with Distill scorers wrapping the reward library and
   the judge.
@@ -994,7 +995,8 @@ See §7.10; the bars are in EVALS §6.
   fallback) in the prototype; production uses the strongest model the tenant allows.
 - Calibration: 200 human-labelled items per slice family (Chandan labels DocuMind and CardioBot items; customers label
   their own through the review queue). Report κ, bias (judge rate − human rate), and use PPI++ for every judged rate.
-  200 labels can admit a judge and rarely prove "within 3 points": that takes about 500.
+  200 labels can admit a judge, and are used up by that: a rate is corrected with other labels, and "within 3 points"
+  often takes 500 of them or more.
 - **Distil the judge (P2):** once calibrated, train a small judge (Qwen3.5-2B) on judge labels + human labels; same
   calibration bar. Cuts eval cost; a recursive dogfood case.
 
