@@ -29,7 +29,9 @@ BAR = next(
     if b["id"] == "C1.overhead_production"
 )
 EACH, MOSTLY_FRONT = "direct server front", "front front front front direct"
-RATES = {50: (120, EACH), 200: (60, EACH), 1000: (60, MOSTLY_FRONT)}  # requests a second -> seconds, and who gets them
+# requests a second, for how many seconds, who gets them, and how long the model takes. The bar is for 50 ms.
+# "5" is what real models are like: they take seconds, so hundreds of requests are open at once.
+STEPS = ((50, 120, EACH, 0.05), (200, 60, EACH, 0.05), (100, 60, EACH, 5), (1000, 60, MOSTLY_FRONT, 0.05))
 ROUNDS = 5
 OURS = "app.kubernetes.io/component="
 PARTS = {
@@ -64,9 +66,9 @@ def recorded() -> dict[str, int]:
     return about
 
 
-def measure(rate: int, seconds: int, turns: str, key: str) -> dict[str, Any]:
+def measure(rate: int, seconds: int, turns: str, takes: float, key: str) -> dict[str, Any]:
     out = Path(tempfile.mkdtemp()) / "k6.json"
-    env = {"RATE": rate, "SECONDS": seconds, "ROUNDS": ROUNDS, "TURNS": turns, "KEY": key, "OUT": out}
+    env = {"RATE": rate, "SECONDS": seconds, "ROUNDS": ROUNDS, "TURNS": turns, "TAKES": takes, "KEY": key, "OUT": out}
     before, had, began = processors_used(), recorded(), time.monotonic()
     subprocess.run(
         ["k6", "run", "--quiet", *(x for k, v in env.items() for x in ("-e", f"{k}={v}")), str(HERE / "ask.js")],
@@ -80,7 +82,7 @@ def measure(rate: int, seconds: int, turns: str, key: str) -> dict[str, Any]:
     def at(name: str, what: str) -> float:
         return float(k6[name]["values"].get(what, 0)) if name in k6 else 0.0
 
-    found: dict[str, Any] = {"requests_a_second": rate, "seconds": seconds}
+    found: dict[str, Any] = {"requests_a_second": rate, "seconds": seconds, "the_model_takes_s": takes}
     found["not_sent"] = int(at("dropped_iterations", "count"))  # k6 had nobody free to send it
     ways = sorted(set(turns.split()))
     for way in ways:
@@ -102,7 +104,7 @@ def measure(rate: int, seconds: int, turns: str, key: str) -> dict[str, Any]:
 if __name__ == "__main__":
     folder, out = Path(sys.argv[1]), Path(sys.argv[2])
     key = json.loads((folder / "keys.json").read_text())["web"]
-    found = [measure(rate, seconds, turns, key) for rate, (seconds, turns) in RATES.items()]
+    found = [measure(*step, key) for step in STEPS]
     model = next(line for line in Path("/proc/cpuinfo").read_text().splitlines() if line.startswith("model name"))
     made = {
         "eval": "C1.overhead_production",
@@ -114,7 +116,7 @@ if __name__ == "__main__":
         f"{platform.release()}; "
         "k6, the stand-in provider, the gateway and Kubernetes share them",
         "rule": "evals/bars/2026-12-24-phase1.json",
-        "about": "4 KB asked, 0.7 KB answered after 50 ms, not streamed; the store records counts and timings",
+        "about": "4 KB asked, 0.7 KB answered, not streamed; the store records counts and timings",
         "bar": f"added p99 {BAR['op']} {BAR['value']} ms, nothing failed, nothing left unsent",
         "rates": found,
     }

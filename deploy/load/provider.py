@@ -1,4 +1,5 @@
-"""A model provider that always takes 50 ms and does nothing else, so that it isn't what is being measured.
+"""A model provider that takes 50 ms, or as long as a request says ("take 5 s"), and does nothing else, so that it
+isn't what is being measured.
 
 Plain asyncio: a web framework would need more time for a request than the gateway adds to it.
 """
@@ -7,8 +8,8 @@ import asyncio
 import json
 import re
 
-TAKES_S = 0.05
 LENGTH = re.compile(rb"\r\ncontent-length: *(\d+)", re.I)
+TAKE = re.compile(rb"take ([\d.]+) s")
 SAID = json.dumps({
     "id": "x", "object": "chat.completion", "created": 1, "model": "big",
     "choices": [{"index": 0, "finish_reason": "stop", "message": {"role": "assistant", "content": "word " * 100}}],
@@ -28,8 +29,9 @@ class Provider(asyncio.Protocol):
             size = int(found[1]) if (found := LENGTH.search(head)) else 0
             if not whole or len(rest) < size:
                 return
-            self.came = rest[size:]
-            asyncio.get_running_loop().call_later(TAKES_S, self.line.write, REPLY)
+            body, self.came = rest[:size], rest[size:]
+            seconds = float(asked[1]) if (asked := TAKE.search(body)) else 0.05
+            asyncio.get_running_loop().call_later(seconds, self.line.write, REPLY)
 
 
 async def main() -> None:

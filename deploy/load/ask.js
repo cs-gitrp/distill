@@ -32,7 +32,7 @@ export const options = {
   },
 };
 
-const text = "How long does one have to report water damage in the basement? ".repeat(64); // 4 KB
+const text = `take ${__ENV.TAKES} s. ` + "How long does one have to report water damage in the basement? ".repeat(64); // 4 KB
 const body = JSON.stringify({ model: "big", messages: [{ role: "user", content: text }] });
 const headers = { "Content-Type": "application/json", Authorization: `Bearer ${__ENV.KEY}` };
 
