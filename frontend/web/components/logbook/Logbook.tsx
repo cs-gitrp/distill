@@ -5,7 +5,7 @@ import { fingerprint, holds, read, START, type Line } from "@/lib/ledger";
 import { forge, headline, paths, rest, STAMPS } from "@/lib/logbook";
 import { day } from "@/lib/format";
 import type { Entry } from "@/lib/types";
-import { big, SCALE, small, upright, type Play } from "../stage";
+import { big, low, right, SCALE, small, upright, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import css from "./logbook.module.css";
 import { Beads } from "./string";
@@ -21,6 +21,11 @@ const play: Play<Chapter> = {
   ground: { light: { string: "#bfe0ff", beads: "#bfe0ff", tail: "#b9e4c9" }, dark: { string: "#0c2438", beads: "#0c2438", tail: "#0a2a20" } },
   pose(chapter, W, H) {
     const tall = upright(W, H);
+    if (low(W, H)) {
+      const s = right(W, H);
+      if (chapter === "tail") return { big: big(s.x, H * 0.42 + s.r, s.r, { lid: 0.7 }), small: small(s.me, s.floor, s.you) };
+      return { big: big(s.x, H * (chapter === "string" ? 0.42 : 1.2) + s.r, s.r, { lid: 0.2 }), small: small(W * -0.3, H * 1.3, s.you) };
+    }
     const r = tall ? W * 0.6 : Math.max(W * 0.27, H * 0.46);
     const you = r / SCALE;
     if (chapter === "string") return { big: big(W * (tall ? 0.62 : 0.76), (tall ? Math.max(H * 0.76, Math.min(H * 0.86, 560)) : H * 0.55) + r, r, { lid: 0.2 }), small: small(W * -0.3, H, you) };

@@ -16,5 +16,8 @@ test set.
 `2026-12-25-s6-shadow-isolation.json`: whether a shadow copy makes anyone wait. The widths of its intervals say how small
 a delay it could have seen.
 
+`2026-12-26-l1-cache.json`: whether the answer cache ever takes another question for the same one. `-practice.json` is the
+half the rules were made on, with the two embedding models that were compared.
+
 `gpu-ledger.csv` has one row per Kaggle run, failed runs included. `gpu_hours` is the session's wall time with the
 accelerator attached (Kaggle bills the session, not the number of cards).

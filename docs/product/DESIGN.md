@@ -93,15 +93,17 @@ page's own poses; they must stay the same.
 | Nothing to approve | The button is there; the giant shakes its head and the page says why |
 | Planned features | Never on the home page. Elsewhere: "Mine comes next", with what it waits for |
 
-**Low windows** (560 px high or less: a phone on its side, a page zoomed to 200%): the menu scrolls away, the words scroll
-like paper on sheets of the ground, and the two stand behind them. Everything can be read and used, but a sheet can cut
-the small one's head off flat. Still to do: words on the left, both of them on the right.
+**Low windows** (560 px high or less: a phone on its side, a page zoomed to 200%) have a layout of their own: the words
+have the left half and scroll like paper, the two have the right half and stay whole. The giant leans in from above while
+it speaks. On Proof the bar rests on a post, beside the words; on Replay the player stays on the bottom edge. Where even
+that is too narrow (under 640 px wide) the words lie on sheets of the ground, in front of the two.
 
 ## 8. Checks before a screen is called done
 
 `node checks/home.mjs` plays the home page through; `node checks/pages.mjs` uses the others. Both check every step for
 text that is cut off, accessibility faults (axe), console errors and frame rate, at 360, 390, 820, 1440 and 1920 px and at
-two laptop sizes with the browser's bars taken off (1366x625, 1536x730), light and dark; `--still` for reduced motion, `--shots` to look at the pictures, which is not optional.
+two laptop sizes with the browser's bars taken off (1366x625, 1536x730), light and dark; low windows with
+`--sizes 844x390,683x384,720x360`; `--still` for reduced motion, `--shots` to look at the pictures, which is not optional.
 
 - [ ] Look at every picture, also the ones in the middle of a movement
 - [ ] Keyboard only

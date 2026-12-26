@@ -66,7 +66,7 @@ class Routes:
             return Plan(student=route.student, readable=route.readable, seen=lambda r: self._note(route, r))
         if stage is Stage.SHADOW:
             return Plan(shadow=route.student, readable=route.readable)
-        return ORIGINAL
+        return Plan(readable=route.readable)  # the original answers; the cache keeps it only if the app can read it
 
     def keys(self) -> list[Key]:
         return list(self._routes)

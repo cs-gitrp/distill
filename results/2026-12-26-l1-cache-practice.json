@@ -1,0 +1,198 @@
+{
+  "eval": "L1.false_hits",
+  "date": "2026-12-26",
+  "half": "practice",
+  "about": "What was compared before the test half was opened: which differently worded questions may share a cached answer. All pairs are made up. No bar is decided here.",
+  "rule": "evals/bars/2026-12-26-phase4-l1-cache.json",
+  "pairs": "evals/cache, 74 questions, 222 other wordings, 483 near-misses",
+  "where": "GitHub Actions, ubuntu-latest, 4 processors",
+  "embedding_models": {
+    "commit": "a230a0906e6925a8d9310aefe48fa6889379ca6f",
+    "by": "backend/tools/score_cache.py at that commit",
+    "run": "https://github.com/cs-gitrp/distill/actions/runs/51898652390",
+    "registered_threshold": "None for either model with any guard: some near-miss that the guard lets through is always 0.995 alike or more, the top of the grid. So neither has any hits.",
+    "guards_alone": {
+      "facts": {
+        "false_hits": 152,
+        "other_wordings_hit": "136/222"
+      },
+      "words": {
+        "false_hits": 2,
+        "other_wordings_hit": "77/222"
+      },
+      "words, no model": {
+        "false_hits": 0,
+        "other_wordings_hit": "59/222",
+        "other_wordings_hit_by_language": {
+          "english": "42/144",
+          "hindi": "4/30",
+          "hinglish": "13/48"
+        }
+      }
+    },
+    "models": [
+      {
+        "model": "intfloat/multilingual-e5-small",
+        "revision": "614241f622f53c4eeff9890bdc4f31cfecc418b3",
+        "alike_quartiles": {
+          "other_wordings": [
+            0.977,
+            0.989,
+            0.995
+          ],
+          "near_misses": [
+            0.941,
+            0.96,
+            0.974
+          ]
+        },
+        "hits_of_222_if_so_many_false_hits_were_allowed": {
+          "0": 8,
+          "1": 19,
+          "3": 29,
+          "10": 62,
+          "20": 81
+        },
+        "closest_near_misses": [
+          {
+            "alike": 0.9986,
+            "kind": "person",
+            "cached": "Can I cancel my order after 24 hours?",
+            "asked": "Can you cancel my order after 24 hours?"
+          },
+          {
+            "alike": 0.998,
+            "kind": "order",
+            "cached": "राधा ने मोहन को कितने पैसे दिए?",
+            "asked": "मोहन ने राधा को कितने पैसे दिए?"
+          },
+          {
+            "alike": 0.9978,
+            "kind": "order",
+            "cached": "How long does delivery to Mumbai take?",
+            "asked": "How long does delivery from Mumbai take?"
+          }
+        ],
+        "one_question_ms": {
+          "p50_ms": 14.8,
+          "p95_ms": 16.1
+        },
+        "near_misses_of_483_let_through_at": {
+          "0.8": 482,
+          "0.85": 480,
+          "0.9": 465,
+          "0.95": 312
+        },
+        "two_near_misses": [
+          {
+            "alike": 0.9986,
+            "rewordings_closer_than_that": "8/222",
+            "cached": "Can I cancel my order after 24 hours?",
+            "asked": "Can you cancel my order after 24 hours?"
+          },
+          {
+            "alike": 0.998,
+            "rewordings_closer_than_that": "19/222",
+            "cached": "राधा ने मोहन को कितने पैसे दिए?",
+            "asked": "मोहन ने राधा को कितने पैसे दिए?"
+          }
+        ]
+      },
+      {
+        "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+        "revision": "e8f8c211226b894fcb81acc59f3b34ba3efd5f42",
+        "alike_quartiles": {
+          "other_wordings": [
+            0.94,
+            0.969,
+            0.988
+          ],
+          "near_misses": [
+            0.792,
+            0.883,
+            0.932
+          ]
+        },
+        "hits_of_222_if_so_many_false_hits_were_allowed": {
+          "0": 11,
+          "1": 13,
+          "3": 15,
+          "10": 63,
+          "20": 78
+        },
+        "closest_near_misses": [
+          {
+            "alike": 0.9962,
+            "kind": "language",
+            "cached": "What is the capital of Australia?",
+            "asked": "¿Cuál es la capital de Australia?"
+          },
+          {
+            "alike": 0.9954,
+            "kind": "order",
+            "cached": "राधा ने मोहन को कितने पैसे दिए?",
+            "asked": "मोहन ने राधा को कितने पैसे दिए?"
+          },
+          {
+            "alike": 0.9953,
+            "kind": "date",
+            "cached": "sunny ne kaam khatam kiya kya?",
+            "asked": "sunny ne kal kaam khatam kiya kya?"
+          }
+        ],
+        "one_question_ms": {
+          "p50_ms": 13.9,
+          "p95_ms": 15.5
+        },
+        "near_misses_of_483_let_through_at": {
+          "0.8": 359,
+          "0.85": 313,
+          "0.9": 209,
+          "0.95": 86
+        },
+        "two_near_misses": [
+          {
+            "alike": 0.9777,
+            "rewordings_closer_than_that": "90/222",
+            "cached": "Can I cancel my order after 24 hours?",
+            "asked": "Can you cancel my order after 24 hours?"
+          },
+          {
+            "alike": 0.9954,
+            "rewordings_closer_than_that": "13/222",
+            "cached": "राधा ने मोहन को कितने पैसे दिए?",
+            "asked": "मोहन ने राधा को कितने पैसे दिए?"
+          }
+        ]
+      }
+    ]
+  },
+  "chosen_rules": {
+    "commit": "a822f0c996908d18d225a8cc9019efdd42adc29d",
+    "by": "backend/tools/score_cache.py practice",
+    "run": "https://github.com/cs-gitrp/distill/actions/runs/51901336130",
+    "rules": "sha256:7f0ea00f87b3527da64a1cec21908a490f8cd8e3d430faec2df2704047761f3d",
+    "why_other_than_words_no_model": "evals/bars/2026-12-26-phase4-l1-cache-deviation-1.json",
+    "score": {
+      "near_misses": 483,
+      "false_hits": 0,
+      "false_hit_share_95_upper": 0.0062,
+      "other_wordings_hit": "40/222",
+      "other_wordings_hit_by_language": {
+        "english": "28/144",
+        "hindi": "4/30",
+        "hinglish": "8/48"
+      }
+    },
+    "a_look_that_finds_nothing_ms": {
+      "1 KB before the question": {
+        "p50": 0.054,
+        "p99": 0.082
+      },
+      "90 KB before the question": {
+        "p50": 0.374,
+        "p99": 0.523
+      }
+    }
+  }
+}

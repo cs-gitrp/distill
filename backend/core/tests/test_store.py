@@ -165,6 +165,14 @@ def test_a_students_own_answers_never_train_the_next_one(make):
     assert store.count("documind") == 5
 
 
+def test_an_answer_from_the_cache_is_counted_and_never_trains_anybody(make):
+    """It was written for an earlier request, maybe one in other words. Nor does a route nobody thought of."""
+    store = make()
+    store.write([event(1), event(2, route="cache", upstream_ms=None), event(3, route="something-new")])
+    assert [r["request_id"] for r in store.training_rows("documind")] == ["r1"]
+    assert store.count("documind") == 3
+
+
 def test_a_deletion_that_could_not_rewrite_the_file_is_finished_by_the_next_try(make, tmp_path, monkeypatch):
     store = make(lambda *_: (Scrubbed("x", "left-behind", ()),) * 2)
     store.write([event(n) for n in range(50)])

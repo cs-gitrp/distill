@@ -29,7 +29,7 @@ ROLES = frozenset(
     man men woman women boy boys girl girls mother father brother sister son daughter wife husband spouse family
     manager managers admin admins administrator administrators operator operators vendor vendors supplier suppliers
     contractor contractors professional professionals expert experts agent agents officer officers citizen citizens
-    aap tum tumhara aapka mera meri mere mujhe hum hamara unka uska iska naam
+    aap tum tumhara aapka mera meri mere mujhe hum hamara unka uska iska naam bhai bhaiya didi
     मैं मेरा मेरी मुझे हम हमारा आप आपका आपकी तुम वह वे उनका उसका लोग व्यक्ति ग्राहक मरीज़ डॉक्टर बच्चे बच्चा
     a an the and or of for with this that these those any all each every other new
     """.split()
@@ -59,6 +59,7 @@ SAID = [
         rf"\b(?:mer[aie]|[iu]s?n?k[aie]) (?:poora |pura )?naam {WORDS} (?:hai|h|tha)\b",
         rf"\bmain {WORDS} (?:bol|baat kar) rah[ai]\b",
         rf"(?:^|[,.;:!?]\s)\s*{WORDS} ke naam\b",
+        rf"(?:^|[,.;:!?]\s)\s*{WORDS} k[aie] (?:pan|aadhaa?r|number|phone|mobile|account|upi|email)\b",
     )
 ]
 NOT_A_NAME = NO_NAME | set("kya kaun kis galat sahi nahi nahin bhi toh to abhi yahan wahan pe par mein me aur".split())

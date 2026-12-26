@@ -24,7 +24,7 @@ the seeded PII set and spike A's chat set. **Planned:** the other rows. No trace
 | Names that are words | Constructed: conversations about people called Lucky, Honey or Baby, and questions about terms that look like names | own | 600 | C4, the scrubber's two mistakes; half for building, half scored once | none |
 | Common words that nobody is called | SCOWL (Debian `wamerican-small` 2020.12.07), Wikidata, the US census of 1990 | SCOWL's own free licence (notice in the file), CC0, public domain | 39,635 words | Part of the scrubber (ADR-0015) | None; the notice travels with the file |
 | Small public chat set | https://huggingface.co/datasets/HuggingFaceTB/everyday-conversations-llama3.1-2k | verify | about 2,000 conversations | Spike A only: does each candidate train on a T4? | Not used for any model we keep |
-| Paraphrase / near-miss cache set | Constructed from DocuMind questions with numbers/entities swapped | own | 500 pairs | Cache false-hit test | none |
+| Questions for the cache | Written by hand: rewordings, and near-misses with another number, name, person or order (`evals/cache/`) | own | 1,423 pairs in English, Hinglish and Hindi | Test of false hits (EVALS §10) | None |
 | Human labels | Chandan (DocuMind, CardioBot, tau2 human-played set) | own | ~200 per family + 30 tau2 tasks × 2 agents | Judge calibration, PPI, sim2real | Customers label their own in the review queue |
 | AppWorld (optional) | https://appworld.dev (verify) | verify | — | P2 comparison | Eval only |
 
@@ -39,7 +39,7 @@ tried Qwen3.5-4B, Gemma 4 E2B and Qwen3-4B-Instruct-2507, spike B Qwen3.5-9B. **
 | Qwen3.5-9B | https://huggingface.co/Qwen/Qwen3.5-9B | Apache-2.0 (verify card) | Tutor for OPD | Fine |
 | Gemma 4 E2B / E4B | https://blog.google/innovation-and-ai/technology/developers-tools/gemma-4/ | Apache-2.0 (from Gemma 4 on) | Second student family, still open: vLLM couldn't serve E2B on a T4 (ADR-0002) | Fine |
 | Qwen3-4B-Instruct-2507 | Hugging Face `Qwen/Qwen3-4B-Instruct-2507` (verify) | Apache-2.0 (verify) | Fallback student | Fine |
-| bge-m3 | Hugging Face `BAAI/bge-m3` | MIT (verify) | Signature embeddings (mining, router, cache) | Fine |
+| bge-m3 | Hugging Face `BAAI/bge-m3` | MIT (verify) | Signature embeddings (mining, router) | Fine |
 | GLiNER multi PII v1 | https://huggingface.co/urchade/gliner_multi_pii-v1 | Apache-2.0 (card read 24 Dec 2026) | Finds names in English, Hinglish and Devanagari; chosen by a comparison of 8 models (`results/2026-12-24-name-models.json`) | Fine |
 | Arch-Router-1.5B | https://huggingface.co/katanemo/Arch-Router-1.5B | **Custom Katanemo licence** ("other"; commercial use outside Katanemo's own Apache-2.0 products appears to need a separate licence: verify the official LICENSE) | Router baseline comparison only | Not shipped in production without a licence |
 | RouteLLM routers | https://github.com/lm-sys/RouteLLM | Apache-2.0 (verify) | Router baselines | Fine |
@@ -117,7 +117,7 @@ Temporal and chDB were tried in spike C only.
 | OPA | Apache-2.0 | policy |
 | ClickHouse | Apache-2.0 | trace store |
 | Postgres + pgvector | PostgreSQL / PostgreSQL | control plane |
-| Redis / RedisVL | Redis licence changed in 2024-25 (RSAL/SSPL, then AGPL option for Redis 8: verify); RedisVL MIT | cache, limits; Valkey (BSD) is the drop-in if licence matters |
+| Redis | Licence changed in 2024-25 (RSAL/SSPL, then AGPL option for Redis 8: verify) | limits, and a cache for several gateways; Valkey (BSD) is the drop-in if licence matters |
 | Redpanda | BSL 1.1 (source-available; verify) | event bus; Apache Kafka (Apache-2.0) is the alternative |
 | Langfuse | MIT core (ClickHouse-owned since Jan 2026) | Engineer's own traces |
 | OpenTelemetry SDKs, Collector | Apache-2.0 | telemetry |
