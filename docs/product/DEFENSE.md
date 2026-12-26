@@ -259,7 +259,7 @@ One line per failure: what was tried, what happened, what changed.
 | **Salt** | A random value mixed in before hashing, so that the same person has another hash in every list. |
 | **Temporal** | Runs long jobs as workflows that survive crashes and restarts. |
 | **OPA** | A policy engine: rules like "no training over budget" checked on every action. |
-| **MCP** | A standard way for AI apps to call tools on a server; Distill is to offer its tools through it. |
+| **MCP** | A standard way for AI apps to call tools on a server; Distill offers a look at its runs and small models through it, and a way back, but no way to approve. |
 | **MCP App** | A small UI an MCP server can show inside a chat app (the evidence card). |
 | **A2A** | A standard for agents to delegate tasks to other agents; an agent card describes what one can do. |
 | **AG-UI** | A standard for streaming an agent's steps to a web UI. |

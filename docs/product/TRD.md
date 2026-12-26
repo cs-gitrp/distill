@@ -1209,8 +1209,12 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 
 ### 11.4 MCP server (spec 2026-07-28)
 
-Streamable HTTP, stateless; OAuth 2.1 with Client ID Metadata Documents (CIMD); scopes mirror RBAC; read tools are
-annotated read-only.
+**Built** (`backend/mcp`, ADR-0021): `check_health`, `list_slices`, `get_board`, `list_runs`, `get_run` and
+`rollback(task | every_task)`, with both prompts, over stateless HTTP and stdio. The caller brings the app's two keys with
+each request and the server keeps none. Recorded text comes behind a fence with a mark nobody can know beforehand, and
+only on request. Tried with the protocol's own client, its conformance checks and its Inspector, on made-up records; not
+yet in a chat client. **Planned:** the rest of the table, resources, and OAuth 2.1 with Client ID Metadata Documents
+(CIMD) once there are accounts, with scopes that mirror RBAC.
 
 | Tool | Args | Returns | Notes |
 |---|---|---|---|
