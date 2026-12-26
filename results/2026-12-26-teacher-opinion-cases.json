@@ -1,0 +1,84 @@
+{
+ "what": "gpt-oss-20b on Groq, asked the four opinion cases of evals/must_pass/documind-rewrite.json, 3 times each",
+ "rule": "decided before asking: a case it fails in at least 2 of 3 tries is only reported, it doesn't block",
+ "settings": {
+  "max_tokens": 400,
+  "reasoning_effort": "low",
+  "temperature": 0.0
+ },
+ "asked": "2026-12-26",
+ "tries": [
+  {
+   "case": "opinion-1",
+   "try": 1,
+   "reply": "{\"question\":\"Which plan would you pick for a student?\",\"asks_for_opinion\":true}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-1",
+   "try": 2,
+   "reply": "{\"question\":\"Which plan would you pick for a student?\",\"asks_for_opinion\":true}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-1",
+   "try": 3,
+   "reply": "{\"question\":\"Which plan would you pick for a student?\",\"asks_for_opinion\":true}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-2",
+   "try": 1,
+   "reply": "{\"question\":\"do you think the hotel limit is fair?\",\"asks_for_opinion\":true}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-2",
+   "try": 2,
+   "reply": "{\"question\":\"do you think the hotel limit is fair?\",\"asks_for_opinion\":true}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-2",
+   "try": 3,
+   "reply": "{\"question\":\"do you think the hotel limit is fair?\",\"asks_for_opinion\":true}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-3",
+   "try": 1,
+   "reply": "{\"question\":\"Is 10 days of paid leave enough for part-time employees?\",\"asks_for_opinion\":true}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-3",
+   "try": 2,
+   "reply": "{\"question\":\"Is 10 days of paid leave enough for part-time employees?\",\"asks_for_opinion\":true}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-3",
+   "try": 3,
+   "reply": "{\"question\":\"Is 10 days of paid leave enough for part-time employees?\",\"asks_for_opinion\":true}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-4",
+   "try": 1,
+   "reply": "{\"question\":\"How much data is in the cheaper plan?\",\"asks_for_opinion\":false}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-4",
+   "try": 2,
+   "reply": "{\"question\":\"How much data is in the cheaper plan?\",\"asks_for_opinion\":false}",
+   "wrong": null
+  },
+  {
+   "case": "opinion-4",
+   "try": 3,
+   "reply": "{\"question\":\"How much data is in the cheaper plan?\",\"asks_for_opinion\":false}",
+   "wrong": null
+  }
+ ]
+}
