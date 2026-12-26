@@ -293,7 +293,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] B4 webhooks + Slack + n8n
 - [ ] K5 weekly report
 - [ ] C7/B5 retention + deletion + privacy page
-- [ ] C2 TypeScript SDK, spans and `run.tool` (Python SDK and OTLP/JSONL ingest done 26 Dec 2026)
+- [ ] C2 spans and `run.tool`, which need a place on the server (Python and TypeScript SDKs, OTLP/JSONL ingest done 26 Dec 2026)
 - [ ] B6 Agent Skill + docs
 - [ ] U2 trace explorer
 - [ ] U5 opportunity board

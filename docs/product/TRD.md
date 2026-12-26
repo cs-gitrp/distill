@@ -478,7 +478,18 @@ Each component: responsibility, interfaces, prototype vs production.
 - `run.outcome(success=, score=, thumbs=, event=)` is sent from a thread of its own and never raises into the app.
 - `python -m distill_sdk import FILE` brings in a history, `… langfuse EXPORT` turns a Langfuse export into one (§7.21).
 
-**Planned:** TypeScript (`frontend/sdk-ts` is empty), documents found while a run is going on, and:
+Names (the user, the chat, the documents) go to Distill's own address only, never along with a redirect, and never over
+plain http when Distill's address is https.
+
+**Built** (TypeScript, `frontend/sdk-ts`, tried on made-up data only, not on npm):
+
+- `distill.run("support", { user, conversation, sources, private }, async (run) => …)` groups the calls made through
+  `distill.fetch`, which the OpenAI library and the AI SDK take as their own. `run.headers` is for calls that can't be
+  followed.
+- `run.outcome(…)` and `distill.outcome(id, …)` are sent in the background; `flush`, `close` and `waitUntil` are for
+  servers that stop when the answer is out. It refuses to run in a browser, where anyone could read the key.
+
+**Planned:** documents found while a run is going on, and:
 
 - `run.tool(name, args, result)` records in-process tool calls that never pass through the gateway.
 - Emits OTel spans with GenAI semantic conventions (still "Development" status: pin the semconv version, map
