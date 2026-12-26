@@ -1,0 +1,41 @@
+name: Drift score
+
+# The practice half, on every change to what it depends on. The test half, once: when the checks are written down as
+# frozen and there is no result yet. The tool refuses checks, traffic or texts that are not the frozen ones.
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - evals/drift/**
+      - backend/evals/src/distill_evals/drift.py
+      - backend/tools/drift_traffic.py
+      - backend/tools/measure_drift.py
+      - .github/workflows/drift.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: drift-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  score:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: backend
+        shell: bash # turns on pipefail, so a crash before `tee` fails the job
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - run: uv sync --locked
+      - run: uv run --no-sync python tools/measure_drift.py practice | tee practice.json
+      - if: hashFiles('evals/drift/frozen.json') != '' && hashFiles('results/*-k1-drift.json') == ''
+        run: uv run --no-sync python tools/measure_drift.py test | tee test.json
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: drift-score
+          path: backend/*.json
