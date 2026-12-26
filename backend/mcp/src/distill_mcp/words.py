@@ -131,6 +131,7 @@ def health(found: dict[str, Any]) -> str:
             "answers_given_from_the_cache": cache["hits"],
             "questions_the_cache_had_no_answer_for": cache["misses"],
             "shadow_tries_skipped": found["shadows_skipped"],
+            "calls_refused_as_their_app_had_too_many_open": found["too_many_open"],
         },
     )
 
