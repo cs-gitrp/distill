@@ -32,8 +32,11 @@ COPY backend/core/src backend/gateway/src backend/control/src backend/learning/s
 RUN /app/bin/python -m compileall -q /code
 
 FROM gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd AS base
+# The front keeps unused connections for 60 s. If the server closed them first (5 s by default), a request could meet a
+# closing connection and go to a spare, which doesn't record it.
 ENV PYTHONPATH=/code PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
-    UVICORN_HOST=0.0.0.0 UVICORN_PORT=8080 UVICORN_ACCESS_LOG=false UVICORN_SERVER_HEADER=false
+    UVICORN_HOST=0.0.0.0 UVICORN_PORT=8080 UVICORN_ACCESS_LOG=false UVICORN_SERVER_HEADER=false \
+    UVICORN_TIMEOUT_KEEP_ALIVE=75
 EXPOSE 8080
 ENTRYPOINT ["/app/bin/python", "-m", "uvicorn"]
 CMD ["--factory", "distill_control.server:from_environment"]
