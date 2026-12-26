@@ -13,6 +13,7 @@ dependencies = [
     "distill-mcp",
     "distill-evals",
     "distill-envs",
+    "distill-engineer",
     "meridian-harness",
 ]
 
@@ -20,7 +21,7 @@ dependencies = [
 package = false
 
 [tool.uv.workspace]
-members = ["core", "gateway", "control", "learning", "serving", "sdk-py", "mcp", "evals", "envs", "harness"]
+members = ["core", "gateway", "control", "learning", "serving", "sdk-py", "mcp", "evals", "envs", "engineer", "harness"]
 
 [tool.uv.sources]
 distill-core = { workspace = true }
@@ -32,6 +33,7 @@ distill-sdk = { workspace = true }
 distill-mcp = { workspace = true }
 distill-evals = { workspace = true }
 distill-envs = { workspace = true }
+distill-engineer = { workspace = true }
 meridian-harness = { workspace = true }
 
 [dependency-groups]
@@ -62,9 +64,9 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 [tool.mypy]
 strict = true
 exclude = ["/tests/", "/spikes/"]
-files = ["core/src", "gateway/src", "control/src", "learning/src", "serving/src", "sdk-py/src", "mcp/src", "evals/src", "envs/src", "harness/src", "tools"]
+files = ["core/src", "gateway/src", "control/src", "learning/src", "serving/src", "sdk-py/src", "mcp/src", "evals/src", "envs/src", "engineer/src", "harness/src", "tools"]
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"
-pythonpath = ["gateway/tests", "harness/tests", "control/tests", "envs/tests", "tools"]
-testpaths = ["core/tests", "gateway/tests", "control/tests", "learning/tests", "serving/tests", "sdk-py/tests", "mcp/tests", "evals/tests", "envs/tests", "harness/tests", "tools/tests"]
+pythonpath = ["gateway/tests", "harness/tests", "control/tests", "envs/tests", "engineer/tests", "tools"]
+testpaths = ["core/tests", "gateway/tests", "control/tests", "learning/tests", "serving/tests", "sdk-py/tests", "mcp/tests", "evals/tests", "envs/tests", "engineer/tests", "harness/tests", "tools/tests"]
