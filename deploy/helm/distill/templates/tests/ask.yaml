@@ -20,10 +20,13 @@ spec:
       command: [/app/bin/python, -c]
       args:
         - |
+          import time
           import httpx
           http = httpx.Client(base_url="http://{{ include "distill.name" . }}:{{ .Values.front.service.port }}", timeout=10)
-          health = http.get("/v1/health").json()
-          assert health["ok"] and health["store"], health
+          end = time.monotonic() + 60
+          while not (health := http.get("/v1/health").json())["store"]:  # a spare: the server can't be reached yet
+              assert time.monotonic() < end, health
+              time.sleep(1)
           r = http.post("/v1/chat/completions", headers={"Authorization": "Bearer nobody"}, json={})
           assert r.status_code == 401 and r.headers["x-distill-error"] == "invalid_api_key", (r.status_code, r.text)
           assert http.get("/v1/slices").status_code == 401

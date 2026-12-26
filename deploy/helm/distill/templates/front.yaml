@@ -27,6 +27,8 @@ data:
         zone gateway 64k;
         # after three failures it is left alone for two seconds, then tried again; what is over its share goes to a spare
         server {{ $name }}-server:8080 max_fails=3 fail_timeout=2s max_conns={{ max 1 (div .Values.front.serverTakes .Values.front.replicas) }};
+        # twice, so that a spare that is just coming or going isn't the last chance
+        server {{ $name }}-spare:8080 backup max_fails=0;
         server {{ $name }}-spare:8080 backup max_fails=0;
         keepalive 0;  # a new connection for each request: an open one would still lead to a server that hangs
       }
@@ -52,10 +54,10 @@ data:
 
         location / {
           proxy_pass http://gateway;
-          # A request whose server went away before the first byte of an answer is sent once more, to a spare. The
+          # A request whose server went away before the first byte of an answer is sent again, to a spare. The
           # provider may then have worked, and billed, twice; the customer gets an answer.
           proxy_next_upstream error timeout non_idempotent;
-          proxy_next_upstream_tries 2;
+          proxy_next_upstream_tries 3;
         }
         # Orders and records are for the server alone. A spare would say "done" to a stop that stopped nothing.
         location ~ ^/v1/(forget|slices|runs|board) { proxy_pass http://server; }
