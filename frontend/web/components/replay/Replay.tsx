@@ -5,7 +5,7 @@ import data from "@/data/runs.json";
 import { clock, counted, given, length, lines, number, said, spent, stage as look, type Recording, type Run, type Step } from "@/lib/replay";
 import { count, day, tongue } from "@/lib/format";
 import { Money, useMoney } from "../Currency";
-import { reach, type Room } from "@/lib/room";
+import { reach, upright, type Room } from "@/lib/room";
 import { keep } from "../Keep";
 import { big, faces, SCALE, small, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
@@ -120,8 +120,8 @@ export function Replay() {
       if (dt && chapter === "meals" && is === "working") s.big.squash.speed += Math.sin(performance.now() / 85) * dt * 2.6; // it chews
       if (!rain.current || !dt) return;
       const box = words.current!.getBoundingClientRect();
-      if (chapter !== "meals") rain.current.clear();
       const over = box.bottom < b.top; // on a phone its words stand over its head
+      if (chapter !== "meals" || (!over && upright(innerWidth, innerHeight))) rain.current.clear(); // or it is already on its way up behind them
       const landed = rain.current.step(dt, b, over ? { x: b.x, y: box.bottom + 10 } : { x: box.right + 30, y: box.bottom - box.height * 0.3 }, over ? box.bottom + 8 : undefined);
       if (landed) {
         s.big.squash.speed += Math.min(0.5, landed * 0.009);
