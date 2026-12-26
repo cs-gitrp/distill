@@ -86,6 +86,12 @@ def test_a_wrong_setting_is_named_and_not_shown(env, says):
     assert says in str(stopped.value) and "secret-1" not in str(stopped.value)
 
 
+@pytest.mark.parametrize("hosts", ["https://mcp.example.com", "a.example, b.example/mcp", "*"])
+def test_a_name_that_would_never_come_is_refused(hosts):
+    with pytest.raises(SystemExit, match="DISTILL_MCP_HOSTS wants names"):
+        main(["http"], {"DISTILL_URL": "https://x.example", "DISTILL_MCP_HOSTS": hosts})
+
+
 @pytest.mark.parametrize("url", ["http://127.0.0.1:8000", "http://[::1]:8000", "http://gateway:8000", "https://a.b/c/"])
 def test_addresses_that_are_fine(url):
     assert address(f" {url} ") == url.rstrip("/")

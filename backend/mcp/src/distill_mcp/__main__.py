@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import contextlib
 import os
+import re
 import sys
 from collections.abc import Mapping, Sequence
 
@@ -30,15 +31,22 @@ def main(asked: Sequence[str] | None = None, env: Mapping[str, str] = os.environ
     try:
         distill = Distill(address(env.get("DISTILL_URL", "")))
         keys = keys_from(env) if args.way == "stdio" else None
+        hosts = hosts_from(env) if args.way == "http" else []
     except ValueError as e:
         sys.exit(f"distill-mcp: {e}")
     with contextlib.suppress(KeyboardInterrupt):
         if keys:
             build(distill, keys).run("stdio")
         else:
-            hosts = [h.strip() for h in env.get("DISTILL_MCP_HOSTS", "").split(",") if h.strip()]
-            print(f"distill-mcp: listening on http://{args.host}:{args.port}/mcp", file=sys.stderr)
+            print(f"distill-mcp: starting at http://{args.host}:{args.port}/mcp", file=sys.stderr)
             uvicorn.run(http_app(distill, hosts), host=args.host, port=args.port, log_level="warning")
+
+
+def hosts_from(env: Mapping[str, str]) -> list[str]:
+    hosts = [h.strip() for h in env.get("DISTILL_MCP_HOSTS", "").split(",") if h.strip()]
+    if not all(re.fullmatch(r"[\w.-]+(:\d+)?", h) for h in hosts):  # it would be waited for, and never come
+        raise ValueError("DISTILL_MCP_HOSTS wants names such as mcp.example.com, without https:// and without a path")
+    return hosts
 
 
 def keys_from(env: Mapping[str, str]) -> Keys:

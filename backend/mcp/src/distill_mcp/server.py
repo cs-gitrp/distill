@@ -18,6 +18,7 @@ from hashlib import sha256
 from inspect import cleandoc
 from typing import Annotated, Any
 
+import anyio
 from mcp.server.caching import CacheHint
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.tools import Tool
@@ -27,7 +28,7 @@ from pydantic import Field, StrictBool
 from starlette.datastructures import Headers
 from starlette.requests import Request
 from starlette.responses import JSONResponse
-from starlette.types import ASGIApp, Receive, Scope, Send
+from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from distill_mcp import words
 from distill_mcp.api import LOCAL, UNSURE, Distill, Refused
@@ -37,6 +38,7 @@ KEY = re.compile(r"[\x21-\x7e]{1,512}")  # what fits in a header. Anything else 
 A_MINUTE = 60  # questions one caller may ask. The board is counted anew every time
 LONGEST_ARGUMENT = 512
 SMALL = 64_000  # bytes of a request to this server
+ASKING_S = 60.0  # for a whole request, twice what the Distill server gets: one that never ends must not stay for ever
 
 INSTRUCTIONS = """Distill records the model calls of an AI app, trains small models to take over single jobs, proves \
 them, and lets them answer in steps, with a way back. These tools say how that is going for one app. They can't start \
@@ -230,10 +232,13 @@ def _tool(does: Callable[..., Any], title: str, changes: bool = False, strangers
     return tool
 
 
-def http_app(distill: Distill, hosts: Sequence[str] = (), a_minute: int = A_MINUTE) -> ASGIApp:
+def http_app(
+    distill: Distill, hosts: Sequence[str] = (), a_minute: int = A_MINUTE, asking_s: float = ASKING_S
+) -> ASGIApp:
     """The server over streamable HTTP, at /mcp. `hosts` are the names it is reached by besides this machine's own.
     It never takes a key from anywhere but the request."""
-    local = [f"[{h}]:*" if ":" in h else f"{h}:*" for h in LOCAL]
+    names = [f"[{h}]" if ":" in h else h for h in LOCAL]
+    local = [*names, *(f"{h}:*" for h in names)]  # on port 80 a client leaves the port out
     guard = TransportSecuritySettings(
         allowed_hosts=[*local, *hosts, *(f"{h}:*" for h in hosts)],
         allowed_origins=[*(f"http://{h}" for h in local), *(f"https://{h}" for h in hosts)],
@@ -252,6 +257,19 @@ def http_app(distill: Distill, hosts: Sequence[str] = (), a_minute: int = A_MINU
                 said = {"error": f"Send a Distill key: `Authorization: Bearer <reading key>`, `{APP_HEADER}`, or both."}
                 refused = JSONResponse(said, 401, {"WWW-Authenticate": 'Bearer realm="distill"'})
                 return await refused(scope, receive, send)
-        await app(scope, receive, send)
+        answered = False
+
+        async def answer(message: Message) -> None:
+            nonlocal answered
+            answered = True
+            await send(message)
+
+        if scope["type"] != "http":  # starting and stopping
+            return await app(scope, receive, send)
+        with anyio.move_on_after(asking_s):
+            return await app(scope, receive, answer)
+        if not answered:
+            late = "This took too long. A rollback may have happened all the same: look at list_slices."
+            await JSONResponse({"error": late}, 408)(scope, receive, send)
 
     return with_a_key

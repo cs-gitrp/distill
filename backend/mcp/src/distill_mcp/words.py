@@ -45,7 +45,8 @@ IN_THE_WAY = (
 
 
 def fenced(words: str, data: Any) -> str:
-    return FENCE.format(words=words, mark=secrets.token_hex(4), data=json.dumps(data, ensure_ascii=False))
+    inside = json.dumps(data, ensure_ascii=False, allow_nan=False)  # NaN is no count: a ValueError, see `read`
+    return FENCE.format(words=words, mark=secrets.token_hex(4), data=inside)
 
 
 def cut(value: Any, longest: int = NAME) -> Any:

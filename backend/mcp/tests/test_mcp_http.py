@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import socket
 
 import httpx
 import pytest
@@ -130,6 +131,17 @@ def test_a_page_in_a_browser_or_another_name_for_this_machine_is_refused(server)
     assert post(url, **WEB, Host="mcp.example.com").status_code == 200
     assert post(url, **WEB, Host="mcp.example.com", Origin="https://mcp.example.com").status_code == 200
     assert post(url, **WEB, Origin="http://localhost:6274").status_code == 200
+    assert post(url, **WEB, Host="localhost", Origin="http://localhost").status_code == 200  # port 80
+
+
+def test_a_request_that_never_ends_is_let_go(tmp_path):
+    app, _ = two_apps(tmp_path)
+    with serve(http_app(Distill(URL, Wire(app)), asking_s=0.5)) as url:
+        with socket.create_connection(("127.0.0.1", int(url.rpartition(":")[2])), timeout=10) as line:
+            asks = {"Host": "localhost", **HEADERS, **WEB, "Content-Type": "application/json", "Content-Length": "99"}
+            line.sendall("\r\n".join(["POST /mcp HTTP/1.1", *(f"{k}: {v}" for k, v in asks.items()), "", "{"]).encode())
+            assert line.recv(1000).startswith(b"HTTP/1.1 408 ")
+        assert post(url, **WEB).status_code == 200
 
 
 def test_requests_that_arent_any(server):

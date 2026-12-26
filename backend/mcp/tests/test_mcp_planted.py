@@ -153,6 +153,21 @@ def test_whatever_the_distill_server_answers_the_model_gets_a_plain_sentence(too
     asyncio.run(look())
 
 
+@pytest.mark.parametrize("number", [b"NaN", b"Infinity", b"-1e999"])
+def test_what_is_no_number_is_never_shown_as_a_count(number):
+    counts = b'{"written":1,"waiting":0,"dropped":0,"failed":0}'
+    body = b'{"store":true,"capture":%b,"cache":{"hits":%b,"misses":0},"shadows_skipped":0}'
+
+    async def look():
+        async with chat(plays(body=body % (counts, b"7"))) as client:
+            assert recorded((await ask(client, "check_health"))[1])[1]["answers_given_from_the_cache"] == 7
+        async with chat(plays(body=body % (counts, number))) as client:
+            failed, text = await ask(client, "check_health")
+            assert failed and "isn't one this MCP server knows" in text
+
+    asyncio.run(look())
+
+
 class Broken(httpx.AsyncBaseTransport):
     def __init__(self, breaks):
         self.breaks = breaks
