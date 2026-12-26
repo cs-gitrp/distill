@@ -17,6 +17,7 @@ webhook: {}  # {secret, key}. A Slack-style address that hears about every move 
 #     upstream: groq  # or gemini, openrouter, an https address, or a service inside the cluster
 #     key: {secret: distill, key: documind-web}  # what the app sends to us
 #     upstreamKey: {secret: distill, key: groq}  # what we send to the provider
+#     readerKey: {secret: distill, key: documind-reader}  # optional: reads the records back. Not for the app itself
 #     keep: metadata  # off, metadata or content
 #     explicitContent: true
 apps: []
@@ -28,6 +29,8 @@ slices: []
 cards:  # a ConfigMap with the evidence cards and their must-pass cases; `items` gives them their folders back
   configMap: ""
   items: []
+
+prices: ""  # a file of `cards.items` like config/prices.json, so that a recorded run can say what it cost
 
 keepText: false  # also keep scrubbed text. Needs the image's `text` flavour
 retentionDays: 90  # the most there is

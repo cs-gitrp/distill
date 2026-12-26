@@ -83,6 +83,12 @@ securityContext:
 {{- $_ := set $keys $ref .name -}}
 {{- $_ := set $names (printf "%s/%s" .tenant .name) true -}}
 {{- end -}}
+{{- range .Values.apps }}
+{{- $app := .name }}
+{{- with .readerKey }}
+{{- if hasKey $keys (printf "%s/%s" .secret .key) }}{{ fail (printf "the readerKey of %s is an app's key: whoever has that could read what was recorded" $app) }}{{ end -}}
+{{- end -}}
+{{- end -}}
 {{- with .Values.approverKey }}
 {{- if hasKey $keys (printf "%s/%s" .secret .key) }}{{ fail "approverKey is an app's key: that app could approve its own model" }}{{ end -}}
 {{- end -}}

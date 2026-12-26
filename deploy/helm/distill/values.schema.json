@@ -54,6 +54,7 @@
           "upstream": {"anyOf": [{"enum": ["groq", "gemini", "openrouter"]}, {"$ref": "#/definitions/address"}]},
           "key": {"$ref": "#/definitions/ref"},
           "upstreamKey": {"$ref": "#/definitions/ref"},
+          "readerKey": {"$ref": "#/definitions/ref"},
           "keep": {"enum": ["off", "metadata", "content"]},
           "explicitContent": {"type": "boolean"}
         }
@@ -91,6 +92,7 @@
       "additionalProperties": false,
       "properties": {"configMap": {"type": "string"}, "items": {"type": "array"}}
     },
+    "prices": {"type": "string"},
     "keepText": {"type": "boolean"},
     "retentionDays": {"type": "number", "exclusiveMinimum": 0, "maximum": 90},
     "server": {

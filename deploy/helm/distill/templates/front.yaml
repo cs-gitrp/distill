@@ -57,8 +57,8 @@ data:
           proxy_next_upstream error timeout non_idempotent;
           proxy_next_upstream_tries 2;
         }
-        # Orders are for the server alone. A spare would say "done" to a stop that stopped nothing.
-        location ~ ^/v1/(forget|slices) { proxy_pass http://server; }
+        # Orders and records are for the server alone. A spare would say "done" to a stop that stopped nothing.
+        location ~ ^/v1/(forget|slices|runs|board) { proxy_pass http://server; }
         location = /front { access_log off; return 200 "ok\n"; }
 
         error_page 413 @large;

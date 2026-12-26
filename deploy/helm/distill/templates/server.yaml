@@ -43,6 +43,18 @@ spec:
             {{- include "distill.secretEnv" (list (printf "SLICE_%d_KEY" $i) .) | nindent 12 }}
             {{- end }}
             {{- end }}
+            {{- $readers := list }}
+            {{- range $i, $app := .Values.apps }}
+            {{- with $app.readerKey }}
+            {{- $readers = append $readers (dict "tenant" $app.tenant "app" $app.name "key_env" (printf "READER_%d_KEY" $i)) }}
+            {{- include "distill.secretEnv" (list (printf "READER_%d_KEY" $i) .) | nindent 12 }}
+            {{- end }}
+            {{- end }}
+            - name: DISTILL_READERS
+              value: {{ include "distill.json" $readers }}
+            {{- with .Values.prices }}
+            - {name: DISTILL_PRICES, value: {{ printf "/cards/%s" . | quote }}}
+            {{- end }}
             {{- with .Values.approverKey }}
             {{- include "distill.secretEnv" (list "DISTILL_APPROVER_KEY" .) | nindent 12 }}
             {{- end }}

@@ -8,6 +8,7 @@ apps:
     upstream: groq
     key: {secret: distill, key: documind-web}
     upstreamKey: {secret: distill, key: groq}
+    readerKey: {secret: distill, key: documind-reader}
     keep: content
 slices:
   - tenant: documind
@@ -17,6 +18,7 @@ slices:
     reads: {question: {text: [3, 400]}, asks_for_opinion: yes_or_no}
     card: results/cards/rewrite.json
     student: {model: rewrite-0123456789ab, base_url: "https://student.example.com/v1", key: {secret: distill, key: student}}
+prices: config/prices.json
 cards:
   configMap: distill-cards
-  items: [{key: rewrite.json, path: results/cards/rewrite.json}, {key: cases.json, path: evals/must_pass/documind-rewrite.json}]
+  items: [{key: rewrite.json, path: results/cards/rewrite.json}, {key: cases.json, path: evals/must_pass/documind-rewrite.json}, {key: prices.json, path: config/prices.json}]
