@@ -128,6 +128,7 @@
       "additionalProperties": false,
       "properties": {
         "replicas": {"type": "integer", "minimum": 2},
+        "serverTakes": {"type": "integer", "minimum": 1, "maximum": 999},
         "image": {"type": "string", "pattern": "@sha256:[0-9a-f]{64}$"},
         "resources": {"$ref": "#/definitions/resources"},
         "service": {

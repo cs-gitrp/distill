@@ -58,6 +58,9 @@ spare:
 # It speaks plain HTTP: put TLS in front of it.
 front:
   replicas: 2
+  # Requests at the server at once, from all fronts together. More than that go to a spare, unrecorded, instead of
+  # waiting in line. Stay under 1,000: the server has no more connections to providers than that.
+  serverTakes: 900
   image: docker.io/nginxinc/nginx-unprivileged:1.30-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
   resources:
     requests: {cpu: 100m, memory: 32Mi}

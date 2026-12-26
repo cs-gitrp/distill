@@ -25,8 +25,8 @@ data:
 
       upstream gateway {
         zone gateway 64k;
-        # after three failures it is left alone for two seconds, then tried again
-        server {{ $name }}-server:8080 max_fails=3 fail_timeout=2s;
+        # after three failures it is left alone for two seconds, then tried again; what is over its share goes to a spare
+        server {{ $name }}-server:8080 max_fails=3 fail_timeout=2s max_conns={{ max 1 (div .Values.front.serverTakes .Values.front.replicas) }};
         server {{ $name }}-spare:8080 backup max_fails=0;
         keepalive 64;
       }
