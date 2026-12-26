@@ -1,6 +1,7 @@
 .home { position: relative; }
 /* the film: one line at a time, like subtitles */
-.titles { position: fixed; inset: auto 0 7svh; z-index: 3; pointer-events: none; display: grid; justify-items: center; }
+.titles { position: fixed; inset: auto 0 7svh; z-index: 3; pointer-events: none; display: grid; place-items: end center; }
+.titles span { display: inline-block; }
 .titles p {
   grid-area: 1 / 1; padding: 0.22em 0.55em 0.3em; background: var(--ground); font: 900 var(--lead)/1 var(--loud); font-stretch: 118%;
   letter-spacing: -0.04em; text-align: center; border-radius: 0.24em; max-width: 92vw; scale: 0.6; opacity: 0; transition: scale 0.25s var(--out), opacity 0.15s;
@@ -124,6 +125,9 @@ section[id="hundred"] .game > :nth-child(n + 3) { grid-column: 2; }
 .end h2 span:last-child { font-size: 1.12em; font-stretch: 140%; font-weight: 900; letter-spacing: -0.05em; margin-left: -0.03em; }
 .end h2 + p { margin-top: var(--next); }
 
+/* where the question and its three answers don't fit on one line, the answers get the next one to themselves */
+@media (max-width: 1240px) { .break legend { float: none; width: 100%; padding: 0; } }
+
 /* Phones, and tablets held upright: the words on top, the two below them. */
 @media (max-width: 819px), (max-aspect-ratio: 1/1) {
   .words, section[id] .words { left: var(--side); right: var(--side); top: 4.3rem; bottom: auto; width: auto; --col: calc(100vw - 2 * var(--side)); }
@@ -136,7 +140,6 @@ section[id="hundred"] .game > :nth-child(n + 3) { grid-column: 2; }
   .replies i { width: 9px; height: 9px; }
   .replies { gap: 4px; min-height: 3.6rem; }
   .break fieldset { column-gap: 1.2rem; }
-  .break legend { float: none; width: 100%; padding: 0; }
   .break[data-over] fieldset { display: none; } /* it comes back with "Let me try again" */
   section[id="hundred"] .game { column-gap: var(--near); }
   section[id="hundred"] .game > :nth-child(n + 3) { grid-column: 1 / -1; }

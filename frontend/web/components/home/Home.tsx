@@ -33,7 +33,7 @@ export function Home() {
       <World {...world} />
       <div className={css.titles} aria-hidden="true" data-scene={scene ?? undefined}>
         <p data-for="bead">This is one million numbers.</p>
-        <p data-for="you">This is 2,274 million. It’s you.</p>
+        <p data-for="you"><span>This is 2,274 million.</span> <span>It’s you.</span></p>
         <p data-for="teacher">And that is your teacher.</p>
       </div>
 
@@ -460,8 +460,8 @@ function Broken({ stage, active }: On) {
       <div className={css.break} data-over={over || undefined}>
         {over ? (
           <>
-            <p className={css.plain}>Caught after {d.after} answers. Every bad one was thrown away and the giant answered instead, so nobody ever saw it. In {count(d.drills)} simulated runs like this one, {d.caught === d.drills ? "every one was caught" : `${count(d.caught)} were caught`}, half of them within {d.median}.</p>
-            <p className={css.small}>A fainter fault takes longer: at 1 bad answer in 100, half the runs took more than {count(Math.round(FAINT.median / 100) * 100)}, and {count(FAINT.drills - FAINT.caught)} of {count(FAINT.drills)} weren’t caught within {count(drill.weak.replies)}. An answer that reads well but is wrong shows only if it breaks one of the questions nobody may miss, which are asked again every hour.</p>
+            <p className={css.plain}>Caught after {d.after} answers. For every bad one the giant answered instead, so nobody ever saw it. In {count(d.drills)} simulated runs like this, {d.caught === d.drills ? "every one was caught" : `${count(d.caught)} were caught`}, half of them within {d.median}.</p>
+            <p className={css.small}>A fainter fault takes longer: at 1 bad answer in 100, half the runs took over {count(Math.round(FAINT.median / 100) * 100)}, and {count(FAINT.drills - FAINT.caught)} of {count(FAINT.drills)} weren’t caught within {count(drill.weak.replies)}. A wrong answer that reads well shows only on the questions nobody may miss, asked again every hour.</p>
           </>
         ) : (
           <p className={css.plain}>You passed, and you’ve answered well {drill.good_first} times. Now some of your answers turn to noise. This is Distill’s real rollback code, fed with simulated answers.</p>

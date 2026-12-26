@@ -17,7 +17,7 @@ const stand = (m: Room, r: number) => m.H * 0.965 - r * 0.96;
 const size = (m: Room, high: number, wide: number) => Math.min(m.H * high, m.W * wide);
 /** On a phone the words have the top. What is left for the two: from where, and how large the small one can be with air above it. */
 const foot = (m: Room, air = 0.5) => {
-  const top = Math.min(m.under() + m.H * 0.025, m.H * 0.72);
+  const top = Math.min(m.under() + m.H * 0.025, m.H * 0.84);
   return { top, you: Math.min(m.W * 0.2, (m.H * 0.965 - top) / (1.96 + air)) };
 };
 
@@ -125,8 +125,8 @@ const hill: Shot = (m) => {
     return { big: big(W * 0.5, top + you * SCALE * 1.3, you * SCALE * 1.3, { ...asleep, up: 0.8, eye: 0.1 }), small: small(W * 0.54, top - you * 0.88, you, { ...asleep, air: 1 }) };
   }
   const r = size(m, 0.9, 0.42);
-  const you = r / SCALE;
   const top = H * 0.64;
+  const you = Math.min(r / SCALE, (top - m.top - H * 0.03) / 1.9); // its head stays under the menu
   const me = m.beside(small(W * 0.75, top - you * 0.9, you, { ...asleep, air: 1 }), 1, W * 0.03);
   return { big: big(me.x - you * 0.1, top + r, r, { ...asleep, up: 0.7 }), small: me };
 };

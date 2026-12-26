@@ -10,6 +10,8 @@ export const stoppable = (page) =>
     const waiting = [];
     let held = false;
     globalThis.requestAnimationFrame = (f) => raf((t) => (held ? waiting.push(f) : f(t)));
+    const later = globalThis.setTimeout; // or the words change between measuring them and taking the picture
+    globalThis.setTimeout = (f, ms, ...a) => later(() => (held ? waiting.push(() => f(...a)) : f(...a)), ms);
     let paused = []; // kept here: one that is stopped on its last frame is no longer among the page's animations
     globalThis.stopTime = (stop) => {
       held = stop;

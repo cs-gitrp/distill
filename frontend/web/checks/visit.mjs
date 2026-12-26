@@ -53,7 +53,7 @@ async function visit({ name, path, size, theme, play, quiet = () => false }) {
         if (r.bottom > innerHeight + 1) out.push(`below the screen by ${Math.round(r.bottom - innerHeight)}: ${name}`);
         if (r.top < menu - 14) out.push(`under the menu by ${Math.round(menu - r.top)}: ${name}`);
       }
-      const { violations } = await globalThis.axe.run(document, { resultTypes: ["violations"] });
+      const { violations } = await globalThis.axe.run({ exclude: ["[data-cut=giant]"] }, { resultTypes: ["violations"] }); // a word cut along the giant's outline: see.mjs measures that
       for (const v of violations) out.push(`axe ${v.id} x${v.nodes.length}: ${v.nodes[0].target} ${v.nodes[0].failureSummary.split("\n")[1] ?? ""}`);
       return out;
     }, low);
