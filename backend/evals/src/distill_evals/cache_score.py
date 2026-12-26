@@ -9,7 +9,6 @@ from typing import Any
 from distill_evals.cache_pairs import Pair
 
 BAR = 0.01
-GRID = [n / 1000 for n in range(500, 1000, 5)]
 
 
 def most(k: int, n: int, sure: float = 0.95) -> float:
@@ -23,14 +22,6 @@ def most(k: int, n: int, sure: float = 0.95) -> float:
         few = math.fsum(math.comb(n, i) * p**i * (1 - p) ** (n - i) for i in range(k + 1))
         low, high = (p, high) if few > 1 - sure else (low, p)
     return high
-
-
-def threshold(pairs: Sequence[Pair], alike: Sequence[float], fits: Sequence[bool]) -> float | None:
-    """The registered way: the lowest value of the grid that keeps every near-miss out, raised by a quarter of what is
-    left up to 1. None when no value does."""
-    wrong = [a for p, a, f in zip(pairs, alike, fits, strict=True) if f and not p.may_share]
-    lowest = next((t for t in GRID if not any(a >= t for a in wrong)), None)
-    return None if lowest is None else round(lowest + (1 - lowest) / 4, 4)
 
 
 def report(pairs: Sequence[Pair], hit: Sequence[bool]) -> dict[str, Any]:

@@ -1,42 +1,26 @@
-"""What two questions must have in common before one may get the other's answer (the guard of the answer cache).
+"""The plain form of a question. Two questions whose plain form is the same may get the same answer.
 
-A model that compares meanings puts "after 24 hours" next to "after 48 hours", and "did Asha pay Rohan" next to "did
-Rohan pay Asha": to it they are nearly the same. So code reads the wording first. Two questions fit when they are in the
-same language and have the same words, but for those that change nothing ("please", "the") and for a few ways of saying
-the same ("how can I" and "how do I"). Numbers, units and names count as words, so a single other digit is enough to
-keep two questions apart.
+"What's the notice period for tenants?" and "Tell me the notice period for tenants" have the same plain form. "How much
+notice do tenants have to give?" has another, though it means the same: that mistake costs a call to the model. The
+other mistake gives somebody a wrong answer. So everything counts, down to the order of the words and the commas, but
+for the few things below. Each has to find something on the practice pairs, by itself or for its group, and to survive
+a hunt for an ordinary question that gets another answer by it. Most ideas didn't: without "is", "who is paid" would be
+"who paid". If "how do I" were just "how", "how do I pay" would be "how is the pay". "Asha's review" is not always "the
+review of Asha", and what is possible is not always allowed (gateway/tests/test_wording.py has them all).
 
-Only English, Hinglish and Hindi are read, told by their small words. Nothing else has been measured, so a question in
-another language, or a long one, never fits any other.
+No model compares the meanings. We tried two, and to both "can I cancel my order" is closer to "can you cancel my order"
+than most real rewordings are to each other (ADR-0012).
 
-What is wrongly refused here costs one call to the model. What is wrongly let through gives somebody a wrong answer.
+English, Hinglish and Hindi are read, told by their small words. Nothing else has been measured, so a question in
+another language, or a long one, has no plain form. Nor has one that holds a text of its own.
 """
 
 from __future__ import annotations
 
 import re
 import unicodedata
-from collections import Counter
-from dataclasses import dataclass
 
 LONGEST = 200  # letters
-
-
-@dataclass(frozen=True, slots=True)
-class Wording:
-    language: str
-    words: tuple[str, ...]  # those that count, in the order they came
-    amounts: tuple[str, ...]  # of them: numbers with their units
-    names: tuple[str, ...]  # of them: written with a capital, or with a digit or a sign inside
-
-
-def fits(a: Wording, b: Wording) -> bool:
-    return (
-        a.language == b.language
-        and a.amounts == b.amounts
-        and a.names == b.names
-        and Counter(a.words) == Counter(b.words)
-    )
 
 
 def _set(text: str) -> frozenset[str]:
@@ -47,7 +31,8 @@ def _set(text: str) -> frozenset[str]:
 SMALL = {
     "en": _set(
         "a an the of are was were does did how what which who whom when where why can could may must should will would "
-        "i my you your we our it its this that these those in at on for from with and or if there be tell please"
+        "i my you your we our it its this that these those in at on for from with by after before during until and or "
+        "if there be tell please"
     ),
     "hinglish": _set(
         "hai hain tha thi hoga hogi ka ki ke ko se mein ne pe kya kaise kitna kitne kitni kab kahan kaun kaunsa kis "
@@ -58,102 +43,107 @@ SMALL = {
         "नहीं और या मेरा मेरी मैं करें"
     ),
 }
-# Whole turns of phrase, replaced before anything else is looked at. "What is the fee" asks for "the fee". "What is a
-# joke" doesn't ask for one, so it stays as it is, and so does "tell me a joke".
+# What makes it a question or an order when there is no question mark: one of these words, or one of the others in
+# front. "Is the office open" asks. "The office is open" does not.
+ASKING = _set(
+    "how what which who whom whose when where why tell explain show list describe summarise summarize "
+    "kya kaise kitna kitne kitni kab kahan kaun kaunsa kis kisne kise kyun kyon batao bataiye dikhao "
+    "क्या कैसे कितना कितने कितनी कब कहाँ कौन किसे किसने क्यों बताइए बताओ बताएँ"
+)
+IN_FRONT = _set("is are am do does did was were has have can could may must should will would")
+# "How do I rank" asks for a place, "how to rank" for a way to get there.
+STATES = "rank|rate|score|compare|differ|look|sound|feel|appear|do|perform|stand|get paid"
+SMALL_WORDS = frozenset().union(*SMALL.values(), ASKING, IN_FRONT)
+# Turns of phrase that ask for the same.
+OF = r" (?:ka|ki)(?: (?!ka|ki|ke|ko|se|ne|mein|me|par|pe)\S+){1,3}"  # "lucky ka number", not "diwali ke baad"
+OF_HI = r" (?:का|की)(?: (?!का|की|के|को|से|ने|में|पर)\S+){1,3}"
+# "kya milega" asks what, "milega kya" whether. Only behind one of these it is always "whether".
+WHOSE = r"(?=.* (?:ka|ki|ke|ko|ne|se|mein|me|par|pe) |(?:main|mera|meri|mere|yeh|ye|woh) )"
+WHOSE_HI = r"(?=.* (?:का|की|के|को|ने|से|में|पर) |(?:मैं|मेरा|मेरी|मेरे|यह|वह) )"
 TURNS = {
     "en": (
-        (r"^((?:in|on|at|by|for|from|after|before|during|within|until|since) [^,]+), (.+)$", r"\2 \1"),
-        (r"^(can|could|would) you (?=(please )?(explain|tell|show|list|describe|summari[sz]e|translate) )", ""),
-        (r"^(please )?tell me (?=(the|my) )", ""),
-        (r"^(what|which) (is|are) (?=(the|my) )", ""),
-        (r"\bhow (to|(do|can) i)\b", "how"),
-        (r"\b(am i allowed|is it (possible|allowed|ok|okay)) to\b", "can i"),
-        (r"\bdo i have to\b", "must i"),
-        (r"(\S+)'s (\S+)", r"\2 of \1"),
+        # not "On Monday, who said it is open?", where the day belongs to another word when it comes last
+        (r"^(in \d{4}) , (?!.* (?:to|that|say|says|said|tell|told|think|thought|know|knew)\b)([^,]+)$", r"\2 \1"),
+        (r"^(can|could) you (please )?(?=(explain|describe|summari[sz]e|(tell|show) me) )", ""),
+        # "What is the fee" asks for "the fee", but "what is a joke" doesn't ask for one, and "what are the tenants
+        # charged" doesn't ask for the tenants.
+        (r"^tell me (?=(the|my) )", ""),
+        (r"^what (is|are) (?=(the|my) )(?!(the|my) .+ (\w+(ing|ed)|paid|sent|given|told)\b)", ""),
+        (rf"\bhow (do|can) i\b(?! ({STATES})\b)", "how to"),
         (r"\bswitch (on|off)\b", r"turn \1"),
     ),
     "hinglish": (
-        (r"^mujhe ", ""),
-        (r"^(.+ (?:ka|ki|ke) .+) (kya hai|batao|bataiye|bata do)$", r"\1"),
-        (r"^(.+) kya$", r"kya \1"),
+        (rf"^(?:mujhe )?(.+{OF}) (kya hai|batao|bataiye|bata do)$", r"\1"),
+        (rf"^{WHOSE}(.+ (?:hai|hain|hoon|tha|thi|the|hua|hui|kiya|gaya|gayi|\w+g[aei])) kya$", r"kya \1"),
     ),
     "hi": (
-        (r"^कृपया (बताइए |बताएँ |बताओ )?", ""),
-        (r"^(.+ (?:का|की|के) .+) (क्या है|बताइए|बताओ|बताएँ)$", r"\1"),
-        (r"^(.+) क्या$", r"क्या \1"),
+        (r"^कृपया (?:(?:बताइए|बताएँ|बताओ) )?(?:, )?", ""),
+        (rf"^(?:मुझे )?(.+{OF_HI}) (क्या है|बताइए|बताओ|बताएँ)$", r"\1"),
+        (rf"^{WHOSE_HI}(.+ (?:है|हैं|हूँ|था|थी|थे|हुआ|हुई|किया|गया|गई|\S+(?:गा|गी|गे))) क्या$", r"क्या \1"),
     ),
 }
-# Words that change nothing: one question may have them and the other not. "This" is none of them ("this month" is not
-# "a month"), and neither is "for" ("for 2 days" is not "in 2 days").
-IDLE = {
-    "en": _set("a an the of is are am be do does please"),
-    "hinglish": _set("hai hain hoon hota hoti hote please ji"),
-    "hi": _set("है हैं हूँ होता होती होते जी"),
-}
-# One word for all that say the same.
+# One word for those that say the same or only follow the gender of another word.
 AS = {
     "en": {
-        "may": "can", "whom": "who", "till": "until", "over": "above", "increase": "raise", "permitted": "allowed",
-        "max": "maximum", "min": "minimum", "were": "was", "has": "have", "percent": "%",
-        "zero": "0", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6", "seven": "7",
-        "eight": "8", "nine": "9", "ten": "10",
+        "till": "until", "one": "1", "two": "2", "three": "3", "four": "4", "five": "5", "six": "6",
+        "seven": "7", "eight": "8", "nine": "9", "ten": "10",
     },
     "hinglish": {
-        "ki": "ka", "ke": "ka", "me": "mein", "pe": "par", "ye": "yeh", "nahin": "nahi", "kyon": "kyun",
-        "karu": "kare", "karte": "kare", "karein": "kare", "raha": "rahe", "rahi": "rahe", "sakti": "sakta",
-        "sakte": "sakta", "kitne": "kitna", "kitni": "kitna", "meri": "mera", "mere": "mera", "hui": "hua",
-        "hue": "hua", "percent": "%",
-        "ek": "1", "do": "2", "teen": "3", "chaar": "4", "paanch": "5", "chhe": "6", "saat": "7", "aath": "8",
-        "nau": "9",
+        "ki": "ka", "ke": "ka", "kitni": "kitna", "meri": "mera", "mere": "mera", "hui": "hua",
+        "hue": "hua", "sakti": "sakta", "sakte": "sakta", "rahi": "raha", "rahe": "raha",
+        "me": "mein", "pe": "par", "ye": "yeh", "nahin": "nahi", "kyon": "kyun", "karu": "kare", "karein": "kare",
     },
     "hi": {
-        "की": "का", "के": "का", "कितने": "कितना", "कितनी": "कितना", "मेरी": "मेरा", "मेरे": "मेरा", "प्रथम": "पहले",
-        "एक": "1", "दो": "2", "तीन": "3", "चार": "4", "पाँच": "5", "पांच": "5", "छह": "6", "सात": "7", "आठ": "8",
-        "नौ": "9", "दस": "10",
+        "की": "का", "के": "का", "कितनी": "कितना", "मेरी": "मेरा", "मेरे": "मेरा", "हुई": "हुआ",
+        "हुए": "हुआ", "सकती": "सकता", "सकते": "सकता", "रही": "रहा", "रहे": "रहा",
+        "एक": "1", "तीन": "3", "चार": "4", "पाँच": "5", "पांच": "5", "छह": "6", "सात": "7", "आठ": "8", "नौ": "9",
+        "दस": "10",
     },
 }  # fmt: skip
-UNITS = _set(
-    "% ₹ $ € £ rs inr usd eur rupee rupaye lakh crore thousand million billion second minute hour day week month "
-    "quarter year am pm kg g mg gram km m cm mile metre meter feet foot inch litre ml degree ghante din hafte mahine "
-    "mahina saal baje लाख करोड़ हज़ार मिनट घंटे दिन हफ़्ते महीने साल वर्ष बजे रुपये किलोमीटर"
-)
-AROUND = "\"'`.,;:!?()[]{}<>…।-–—*_"
+# Quotes, brackets, a colon, a second line: something is handed over, and there the very words count. In "2 * (3 + 4)"
+# the brackets do.
+HOLDS_A_TEXT = re.compile(r"[\"“”«»„`()\[\]{}<>\n]|:\s|(?<!\w)'|'(?!\w)")
 SHORT = (
+    (r"(?i)^please,? |,? please(?=[.?! ]*$)", ""),
     (r"(?i)\bcan('|no)t\b", "can not"),
     (r"(?i)\bwon't\b", "will not"),
     (r"(?i)n't\b", " not"),
-    (r"(?i)\b(what|who|when|where|how|it|that)'s\b", r"\1 is"),
-    (r"(?<=\d)-(?=[^\W\d_])|(?<=[^\W\d_]{2})[-/](?=[^\W\d_]{2})", " "),  # "5-year", "long-term", "and/or"
+    # not "who's paid" or "what's changed", which may be "has"
+    (r"(?i)\b(what|when|where|how)'s\b(?! (?:\w+ed|been|become|come|done|gone|got|paid)\b)", r"\1 is"),
+    (r"(?<=\d)-(?=[^\W\d_])", " "),  # "5-year"
 )
 NUMBER = re.compile(r"([₹$€£]?)([+-]?\d(?:[\d.,:/-]*\d)?)(%|[^\W\d_]*)")
-GROUPED = re.compile(r"[+-]?\d{1,3}(,\d{2,3})+(\.\d+)?")
+GROUPED = re.compile(r"[+-]?(\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})+,\d{3})(\.\d+)?")  # 125,000 or 1,25,000, not 10,20
+STOPS = ".?!।… "
+PARTS = (
+    (re.compile(r"[,;.!।…]+(?=\s)|(?<=[^\W\d] )[-–—]+(?=\s)"), " , "),  # not the one in "1,000" or in "10 - 5"
+    (re.compile(r"\?+(?=\s)"), " ? "),
+)
 
 
-def read(text: str) -> Wording | None:
-    """None when the question is long, or in a language that was not measured."""
-    if len(text) > LONGEST:
+def plain(text: str) -> str | None:
+    """None when there is no telling what may be changed in it."""
+    text = text.replace("’", "'").replace("‘", "'").strip()
+    if len(text) > LONGEST or HOLDS_A_TEXT.search(text):
         return None
-    text = unicodedata.normalize("NFKC", text).replace("’", "'").replace("−", "-")
-    text = "".join(str(unicodedata.digit(c)) if c.isdigit() else c for c in text)
-    for pattern, other in SHORT:
-        text = re.sub(pattern, other, text)
-    pieces = [p for p in map(_bare, text.split()) if p]
-    language = _language({p.lower() for p in pieces})
-    if language is None:
+    text = unicodedata.normalize("NFC", text)  # not NFKC, which makes 102 of 10²
+    text = "".join(str(unicodedata.decimal(c)) if c.isdecimal() else c for c in text)
+    for short, long in SHORT:
+        text = re.sub(short, long, text)
+    asked = "?" in text
+    text = text.rstrip(STOPS)
+    for mark, word in PARTS:
+        text = mark.sub(word, text)
+    pieces = text.split()
+    known = {p.lower() for p in pieces}
+    if (language := _language(known)) is None:
         return None
-    capitals = {p.removesuffix("'s").lower() for p in pieces[1:] if p[:1].isupper() and p != "I"}
-    text = _bare(text.lower())
-    for pattern, other in TURNS[language]:
-        text = re.sub(pattern, other, text)
-    found = [w for piece in text.split() for w in _count(_bare(piece), language, capitals)]
-    of = {kind: tuple(word for word, k in found if k == kind) for kind in ("amount", "name")}
-    return Wording(language, tuple(word for word, _ in found), of["amount"], of["name"])
-
-
-def _bare(piece: str) -> str:
-    """Without the punctuation around it. The minus of a number is none."""
-    inside = piece.strip(AROUND)
-    return f"-{inside}" if inside[:1].isdigit() and piece.partition(inside)[0].endswith("-") else inside
+    said = " ".join(map(_low, pieces))
+    for turn, other in TURNS[language]:
+        said = re.sub(turn, other, said)
+    words = said.split()
+    asks = asked or known & ASKING or (words[:1] and words[0] in IN_FRONT)
+    return " ".join([language, "?" if asks else ".", *(_word(w, language) for w in words)])
 
 
 def _language(words: set[str]) -> str | None:
@@ -162,25 +152,16 @@ def _language(words: set[str]) -> str | None:
     return language if most > second else None
 
 
-def _count(piece: str, language: str, capitals: set[str]) -> list[tuple[str, str]]:
-    """The words of one piece that count, each with its kind."""
+def _low(piece: str) -> str:
+    """In small letters if it is a small word. Elsewhere a capital may say something: the price of "Apple" or of
+    "apple", "IT" or "it", 5 "MB" or "Mb"."""
+    low = piece.lower()
+    return low if low in SMALL_WORDS and piece[1:] == low[1:] else piece
+
+
+def _word(piece: str, language: str) -> str:
+    """What a word counts as."""
     if number := NUMBER.fullmatch(piece):
         sign, digits, unit = number.groups()
-        digits = digits.replace(",", "") if GROUPED.fullmatch(digits) else digits
-        parts = [sign, digits, _one(unit) if unit else ""]
-        return [(p, "amount") for p in parts if p]
-    word = piece.removesuffix("'s").rstrip("'")
-    if word in capitals:  # never idle: "IT" is a department and "it" is not
-        return [(word, "name")]
-    if any(c.isdigit() or c in "@.#+&=/\\" for c in word):
-        return [(word, "name")]
-    word = AS[language].get(word, word)
-    if not word or word in IDLE[language]:
-        return []
-    word = _one(word) if language == "en" else word
-    return [(word, "amount" if word in UNITS or word.isdigit() else "word")]
-
-
-def _one(word: str) -> str:
-    """Without the s of the plural."""
-    return word[:-1] if len(word) > 3 and word.endswith("s") and not word.endswith(("ss", "us", "is")) else word
+        return f"{sign} {digits.replace(',', '') if GROUPED.fullmatch(digits) else digits} {unit}".strip()
+    return AS[language].get(piece, piece)

@@ -25,6 +25,8 @@ from distill_core.events import CaptureEvent, Keep, Links
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse, StreamingResponse
 
+from .answers import as_json, as_stream, counts
+from .cache import Cache, Question
 from .capture import Capture, Sink, keep_for, links_for, plain_id, told
 from .config import Settings
 from .students import ORIGINAL, Answer, Ask, Plan, Result, Router, Shadows, Student, ask_student, note
@@ -63,6 +65,7 @@ def create_app(
 ) -> FastAPI:
     capture = Capture(sink, settings.buffer_events)
     coder = Coder(settings.code_key)
+    cache = Cache(coder, settings.max_captured_bytes)
     shadows = Shadows()
     # Deletions queue in a thread of their own. In the shared ones many of them would keep every app from a new
     # connection to its provider, and the store takes one at a time anyway.
@@ -74,7 +77,9 @@ def create_app(
         limits = httpx.Limits(max_connections=1_000, max_keepalive_connections=100)
         api.state.client = client or httpx.AsyncClient(timeout=timeout, limits=limits)
         await capture.start()
+        tidying = asyncio.create_task(cache.keep_tidy())
         yield
+        tidying.cancel()
         await shadows.stop()
         await capture.stop()  # what is still waiting is written first
         await asyncio.to_thread(deleting.shutdown)
@@ -84,11 +89,11 @@ def create_app(
             await api.state.client.aclose()
 
     api = FastAPI(title="Distill gateway", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
-    api.state.capture = capture
+    api.state.capture, api.state.cache = capture, cache
 
     @api.get("/v1/health")
     async def health() -> dict[str, Any]:
-        about = {"ok": True, "store": forget is not None, "capture": capture.stats()}
+        about = {"ok": True, "store": forget is not None, "capture": capture.stats(), "cache": cache.stats()}
         return about | {"shadows_skipped": shadows.skipped}
 
     @api.post("/v1/forget", response_model=None)
@@ -104,11 +109,13 @@ def create_app(
         kind, raw = asked.get("kind"), asked.get("id")
         if kind not in FORGETTABLE or not isinstance(raw, str) or not plain_id(raw):
             return error(400, f"Send a kind ({', '.join(FORGETTABLE)}) and an id.", "invalid_request")
-        if forget is None:
-            return error(503, "This gateway has no store to delete from.", "store_unavailable")
         try:
             code = coder.code(kind, app.tenant, plain_id(raw))
+            cache.forget(app.tenant, kind, code)  # first, as it must happen even when there is no store
+            if forget is None:
+                return error(503, "This gateway has no store to delete from.", "store_unavailable")
             removed = await asyncio.get_running_loop().run_in_executor(deleting, forget, app.tenant, kind, code)
+            cache.forget(app.tenant, kind, code)  # and what arrived while the store was busy: it refuses that too
         except Exception as e:
             log.error("gateway: a deletion failed (%s)", type(e).__name__)
             return error(503, "The deletion did not go through. Send it again.", "store_unavailable")
@@ -134,30 +141,76 @@ def create_app(
             log.warning("gateway: preparing capture failed (%s)", type(e).__name__)
             said, keep, links = {"x-distill-route": "original"}, Keep.OFF, Links()
         task, run_id = _short(said.get("x-distill-task")), _short(said.get("x-distill-run"))
+        content = keep is Keep.CONTENT
+
+        def event(sent: bytes, reply: bytes | None, **how: Any) -> CaptureEvent:
+            """What capture hears of a call. `reply` is None when it was too long to be held on to."""
+            fits = reply is not None and max(len(sent), len(reply)) <= settings.max_captured_bytes
+            common: dict[str, Any] = {
+                "request_id": request_id,
+                "tenant": app.tenant,
+                "app": app.name,
+                "at": now,
+                "endpoint": endpoint,
+                "model": model,
+                "keep": keep if fits or not content else Keep.METADATA,
+                "run_id": run_id,
+                "task": task,
+                "links": links,
+                "request_body": sent if content and fits else None,
+                "response_body": reply if content and fits else None,
+            }
+            return CaptureEvent(**(common | how))
+
+        asked: Question | None = None
+        if endpoint == "chat/completions":
+            try:
+                asked = cache.ask(app, task, said, keep, links, body, now)
+                if asked and (found := cache.find(asked)):
+                    given = as_stream(found, asked.counted) if asked.streamed else as_json(found)
+                    took = (time.perf_counter() - started) * 1000
+                    capture.put(
+                        event(
+                            body,
+                            given,
+                            route="cache",
+                            status=200,
+                            streamed=asked.streamed,
+                            completed=True,
+                            total_ms=took,
+                            upstream_ms=None,
+                            overhead_ms=took,
+                            first_byte_ms=took,
+                            usage_tail=json.dumps({"usage": counts(found)}).encode(),  # saved, not used
+                        )
+                    )
+                    kind = "text/event-stream" if asked.streamed else "application/json"
+                    return Response(given, 200, {"Content-Type": kind, "X-Distill-Route": "cache"})
+            except Exception as e:  # fail open: a model answers
+                log.warning("gateway: the cache failed (%s)", type(e).__name__)
+                asked = None
+
         plan, route = ORIGINAL, "original"
         if endpoint == "chat/completions" and said.get("x-distill-route") != "original":
             try:
                 plan = router(Ask(app, task, links.conversation or request_id, parsed))
             except Exception as e:  # fail open: the caller's own model answers
                 log.warning("gateway: routing failed (%s)", type(e).__name__)
+                asked = None  # nobody knows now what the app can read
 
         http: httpx.AsyncClient = request.app.state.client
         headers = [(b"Authorization", f"Bearer {app.upstream_key}".encode()), (b"Accept-Encoding", b"identity")]
         for name in ("content-type", "accept"):
             if value := request.headers.get(name):
                 headers.append((name.encode(), value.encode("latin-1")))  # as it came, whatever letters are in it
-        content = keep is Keep.CONTENT
 
         def tried(a: Answer, route: str, shadow_of: str | None = None) -> CaptureEvent:
-            fits = max(len(a.request), len(a.reply)) <= settings.max_captured_bytes
             took_ms = a.result.seconds * 1000
-            return CaptureEvent(
+            return event(
+                a.request,
+                a.reply,
+                # a copy counts from the request it is a copy of (`at`): a deletion after that request covers both
                 request_id=uuid.uuid4().hex if shadow_of else request_id,
-                tenant=app.tenant,
-                app=app.name,
-                at=now,  # a copy counts from the request it is a copy of: a deletion after that request covers both
-                endpoint=endpoint,
-                model=model,
                 route=route,
                 status=a.status,
                 streamed=False,
@@ -166,12 +219,6 @@ def create_app(
                 upstream_ms=took_ms,
                 overhead_ms=0.0,
                 first_byte_ms=None,
-                keep=keep if fits or not content else Keep.METADATA,
-                run_id=run_id,
-                task=task,
-                links=links,
-                request_body=a.request if content and fits else None,
-                response_body=a.reply if content and fits else None,
                 usage_tail=a.reply[-USAGE_TAIL:],
                 shadow_of=shadow_of,
             )
@@ -219,7 +266,7 @@ def create_app(
             first: float | None = None
             word: float | None = None
             seen = b""
-            whole: bytearray | None = bytearray() if content else None
+            whole: bytearray | None = bytearray() if content or asked else None
             tail = b""
             completed = False
             try:
@@ -241,15 +288,11 @@ def create_app(
             finally:
                 await upstream.aclose()
                 judge(upstream.status_code, tail)
-                fits = whole is not None and len(body) <= settings.max_captured_bytes
+                reply = None if whole is None else bytes(whole)
                 capture.put(
-                    CaptureEvent(
-                        request_id=request_id,
-                        tenant=app.tenant,
-                        app=app.name,
-                        at=now,
-                        endpoint=endpoint,
-                        model=model,
+                    event(
+                        body,
+                        reply,
                         route=route,
                         status=upstream.status_code,
                         streamed=streamed,
@@ -259,15 +302,14 @@ def create_app(
                         overhead_ms=overhead_ms,
                         first_byte_ms=first,
                         first_word_ms=word,
-                        keep=keep if fits or not content else Keep.METADATA,
-                        run_id=run_id,
-                        task=task,
-                        links=links,
-                        request_body=body if fits else None,
-                        response_body=bytes(whole) if whole is not None and fits else None,
                         usage_tail=tail,
                     )
                 )
+                if asked and reply and completed and upstream.status_code == 200:
+                    try:
+                        cache.keep(asked, reply, streamed, plan.readable)
+                    except Exception as e:  # the caller has the answer already
+                        log.warning("gateway: the cache could not keep an answer (%s)", type(e).__name__)
                 # a pair is only worth making when both halves may be kept
                 if plan.shadow and content and completed and upstream.status_code == 200:
                     shadows.run(copy_to(plan.shadow))

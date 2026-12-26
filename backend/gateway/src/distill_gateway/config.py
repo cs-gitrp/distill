@@ -18,6 +18,18 @@ UPSTREAMS = {
 }
 
 
+DAY_MINUTES = 24 * 60
+
+
+@dataclass(frozen=True, slots=True)
+class Reuse:
+    """How the answers of one task may be given a second time (distill_gateway.cache)."""
+
+    seconds: float = 3600.0
+    shared: bool = False  # the answers are the same for everybody, so one person may get what another was told
+    reworded: bool = False  # the last message may be worded differently (distill_gateway.wording)
+
+
 @dataclass(frozen=True, slots=True)
 class App:
     tenant: str
@@ -28,6 +40,7 @@ class App:
     # True for apps whose users were promised that deletions reach the training data: text is kept only when the
     # request says so and names the user, conversation and sources it came from.
     explicit_content: bool = True
+    reuse: Mapping[str, Reuse] = field(default_factory=dict)  # by task. One that isn't named is never cached
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,7 +72,11 @@ def key_digest(key: str) -> str:
 
 
 def from_env(env: Mapping[str, str]) -> Settings:
-    """`DISTILL_APPS` is a JSON list; keys and upstream keys are named by variable, never written in it."""
+    """`DISTILL_APPS` is a JSON list; keys and upstream keys are named by variable, never written in it.
+
+    An app may name tasks whose answers can be given again, each with its own terms; `{}` stands for these:
+    `"cache": {"faq": {"minutes": 60, "shared": false, "reworded": false}}`.
+    """
     apps: dict[str, App] = {}
     for row in json.loads(env.get("DISTILL_APPS", "[]")):
         apps[key_digest(need(env, row["key_env"]))] = _app(row, env)
@@ -67,15 +84,32 @@ def from_env(env: Mapping[str, str]) -> Settings:
 
 
 def _app(row: Mapping[str, Any], env: Mapping[str, str]) -> App:
-    upstream = row["upstream"]
+    upstream, keep = row["upstream"], Keep(row.get("keep", "metadata"))
+    reuse = {task: _reuse(task, terms) for task, terms in row.get("cache", {}).items()}
+    if reuse and keep is Keep.OFF:
+        raise ValueError(f"{row['name']}: it says that nothing may be kept, so there is nothing to give again")
     return App(
         tenant=row["tenant"],
         name=row["name"],
         base_url=UPSTREAMS.get(upstream, upstream).rstrip("/"),
         upstream_key=need(env, row["upstream_key_env"]),
-        keep=Keep(row.get("keep", "metadata")),
+        keep=keep,
         explicit_content=bool(row.get("explicit_content", True)),
+        reuse=reuse,
     )
+
+
+def _reuse(task: str, terms: Any) -> Reuse:
+    """A typing mistake here could show one person's answer to another, so nothing unclear is let through."""
+    known = {"minutes": 60, "shared": False, "reworded": False}
+    if not task or not isinstance(terms, dict) or terms.keys() - known.keys():
+        raise ValueError(f"cache for {task!r}: only {', '.join(known)} can be set, for a task with a name")
+    minutes, shared, reworded = (known | terms).values()
+    if not isinstance(shared, bool) or not isinstance(reworded, bool):
+        raise ValueError(f"cache for {task!r}: shared and reworded are true or false")
+    if isinstance(minutes, bool) or not isinstance(minutes, int | float) or not 0 < minutes <= DAY_MINUTES:
+        raise ValueError(f"cache for {task!r}: minutes go up to {DAY_MINUTES}, a day")
+    return Reuse(minutes * 60.0, shared, reworded)
 
 
 def need(env: Mapping[str, str], name: str) -> str:
