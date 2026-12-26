@@ -48,7 +48,8 @@ def _check(answer: dict[str, Any], readable: Callable[[str], bool], in_json: boo
         raise Unfit("it holds something that is only good once")
     if calls := message.get("tool_calls"):
         for call in calls:
-            if not call["function"]["name"] or not isinstance(json.loads(call["function"]["arguments"] or "{}"), dict):
+            known = call["id"] and call["type"] == "function" and call["function"]["name"]
+            if not known or not isinstance(json.loads(call["function"]["arguments"] or "{}"), dict):
                 raise Unfit("a tool call nobody can carry out")
         return
     text = message["content"]

@@ -5,6 +5,8 @@ import json
 import pytest
 from distill_gateway.answers import Unfit, as_json, as_stream, counts, read
 
+CALL = {"id": "1", "type": "function", "function": {"name": "f", "arguments": "{}"}}
+
 
 def sse(*chunks, end=True):
     lines = [f"data: {json.dumps(c, ensure_ascii=False)}\n\n" for c in chunks]
@@ -31,6 +33,10 @@ def keep(raw, streamed=False, readable=bool, in_json=False):
 
 def message(raw):
     return json.loads(raw)["choices"][0]["message"]
+
+
+def test_a_whole_call_is_kept():
+    assert message(keep(whole("tool_calls", tool_calls=[CALL])))["tool_calls"] == [CALL]
 
 
 def test_every_recorded_answer_survives_both_ways(recorded):
@@ -67,8 +73,11 @@ def test_every_recorded_answer_survives_both_ways(recorded):
         whole(content=["text"]),
         whole(content="No.", refusal="I can't help with that."),
         whole(content="It is 31 degrees.", annotations=[{"type": "url_citation"}]),
-        whole("tool_calls", tool_calls=[{"id": "1", "function": {"name": "f", "arguments": '{"a": '}}]),
-        whole("tool_calls", tool_calls=[{"id": "1", "function": {"name": "f", "arguments": "[1]"}}]),
+        whole("tool_calls", tool_calls=[CALL | {"function": {"name": "f", "arguments": '{"a": '}}]),
+        whole("tool_calls", tool_calls=[CALL | {"function": {"name": "f", "arguments": "[1]"}}]),
+        whole("tool_calls", tool_calls=[CALL | {"function": {"name": "", "arguments": "{}"}}]),
+        whole("tool_calls", tool_calls=[CALL | {"id": None}]),  # nobody could say what its result belongs to
+        whole("tool_calls", tool_calls=[CALL | {"type": "custom"}]),
         json.dumps({"error": {"message": "overloaded"}}).encode(),
         json.dumps({"choices": []}).encode(),
         json.dumps({"choices": [1, 2]}).encode(),
