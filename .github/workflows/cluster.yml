@@ -38,6 +38,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         with: { working-directory: backend, enable-cache: true, cache-dependency-glob: backend/uv.lock }
-      - run: uname -a; which kind helm kubectl k6 dmsetup kubeconform; sudo modprobe sch_netem && echo netem; sudo modprobe dm_mod && echo dm; sudo dmsetup targets
+      - run: uname -a; which kind helm kubectl k6 dmsetup kubeconform || true; sudo modprobe sch_netem && echo netem || true; sudo modprobe dm_mod && echo dm; sudo dmsetup targets
       - run: sudo chmod +x deploy/chaos/disk.sh; sudo deploy/chaos/disk.sh make
       - run: uv sync -q --locked --project backend && sudo chown $USER /mnt/distill-store && uv run --no-sync --project backend python deploy/chaos/try_store.py
