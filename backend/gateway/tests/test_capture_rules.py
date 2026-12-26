@@ -39,6 +39,8 @@ def app(keep=Keep.CONTENT, explicit=True):
         ({"x-distill-sources": None}, Keep.METADATA),
         ({"x-distill-sources": " , "}, Keep.METADATA),  # says nothing either
         ({"x-distill-sources": "none,"}, Keep.METADATA),
+        ({"x-distill-sources": "none,doc-1"}, Keep.METADATA),  # a document that is called "none", which nobody can name
+        ({"x-distill-sources": "doc-1,,doc-2"}, Keep.METADATA),  # one without an id
         ({"x-distill-sources": "none"}, Keep.CONTENT),  # said out loud: no document was used
     ],
 )

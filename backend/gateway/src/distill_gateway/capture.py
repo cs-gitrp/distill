@@ -190,8 +190,9 @@ def can_be_found(headers: Mapping[str, str]) -> bool:
     """Whether a later deletion could find this call: it names its user and conversation, and its sources or that it has
     none."""
     named = all(_header_id(headers.get(h)) for h in ("x-distill-user", "x-distill-conversation"))
-    no_documents = (headers.get("x-distill-sources") or "").strip() == "none"
-    return named and (bool(_sources(headers)) or no_documents)
+    sources = [_header_id(s) for s in (headers.get("x-distill-sources") or "").split(",")]
+    # a document without an id, or one that is called "none", is one that a deletion can't find
+    return named and (sources == ["none"] or not {"", "none"} & set(sources))
 
 
 def keep_for(app: App, headers: Mapping[str, str]) -> Keep:

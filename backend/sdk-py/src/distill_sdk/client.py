@@ -36,6 +36,7 @@ import httpx
 log = logging.getLogger("distill_sdk")
 HELD = 1_000  # outcomes waiting to be sent; more than that means the server is away
 MOST_IDS = 4_000  # letters: servers on the way refuse a request whose headers are much longer
+NAMES = "distill_sdk.names"  # what a request said to Distill, kept beside it: redirects take that along, and only that
 _current: ContextVar[Run | None] = ContextVar("distill_run", default=None)
 
 
@@ -98,19 +99,27 @@ class Distill:
             sender.join(timeout_s)
 
     def _say(self, request: Any) -> None:
-        run, to, root = _current.get(), request.url, self._root
-        if run is None:
+        run, said = _current.get(), request.extensions.get(NAMES)
+        if not self._is_ours(request.url):
+            if said or (run and request.headers.get("x-distill-run") == run.id):  # a redirect takes the headers along
+                for name in [name for name in request.headers if name.startswith("x-distill-")]:
+                    del request.headers[name]
             return
-        ours = (to.scheme, to.host, to.port) == (root.scheme, root.host, root.port)
-        if not ours or not to.path.startswith(f"{root.path.rstrip('/')}/v1/"):
-            if request.headers.get("x-distill-run") == run.id:  # a redirect takes the headers along
-                for name in run.headers:
-                    request.headers.pop(name, None)
-            return
-        if run.of is self and "x-distill-run" not in request.headers:  # else it was given to a run by hand
+        if said:  # it was sent somewhere else, and back
+            request.headers.update(said)
+        if run and run.of is self and "x-distill-run" not in request.headers:  # else it was given to a run by hand
             request.headers.update(run.headers)
-        if run.private:
+        if run and run.private:
             request.headers["X-Distill-Capture"] = "off"
+        if said := {k: v for k, v in request.headers.items() if k.startswith("x-distill-")}:
+            request.extensions = {**request.extensions, NAMES: said}
+
+    def _is_ours(self, to: Any) -> bool:
+        """Also the same server's https address, when we were given the http one: httpx takes the key along there."""
+        root, there = self._root, (to.scheme, to.host, to.port)
+        safer = ("https", root.host, None) if (root.scheme, root.port) == ("http", None) else None
+        same = there in ((root.scheme, root.host, root.port), safer)
+        return same and bool(to.path.startswith(f"{root.path.rstrip('/')}/v1/"))
 
     async def _say_async(self, request: Any) -> None:
         self._say(request)
@@ -161,14 +170,15 @@ class Run:
         self.of = distill
         self._tokens: list[Token[Run | None]] = []
         said = {"X-Distill-Run": self.id, "X-Distill-Task": _shown(str(task))}
-        whose = {"User": _id(user), "Conversation": _id(conversation), "Sources": _sources(sources)}
+        documents, all_named = _sources(sources)
+        whose = {"User": _id(user), "Conversation": _id(conversation), "Sources": documents}
         if sum(map(len, whose.values())) > MOST_IDS:
             log.warning("distill: the ids of a run are too long to send, so the server keeps no text of it")
             whose = dict.fromkeys(whose, "")
         said |= {f"X-Distill-{name}": value for name, value in whose.items() if value}
         if self.private:
             said["X-Distill-Capture"] = "off"
-        elif all(whose.values()):
+        elif all_named and all(whose.values()):
             said["X-Distill-Capture"] = "content"
         self._headers = said
 
@@ -206,7 +216,7 @@ class Run:
 
 def _shown(name: str) -> str:
     """A name for people to read. A header has room for plain English letters only, and no spaces at its ends."""
-    return "".join(c if " " <= c <= "~" else quote(c, errors="replace") for c in name.strip()[:100])
+    return "".join(c if " " <= c <= "~" else quote(c, errors="replace") for c in name.strip()[:100]).strip()
 
 
 def _id(raw: object) -> str:
@@ -214,8 +224,10 @@ def _id(raw: object) -> str:
     return "" if raw is None else quote(str(raw).strip(), safe="", errors="replace")
 
 
-def _sources(raw: Iterable[object] | None) -> str:
+def _sources(raw: Iterable[object] | None) -> tuple[str, bool]:
+    """As a header carries them, and whether a deletion could find the text by every one of them. "none" is the word for
+    no documents, so one that is called that can't be named."""
     if raw is None:
-        return ""
-    ids = [raw] if isinstance(raw, str) else list(raw)  # one id on its own, not its letters
-    return ",".join(s for s in map(_id, ids) if s) if ids else "none"
+        return "", False
+    ids = [_id(s) for s in ([raw] if isinstance(raw, str) else raw)]  # one id on its own, not its letters
+    return (",".join(filter(None, ids)), not {"", "none"} & set(ids)) if ids else ("none", True)

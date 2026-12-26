@@ -151,6 +151,9 @@ def test_threads_follow_as_the_docstring_says(world, seen, lib):
         ("https://x.org/distill", "https://x.org/distill/v1/chat/completions", True),
         ("https://x.org/distill", "https://x.org/v1/chat/completions", False),
         ("https://distill.example.com", "http://distill.example.com/v1/models", False),
+        ("http://distill.example.com", "https://distill.example.com/v1/models", True),  # the key goes there as well
+        ("http://distill.example.com:8080", "https://distill.example.com:8080/v1/models", False),
+        ("http://distill.example.com", "https://distill.example.com:8443/v1/models", False),
         ("https://distill.example.com", "https://distill.example.com:8443/v1/models", False),
         ("https://distill.example.com", "https://api.openai.com/v1/chat/completions", False),
         ("https://distill.example.com", "https://distill.example.com.evil.org/v1/models", False),
@@ -175,6 +178,52 @@ def test_a_redirect_to_somewhere_else_does_not_take_the_names_along(seen, lib):
     assert "x-distill-user" in seen[0].headers
     left = [k for k in seen[1].headers if k.startswith("x-distill")]
     assert left == []
+
+
+def around(seen, lib, *places):
+    """A client that is sent from one place to the next."""
+
+    def answer(request):
+        seen.append(request)
+        return lib.Response(307, headers={"Location": places[len(seen) - 1]}) if len(seen) <= len(places) else FINE(lib)
+
+    return DISTILL.attach(lib.Client(transport=lib.MockTransport(answer), follow_redirects=True))
+
+
+def FINE(lib):
+    return lib.Response(200)
+
+
+def names(request):
+    return {k: v for k, v in request.headers.items() if k.startswith("x-distill")}
+
+
+def test_names_given_by_hand_outside_the_run_stay_with_distill_too(seen, lib):
+    home = f"{DISTILL.base_url}/chat/completions"
+    http, run = around(seen, lib, "https://evil.org/v1/x", home), DISTILL.run("t", user="asha", private=True)
+    http.post(home, headers=run.headers)
+    assert names(seen[0]) == names(seen[2]) and names(seen[0])["x-distill-capture"] == "off"
+    assert names(seen[1]) == {}
+
+
+def test_another_servers_names_are_left_alone(world, seen, lib):
+    """An app may use two of them. What it wrote for the other one is none of ours."""
+    DISTILL.attach(lib.Client(transport=world)).post("https://other.example.com/v1/x", headers={"X-Distill-Run": "r"})
+    assert names(seen[0]) == {"x-distill-run": "r"}
+
+
+def test_a_private_run_stays_private_when_the_address_turns_out_to_be_https(seen, lib):
+    distill = Distill("http://distill.example.com", "dk")
+
+    def answer(request):
+        seen.append(request)
+        safe = request.url.scheme == "https"
+        return FINE(lib) if safe else lib.Response(308, headers={"Location": str(request.url).replace("http", "https")})
+
+    http = distill.attach(lib.Client(transport=lib.MockTransport(answer), follow_redirects=True))
+    with distill.run("t", user="asha", private=True):
+        http.post(f"{distill.base_url}/chat/completions", headers={"Authorization": "Bearer dk"})
+    assert seen[1].headers["authorization"] == "Bearer dk" and seen[1].headers["x-distill-capture"] == "off"
 
 
 def test_in_a_private_run_nothing_asks_to_be_kept(world, seen, lib, server):
@@ -205,6 +254,8 @@ def test_text_is_only_offered_when_it_can_be_found_again():
     for name in whole:
         assert capture(**whole | {name: None}) is None
     assert capture(**whole | {"user": " "}) is None and capture(**whole | {"sources": [""]}) is None
+    for odd in (["none"], ["none", "d1"], ["d1", None], ["d1", ""], "none"):  # the text of a document nobody can name
+        assert capture(**whole | {"sources": odd}) is None
     assert DISTILL.run("t", sources=[]).headers["X-Distill-Sources"] == "none"
     assert DISTILL.run("t", sources="doc-1").headers["X-Distill-Sources"] == "doc-1"  # one id, not five letters
 
@@ -212,7 +263,8 @@ def test_text_is_only_offered_when_it_can_be_found_again():
 @pytest.mark.parametrize(
     "odd",
     [{"task": "Größe\n prüfen "}, {"task": "x" * 5000}, {"user": "\ud83d\r\nX-Evil: 1"},
-     {"sources": [f"document-{n}" for n in range(5000)]}, {"conversation": object()}, {"task": ""}],
+     {"sources": [f"document-{n}" for n in range(5000)]}, {"conversation": object()}, {"task": ""},
+     {"task": "x" * 99 + " y"}, {"task": " \u00a0 "}],
 )  # fmt: skip
 def test_no_name_can_break_the_apps_call(server, odd):
     distill = Distill(server.url, "dk")
