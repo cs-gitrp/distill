@@ -17,6 +17,11 @@ export function isOurs(url: URL, root: URL): boolean {
   return url.origin === root.origin && url.pathname.startsWith(`${root.pathname.replace(/\/$/, "")}/v1/`);
 }
 
+/** By its looks: an app's own `fetch` may come with a `Request` of its own. */
+function isRequest(it: unknown): it is Request {
+  return typeof it === "object" && it !== null && "url" in it && "headers" in it;
+}
+
 /** The call with its run's headers, or undefined when there is nothing to say: then the app's call stays as it is. */
 export function labelled(
   root: URL,
@@ -25,8 +30,8 @@ export function labelled(
   input: string | URL | Request,
   init: RequestInit | undefined,
 ): Call | undefined {
-  if (init instanceof Request) [input, init] = [new Request(input, init), undefined]; // allowed, and can't be spread
-  const request = input instanceof Request ? input : undefined;
+  if (isRequest(init)) [input, init] = [new Request(input, init), undefined]; // allowed, and can't be spread
+  const request = isRequest(input) ? input : undefined;
   const url = new URL(request ? request.url : String(input));
   const headers = new Headers(init?.headers ?? request?.headers);
   const byHand = headers.get("x-distill-run");

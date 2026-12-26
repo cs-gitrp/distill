@@ -75,6 +75,35 @@ test("whatever an app may give fetch, the call arrives whole", async () => {
   assert.equal(seen.length, 5);
 });
 
+test("a Request of the app's own kind, for a fetch of its own", async () => {
+  class Foreign {
+    constructor(readonly url: string, readonly headers = new Map([["a", "b"]]), readonly method = "POST", readonly body = null) {}
+  }
+  const seen: { input: unknown; init: RequestInit }[] = [];
+  const own = async (input: unknown, init?: RequestInit) => (seen.push({ input, init: init! }), new Response());
+  const distill = new Distill(URL_, "dk", { fetch: own });
+  const request = new Foreign(`${URL_}/v1/x`);
+  await distill.run("t", { private: true }, () => distill.fetch(request as never));
+  assert.equal(seen[0]!.input, request);
+  const headers = new Headers(seen[0]!.init.headers);
+  assert.deepEqual([headers.get("a"), headers.get("x-distill-capture")], ["b", "off"]);
+});
+
+test("it can take the place of the global fetch", async () => {
+  const { fetch } = globalThis;
+  const server = await fakeServer();
+  const distill = new Distill(server.url, "dk");
+  globalThis.fetch = distill.fetch;
+  try {
+    await distill.run("t", async (run) => (await fetch(`${distill.baseURL}/x`), await globalThis.fetch(`${distill.baseURL}/x`), run.outcome({ success: true })));
+    await distill.flush();
+  } finally {
+    globalThis.fetch = fetch;
+  }
+  assert.deepEqual(server.asked.map(({ headers }) => headers["x-distill-task"]), [undefined, "t", undefined]);
+  server.close();
+});
+
 test("runs at the same time do not mix", async () => {
   const { distill, seen } = make();
   const runs = await Promise.all(

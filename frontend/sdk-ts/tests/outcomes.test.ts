@@ -125,16 +125,17 @@ test("a server that can't be reached is not asked for everything that waits, and
 
 test("flush waits for what is on its way, no longer than told, and never fails", async () => {
   const server = await fakeServer({ takesMs: 300 });
-  const { distill } = make(server.url);
+  const { distill, warned } = make(server.url, { timeoutMs: Infinity });
   await distill.flush(); // with nothing to wait for
   once(distill).outcome({ success: true });
   let began = performance.now();
   await distill.flush(50);
   assert.ok(performance.now() - began < 250);
   began = performance.now();
-  await distill.flush();
+  await distill.close(Infinity);
   assert.ok(performance.now() - began < 2_000);
   assert.equal(server.asked.length, 1);
+  assert.deepEqual(warned, []);
   server.close();
 });
 

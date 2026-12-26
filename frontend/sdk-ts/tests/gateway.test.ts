@@ -8,7 +8,7 @@ import { generateText, isStepCount, streamText, tool } from "ai";
 import { Distill } from "distill-sdk";
 import OpenAI from "openai";
 import { z } from "zod";
-import { realGateway } from "./helpers.js";
+import { fakeServer, realGateway } from "./helpers.js";
 
 let gateway: Awaited<ReturnType<typeof realGateway>>;
 let distill: Distill;
@@ -109,6 +109,40 @@ test("a streamed answer comes byte for byte, and as it is made", async () => {
     assert.equal(parts.join(""), direct);
     assert.ok(parts.length > 5, `${parts.length} parts`);
   });
+});
+
+test("when Distill is away, slow or broken, the app sees what it would see without this package", async () => {
+  const gone = await fakeServer();
+  gone.close();
+  for (const [name, server] of [["away", gone], ["slow", await fakeServer({ takesMs: 400 })], ["broken", await fakeServer({ status: 500 })]] as const) {
+    const mine = new Distill(server.url, "dk", { warn: () => {}, timeoutMs: 100 });
+    const ask = async (fetch: typeof globalThis.fetch) => {
+      const openai = new OpenAI({ baseURL: mine.baseURL, apiKey: "dk", fetch, maxRetries: 1, timeout: 200 });
+      const e = await openai.chat.completions.create({ model: "big", messages }).then(() => assert.fail(), (e: Error) => e);
+      return [e.constructor.name, e.message, (e.cause as Error | undefined)?.message, server.asked.splice(0).length];
+    };
+    const without = await ask(fetch);
+    const within = await mine.run("t", async (run) => (run.outcome({ success: false }), await mine.flush(), server.asked.splice(0), ask(mine.fetch)));
+    assert.deepEqual(within, without, name);
+    if (name !== "away") server.close();
+  }
+});
+
+test("an app that stops reading a stream is recorded as that", async () => {
+  const openai = new OpenAI({ baseURL: distill.baseURL, apiKey: gateway.key, fetch: distill.fetch });
+  const long = [{ role: "user" as const, content: "word ".repeat(200) }];
+  const id = await distill.run("t", WHO, async (run) => {
+    for await (const _ of await openai.chat.completions.create({ model: "big", messages: long, stream: true })) break;
+    return run.id;
+  });
+  assert.equal((await gateway.stored(id)).calls[0]!.completed, false);
+});
+
+test("what the server refuses is a warning in its own words", async () => {
+  distill.outcome("a-run", { score: 5 });
+  distill.outcome("a-run", { event: "Somebody's words" });
+  await distill.flush();
+  for (const warning of warned.splice(0, 2)) assert.match(warning, /not taken \(400\): .*0\.0 to 1\.0/);
 });
 
 const tools = {

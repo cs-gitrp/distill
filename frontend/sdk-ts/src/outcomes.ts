@@ -4,6 +4,7 @@ import type { Fetch } from "./fetch.js";
 import { quoted } from "./headers.js";
 
 const HELD = 1_000; // outcomes waiting to be sent; more than that means the server is away
+const FOREVER = 2 ** 31 - 1; // a timer that is set for longer goes off at once
 const GIVE_UP = 3; // tries in a row that reached nobody. A program can't end by itself while something is being sent
 
 interface Sender {
@@ -22,7 +23,9 @@ export class Outcomes {
     private readonly fetch: Fetch,
     private readonly timeoutMs: number,
     private readonly warn: (message: string) => void,
-  ) {}
+  ) {
+    this.timeoutMs = Math.min(timeoutMs, FOREVER);
+  }
 
   /** Never waits. The promise is kept, and never broken, once nothing is waiting any more. */
   add(run: string, said: object): Promise<void> {
@@ -39,7 +42,7 @@ export class Outcomes {
 
   async flush(timeoutMs: number): Promise<void> {
     let timer: ReturnType<typeof setTimeout> | undefined;
-    await Promise.race([this.#sender?.done, new Promise((done) => (timer = setTimeout(done, timeoutMs)))]);
+    await Promise.race([this.#sender?.done, new Promise((done) => (timer = setTimeout(done, Math.min(timeoutMs, FOREVER))))]);
     clearTimeout(timer);
   }
 
