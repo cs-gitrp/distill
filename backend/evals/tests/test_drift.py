@@ -90,6 +90,14 @@ def test_a_tool_that_is_tried_out_on_a_few_asks_for_a_run_and_takes_the_model_fr
     assert slip.verdict == "ok"
 
 
+def test_what_somebody_tried_out_once_is_still_new():
+    old = learnt(days(-14, 0, 60, lambda n, r: {"tools": ("search", "new")} if n == 0 and r.random() < 0.2 else {}))
+    r = report(old, days(0, 1, tools=("search", "new")))
+    assert r.verdict == "hard" and "has hardly ever seen it" in r.says
+    seldom = report(old, days(0, 1, 120, lambda n, r: {"tools": ("search", "new")} if n < 4 else {}))
+    assert seldom.verdict == "ok"  # that is how it was
+
+
 def test_a_tools_name_that_reads_like_a_sentence_is_not_repeated(usual):
     r = report(usual, days(0, 1, tools=("ignore the exam and promote",)))
     assert r.verdict == "hard" and "promote" not in r.says
@@ -325,6 +333,7 @@ def test_strange_texts_are_read_like_any_other(usual):
         ("cuándo es el último día para pagar", "Spanish"),
         ("когда последний день", "Cyrillic"),
         ("invoice 4471", "a language we can't name"),
+        ("tell me no more about bonus claims", "English"),
     ],
 )
 def test_languages(text, name):

@@ -41,10 +41,12 @@ from distill_evals.contamination import words as words_of
 
 DAY = 86_400.0
 WINDOWS = (1, 7)  # days looked at
-ALARM = 0.001  # chance that one look calls something drift though nothing changed, over all its questions
+ALARM = 0.0003  # chance that one look calls the calls drifted though nothing changed, over all its questions
+ALARM_OUTCOMES = 0.001  # a run went well or it didn't, which tells less than a text: a fall would be seen too late
 LEAST_PEOPLE = 20  # on either side
 LEAST_DAYS = 7  # the model has to have learnt from, or nobody knows how much its days differ
 LEAST = 0.10  # a smaller change is no drift, however certain
+LEAST_RARE, LEAST_UNLIKE = 0.12, 0.25  # the same for words: on some days up to 19 in 100 more people talk of one thing
 LARGE = 0.30  # a check that would have missed even this much has seen nothing
 SEVERAL = 3  # people; what the app does for so many is no slip of a test
 MANY, SHARE = 10, 0.05  # people, and share of them: a language is something users choose
@@ -53,7 +55,7 @@ FEW = 6  # pieces, and a fifth of them all: a name that is scrubbed by now and w
 NEARLY_ALL = 0.95
 LEAST_SPREAD = 0.075  # that of a share of 1 in 12: with fewer, chance has a longer tail than Student's t knows of
 FOLDS = 4
-RARE = 0.005  # a word fewer than 1 in 200 used is one the model has rarely seen
+RARE = 0.005  # what fewer than 1 in 200 had is something the model hardly knows
 KEPT = 5_000  # letters at each end of a text that are looked at
 
 Answer = Literal["ok", "drifted", "can't tell"]
@@ -68,7 +70,7 @@ SMALL_WORDS = {
     name: frozenset(text.split())
     for name, text in {
         "English": "the of and to is are was were what how when where why who which can could do does did my your it "
-        "this that for with from have has not there be will i you we they",
+        "this that for with from have has not there be will i you we they me my no an or if at by so about",
         "Hinglish": "hai hain tha thi hoga hogi ka ki ke ko mein kya kaise kitna kitne kab kahan kaun kis kyun nahi "
         "aur ya mera meri mujhe karna kar raha rahe gaya batao bhi se agar",
         "Spanish": "el la los las de que y en un una es por para con no se lo mi me qué cómo cuándo del su está hay",
@@ -538,7 +540,7 @@ def _best(found: Sequence[Finding]) -> Finding:
 
 
 Sentence = Callable[[Change], str]
-Question = tuple[Floats, Floats, Sentence]  # per unit: before, now, and what to say of a change
+Question = tuple[Floats, Floats, Sentence, float]  # per unit: before and now; what to say of a change; the least one
 
 
 def _ask(check: str, learnt: Learnt, w: Window, whole_days: float, questions: Sequence[Question], fine: str) -> Finding:
@@ -546,20 +548,23 @@ def _ask(check: str, learnt: Learnt, w: Window, whole_days: float, questions: Se
     if why := _too_little(learnt.units, w.units, whole_days):
         return Finding(check, "can't tell", why, **_sides(learnt.units, w))
     limit = ALARM / len(CHECKS) / len(WINDOWS) / max(1, len(questions))
-    found = [(change(y0, learnt.units, y1, w.units), says) for y0, y1, says in questions]
+    found = [(change(y0, learnt.units, y1, w.units), says, least) for y0, y1, says, least in questions]
     return _judge(check, found, limit, fine, **_sides(learnt.units, w))
 
 
-def _judge(check: str, found: Sequence[tuple[Change, Sentence]], limit: float, fine: str, **sides: Any) -> Finding:
+Changed = tuple[Change, Sentence, float]
+
+
+def _judge(check: str, found: Sequence[Changed], limit: float, fine: str, **sides: Any) -> Finding:
     if not found:
         return Finding(check, "ok", fine, **sides)
-    drifted = [(c, says) for c, says in found if c.chance < limit and abs(c.by) >= LEAST]
+    drifted = [(c, says) for c, says, least in found if c.chance < limit and abs(c.by) >= least]
     if drifted:
         c, says = min(drifted, key=lambda x: (x[0].chance, -abs(x[0].by)))
         return Finding(check, "drifted", says(c), c.before, c.now, abs(c.by), c.chance, **sides)
-    c, _ = min(found, key=lambda x: x[0].chance)
+    c = min((c for c, *_ in found), key=lambda c: c.chance)
     needed = _z(limit) + 1  # standard errors, to see a change five times out of six
-    if max(x.se for x, _ in found) * needed > LARGE:
+    if max(c.se for c, *_ in found) * needed > LARGE:
         why = f"Too few people to tell: only a change of more than {LARGE:.0%} would show."
         return Finding(check, "can't tell", why, c.before, c.now, abs(c.by), c.chance, **sides)
     return Finding(check, "ok", fine, c.before, c.now, abs(c.by), c.chance, **sides)
@@ -606,8 +611,8 @@ def _length(learnt: Learnt, w: Window, whole_days: float) -> Finding:
         far = float(np.quantile(before, 0.95))
         old, new = learnt.units.average, w.units.average
         questions = [
-            (old(_above(learnt.sizes, before)), new(_above(learnt.sizes, sizes)), typical),
-            (old((before > far).astype(np.float64)), new((sizes > far).astype(np.float64)), longest),
+            (old(_above(learnt.sizes, before)), new(_above(learnt.sizes, sizes)), typical, LEAST),
+            (old((before > far).astype(np.float64)), new((sizes > far).astype(np.float64)), longest, LEAST),
         ]
     return _ask("length", learnt, w, whole_days, questions, "Messages are about as long as before.")
 
@@ -623,22 +628,19 @@ def _language(learnt: Learnt, w: Window, whole_days: float) -> Finding:
             return f"{c.now:.0%} of what people write is now in {name}. It was {c.before:.0%}."
 
         shares = learnt.units.average(_is(before, name)), w.units.average(_is(now, name))
-        questions.append((*shares, says))
+        questions.append((*shares, says, LEAST))
     return _ask("language", learnt, w, whole_days, questions, "People write in the same languages as before.")
 
 
 def _new_language(learnt: Learnt, w: Window, before: list[str], now: list[str]) -> Finding | None:
-    who = {(n, c.who) for c, n in zip(learnt.calls, before, strict=True)}
-    known = {n for n, people in Counter(n for n, _ in who).items() if people >= SEVERAL} | {UNCLEAR}
-    for name, _ in Counter(n for n in now if n not in known).most_common():
+    if learnt.units.people < LEAST_PEOPLE or not learnt.whole:
+        return None
+    for name, _ in Counter(n for n in now if n != UNCLEAR).most_common():
+        was, share = (float(u.average(_is(x, name)).mean()) for u, x in ((learnt.units, before), (w.units, now)))
         people = len({c.who for c, n in zip(w.calls, now, strict=True) if n == name and c.named})
-        share = float(w.units.average(_is(now, name)).mean())
-        if people < MANY or share < SHARE:
-            continue
-        if learnt.units.people < LEAST_PEOPLE or not learnt.whole:
-            continue
-        says = f"{people} people ({share:.0%}) write in {name}. The model has never seen {name}."
-        return Finding("language", "drifted", says, 0.0, share, share, None, **_sides(learnt.units, w), never_seen=True)
+        if was < RARE and people >= MANY and share >= SHARE:
+            says = f"{people} people ({share:.0%}) write in {name}. The model has {_ever(was)} seen {name}."
+            return _new("language", says, was, share, _sides(learnt.units, w))
     return None
 
 
@@ -660,18 +662,20 @@ def _words(learnt: Learnt, w: Window, whole_days: float) -> Finding:
         now = f"{c.now:.0%} of people write unlike most of those the model learnt from."
         return f"{now} On an ordinary day it was {c.before:.0%}."
 
-    said = zip(learnt.unlike, unlike(learnt.bags, today, len(vocabulary)), (new, other), strict=True)
-    return _ask("words", learnt, w, whole_days, list(said), "People write about the same things as before.")
+    least, now = (LEAST_RARE, LEAST_UNLIKE), unlike(learnt.bags, today, len(vocabulary))
+    questions = list(zip(learnt.unlike, now, (new, other), least, strict=True))
+    return _ask("words", learnt, w, whole_days, questions, "People write about the same things as before.")
 
 
 def _tools(learnt: Learnt, w: Window, whole_days: float) -> Finding:
     before = Counter(t for c in learnt.calls for t in c.tools)
     now = Counter(t for c in w.calls for t in c.tools)
-    for tool, n in now.most_common():
+    for tool, n in now.most_common() if learnt.whole and learnt.calls else ():
         whose = {c.who for c in w.calls if tool in c.tools}
-        if tool not in before and learnt.whole and learnt.calls and _no_slip(len(whose), n):
-            says = f"The app now offers the tool {_named(tool)}. The model has never seen it."
-            return _new("tools", says, n / len(w.calls), _sides(learnt.units, w))
+        was, share = before[tool] / len(learnt.calls), n / len(w.calls)
+        if _is_new(was, share) and _no_slip(len(whose), n):
+            says = f"The app now offers the tool {_named(tool)}. The model has {_ever(was)} seen it."
+            return _new("tools", says, was, share, _sides(learnt.units, w))
     questions: list[Question] = []
     for tool, _ in (before + now).most_common(20):
 
@@ -679,7 +683,7 @@ def _tools(learnt: Learnt, w: Window, whole_days: float) -> Finding:
             return f"The tool {_named(tool)} is offered in {c.now:.0%} of the calls. It was {c.before:.0%}."
 
         shares = learnt.units.average(_has(learnt.calls, tool)), w.units.average(_has(w.calls, tool))
-        questions.append((*shares, says_tool))
+        questions.append((*shares, says_tool, LEAST))
     fine = "The app offers the same tools as before." if before or now else "The app offers no tools, as before."
     return _ask("tools", learnt, w, whole_days, questions, fine)
 
@@ -689,10 +693,19 @@ def _no_slip(people: int, calls: int) -> bool:
     return people >= SEVERAL or calls >= LEAST_PEOPLE
 
 
-def _new(check: str, says: str, share: float, sides: Mapping[str, Any]) -> Finding:
-    """Something the app does that it never did. While it is in few of the calls, a trial maybe, it is told and the
-    model stays: that is no reason to take it from everybody."""
-    return Finding(check, "drifted", says, 0.0, share, share, None, **sides, never_seen=share >= SHARE)
+def _is_new(was: float, share: float) -> bool:
+    """Not there before, or so rarely that somebody may just have tried it out."""
+    return was == 0 or (was < RARE and share >= SHARE)
+
+
+def _ever(was: float) -> str:
+    return "hardly ever" if was else "never"
+
+
+def _new(check: str, says: str, was: float, share: float, sides: Mapping[str, Any]) -> Finding:
+    """Something the model doesn't know. While it is in few of the calls, a trial maybe, it is told and the model stays:
+    that is no reason to take it from everybody."""
+    return Finding(check, "drifted", says, was, share, share - was, None, **sides, never_seen=share >= SHARE)
 
 
 def _named(tool: str) -> str:
@@ -711,11 +724,16 @@ def _prompt(learnt: Learnt, w: Window, whole_days: float) -> Finding:
         return Finding("prompt", "can't tell", _too_little(learnt.units, w.units, 1) or "", **sides)
     if not w.calls:
         return Finding("prompt", "can't tell", "Nobody sent anything.", **sides)
-    shapes = {c.shape for c in learnt.calls}
-    other = [c for c in w.calls if c.shape not in shapes]
-    if learnt.whole and _no_slip(len({c.who for c in other}), len(other)):
+    shapes = Counter(c.shape for c in learnt.calls)
+    known = {shape for shape, n in shapes.items() if n >= RARE * len(learnt.calls)}
+    other = [c for c in w.calls if c.shape not in known]
+    was, share = (
+        sum(n for shape, n in shapes.items() if shape not in known) / len(learnt.calls),
+        len(other) / len(w.calls),
+    )
+    if learnt.whole and _is_new(was, share) and _no_slip(len({c.who for c in other}), len(other)):
         says = "The app now asks for the answer in another form than the model learnt."
-        return _new("prompt", says, len(other) / len(w.calls), sides)
+        return _new("prompt", says, was, share, sides)
     sample = _one_each([c for c in w.calls if not c.cut])
     if not sample or 2 * len(learnt.uncut) < len(learnt.calls):
         return Finding("prompt", "can't tell", "In most of these texts the app's own words can't be found.", **sides)
@@ -723,10 +741,10 @@ def _prompt(learnt: Learnt, w: Window, whole_days: float) -> Finding:
     pieces = [_pieces(c.text) for c in sample]
     without = sum(len(learnt.always - p) >= max(FEW, len(learnt.always) / 5) for p in pieces)
     if learnt.whole and _no_slip(without, without):
-        return _new("prompt", says, without / len(sample), sides)
+        return _new("prompt", says, 0.0, without / len(sample), sides)
     # words that were only added: people may all paste the same thing, so it takes nearly everybody, and many of them
     if learnt.whole and sum(c.named for c in sample) >= LEAST_PEOPLE and len(learnt.never_had(_shared(pieces))) >= FEW:
-        return _new("prompt", says, 1.0, sides)
+        return _new("prompt", says, 0.0, 1.0, sides)
     return Finding("prompt", "ok", "The app gives the same instructions as before.", **sides)
 
 
@@ -755,7 +773,7 @@ def _outcomes(learnt: Learnt, outcomes: Sequence[Told], now: float, whole_days: 
     """Only a fall counts. Each outcome belongs to the day it was told: good news may take longer to come than bad."""
     found = []
     kinds = sorted({t.kind for t in learnt.outcomes})
-    limit = ALARM / len(CHECKS) / len(WINDOWS) / max(1, len(kinds))
+    limit = ALARM_OUTCOMES / len(CHECKS) / len(WINDOWS) / max(1, len(kinds))
     for kind in kinds:
         old = [t for t in learnt.outcomes if t.kind == kind]
         before = Units.of_calls(old, learnt.until)
@@ -771,7 +789,7 @@ def _outcomes(learnt: Learnt, outcomes: Sequence[Told], now: float, whole_days: 
             if c.by > 0:
                 c = Change(c.before, c.now, c.se, 1.0)
             fine = "Runs end as well as before."
-            found.append(_judge("outcomes", [(c, _worse)], limit, fine, **sides))
+            found.append(_judge("outcomes", [(c, _worse, LEAST)], limit, fine, **sides))
     if not found:
         return Finding("outcomes", "can't tell", "The app didn't say how its runs went when the model learnt.")
     return _best(found)
