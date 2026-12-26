@@ -200,7 +200,8 @@ answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond a re
 
 ### 5.7 The Engineer: Distill as an agent
 
-**Planned.** **Built:** of A3, a separate approver's key without which no rollout starts.
+**Planned.** **Built:** of A1, everything up to the card for one job, tried in a made-up lab and not yet with real training;
+of A3, a separate approver's key without which no rollout starts; of A4, budgets per job.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|

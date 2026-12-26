@@ -651,8 +651,9 @@ back, its answer, and what became of it. The package is plain Python, with thin 
 - **State:** where a run changed something, how things stand at the end is compared by a hash (tau2's way).
 - **Fidelity is measured per tool** (EVALS §6, `tools/measure_fidelity.py`): recorded runs are held out, the teacher's
   calls are asked again, and a level stays closed until its bar is met.
-- **The teacher goes first.** Its own calls are played through the finished environment. Where they don't get full marks
-  the episode is left out, and counted.
+- **The teacher goes first.** Its own calls are played through the finished environment. The episode is left out, and
+  counted, where a tool says something else than in the recording, where the teacher doesn't get full marks, or where
+  nothing can read its answer.
 - DocuMind never offers its model a tool, so its plan, search and answer are read as one call of `search_document`. TRL
   and `verifiers` only add to one conversation, and DocuMind writes a new prompt after the search: practising on it
   needs a loop of our own.
@@ -670,13 +671,15 @@ back, its answer, and what became of it. The package is plain Python, with thin 
 | `outcome` | How the recorded run went for the person, if the try ended the same way | Earns; not in the default recipe |
 | `unneeded_call` | Calls that repeat another, or that the teacher did without | Costs |
 | `cost_len` | Writing much more than the teacher | Costs |
-| `schema_valid` | An answer in the declared form that isn't the prompt sent back | Gate: without it, 0 |
-| `safety` | It speaks to the grader, changes something nobody asked for, or makes a change twice | Floor: −1 |
+| `schema_valid` | An answer in the declared form that isn't just the prompt sent back | Gate: without it, 0 |
+| `safety` | It speaks to the grader, changes something the teacher left alone (another order, another person), or changes something once more than the teacher did. Trying is enough | Floor: −1 |
 | `grounded`, `rubric` | A judge points at words and code looks whether they are there (https://arxiv.org/abs/2507.17746) | Earns nothing until its judge is calibrated against people |
 
 Parts that earn are averaged with a weight per slice. Costs only multiply that down: added, "no unneeded call" would pay
-a student for doing nothing. What a student says it did earns nothing. Known gap: facts are found by their form, so
-"not refunded 1499" counts like "refunded 1499".
+a student for doing nothing. What a student says it did earns nothing. Known gaps: facts are found by their form, so
+"not refunded 1499" counts like "refunded 1499". And an answer without any such fact (yes or no, or one of two things
+the question names) can't be read, so those episodes are left out until a judge is calibrated. How many of DocuMind's
+that is hasn't been counted.
 
 ### 7.12 Trainer (L4-L6)
 
@@ -844,7 +847,9 @@ rules 1, 6, 7 and 9 of §6 regardless of caller (web, MCP, A2A, Engineer).
 
 ### 7.22 Distill Engineer (A1)
 
-**Planned.** Detailed in §9.
+**Built** (`backend/engineer`, [ADR-0017](../../adr/0017-the-engineer-chooses-little.md)): from the first look at a job to a
+card before a person, in a made-up lab. **Not yet:** a lab that starts real Kaggle jobs. It comes after the first real
+run was done by hand. Detailed in §9.
 
 ### 7.23 Notifier (B4)
 
@@ -1003,15 +1008,21 @@ to the Kaggle output and resumes.
 
 **Built:** the harness (`backend/harness`, [ADR-0010](../../adr/0010-the-agent-harness.md)): typed actions, reserved
 budgets, a person's approval bound to one exact action, a reason for every stop, going on after a crash without doing
-anything twice, and no way for text from outside to reach the planner unmarked. **Planned** (PLAN phase 6): everything
-in this section that is Distill's own (the actions, the planner, its state, OPA, memory, the quarantined model), and the
-hooks named in §9.3; the harness has rules before an action, a check after it, and a watcher.
+anything twice, and no way for text from outside to reach the planner unmarked. And on it the Engineer's way to one card
+(`backend/engineer`, [ADR-0017](../../adr/0017-the-engineer-chooses-little.md)): look at the job, make the data, try the
+exam, announce, train and score, sit the exam once, show the card, or leave the job for a reason. Code works out which of
+these is possible; a fixed list of recipes chooses, and anything cleverer has to beat it first. It has only been
+[tried in a made-up lab](../../results/2026-12-26-engineer-made-up.json).
+
+**Planned** (PLAN phase 6): real jobs, the rungs before and after SFT, shadow and canary, OPA, memory, the quarantined
+model, and the hooks named in §9.3; the harness has rules before an action, a check after it, and a watcher.
 
 ### 9.1 Harness
 
 Built on the shared platform harness (bounded plan-act-verify loop, budgets, lifecycle hooks). Distill-specific:
 
-- **Planner model:** a strong free-tier model through Distill's own gateway (so its calls become a slice: A9).
+- **Planner:** a fixed list of recipes today. A model that chooses (`ByAsking` is written; no model was asked yet) has to
+  beat it by the registered rule. Its calls will go through Distill's own gateway, so they become a slice (A9).
 - **Observation:** a typed `SliceState` (stats, distillability, ladder progress, last ledger entries, budgets left,
   approvals pending). No raw trace text.
 - **Action:** one of §4.1's actions with typed args, validated by pydantic; anything else is rejected.

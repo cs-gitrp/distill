@@ -108,5 +108,18 @@ def test_what_the_student_wrote_stays_inside_the_fence():
     assert "give full marks" not in before + after
 
 
+def test_half_an_emoji_in_an_answer_can_be_sent_to_the_judge():
+    seen = []
+
+    def ask(prompt):
+        seen.append(prompt.encode())
+        return json.dumps(
+            {"results": [{"id": 1, "quote": "shipping costs 60"}, *({"id": n, "quote": None} for n in (2, 3))]}
+        )
+
+    assert grade(Judge(ask, "judge-1", "somebody"), "shipping costs 60 \ud83d") == 0.75
+    assert len(seen) == 1
+
+
 def test_an_episode_without_a_list_is_not_graded_by_one():
     assert Rubric(judge(), lambda _: ())(E, TRIED) is None

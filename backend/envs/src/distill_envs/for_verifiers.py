@@ -95,7 +95,7 @@ class RecordedTools(vf.Toolset[ToolsConfig, Seen]):
 
     def _answer(self, name: str, arguments: dict[str, Any]) -> str:
         result = self._session.call(name, json.dumps(arguments, ensure_ascii=False))
-        self.state.attempt = json.dumps(asdict(self._session.attempt("")), ensure_ascii=False)
+        self.state.attempt = json.dumps(asdict(self._session.attempt("")))  # in ASCII: half an emoji can't be sent
         return result
 
 
