@@ -47,4 +47,5 @@ class CaptureEvent:
     response_body: bytes | None = None
     usage_tail: bytes = b""  # end of the reply, where token counts are; parsed for numbers only
     shadow_of: str | None = None  # a student's try at that request; nobody saw it
+    host: str | None = None  # where the app's own model is, whoever answered; None when the app only told us later
     first_word_ms: float | None = None  # when a streamed reply began to say something, after any thinking

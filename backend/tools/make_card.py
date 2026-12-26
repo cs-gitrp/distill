@@ -68,6 +68,9 @@ def taught_by(dataset: Mapping[str, Any]) -> None:
     """Rehearsals leave the same files behind, with a stand-in for the teacher."""
     if not str(dataset.get("teacher")).startswith(ORIGINAL.rpartition("/")[2]):
         raise NotReady(f"a rehearsal: the teacher was {dataset.get('teacher')}")
+    taught = dataset.get("teachers") or [{"model": "nobody we know of"}]
+    if closed := [t["model"] for t in taught if t.get("policy") != "yes" and not t.get("signed")]:
+        raise NotReady(f"it learned from {', '.join(closed)}, and nothing says that this was allowed")
 
 
 def prices_now() -> dict[str, Any]:
@@ -300,7 +303,7 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
                 f"{t['model']} ({t['provider']}) answered {t['calls']} of the calls it learned from. Its terms don't "
                 f"simply allow that: {t['signed']['signed_by']} signed for it on {t['signed']['signed_at']}, because "
                 f"{t['signed']['legal_basis']}"
-                for t in m["dataset"].get("teachers", [])
+                for t in m["dataset"]["teachers"]
                 if "signed" in t
             ),
         ],

@@ -29,7 +29,7 @@ from collections.abc import Callable, Iterable
 from contextvars import ContextVar, Token
 from types import TracebackType
 from typing import Any, Protocol, Self
-from urllib.parse import quote, unquote
+from urllib.parse import quote
 
 import httpx
 
@@ -210,9 +210,8 @@ def _shown(name: str) -> str:
 
 
 def _id(raw: object) -> str:
-    """An id as a header carries it. `/v1/forget` and the import read "%20" in an id as a space, so it is one here too:
-    otherwise a deletion would look for another user."""
-    return "" if raw is None else quote(unquote(str(raw)).strip(), safe="", errors="replace")
+    """An id as a header carries it."""
+    return "" if raw is None else quote(str(raw).strip(), safe="", errors="replace")
 
 
 def _sources(raw: Iterable[object] | None) -> str:

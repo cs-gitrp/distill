@@ -27,7 +27,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 
 from .answers import as_json, as_stream, counts
 from .cache import LONGEST_ANSWER, Cache, Question
-from .capture import Capture, Sink, keep_for, links_for, plain_id, told
+from .capture import Capture, Sink, Unclear, keep_for, links_for, plain_id, told
 from .config import Settings
 from .students import ORIGINAL, Answer, Ask, Plan, Result, Router, Shadows, Student, ask_student, note
 
@@ -107,10 +107,14 @@ def create_app(
             return error(401, "Unknown Distill key.", "invalid_api_key")
         asked = _object(await read_within(request, SMALL) or b"")
         kind, raw = asked.get("kind"), asked.get("id")
-        if kind not in FORGETTABLE or not isinstance(raw, str) or not plain_id(raw):
+        try:
+            name = plain_id(raw) if isinstance(raw, str) else ""
+        except Unclear:
+            return error(400, "The id has percent codes that are not UTF-8. Send it as it is.", "invalid_request")
+        if kind not in FORGETTABLE or not name:
             return error(400, f"Send a kind ({', '.join(FORGETTABLE)}) and an id.", "invalid_request")
         try:
-            code = coder.code(kind, app.tenant, plain_id(raw))
+            code = coder.code(kind, app.tenant, name)
             cache.forget(app.tenant, kind, code)  # first, as it must happen even when there is no store
             if forget is None:
                 return error(503, "This gateway has no store to delete from.", "store_unavailable")
@@ -153,6 +157,7 @@ def create_app(
                 "at": now,
                 "endpoint": endpoint,
                 "model": model,
+                "host": app.host,
                 "keep": keep if fits or not content else Keep.METADATA,
                 "run_id": run_id,
                 "task": task,
@@ -336,7 +341,7 @@ def _handler(forward: Callable[[Request, str], Any], path: str) -> Callable[[Req
 def _object(body: bytes) -> dict[str, Any]:
     """The request as an object, or empty when it isn't one: refusing it is the provider's job."""
     try:
-        parsed = json.loads(body)
+        parsed = json.loads(body.decode())  # not the bytes: Python would also take UTF-16, which no provider does
     except (ValueError, RecursionError):
         return {}
     return parsed if isinstance(parsed, dict) else {}

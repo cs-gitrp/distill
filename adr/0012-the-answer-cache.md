@@ -69,8 +69,13 @@ are tests now. What is left, on the test half (`results/2026-12-26-l1-cache.json
 | Near-misses that got the wrong answer | 0 of 489. The one-sided 95% interval ends at 0.61%, and the bar is under 1% |
 | Rewordings found | 32 of 229 (14%): English 20 of 147, Hinglish 7 of 49, Hindi 5 of 33 |
 
-So the bar is met and `reworded` may be used, but **not for real people yet**: one person wrote the pairs, the rules and
-the attacks. A second set comes first, written against the rules by somebody else.
+A reviewer then found six more ordinary pairs that shared an answer, "zeros in 100!" and "zeros in 100?" among them. The
+rules are stricter since: they find 38 of the 222 rewordings of the practice half instead of 40, still with no false hit.
+Today's version has no score of its own on the test half, which is used up.
+
+The first version met the bar. But one person wrote the pairs, the rules and the attacks, and the rules have changed since,
+so **`reworded` is closed: the gateway doesn't start with it.** It opens when the rules pass a second set, written against
+them by somebody else.
 
 ## Alternatives
 

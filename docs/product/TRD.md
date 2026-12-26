@@ -451,9 +451,9 @@ Each component: responsibility, interfaces, prototype vs production.
   Vault transit.
 - **Request headers (all optional):** `X-Distill-Run` (a random run id), `X-Distill-Task` (a name the app gives the
   call, e.g. DocuMind's role), `X-Distill-User`, `X-Distill-Conversation`, `X-Distill-Sources` (ids of the documents
-  used, separated by commas, or `none`; a comma or a non-English letter inside an id is percent-encoded),
-  `X-Distill-Capture` (`off`, `metadata` or `content`) and `X-Distill-Route: original` (no student and no cache
-  for this call).
+  used, separated by commas, or `none`; a comma or a non-English letter inside an id is percent-encoded, as UTF-8: in
+  another encoding nothing is kept), `X-Distill-Capture` (`off`, `metadata` or `content`) and `X-Distill-Route:
+  original` (no student and no cache for this call).
 - **When text is kept:** only if the server keeps text (`DISTILL_KEEP_TEXT=1`), the app is set up with `"keep":
   "content"` in `DISTILL_APPS`, and the call says `content` and names its user, conversation and sources, so that a
   deletion can find it again. Otherwise only counts, timings and codes are kept, and with `off` nothing. **An app set up
@@ -767,8 +767,8 @@ router below.
   none behind.
 - `/v1/forget` empties the cache before it says 200. A call that a deletion couldn't find again isn't cached.
 - `reworded` also takes a last message in other words, when its plain form is the same. Rules decide that, and no
-  embedding model: two were compared, and neither was safe. Not for real people until a second set of pairs, written
-  against the rules by somebody else, is passed.
+  embedding model: two were compared, and neither was safe. The gateway refuses to start with it until the rules pass a
+  second set of pairs, written against them by somebody else.
 
 **Not there yet:** sharing the cache between gateway processes.
 
