@@ -97,4 +97,5 @@ The last row is why the rule should change: with few labels a biased judge often
 - **Whoever tries five prompts on the same labels finds one that passes.** `nth` counts the tries. Nothing stops it.
 - The people in the simulation are always right. Real ones aren't, and their mistakes pass for the judge's.
 - A provider that changes a model under the same name isn't noticed. `calibrate` again now and then.
-- One line changed after the score: `nth` now also counts judges tried on a smaller draw. No number above uses it.
+- After the score `nth` was changed to count judges tried on a smaller draw too, and two types in the measuring tool were
+  put right. No number above uses either, but the hash in `evals/judging/chosen.json` is that of the scored code.

@@ -295,7 +295,7 @@ def against(bars: Mapping[str, Any], m: Mapping[str, Any]) -> list[dict[str, Any
 
 def table(cells: Sequence[Mapping[str, Any]]) -> str:
     """One line per cell under one line of names, or the file would be mostly names."""
-    names = list(max(cells, key=len))
+    names = max((list(c) for c in cells), key=len)
     lines = [names] + [[list(v.values()) if isinstance(v := c.get(n), dict) else v for n in names] for c in cells]
     return ",\n  ".join(json.dumps(line, separators=(",", ":")) for line in lines)
 
@@ -314,7 +314,7 @@ def main(args: Sequence[str]) -> None:
     m = measure(SEEDS[which], samples)
     git = ["git", "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"]
     bars = against(json.loads((ROOT / BARS).read_text("utf-8")), m)
-    head = {
+    head: dict[str, Any] = {
         "eval": "P3.judging",
         "date": datetime.now(UTC).date().isoformat(),
         "which": which,
