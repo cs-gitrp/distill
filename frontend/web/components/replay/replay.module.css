@@ -2,7 +2,8 @@
 .rain { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; color: #0d1440; border-color: #2f45ff; }
 :global([data-theme="dark"]) .rain { color: #ffe1ea; border-color: #a9b7ff; }
 /* what it has cost so far, on the giant's belly */
-.bill { position: fixed; left: 0; top: 0; pointer-events: none; color: #fff; font: 900 min(8.6vw, 17svh)/0.8 var(--loud); letter-spacing: -0.035em; white-space: nowrap; }
+.bill { position: fixed; left: 0; top: 0; pointer-events: none; color: #fff; font: 900 min(8.6vw, 17svh)/0.8 var(--loud); letter-spacing: -0.02em; white-space: nowrap; -webkit-text-stroke: 0.085em var(--print); paint-order: stroke fill; } /* a navy rim round white, as on its eyes */
+.meals:not([data-open]) .bill { visibility: hidden; }
 
 /* The giant sits at a table. Above: what was asked. Next to the table: what it is busy with now. */
 .meals { position: relative; min-height: 135svh; --table: max(84px, 11.5svh); }
@@ -95,7 +96,8 @@
   .deck { flex-wrap: wrap; align-content: center; gap: 0 0.2rem; padding: 0 0.7rem; }
   .track { order: -1; flex: 1 0 calc(100% - 2.6rem); margin: 0 1.1rem; }
   .deck button.play { width: 48px; height: 48px; }
-  .deck .skip { display: none; } /* a finger moves the bead */
+  .deck button.skip:not(.other) { display: none; } /* a finger moves the bead */
+  .now h2 { font-size: min(var(--say), 5.9vw); font-stretch: 104%; white-space: nowrap; } /* one line, so the giant's head stays where it is */
   .deck p { margin-inline: 0.6rem auto; width: auto; }
   .after { display: block; padding: 15svh var(--side) 46svh; }
   .after aside { position: static; margin-top: var(--apart); }

@@ -116,7 +116,8 @@ export function Replay() {
       if (!rain.current || !dt) return;
       const box = words.current!.getBoundingClientRect();
       if (chapter !== "meals") rain.current.clear();
-      const landed = rain.current.step(dt, b, { x: Math.min(box.left + 240, box.right), y: box.top + box.height * 0.5 });
+      const over = box.bottom < b.top; // on a phone its words stand over its head
+      const landed = rain.current.step(dt, b, { x: Math.min(box.left + 240, box.right), y: over ? box.bottom + 10 : box.top + box.height * 0.5 }, over ? box.bottom + 8 : undefined);
       if (landed) {
         s.big.squash.speed += Math.min(0.5, landed * 0.009);
         if (Math.random() < landed * 0.03) b.poke(b.x + (Math.random() - 0.5) * b.r * 0.8, b.top + b.r * 0.12, 0.35);

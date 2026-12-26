@@ -59,7 +59,7 @@ export async function see(page, lab, { low = false } = {}) {
     const range = document.createRange();
     for (let n; (n = walk.nextNode()); ) {
       const e = n.parentElement;
-      if (!n.data.trim() || e.closest("script, style, noscript, svg, .skip, option, nextjs-portal, [data-may-overflow]") || shown(e) < 0.35 || e.clientWidth === 1 || fading(e)) continue;
+      if (!n.data.trim() || e.closest("script, style, noscript, svg, .skip, option, nextjs-portal, [data-may-overflow], [data-drawn]") || shown(e) < 0.35 || e.clientWidth === 1 || fading(e)) continue;
       const s = getComputedStyle(e);
       const block = e.closest("p, h1, h2, h3, li, dt, dd, button, a, legend, label, summary, th, td") ?? e;
       range.selectNodeContents(n);
@@ -73,6 +73,8 @@ export async function see(page, lab, { low = false } = {}) {
           // the letters, not the air above and below them
           top: Math.max(0, r.top + (r.height - size) / 2 + size * 0.2), bottom: Math.min(innerHeight, r.bottom - (r.height - size) / 2 - size * 0.16),
           colour: s.webkitTextFillColor, alpha: shown(e), big: size >= 24 || (size >= 18.6 && +s.fontWeight >= 700), through: Boolean(e.closest("[data-through], [data-on-body]")), cuts: cuts(e),
+          // letters with an edge of their own are read against that edge
+          rim: parseFloat(s.webkitTextStrokeWidth) > 2.5 && s.paintOrder.startsWith("stroke") ? s.webkitTextStrokeColor : null,
           block: (block.id0 ??= `b${Math.random()}`), head: Boolean(e.closest(".head")), moving: Boolean(e.closest("[data-pill]")),
         });
       }
@@ -83,7 +85,7 @@ export async function see(page, lab, { low = false } = {}) {
         if (a.block !== b.block && !(a.moving && b.moving) && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) out.push(`"${a.text}" lies on "${b.text}"`);
     // one word alone on the last line, and names that are broken in two
     for (const e of document.querySelectorAll("p, h1, h2, h3, h1 span, li, dd, dt, legend, label")) {
-      if (e.querySelector("p, li, div, dl, h2, h3") || e.closest("[data-may-overflow]") || shown(e) < 0.35) continue;
+      if (e.querySelector("p, li, div, dl, h2, h3") || e.closest("[data-may-overflow], [data-verbatim]") || shown(e) < 0.35) continue;
       const box = e.getBoundingClientRect();
       if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
       const rows = [];
@@ -145,7 +147,8 @@ export async function see(page, lab, { low = false } = {}) {
       const alpha = (ink[3] ?? 1) * l.alpha;
       const own = lum(...ink.slice(0, 3).map((v, i) => v * alpha + main[i] * (1 - alpha)));
       // a body is made of beads, each with a spot of light: there most of the ground counts, elsewhere nearly all of it
-      const worst = all.map((p) => ratio(own, lum(...p))).sort((a, b) => a - b)[Math.floor(all.length * (l.through ? 0.3 : 0.08))];
+      const rim = l.rim ? ratio(own, lum(...l.rim.match(/[\d.]+/g).map(Number))) : 0;
+      const worst = Math.max(rim, all.map((p) => ratio(own, lum(...p))).sort((a, b) => a - b)[Math.floor(all.length * (l.through ? 0.3 : 0.08))]);
       const need = l.big ? 3 : 4.5;
       if (worst < need - 0.05 && !l.moving) out.push(`hard to read (${worst.toFixed(1)}:1): "${l.text}"`);
       else if (flat < 0.88 && !l.through && !l.moving) out.push(`something behind it (${Math.round((1 - flat) * 100)}%): "${l.text}"`);

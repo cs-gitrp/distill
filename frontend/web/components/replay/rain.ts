@@ -51,8 +51,9 @@ export class Rain {
     this.due = { in: 0, inRate: 0, out: 0, outRate: 0 };
     this.scraps = [];
   }
-  /** Moves everything on and draws it. Answers how many scraps landed. `to` is where the giant's words appear. */
-  step(dt: number, giant: Creature, to: { x: number; y: number }): number {
+  /** Moves everything on and draws it. Answers how many scraps landed. `to` is where the giant's words appear,
+   *  `from` how high its food starts to fall: over the window, or on a phone just under the words. */
+  step(dt: number, giant: Creature, to: { x: number; y: number }, from = -20): number {
     const { canvas, due, owed } = this;
     const [W, H] = [canvas.clientWidth, canvas.clientHeight];
     const release = (way: "in" | "out") => {
@@ -64,7 +65,7 @@ export class Rain {
     const any = () => Math.floor(Math.random() * this.pieces.length);
     for (let n = release("in"); n > 0; n--) {
       const spread = (Math.random() + Math.random() - 1) * giant.r * 0.6;
-      this.scraps.push({ x: giant.x + spread, y: -20 - Math.random() * 60, vx: 0, vy: 500 + Math.random() * 300, piece: any(), out: false, life: 9 });
+      this.scraps.push({ x: giant.x + spread, y: from < 0 ? from - Math.random() * 60 : from, vx: 0, vy: from < 0 ? 500 + Math.random() * 300 : 40 + Math.random() * 160, piece: any(), out: false, life: 9 });
     }
     for (let n = release("out"); n > 0; n--) {
       // out of its mouth, under the eyes, and to the place where its words appear

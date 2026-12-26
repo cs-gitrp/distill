@@ -78,6 +78,7 @@ h2 { font-size: clamp(2.5rem, 6.1vw, 7rem); }
 /* in a window this low, and without scripts, they scroll like paper */
 @media (max-height: 560px) {
   [data-held] { position: static; opacity: 1; }
+  [data-held] > * > * { translate: none !important; }
   [data-held] :is(button, a, label, input, [role="button"]) { pointer-events: auto; }
 }
 @media (scripting: none) {
@@ -108,7 +109,7 @@ button, input { font: inherit; color: inherit; }
 
 .head { position: fixed; inset: 0 0 auto; z-index: 5; pointer-events: none; color: var(--over, var(--ink)); }
 /* pages that scroll like paper pass under it */
-html:is([data-chapter="receipt"], [data-chapter="sheet"], [data-chapter="beads"]) .head { background: var(--ground); }
+html:is([data-chapter="receipt"], [data-chapter="sheet"], [data-chapter="string"], [data-chapter="beads"], [data-chapter="tail"]) .head { background: var(--air, var(--ground)); }
 .head .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem calc(var(--side) - 0.8rem); }
 /* The menu lies on two plates of the ground's own colour, the one the stage is drawing at this moment. On the ground
    nobody sees them. When one of the two passes behind, they are two clean tabs, and the menu can always be read. */
@@ -128,7 +129,7 @@ html:is([data-chapter="receipt"], [data-chapter="sheet"], [data-chapter="beads"]
   .mark { font-size: 1.3rem; }
   .head nav a:not([aria-current]) { padding-inline: 0.5rem; }
   .head nav a { font-size: 0.86rem; padding-inline: 0.65rem; }
-  .head nav a[aria-current] { display: none; }
+  .head nav a[aria-current], .head nav:not(:has([aria-current])) a:first-child { display: none; } /* the name of the site leads home as well */
   .tool { width: 38px; }
 }
 /* a low window has no room for a menu that stays */

@@ -1,28 +1,27 @@
-.lost { position: relative; z-index: 1; min-height: 100svh; padding: clamp(5rem, 11.5svh, 7.5rem) var(--side) 2rem; }
-.lost h1 { font-size: min(9.4vw, 19svh); line-height: 0.8; letter-spacing: -0.05em; }
-.lost h1 span { display: block; white-space: nowrap; }
+.lost { position: relative; z-index: 1; min-height: 100svh; padding: max(4.8rem, 11.5svh) 0 2rem var(--side); }
+.lost h1 { font-size: var(--title); line-height: 0.8; letter-spacing: -0.05em; }
+.lost h1 span { display: block; width: fit-content; white-space: nowrap; }
 .lost h1 span:first-child { font-stretch: 150%; margin-left: -0.04em; }
-.lost h1 span:last-child { font-stretch: 52%; font-weight: 800; letter-spacing: 0; word-spacing: 0.1em; margin-top: 0.08em; }
-.lead { margin-top: 1.5rem; width: min(32vw, 30rem); font-size: clamp(1.05rem, 1.28vw, 1.3rem); }
-.lost h2 { margin-top: 1.6rem; font-size: clamp(1.5rem, 2.3vw, 2.7rem); font-stretch: 140%; }
-.act { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1.1rem; }
-.act :global(.button.quiet) { background: var(--ground); }
+.lost h1 span:last-child { font-size: 1.12em; font-stretch: 52%; font-weight: 800; letter-spacing: 0; word-spacing: 0.1em; margin-top: 0.08em; }
+.words { margin-top: var(--next); width: min(31vw, 30rem); font-size: var(--read); }
+/* what the giant says to it */
+.words h2 { margin-top: var(--next); font-size: calc(var(--say) * 1.02); font-stretch: 130%; line-height: 1; }
+.act { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: var(--near); }
 
 /* the page itself broke: no creature that moves, as that may be what broke */
-.slipped { position: relative; min-height: 100svh; padding: clamp(5rem, 11.5svh, 7.5rem) var(--side) 2rem; overflow: hidden; }
+.slipped { position: relative; min-height: 100svh; padding: max(4.8rem, 11.5svh) var(--side) 2rem; overflow: hidden; }
 .slipped h1 { font-size: min(13vw, 27svh); line-height: 0.8; }
-.slipped p { position: relative; z-index: 1; margin-top: 1.5rem; max-width: 24em; font-size: clamp(1.05rem, 1.28vw, 1.3rem); }
+.slipped p { position: relative; z-index: 1; margin-top: var(--next); max-width: 24em; font-size: var(--read); }
 .ball { position: absolute; right: 8vw; bottom: -9vmin; width: 56vmin; height: 56vmin; }
 
 @media (max-width: 819px), (max-aspect-ratio: 1/1) {
-  .lost h1 { font-size: 13.6vw; }
-  .lead { width: auto; }
+  .lost h1 { font-size: 13.4vw; }
+  .words { width: auto; margin-right: var(--side); max-width: 36em; }
 }
 /* very low windows: the words on the left, the two on the right */
 @media (max-height: 560px) and (min-width: 640px) {
   .lost { padding: 4.3rem 0 1rem var(--side); }
-  .lost h1 { font-size: 5.6vw; }
-  .lead { margin-top: 0.8rem; width: 44vw; font-size: 1rem; line-height: 1.34; }
-  .lost h2 { margin-top: 0.9rem; font-size: 1.35rem; }
-  .act { margin-top: 0.7rem; }
+  .lost h1 { font-size: 6.4vw; }
+  .words { margin-top: var(--near); width: 44vw; }
+  .words h2 { margin-top: var(--near); }
 }
