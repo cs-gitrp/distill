@@ -42,7 +42,18 @@ spec:
             periodSeconds: 1
             timeoutSeconds: 5
             failureThreshold: 60
-          {{- include "distill.probes" . | nindent 10 }}
+          # patient, unlike the server's: nobody stands behind a spare, so a busy one is better than none
+          readinessProbe:
+            httpGet: {path: /v1/health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 5
+            failureThreshold: 3
+          livenessProbe:
+            httpGet: {path: /v1/health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 10
+            failureThreshold: 6
+            terminationGracePeriodSeconds: 3
           lifecycle:
             preStop: {sleep: {seconds: 5}}  # until nobody sends it anything new
           resources: {{- toYaml .Values.spare.resources | nindent 12 }}
