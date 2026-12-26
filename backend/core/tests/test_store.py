@@ -77,6 +77,20 @@ def test_no_text_without_a_clean_scrub_of_a_whole_answer(make, scrubber, changes
     assert store.training_rows("documind") == []
 
 
+def test_an_imported_call_that_was_only_counted_gets_its_text_the_next_time(make):
+    store = make()
+    half = {"route": "import", "keep": Keep.METADATA, "request_body": None, "response_body": None}
+    store.write([event(1, **half), event(2, route="import")])
+    assert store.training_rows("documind") != [] and store.found("documind", ["r1", "r2", "r3"]).keys() == {"r1", "r2"}
+    assert (
+        store.found("documind", ["r2"]) == {"r2": None} and store.found("other", ["r1"]) == store.found("x", []) == {}
+    )
+    store.write([event(1, route="import", links=Links("u1", "c1", ("d1", "d2")), total_ms=None)])
+    assert store.found("documind", ["r1", "r2"]) == {"r1": None, "r2": None}
+    assert len(store.training_rows("documind")) == 2
+    assert store.delete("documind", "source", "d2") == 1  # its new links are the ones that count
+
+
 def test_private_mode_leaves_no_row_at_all(make):
     store = make()
     store.write([event(keep=Keep.OFF)])

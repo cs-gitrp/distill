@@ -69,6 +69,7 @@ class Episode:
     outcome: float | None = None  # how it went for the person, 0 to 1, if anybody said
     app: str = "tools"  # how results reach the model: as tool messages, or in the way of an app such as "documind"
     next_prompt: tuple[Message, ...] = ()  # of such an app: what it sends after the first turn
+    hosts: tuple[str, ...] = ()  # the addresses the models were asked at, as far as they were recorded
 
     @property
     def calls(self) -> list[Call]:
@@ -303,7 +304,8 @@ def _finish(loop: _Loop, number: int) -> Episode | str:
         source=str(row["source"]),
         person=row.get("user_code"),
         conversation=row.get("conversation_code"),
-        models=who_answered(loop.calls),
+        models=told_apart(loop.calls, "model"),
+        hosts=told_apart(loop.calls, "host"),
         opening=tuple(last.messages[: loop.opening]),
         tools=first.tools,
         steps=steps,
@@ -312,8 +314,9 @@ def _finish(loop: _Loop, number: int) -> Episode | str:
     )
 
 
-def who_answered(calls: Iterable[Asked]) -> tuple[str, ...]:
-    return tuple(sorted({a.row.get("model") or "" for a in calls}))
+def told_apart(calls: Iterable[Asked], name: str) -> tuple[str, ...]:
+    """Every value the calls have there. One that is missing counts as one."""
+    return tuple(sorted({a.row.get(name) or "" for a in calls}))
 
 
 def steps_of(messages: Sequence[Message]) -> tuple[Step, ...] | None:
@@ -342,8 +345,8 @@ def steps_of(messages: Sequence[Message]) -> tuple[Step, ...] | None:
 
 def dataset_row(e: Episode) -> dict[str, Any]:
     """An episode as one row for `distill_evals.datasets.build`, which splits by time and person, takes out test data
-    and refuses teachers that may not teach. The id is the episode's, so the split can be carried back. A row has room
-    for one teacher: a run that two models answered names both, which is in no table, and is refused."""
+    and refuses teachers that may not teach: every model that answered in the run has to be one that may. The id is the
+    episode's, so the split can be carried back."""
     said = [asdict(s) for s in e.steps]
     return {
         "request_id": e.id,
@@ -352,7 +355,8 @@ def dataset_row(e: Episode) -> dict[str, Any]:
         "source": e.source,
         "user_code": e.person,
         "conversation_code": e.conversation,
-        "model": " and ".join(e.models),
+        "model": e.models,
+        "host": e.hosts,
         "request": json.dumps({"opening": e.opening}, ensure_ascii=False),
         "reply": json.dumps({"steps": said, "answer": e.answer}, ensure_ascii=False),
     }
@@ -368,7 +372,7 @@ def from_json(d: Mapping[str, Any]) -> Episode:
     steps = tuple(
         Step(tuple(Call(**c) for c in s["calls"]), tuple(s["results"]), s.get("said", "")) for s in d["steps"]
     )
-    lists = {k: tuple(d[k]) for k in ("request_ids", "models", "opening", "tools", "next_prompt")}
+    lists = {k: tuple(d[k]) for k in ("request_ids", "models", "hosts", "opening", "tools", "next_prompt")}
     return Episode(**{**d, **lists, "steps": steps})
 
 

@@ -8,6 +8,7 @@ import json
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from distill_core.events import Keep
 
@@ -19,6 +20,9 @@ UPSTREAMS = {
 
 
 DAY_MINUTES = 24 * 60
+# The rules for questions in other words were changed after they were scored, and the set they were scored on is used
+# up. No setup may use them until they pass a set nobody has seen (ADR-0012; tools/tests/test_score_cache.py).
+REWORDED_MAY_BE_USED = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,9 +31,7 @@ class Reuse:
 
     seconds: float = 3600.0
     shared: bool = False  # the answers are the same for everybody, so one person may get what another was told
-    # The last message may be worded differently (distill_gateway.wording). Measured on made-up pairs only, so not for
-    # real people yet (ADR-0012).
-    reworded: bool = False
+    reworded: bool = False  # the last message may be worded differently (distill_gateway.wording)
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,6 +45,11 @@ class App:
     # request says so and names the user, conversation and sources it came from.
     explicit_content: bool = True
     reuse: Mapping[str, Reuse] = field(default_factory=dict)  # by task. One that isn't named is never cached
+
+    @property
+    def host(self) -> str | None:
+        """Where its own model is. A name and nothing else: an address can hold a password."""
+        return urlsplit(self.base_url).hostname
 
 
 @dataclass(frozen=True, slots=True)
@@ -109,6 +116,8 @@ def _reuse(task: str, terms: Any) -> Reuse:
     minutes, shared, reworded = (known | terms).values()
     if not isinstance(shared, bool) or not isinstance(reworded, bool):
         raise ValueError(f"cache for {task!r}: shared and reworded are true or false")
+    if reworded and not REWORDED_MAY_BE_USED:
+        raise ValueError(f"cache for {task!r}: reworded is closed until its rules pass a second set of questions")
     if isinstance(minutes, bool) or not isinstance(minutes, int | float) or not 0 < minutes <= DAY_MINUTES:
         raise ValueError(f"cache for {task!r}: minutes go up to {DAY_MINUTES}, a day")
     return Reuse(minutes * 60.0, shared, reworded)

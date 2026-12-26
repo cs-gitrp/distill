@@ -52,7 +52,10 @@ ASKING = _set(
 )
 IN_FRONT = _set("is are am do does did was were has have can could may must should will would")
 # "How do I rank" asks for a place, "how to rank" for a way to get there.
-STATES = "rank|rate|score|compare|differ|look|sound|feel|appear|do|perform|stand|get paid"
+STATES = (
+    "rank|rate|score|compare|differ|look|sound|feel|appear|do|perform|stand|get paid|"
+    "be|spend|live|eat|sleep|behave|act|treat|talk"
+)
 SMALL_WORDS = frozenset().union(*SMALL.values(), ASKING, IN_FRONT)
 # Turns of phrase that ask for the same.
 OF = r" (?:ka|ki)(?: (?!ka|ki|ke|ko|se|ne|mein|me|par|pe)\S+){1,3}"  # "lucky ka number", not "diwali ke baad"
@@ -62,8 +65,6 @@ WHOSE = r"(?=.* (?:ka|ki|ke|ko|ne|se|mein|me|par|pe) |(?:main|mera|meri|mere|yeh
 WHOSE_HI = r"(?=.* (?:का|की|के|को|ने|से|में|पर) |(?:मैं|मेरा|मेरी|मेरे|यह|वह) )"
 TURNS = {
     "en": (
-        # not "On Monday, who said it is open?", where the day belongs to another word when it comes last
-        (r"^(in \d{4}) , (?!.* (?:to|that|say|says|said|tell|told|think|thought|know|knew)\b)([^,]+)$", r"\2 \1"),
         (r"^(can|could) you (please )?(?=(explain|describe|summari[sz]e|(tell|show) me) )", ""),
         # "What is the fee" asks for "the fee", but "what is a joke" doesn't ask for one, and "what are the tenants
         # charged" doesn't ask for the tenants.
@@ -102,15 +103,17 @@ AS = {
 }  # fmt: skip
 # Quotes, brackets, a colon, a second line: something is handed over, and there the very words count. In "2 * (3 + 4)"
 # the brackets do.
-HOLDS_A_TEXT = re.compile(r"[\"“”«»„`()\[\]{}<>\n]|:\s|(?<!\w)'|'(?!\w)")
+HOLDS_A_TEXT = re.compile(r"[\"“”«»„`()\[\]{}<>\n]|:\s|(?<!\w)'|'(?!\w)|\d!")  # 5! is 120
+DONE = r"(?:\w+ed|been|become|come|done|gone|got|paid)"
+AFTER_IT = r"(?:a|the|my|this|that|for|to|in|on|at|by|with|from|since)"
 SHORT = (
     (r"(?i)^please,? |,? please(?=[.?! ]*$)", ""),
     (r"(?i)\bcan('|no)t\b", "can not"),
     (r"(?i)\bwon't\b", "will not"),
     (r"(?i)n't\b", " not"),
-    # not "who's paid" or "what's changed", which may be "has"
-    (r"(?i)\b(what|when|where|how)'s\b(?! (?:\w+ed|been|become|come|done|gone|got|paid)\b)", r"\1 is"),
-    (r"(?<=\d)-(?=[^\W\d_])", " "),  # "5-year"
+    # not "who's paid", "what's changed" or "what's Asha paid for it", which may be "has"
+    (rf"(?i)\b(what|when|where|how)'s\b(?! {DONE}\b)(?!.* {DONE}(?:\W*$| {AFTER_IT}\b))", r"\1 is"),
+    (r"(?<=\d)-(?=[^\W\d_]{3})", " "),  # "5-year", but not "10-K": that is a report, and 10K a number
 )
 NUMBER = re.compile(r"([₹$€£]?)([+-]?\d(?:[\d.,:/-]*\d)?)(%|[^\W\d_]*)")
 GROUPED = re.compile(r"[+-]?(\d{1,3}(,\d{3})+|\d{1,2}(,\d{2})+,\d{3})(\.\d+)?")  # 125,000 or 1,25,000, not 10,20

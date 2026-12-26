@@ -5,6 +5,7 @@ import json
 import pytest
 from distill_core.codes import Coder
 from distill_core.events import Keep, Links
+from distill_gateway import config
 from distill_gateway.cache import GONE, Cache
 from distill_gateway.config import App, Reuse, from_env
 
@@ -363,10 +364,14 @@ def settings(**row):
     return from_env({"DISTILL_APPS": json.dumps([ROW | row]), "DISTILL_CODE_KEY": "x" * 32, "K": "dk", "G": "g"})
 
 
-def test_it_is_off_until_a_task_is_named():
+def test_it_is_off_until_a_task_is_named(monkeypatch):
     (strict,) = settings().apps.values()
     assert strict.reuse == {}
-    (some,) = settings(cache={"faq": {}, "help": {"minutes": 5, "shared": True, "reworded": True}}).apps.values()
+    help_with_it = {"minutes": 5, "shared": True, "reworded": True}
+    with pytest.raises(ValueError, match="closed until its rules pass"):
+        settings(cache={"help": help_with_it})
+    monkeypatch.setattr(config, "REWORDED_MAY_BE_USED", True)
+    (some,) = settings(cache={"faq": {}, "help": help_with_it}).apps.values()
     assert some.reuse == {"faq": Reuse(3_600.0, False, False), "help": Reuse(300.0, True, True)}
 
 
