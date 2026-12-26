@@ -41,8 +41,8 @@ written and off by default. CardioSense and a public result on tau2-bench come l
   `npm run dev`.
 
 **Next:** record DocuMind rewriting follow-up questions, train Qwen3.5-2B on it, give it the exam once, and publish the
-answer whatever it is. The cheaper steps (cache, cheaper model, better prompt) aren't built yet, so this first job goes
-straight to training.
+answer whatever it is. Of the cheaper steps only the cache is built, not a cheaper model or a better prompt,
+so this first job goes straight to training.
 
 ## The 60-second demo (the goal)
 

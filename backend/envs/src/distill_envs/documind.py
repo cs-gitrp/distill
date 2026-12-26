@@ -25,7 +25,7 @@ from typing import Any
 
 from distill_core.replies import read_object
 
-from distill_envs.episodes import Asked, Call, Episode, Message, Step, as_before, text_of, who_answered
+from distill_envs.episodes import Asked, Call, Episode, Message, Step, as_before, text_of, told_apart
 
 PLAN = "You prepare searches over ONE document to answer a user's question."
 ANSWER = "Answer the question using ONLY the numbered passages below"
@@ -92,7 +92,8 @@ def read(calls: Sequence[Asked]) -> Episode | str | None:
         source=str(row["source"]),
         person=row.get("user_code"),
         conversation=row.get("conversation_code"),
-        models=who_answered(calls),
+        models=told_apart(calls, "model"),
+        hosts=told_apart(calls, "host"),
         opening=tuple(plan.messages),
         tools=(SEARCH,),
         steps=(Step((_search(questions),), (_passages(prompt["found"]),), reply),),

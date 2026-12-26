@@ -15,6 +15,7 @@ BATCH = 16
 RATE = 2e-4
 RANK = 16
 SEED = 0
+WITHOUT_A_CARD = 4  # development questions a rehearsal answers; 0 for all of them, which the scoring job needs
 
 # %%
 import json, os, subprocess, sys, time
@@ -253,7 +254,7 @@ for i in cards:
 # ## Answer the development questions
 
 # %%
-few = "0" if GPUS else "4"
+few = "0" if GPUS else str(WITHOUT_A_CARD)
 dev = str(IN / "dev.jsonl")
 # the first card's run is the candidate, whatever the second shows; the names are the ones every later job uses
 todo = [(("student", "second")[i], str(OUT / f"run-{i}" / "adapter")) for i in cards] + [("untrained", "-")]

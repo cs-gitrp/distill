@@ -264,7 +264,7 @@ def test_a_run_that_another_model_helped_with_is_no_training_data_without_its_te
     rows[1]["model"] = "somebody-elses"
     (e,) = read(rows).episodes
     assert e.models == ("rules", "somebody-elses")
-    with pytest.raises(Refused, match="rules and somebody-elses"):
+    with pytest.raises(Refused, match="somebody-elses"):
         datasets.build([dataset_row(e)], guard, OURS)
     (nameless,) = read(whole(model=None).rows).episodes
     with pytest.raises(Refused, match="a model without a name"):
