@@ -89,7 +89,7 @@ TOOLS = (
 def shop(start: Mapping[str, Any]) -> World:
     """A private copy of the shop, as `live.Live` starts it. `start` holds the orders and the hour."""
     orders: dict[str, dict[str, Any]] = json.loads(json.dumps(start["orders"]))
-    sent: list[list[str]] = []
+    sent: list[str] = []
 
     def search_help(query: str) -> str:
         asked = set(words(query))
@@ -113,7 +113,7 @@ def shop(start: Mapping[str, Any]) -> World:
         return {"refunded": amount, "reason": reason}
 
     def email_customer(order_id: str, text: str) -> str:
-        sent.append([order_id, text])
+        sent.append(order_id)
         return "sent"
 
     tools = (search_help, convert, stock, get_order, refund_order, email_customer)

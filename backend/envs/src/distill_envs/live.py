@@ -36,7 +36,8 @@ class Unavailable(Exception):
 @dataclass(frozen=True, slots=True)
 class World:
     """What a target returns. A tool answers with the text its app would show the model; anything else is written as
-    JSON. `state` gives a JSON value that is the same whenever things stand the same."""
+    JSON. `state` gives a JSON value that is the same whenever things stand the same. Leave out of it what may rightly
+    be put in other words, such as the text of a letter: that it was sent, and to whom, is the state."""
 
     tools: Mapping[str, Callable[..., Any]]
     state: Callable[[], Any] = field(default=lambda: None)

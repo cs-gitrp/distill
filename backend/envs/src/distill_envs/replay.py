@@ -11,7 +11,7 @@ from collections.abc import Collection, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from enum import StrEnum
 
-from distill_envs.arguments import Alike, Arguments, nearness, normal, read_arguments, words_alike
+from distill_envs.arguments import Alike, Arguments, nearness, normal, read_arguments, read_json, words_alike
 from distill_envs.episodes import Call, Episode
 
 
@@ -41,8 +41,18 @@ def key_of(name: str, key: str) -> str:
     return f"{name}({key})"
 
 
+def failed(result: str) -> bool:
+    """Whether a tool says that it did not do it, in the way nearly every app puts it: {"error": …} or "Error: …"."""
+    try:
+        value = read_json(result)
+    except ValueError:
+        return result.lstrip().casefold().startswith("error")
+    return isinstance(value, dict) and bool(value.get("error"))
+
+
 def recorded(e: Episode, kinds: Mapping[str, Kind]) -> Iterator[Kept]:
-    """The calls of one episode in order. One whose arguments are no JSON object can't be asked for again."""
+    """The calls of one episode in order. One whose arguments are no JSON object can't be asked for again. A change that
+    failed is none: a student that gets it right the first time stands where the teacher stood after the second."""
     changes: tuple[str, ...] = ()
     for step in e.steps:
         for call, result in zip(step.calls, step.results, strict=True):
@@ -51,7 +61,7 @@ def recorded(e: Episode, kinds: Mapping[str, Kind]) -> Iterator[Kept]:
                 continue
             key = normal(arguments, e.schema(call.name) or {})
             yield Kept(e.run_id, e.at, call, key, arguments, result, changes)
-            if kinds.get(call.name, Kind.WRITE) is Kind.WRITE:
+            if kinds.get(call.name, Kind.WRITE) is Kind.WRITE and not failed(result):
                 changes = (*changes, key_of(call.name, key))
 
 

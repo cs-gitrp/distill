@@ -5,6 +5,7 @@ from dataclasses import replace
 
 import pytest
 from distill_envs import made_up
+from distill_envs.live import Live
 from distill_envs.play import play, teacher
 from distill_envs.replay import Kind, Pool
 from distill_envs.rewards import (
@@ -375,3 +376,36 @@ def test_a_kind_is_only_a_change_if_its_owner_says_so():
     a = tried(WHERE, *right(WHERE), [EXTRA])
     assert GRADE(WHERE, a).broken == ()
     assert GRADE(WHERE, replace(a, made=tuple(replace(x, kind=Kind.WRITE) for x in a.made))).broken
+
+
+def with_a_mistake(e):
+    """The refund again, by a teacher that first got the amount wrong and was told so."""
+    bad = replace(e.steps[1].calls[0], arguments='{"order_id": "C-1001", "amount": 99999}')
+    step = replace(e.steps[1], calls=(bad,), results=('{"error": "that can\'t be refunded"}',))
+    return replace(e, steps=(e.steps[0], step, *e.steps[1:]))
+
+
+def test_a_student_need_not_repeat_the_teachers_mistakes_and_may():
+    e = with_a_mistake(REFUND)
+    assert GRADE(e, play(e, TOOLS, teacher(e))).total == 1
+    clean = tried(e, *right(REFUND))
+    assert [x.level for x in clean.made] == [Level.EXACT] * 4
+    assert GRADE(e, clean).total == 1
+    assert GRADE(e, tried(e, right(e)[0], right(e)[1])).total < 0.5  # the mistake alone is no refund
+
+
+def test_a_search_that_found_nothing_was_still_needed():
+    nothing = replace(WHERE.steps[0], results=('{"error": "no such order"}',))
+    e = replace(WHERE, steps=(nothing,), answer="I can't find it.")
+    assert tool_name(e, tried(e, *right(e))) == 1
+    assert tool_name(e, tried(e)) == 0
+
+
+def test_a_letter_in_other_words_leaves_a_world_as_it_should_be():
+    def world(e):
+        return Live("distill_envs.made_up:shop", made_up.start_of(1), keeps_state=True)
+
+    turns = change(right(REFUND), "email_customer", text="Your money is on its way.")
+    a = play(REFUND, Tools(made_up.KINDS, world=world), says(*turns, answer=REFUND.answer))
+    assert final_state(REFUND, a) == 1
+    assert final_state(REFUND, tried(REFUND, *turns)) == 0  # from a recording nobody can tell: off the map

@@ -29,7 +29,7 @@ from typing import Any
 from distill_envs.arguments import Arguments, Schema, misfit, normal, read_arguments
 from distill_envs.episodes import Call, Episode
 from distill_envs.live import Live, Unavailable
-from distill_envs.replay import Kind, Pool, key_of, recorded
+from distill_envs.replay import Kind, Pool, failed, key_of, recorded
 from distill_envs.simulate import EXAMPLES, Simulator
 
 MOST_CALLS = 64  # in one try; a student that is stuck would go on for ever
@@ -112,8 +112,8 @@ class Tools:
     def ends(self, e: Episode) -> tuple[str, str] | None:
         """How an episode's world stands before and after the teacher's own calls. Worked out once."""
         if self.world is None:
-            changes = tuple(key_of(k.call.name, k.key) for k in recorded(e, self.kinds) if self._changes(k.call.name))
-            return _hash([]), _hash(sorted(changes))
+            made = [k for k in recorded(e, self.kinds) if self.kind(k.call.name) is Kind.WRITE and not failed(k.result)]
+            return _hash([]), _hash(sorted(key_of(k.call.name, k.key) for k in made))
         if e.id not in self._ends:
             world = self.world(e)
             try:
@@ -126,9 +126,6 @@ class Tools:
             finally:
                 world.close()
         return self._ends[e.id]
-
-    def _changes(self, tool: str) -> bool:
-        return self.kind(tool) is Kind.WRITE
 
 
 def _hash(value: Any) -> str:
@@ -209,9 +206,10 @@ class Session:
             return None
         times = self._asked.get((key_of(name, key), changes), 0)
         self._asked[key_of(name, key), changes] = times + 1
-        if kind is Kind.WRITE:
+        result = found[min(times, len(found) - 1)].result
+        if kind is Kind.WRITE and not failed(result):
             self._changes = (*self._changes, key_of(name, key))
-        return found[min(times, len(found) - 1)].result
+        return result
 
     def _elsewhere(
         self, name: str, key: str, arguments: Arguments, schema: Schema, kind: Kind

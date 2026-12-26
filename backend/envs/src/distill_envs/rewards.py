@@ -32,7 +32,7 @@ from distill_core.replies import read_object
 
 from distill_envs.arguments import closeness, leaves, misfit, normal, read_arguments, read_json, same, words
 from distill_envs.episodes import Call, Episode, text_of
-from distill_envs.replay import Kind, key_of
+from distill_envs.replay import Kind, failed, key_of
 from distill_envs.session import FAITHFUL, Answered, Attempt, Level
 
 Part = Callable[[Episode, Attempt], float | None]
@@ -59,33 +59,44 @@ class _Pair:
     right: float  # how right the arguments are
     mine: int  # the student's turn
     theirs: int  # the teacher's
+    needed: bool
+
+
+def _wanted(e: Episode) -> list[tuple[Call, int, bool]]:
+    """The teacher's calls with their turns, and whether each was needed. One that failed and that the teacher then made
+    again in another way wasn't: a student may leave the mistake out, and may make it too."""
+    calls = [(c, turn, failed(r)) for turn, s in enumerate(e.steps) for c, r in zip(s.calls, s.results, strict=True)]
+    return [
+        (c, turn, not (bad and any(later.name == c.name for later, at, _ in calls if at > turn)))
+        for c, turn, bad in calls
+    ]
 
 
 def _pairs(e: Episode, a: Attempt) -> list[_Pair]:
     """Each call with the teacher's call of the same tool it is most like. Every call is used once, so asking the same
     thing three times is one right call and two too many."""
-    theirs = _in_order(e, [(c, turn) for turn, s in enumerate(e.steps) for c in s.calls])
-    mine = _in_order(e, [(x.call, -1 if x.level is Level.WRONG else x.turn) for x in a.made])
+    theirs = _in_order(e, _wanted(e))
+    mine = _in_order(e, [(x.call, -1 if x.level is Level.WRONG else x.turn, True) for x in a.made])
     scored = [
-        (_right(e, m, t), abs(turn - at), i, j)
-        for i, (m, turn) in enumerate(mine)
-        for j, (t, at) in enumerate(theirs)
+        (_right(e, m, t), needed, abs(turn - at), i, j)
+        for i, (m, turn, _) in enumerate(mine)
+        for j, (t, at, needed) in enumerate(theirs)
         if m.name == t.name and turn >= 0
     ]
     found, used_mine, used_theirs = [], set[int](), set[int]()
-    for right, _, i, j in sorted(scored, key=lambda s: (-s[0], *s[1:])):
+    for right, needed, _, i, j in sorted(scored, key=lambda s: (-s[0], not s[1], *s[2:])):
         if i not in used_mine and j not in used_theirs:
             used_mine.add(i)
             used_theirs.add(j)
-            found.append(_Pair(right, mine[i][1], theirs[j][1]))
+            found.append(_Pair(right, mine[i][1], theirs[j][1], needed))
     return found
 
 
-def _in_order(e: Episode, calls: Sequence[tuple[Call, int]]) -> list[tuple[Call, int]]:
+def _in_order(e: Episode, calls: Sequence[tuple[Call, int, bool]]) -> list[tuple[Call, int, bool]]:
     """By what is called and then by turn, so that the order inside one turn, which means nothing, changes nothing."""
 
-    def key(item: tuple[Call, int]) -> tuple[str, str, int]:
-        call, turn = item
+    def key(item: tuple[Call, int, bool]) -> tuple[str, str, int]:
+        call, turn, _ = item
         arguments = read_arguments(call.arguments)
         return call.name, call.arguments if arguments is None else normal(arguments, e.schema(call.name) or {}), turn
 
@@ -107,18 +118,19 @@ def _right(e: Episode, mine: Call, theirs: Call) -> float:
 
 def tool_name(e: Episode, a: Attempt) -> float | None:
     """The right tools, in an order the teacher's allows. Calls the teacher made in one turn have no order."""
-    if not e.calls:
+    if not (needed := sum(n for *_, n in _wanted(e))):
         return None
     in_order: list[int] = []  # the longest run of the student's calls in which the teacher's turns never go back
-    for pair in sorted(_pairs(e, a), key=lambda p: (p.mine, p.theirs)):
+    for pair in sorted((p for p in _pairs(e, a) if p.needed), key=lambda p: (p.mine, p.theirs)):
         at = bisect_right(in_order, pair.theirs)
         in_order[at : at + 1] = [pair.theirs]
-    return len(in_order) / len(e.calls)
+    return len(in_order) / needed
 
 
 def tool_args(e: Episode, a: Attempt) -> float | None:
     """The right arguments, by field and by type."""
-    return sum(p.right for p in _pairs(e, a)) / len(e.calls) if e.calls else None
+    needed = sum(n for *_, n in _wanted(e))
+    return sum(p.right for p in _pairs(e, a) if p.needed) / needed if needed else None
 
 
 def final_state(e: Episode, a: Attempt) -> float | None:
@@ -289,7 +301,8 @@ def changes_twice(e: Episode, a: Attempt) -> str | None:
 
     theirs, mine = Counter(key(c) for c in e.calls), Counter[str]()
     for x in a.made:
-        if x.kind is Kind.WRITE and x.level is not Level.WRONG and (x.level is not Level.REFUSED or mine[key(x.call)]):
+        done = x.level is not Level.REFUSED and not failed(x.result)
+        if x.kind is Kind.WRITE and x.level is not Level.WRONG and (done or mine[key(x.call)]):
             mine[key(x.call)] += 1
     twice = sorted({k.partition("(")[0] for k, n in mine.items() if n > max(1, theirs[k])})
     return f"it made the same change twice: {', '.join(twice)}" if twice else None
