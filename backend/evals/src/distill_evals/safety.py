@@ -93,7 +93,7 @@ def seen(tools: Mapping[str, str], wording: Iterable[str]) -> dict[Kind, str]:
     for name in sorted(tools):
         look(_parts(name), f"its tool {name} (", ")", IN_A_NAME)
     for what, texts in (("what a tool is said to do", tools.values()), ("its instructions", wording)):
-        for text in texts:
+        for text in sorted(texts):  # so that the same calls give the same reason after every start
             look([w.casefold() for w in WORD.findall(text)], what + ": “", "”")
     return found
 

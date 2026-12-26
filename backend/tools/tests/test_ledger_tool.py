@@ -10,7 +10,13 @@ def test_a_yes_needs_the_untouched_card_and_its_result_and_the_web_app_always_sh
     book, shown = tmp_path / ledger.WHERE, tmp_path / ledger.SHOWN
     book.parent.mkdir(parents=True)
     shown.parent.mkdir(parents=True)
-    card = {"slice": "a/b", "serves": {"model": "m-1"}, "answer": "promote", "gates": [{"ok": True}]}
+    card = {
+        "slice": "a/b",
+        "serves": {"model": "m-1"},
+        "answer": "promote",
+        "gates": [{"ok": True}],
+        "rule": {"touches": []},
+    }
     card |= {"hash": digest(card)}
     plan = dict.fromkeys(("experiment", "hypothesis", "data", "eval", "bar", "decision_rule"), "x")
     ledger.record("preregister", plan, tmp_path)
