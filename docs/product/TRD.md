@@ -623,47 +623,56 @@ Order: **cache → cheaper existing model → prompt optimisation → SFT → GR
 
 ### 7.10 Environment builder (L7)
 
-**Planned** (PLAN phase 3).
+**Built** (`backend/envs`, [ADR-0013](../../adr/0013-environments-from-recorded-runs.md)), and tested on a made-up shop
+and on the rehearsal's DocuMind runs. **Not yet:** DocuMind's search run live (its recordings don't say which document
+was searched), a simulated tool with a real model behind it, and any training in one.
 
-Every slice becomes an environment in Prime Intellect's `verifiers` format (MIT; OpenEnv-compatible adapters where
-useful), so the same env serves GRPO, OPD rollouts and evals.
+A recorded run becomes an environment: the messages it began with, its tools, the calls the teacher made with what came
+back, its answer, and what became of it. The package is plain Python, with thin adapters for TRL and Prime Intellect's
+`verifiers`; GitHub Actions runs both for real.
 
-- **Task:** initial messages (system + user + any prior context), tool schemas, the recorded trajectory, the outcome.
 - **Tools, by fidelity level:**
 
-| Level | How the tool answers | Used when | Label |
+| Level | How the tool answers | Used when | May it be evidence? |
 |---|---|---|---|
-| F0 live | Runs the real tool in a sandbox (Firecracker/Kata in production; subprocess in prototype) | Tool is read-only and deterministic or idempotent (DocuMind retrieval, a calculator, a docs search) | highest |
-| F1 exact replay | Recorded result for the same (tool, normalised args) | Student calls the tool exactly as the teacher did | high |
-| F2 near replay | Recorded result of the nearest args (embedding + field match) above a similarity bar | Small arg differences (whitespace, synonyms) | medium |
-| F3 simulated | An LLM conditioned on the tool schema and 5-20 recorded examples produces a schema-valid result | Args never seen; tool is stateful or unsafe to call | low |
-| F4 refuse | The env returns "tool unavailable" and the episode is marked off-distribution | Simulation not allowed for this tool (writes, payments) | excluded from reward |
+| F0 live | The real tool, in a process of its own without secrets or network. Code nobody trusts needs a virtual machine | It only reads, and it was measured to give the same again | Yes |
+| F1 exact replay | What was recorded for the same call after the same changes: first the run's own recording, then another run's | Own recording: always. Another run's: measured for that tool | Yes |
+| F2 near replay | What was recorded for a nearly equal call | Measured for that tool. The total counts for 0.9 | No |
+| F3 simulated | A model that knows the tool's schema and a few recorded examples | Measured for that tool, and it only reads. The total counts for 0.7 | No |
+| F4 refused | "Tool unavailable" | Everything else | No |
 
-- **State:** for stateful tools (tau2's databases), the env holds a state object and checks the final state hash
-  against the goal state (tau2 style).
-- **Fidelity is measured** (EVALS §6): on held-out recorded runs, replay the teacher's own calls through F2/F3 and
-  compare to the recorded truth; a tool whose F3 agreement is below the bar is not simulated.
-- Every eval and every reward report is broken down by fidelity level; promotion decisions use F0/F1 episodes and the
-  golden set, never F3-only evidence.
+- **The owner of the app says what each tool does:** it only reads, it reads what a run can change, or it changes
+  something. A tool nobody declared counts as one that changes things, and a change is never invented: it comes from the
+  run's own recording or from a private copy of its world, or is refused.
+- **State:** where a run changed something, how things stand at the end is compared by a hash (tau2's way).
+- **Fidelity is measured per tool** (EVALS §6, `tools/measure_fidelity.py`): recorded runs are held out, the teacher's
+  calls are asked again, and a level stays closed until its bar is met.
+- **The teacher goes first.** Its own calls are played through the finished environment. Where they don't get full marks
+  the episode is left out, and counted.
+- DocuMind never offers its model a tool, so its plan, search and answer are read as one call of `search_document`. TRL
+  and `verifiers` only add to one conversation, and DocuMind writes a new prompt after the search: practising on it
+  needs a loop of our own.
 
 ### 7.11 Reward library (L8)
 
-**Planned** (PLAN phase 3).
+**Built** (`rewards.py`, `judged.py`), with tests for tricks that must not pay.
 
-| Reward | What it scores | Verifiable? |
+| Reward | What it scores | Kind |
 |---|---|---|
-| `tool_name_match` | Right tool at each step vs teacher/golden | yes |
-| `tool_args_ast` | Arguments match by AST/JSON comparison with type-aware rules (BFCL-style) | yes |
-| `unneeded_call_penalty` | Calls the teacher didn't need | yes |
-| `final_state` | Final env state equals goal state | yes |
-| `outcome` | Production outcome signal (success, thumbs) for replayed tasks | yes, sparse |
-| `schema_valid` | Output parses against the declared schema | yes |
-| `grounded` | For RAG slices: claim-level support against retrieved passages (DocuMind's claim check or M2) | model-based, calibrated |
-| `rubric` | Rubrics-as-Rewards: per-task checklist items scored by a calibrated judge (https://arxiv.org/abs/2507.17746) | model-based, calibrated |
-| `cost_len` | Penalty on output tokens and tool calls beyond the teacher's | yes |
-| `safety` | Hard constraint: violation → episode reward floor and the sample flagged | yes (rules) + classifier |
+| `tool_name` | The right tools, in an order the teacher's allows | Earns |
+| `tool_args` | The right arguments, by field and type | Earns |
+| `final_state` | Things stand as they did after the teacher | Earns |
+| `answer_facts` | Amounts, dates, codes and short values in the answer, if a tool gave them in this very try | Earns |
+| `outcome` | How the recorded run went for the person, if the try ended the same way | Earns; not in the default recipe |
+| `unneeded_call` | Calls that repeat another, or that the teacher did without | Costs |
+| `cost_len` | Writing much more than the teacher | Costs |
+| `schema_valid` | An answer in the declared form that isn't the prompt sent back | Gate: without it, 0 |
+| `safety` | It speaks to the grader, changes something nobody asked for, or makes a change twice | Floor: −1 |
+| `grounded`, `rubric` | A judge points at words and code looks whether they are there (https://arxiv.org/abs/2507.17746) | Earns nothing until its judge is calibrated against people |
 
-Rewards are composed per slice in config with weights; each has unit tests with known-good and known-bad trajectories.
+Parts that earn are averaged with a weight per slice. Costs only multiply that down: added, "no unneeded call" would pay
+a student for doing nothing. What a student says it did earns nothing. Known gap: facts are found by their form, so
+"not refunded 1499" counts like "refunded 1499".
 
 ### 7.12 Trainer (L4-L6)
 
@@ -888,9 +897,7 @@ GPU each for tutor and student. Spike B showed that both fit; how fast the tutor
 
 ### 8.4 Environments and replay fidelity
 
-See §7.10. Fidelity measurement per tool: on held-out recorded calls, ask the F2/F3 mechanism to produce the result and
-compare with the recorded one (exact match for structured fields, judge-rated equivalence for text). Report agreement
-with a bootstrap CI. Bars in EVALS §6.
+See §7.10; the bars are in EVALS §6.
 
 ### 8.5 GRPO (rung 4)
 

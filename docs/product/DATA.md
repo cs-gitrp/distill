@@ -99,8 +99,7 @@ Temporal and chDB were tried in spike C only.
 | LiteLLM (as a library, for provider translation) | MIT (verify; enterprise folder separate) | gateway adapters |
 | Unsloth | Apache-2.0 (verify) | memory-efficient training on T4 |
 | OpenPipe ART (alternative GRPO path) | Apache-2.0 | agent RL, credited if used |
-| Prime Intellect `verifiers` | MIT (PyPI classifier; verify repo) | environments |
-| OpenEnv | verify (maintainer and licence) | env interop |
+| Prime Intellect `verifiers` | MIT (PyPI classifier; verify repo) | an adapter for our environments, run in GitHub Actions only |
 | DSPy (GEPA) | MIT | prompt optimisation |
 | Inspect AI | MIT | eval harness |
 | promptfoo / PyRIT | MIT / MIT | red team |
