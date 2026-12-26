@@ -106,7 +106,7 @@ def _job(
         "repeats": repeats,
         "input_tokens": _mean(c["input_tokens"] for c in calls),
         "output_tokens": _mean(c["output_tokens"] for c in calls),
-        "took_s": _mean(c["total_ms"] / 1000 for c in calls),
+        "took_s": _mean(None if c["total_ms"] is None else c["total_ms"] / 1000 for c in calls),
         "usd": usd,
         "usd_a_week": a_week,
         "machine_usd_a_week": machine,

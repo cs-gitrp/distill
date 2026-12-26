@@ -17,7 +17,8 @@ test set.
 a delay it could have seen.
 
 `2026-12-26-l1-cache.json`: whether the answer cache ever takes another question for the same one. `-practice.json` is the
-half the rules were made on, with the two embedding models that were compared.
+half the rules were made on, with the two embedding models that were compared. Both are of the first version of the
+rules; they are stricter since (ADR-0012).
 
 `2026-12-26-teacher-opinion-cases.json`: the teacher itself, asked the four must-pass cases on which people may disagree. It
 passes all four, 12 times of 12, so they count for a student as well.

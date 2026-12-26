@@ -25,7 +25,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from distill_evals.contamination import Guard, words
-from distill_evals.teachers import Teachers
+from distill_evals.teachers import Teachers, each
 
 VERSION = 3
 SHINGLE = 4  # words
@@ -54,7 +54,7 @@ class Dataset:
 
 def build(rows: Sequence[Row], guard: Guard, teachers: Teachers, settings: Settings | None = None) -> Dataset:
     s = settings or Settings()
-    taught = teachers.check(r.get("model") for r in rows)
+    taught = teachers.check(rows)
     if not 0 < s.golden + s.dev < 1:
         raise ValueError("golden and dev together must leave something to train on")
     ordered = sorted(rows, key=lambda r: (r["at"], r["request_id"]))
@@ -95,6 +95,7 @@ def build(rows: Sequence[Row], guard: Guard, teachers: Teachers, settings: Setti
         "version": VERSION,
         "settings": asdict(s),
         "teachers": taught,
+        "asked_at": dict(Counter(host or "not recorded" for r in rows for host in each(r.get("host")))),
         "calls": len(ordered),
         "rows": {p: len(parts[p]) for p in parts},
         "people": {p: len({_person(r) for r in parts[p]}) for p in parts},

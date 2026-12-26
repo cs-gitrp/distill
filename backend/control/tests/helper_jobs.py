@@ -1,15 +1,23 @@
 """What the scrubber's own process does in the tests. It has to import this by name, so it is no part of a test file."""
 
 import os
+import re
 import time
 
+from distill_control.ingest import Stitchers
 from distill_learning.scrub import Scrubber
-from distill_learning.stitch import Stitcher
 
 
-def recorder(key):
-    """The real one, with a name finder that finds nothing."""
-    return {"scrub": Scrubber(lambda text: [], key), "run_for": Stitcher(key).run_for}
+def recorder(key, people="(?!)", each_s=0.0):
+    """The real one, with a name finder that only knows `people` and is as busy with each text as a model would be."""
+
+    def names(text):
+        end = time.perf_counter() + each_s
+        while time.perf_counter() < end:
+            pass
+        return [m.span() for m in re.finditer(people, text)]
+
+    return {"scrub": Scrubber(names, key), "run_for": Stitchers(key).run_for}
 
 
 def jobs():

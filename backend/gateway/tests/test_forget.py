@@ -31,17 +31,18 @@ def client(make_gateway, store, upstream, recorded):
         yield c
 
 
-def ask(client, user="u1", conversation="c1", sources="d1"):
+def ask(client, user="u1", conversation="c1", sources="d1", kept=True):
     links = {"X-Distill-User": user, "X-Distill-Conversation": conversation, "X-Distill-Sources": sources}
     body = json.dumps({"model": "m", "messages": [{"role": "user", "content": "hi"}]})
     before = client.capture.written
     assert client.post("/v1/chat/completions", content=body, headers=AUTH | KEEP | links).status_code == 200
-    while client.capture.written == before:
-        pass
+    end = time.monotonic() + 10
+    while kept and client.capture.written == before:
+        assert time.monotonic() < end, "it was never written"
 
 
 def forget(client, headers=AUTH, **body):
-    return client.post("/v1/forget", json=body, headers=headers)
+    return client.post("/v1/forget", content=json.dumps(body), headers=headers)
 
 
 @pytest.mark.parametrize(("kind", "raw"), [("user", "u1"), ("conversation", "c1"), ("source", "d1")])
@@ -81,8 +82,32 @@ def test_a_deleted_conversation_stays_out(client, store):
     assert store.training_rows("documind") == []
 
 
+@pytest.mark.parametrize("sent", ["report%2520caf%C3%A9.pdf", "report%20caf%C3%A9.pdf", "report%20cafe%CC%81.pdf"])
+@pytest.mark.parametrize("named", ["report%20café.pdf", "report café.pdf", "report cafe\u0301.pdf"])
+def test_every_way_of_writing_an_id_finds_the_same_records(client, store, sent, named):
+    ask(client, sources=sent)
+    assert forget(client, kind="source", id=named).json() == {"removed": 1}
+
+
+@pytest.mark.parametrize("header", ["user", "conversation", "sources"])
+def test_an_id_in_an_unknown_encoding_keeps_nothing(client, store, header):
+    ask(client, **{header: "M%FCller"}, kept=False)
+    ask(client)
+    assert len(store.training_rows("documind")) == 1
+    r = forget(client, kind="user", id="M%FCller")
+    assert r.status_code == 400 and "as it is" in r.text
+
+
 @pytest.mark.parametrize(
-    "body", [{}, {"kind": "user"}, {"kind": "user", "id": " "}, {"kind": "run", "id": "x"}, {"kind": "user", "id": 3}]
+    "body",
+    [
+        {},
+        {"kind": "user"},
+        {"kind": "user", "id": " "},
+        {"kind": "run", "id": "x"},
+        {"kind": "user", "id": 3},
+        {"kind": "user", "id": "\ud83d"},
+    ],
 )
 def test_an_unclear_deletion_is_refused_not_ignored(client, body):
     assert forget(client, **body).status_code == 400

@@ -6,6 +6,8 @@ answered, and the final answer (L7).
   The earlier requests are only checked against it.
 - **By what was said, not by the clock.** A request that repeats another one, with its reply and the tool results
   after it, is its next step. So several agents in one run, or a retry, can't be mixed up.
+- **Repeats means to the letter,** in the arguments of a call too. Only two things may differ: a name, since the
+  scrubber works on every request by itself (`as_before`), and the time of day in a system prompt.
 - **Calls beside the loop** (a planner, a title, a check afterwards) offer no tools and carry no results on. They are
   left out of the episode and counted.
 - **All or nothing.** A loop with a gap, without an end or with an answer that was cut off is no episode. It is counted
@@ -15,18 +17,23 @@ answered, and the final answer (L7).
 from __future__ import annotations
 
 import json
+import re
 from collections import Counter
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
-from distill_envs.arguments import Schema, closeness, dice, read_arguments, words
+from distill_learning.stand_ins import FAMILY, FAMILY_HI, GIVEN, GIVEN_HI
+
+from distill_envs.arguments import Schema, leaves, read_arguments, same
 
 Row = Mapping[str, Any]  # of `TraceStore.training_rows`
 Message = dict[str, Any]
 SENT = ("role", "content", "name", "tool_calls", "tool_call_id")  # a model's hidden reasoning is not handed on
-AS_BEFORE = 0.6  # of the words; the scrubber may have chosen another stand-in, or the app a newer time of day
+NAMES = frozenset(n.casefold() for n in (*GIVEN, *FAMILY, *GIVEN_HI, *FAMILY_HI))  # what the scrubber calls people
+WORD = re.compile(r"((?:[^\W_]|[\u0900-\u0963\u0966-\u097f])+)")  # a vowel sign of Hindi is no letter to Python
+CLOCK = re.compile(r"(?<!\d)\d{1,2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?!\d)")
 
 
 @dataclass(frozen=True, slots=True)
@@ -62,6 +69,7 @@ class Episode:
     outcome: float | None = None  # how it went for the person, 0 to 1, if anybody said
     app: str = "tools"  # how results reach the model: as tool messages, or in the way of an app such as "documind"
     next_prompt: tuple[Message, ...] = ()  # of such an app: what it sends after the first turn
+    hosts: tuple[str, ...] = ()  # the addresses the models were asked at, as far as they were recorded
 
     @property
     def calls(self) -> list[Call]:
@@ -199,39 +207,61 @@ def _loops(calls: Sequence[Asked], out: Found) -> list[Episode | str]:
 
 def _go_on(loops: list[_Loop], asked: Asked) -> None:
     """Add a request that ends with tool results to the loop it continues. Agents working side by side often begin
-    alike, so the one whose reply it carries on goes first."""
-    fits = [(x, likeness) for x in loops if (likeness := _begins_with(asked.messages, x.last[0].messages))]
+    alike: the one it repeats to the last name goes first, and then the one whose reply it carries on."""
+    fits = [x for x in loops if _begins_with(asked.messages, x.last[0].messages)]
     if not fits:
         loops.append(_Loop(0, [asked], [asked], broken="the run was recorded from the middle on"))
         return
-    mine = max(fits, key=lambda f: (len(f[0].last[0].messages), _missing(f[0], asked) is None, f[1]))[0]
+
+    def likeness(x: _Loop) -> tuple[int, bool, bool]:
+        before = x.last[0].messages
+        return len(before), asked.messages[: len(before)] == before, _missing(x, asked) is None
+
+    mine = max(fits, key=likeness)
     mine.broken = mine.broken or _missing(mine, asked)
     mine.last = [asked]
     mine.calls.append(asked)
 
 
-def _begins_with(messages: Sequence[Message], earlier: Sequence[Message]) -> float:
-    """How alike the beginning is, or 0 when it is another conversation. A name may have another stand-in by now."""
-    if len(messages) <= len(earlier):
-        return 0.0
-    return min(map(_likeness, messages, earlier), default=0.0)
+def _begins_with(messages: Sequence[Message], earlier: Sequence[Message]) -> bool:
+    return len(messages) > len(earlier) and all(map(_repeats, messages, earlier))
 
 
-def _likeness(a: Message, b: Message) -> float:
-    if a["role"] != b["role"] or a.get("tool_call_id") != b.get("tool_call_id"):
-        return 0.0
-    if [c.name for c in calls_of(a)] != [c.name for c in calls_of(b)]:
-        return 0.0
-    return as_before(text_of(a), text_of(b))
+def _repeats(a: Message, b: Message) -> bool:
+    x, y = text_of(a), text_of(b)
+    if a["role"] in ("system", "developer"):  # many apps write the time into it, anew for every request
+        x, y = CLOCK.sub("", x), CLOCK.sub("", y)
+    same_place = a["role"] == b["role"] and a.get("tool_call_id") == b.get("tool_call_id")
+    return same_place and as_before(x, y) and _same_calls(a, b)
 
 
-def as_before(a: str, b: str) -> float:
-    """How alike two copies of one text are, or 0 when they can't be the same text."""
-    if a == b:
-        return 1.0
-    x, y = Counter(words(a)), Counter(words(b))
-    likeness = dice(x, y) if x or y else 0.0
-    return likeness if likeness >= AS_BEFORE else 0.0
+def as_before(a: str, b: str) -> bool:
+    """Whether these are two copies of one text.
+
+    The scrubber gives a detail the same stand-in throughout a run, but for names: which part of a name a word is, it
+    works out from what it has read so far, and it can miss a name in one request and find it in the next. So a word may
+    differ if one of the two is a name the scrubber gives. No number or code ever may."""
+    x, y = WORD.split(a), WORD.split(b)
+    return len(x) == len(y) and all(
+        v == w or v.casefold() in NAMES or w.casefold() in NAMES for v, w in zip(x, y, strict=True)
+    )
+
+
+def _same_calls(a: Message, b: Message) -> bool:
+    x, y = calls_of(a), calls_of(b)
+    return [c.name for c in x] == [c.name for c in y] and all(map(_same_arguments, x, y))
+
+
+def _same_arguments(a: Call, b: Call) -> bool:
+    x, y = read_arguments(a.arguments), read_arguments(b.arguments)
+    if x is None or y is None:
+        return a.arguments == b.arguments
+    mine, theirs = dict(leaves(x)), dict(leaves(y))
+    return mine.keys() == theirs.keys() and all(_same_value(v, theirs[k]) for k, v in mine.items())
+
+
+def _same_value(a: Any, b: Any) -> bool:
+    return as_before(a, b) if isinstance(a, str) and isinstance(b, str) else same(a, b)
 
 
 def _missing(loop: _Loop, asked: Asked) -> str | None:
@@ -248,11 +278,9 @@ def _missing(loop: _Loop, asked: Asked) -> str | None:
 
 
 def _is_reply(turn: Message, reply: Message) -> bool:
-    a, b = calls_of(turn), calls_of(reply)
-    if [c.name for c in a] != [c.name for c in b]:
-        return False
-    pairs = ((read_arguments(x.arguments), read_arguments(y.arguments)) for x, y in zip(a, b, strict=True))
-    return all(x == y or (x is not None and y is not None and closeness(x, y, {}) >= 0.5) for x, y in pairs)
+    """Whether the app went on with this reply. It may leave out what was said beside the calls."""
+    said = text_of(turn).strip()
+    return _same_calls(turn, reply) and (not said or as_before(said, text_of(reply).strip()))
 
 
 def _finish(loop: _Loop, number: int) -> Episode | str:
@@ -276,7 +304,8 @@ def _finish(loop: _Loop, number: int) -> Episode | str:
         source=str(row["source"]),
         person=row.get("user_code"),
         conversation=row.get("conversation_code"),
-        models=who_answered(loop.calls),
+        models=told_apart(loop.calls, "model"),
+        hosts=told_apart(loop.calls, "host"),
         opening=tuple(last.messages[: loop.opening]),
         tools=first.tools,
         steps=steps,
@@ -285,8 +314,9 @@ def _finish(loop: _Loop, number: int) -> Episode | str:
     )
 
 
-def who_answered(calls: Iterable[Asked]) -> tuple[str, ...]:
-    return tuple(sorted({a.row.get("model") or "" for a in calls}))
+def told_apart(calls: Iterable[Asked], name: str) -> tuple[str, ...]:
+    """Every value the calls have there. One that is missing counts as one."""
+    return tuple(sorted({a.row.get(name) or "" for a in calls}))
 
 
 def steps_of(messages: Sequence[Message]) -> tuple[Step, ...] | None:
@@ -315,8 +345,8 @@ def steps_of(messages: Sequence[Message]) -> tuple[Step, ...] | None:
 
 def dataset_row(e: Episode) -> dict[str, Any]:
     """An episode as one row for `distill_evals.datasets.build`, which splits by time and person, takes out test data
-    and refuses teachers that may not teach. The id is the episode's, so the split can be carried back. A row has room
-    for one teacher: a run that two models answered names both, which is in no table, and is refused."""
+    and refuses teachers that may not teach: every model that answered in the run has to be one that may. The id is the
+    episode's, so the split can be carried back."""
     said = [asdict(s) for s in e.steps]
     return {
         "request_id": e.id,
@@ -325,7 +355,8 @@ def dataset_row(e: Episode) -> dict[str, Any]:
         "source": e.source,
         "user_code": e.person,
         "conversation_code": e.conversation,
-        "model": " and ".join(e.models),
+        "model": e.models,
+        "host": e.hosts,
         "request": json.dumps({"opening": e.opening}, ensure_ascii=False),
         "reply": json.dumps({"steps": said, "answer": e.answer}, ensure_ascii=False),
     }
@@ -341,7 +372,7 @@ def from_json(d: Mapping[str, Any]) -> Episode:
     steps = tuple(
         Step(tuple(Call(**c) for c in s["calls"]), tuple(s["results"]), s.get("said", "")) for s in d["steps"]
     )
-    lists = {k: tuple(d[k]) for k in ("request_ids", "models", "opening", "tools", "next_prompt")}
+    lists = {k: tuple(d[k]) for k in ("request_ids", "models", "hosts", "opening", "tools", "next_prompt")}
     return Episode(**{**d, **lists, "steps": steps})
 
 
