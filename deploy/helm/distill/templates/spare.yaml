@@ -35,7 +35,7 @@ spec:
           {{- include "distill.containerSecurity" . | nindent 10 }}
           ports: [{name: http, containerPort: 8080}]
           env:
-            {{- include "distill.appsEnv" . | nindent 12 }}
+            {{- include "distill.appsEnv" (dict "Values" .Values "spare" true) | nindent 12 }}
             - {name: UVICORN_TIMEOUT_GRACEFUL_SHUTDOWN, value: {{ .Values.server.stop.requests | quote }}}
           startupProbe:
             httpGet: {path: /v1/health, port: http}

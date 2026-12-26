@@ -52,6 +52,8 @@ securityContext:
 {{- $_ := set $row "key_env" (printf "APP_%d_KEY" $i) -}}
 {{- $_ := set $row "upstream_key_env" (printf "APP_%d_UPSTREAM_KEY" $i) -}}
 {{- $_ := set $row "explicit_content" (ne $app.explicitContent false) -}}
+{{- /* only the server's cache hears of deletions, so a spare has none */ -}}
+{{- if and $app.cache (not $.spare) }}{{ $_ := set $row "cache" $app.cache }}{{ end -}}
 {{- $rows = append $rows $row -}}
 {{- end -}}
 - name: DISTILL_APPS

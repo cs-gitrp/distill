@@ -56,7 +56,18 @@
           "upstreamKey": {"$ref": "#/definitions/ref"},
           "readerKey": {"$ref": "#/definitions/ref"},
           "keep": {"enum": ["off", "metadata", "content"]},
-          "explicitContent": {"type": "boolean"}
+          "explicitContent": {"type": "boolean"},
+          "cache": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "minutes": {"type": "number", "exclusiveMinimum": 0, "maximum": 1440},
+                "shared": {"type": "boolean"}
+              }
+            }
+          }
         }
       }
     },

@@ -10,6 +10,7 @@ apps:
     upstreamKey: {secret: distill, key: groq}
     readerKey: {secret: distill, key: documind-reader}
     keep: content
+    cache: {faq: {minutes: 60}}
 slices:
   - tenant: documind
     app: web

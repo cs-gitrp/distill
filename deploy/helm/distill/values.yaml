@@ -20,6 +20,7 @@ webhook: {}  # {secret, key}. A Slack-style address that hears about every move 
 #     readerKey: {secret: distill, key: documind-reader}  # optional: reads the records back. Not for the app itself
 #     keep: metadata  # off, metadata or content
 #     explicitContent: true
+#     cache: {faq: {minutes: 60, shared: false}}  # tasks whose answers may be given again (ADR-0012), by the server only
 apps: []
 
 # Tasks that have a small model (distill_control/slices.py), with the student's key by reference:

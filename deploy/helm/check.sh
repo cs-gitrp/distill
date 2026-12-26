@@ -11,6 +11,9 @@ for try in 1 2 3 4 5; do
   [ $try -lt 5 ] && sleep $((try * 3)) || exit 1
 done
 
+caches=$(helm template distill $chart -f example.yaml | grep -c '"cache\\"') # in example.yaml, and only the server may
+[ "$caches" = 1 ] || { echo "$caches parts have a cache, and deletions reach only the server's"; exit 1; }
+
 refused() { # what it is, a piece of the reason, the values
   local what=$1 why=$2
   shift 2
