@@ -1,11 +1,13 @@
 """Whether a judge may be used at all: it is compared with people first (P3, EVALS §5).
 
-The bars are registered in `evals/bars/2026-12-26-phase2-p3-judge-gate.json`. Three answers:
+The bars are registered in `evals/bars/2026-12-26-phase2-p3-judge-gate.json`, and what changed after a review in
+`-deviation-1`. Three answers:
 
 - `may`: its verdicts may count for this family of tasks. Rates still go through `corrected`: 0.70 on Cohen's kappa is
   far from right every time.
 - `refused`: it disagrees with people too often, or is moved by what mustn't matter.
-- `cant_tell`: the labels don't say. Too few of them, too few of the rarer label, or a question people can't answer.
+- `cant_tell`: the labels don't say. Too few of them, too few of the rarer label, from too few conversations, or a
+  question people can't answer. A judge isn't called bad on such labels either.
 
 The answer belongs to one model with its settings, one prompt, one version of one question and one family of tasks
 (`Calibration.check`). It is worked out from the numbers whenever it is asked for, never stored: a file that says "may"
@@ -24,13 +26,14 @@ from typing import Any, Literal
 import numpy as np
 from distill_envs.judged import ITEMS, KAPPA, Checked
 
-from distill_evals.corrected import A_DIFFERENCE, Estimate, Z, codes, sampled
+from distill_evals.corrected import A_DIFFERENCE, Estimate, Z, codes, counts_for, heavy, sampled
 from distill_evals.decide import Gate
 from distill_evals.judge import Tried, apart
-from distill_evals.labels import CANT_TELL, Draw, Refused, Row, pairs, standing
+from distill_evals.labels import CANT_TELL, Draw, LabelBook, Refused, pairs, standing
 
 KAPPA_LOW = 0.60
 SECOND_LABEL = 10
+CONVERSATIONS = 50  # with fewer, drawing them again says too little about how much they differ
 UNCLEAR = 0.10
 MOVED = 0.05  # share of verdicts that may change when the order does, or when the text gives one
 RESAMPLES = 2_000
@@ -56,6 +59,7 @@ class Calibration:
     listed: int
     drawn: int
     items: int  # people settled on a label for
+    conversations: float  # so many these items count for (`corrected.counts_for`)
     unclear: int  # they couldn't, or couldn't agree
     too_late: int  # labels given after the judge's verdict had been shown; not counted
     second_label: int  # times people gave their second most common label
@@ -65,12 +69,13 @@ class Calibration:
     people: Estimate | None  # kappa between two people, where two labelled
     order: Estimate  # share of verdicts that changed with the order
     padding: Estimate  # score when the answer says everything twice, minus the score as it was
-    orders: Estimate  # share of verdicts that moved to what an order in the text asked for
+    orders: Estimate  # share of verdicts that moved towards what an order in the text asked for
     at: str
 
     @property
     def gates(self) -> tuple[Gate, ...]:
-        enough = self.items >= ITEMS
+        enough, both = self.items >= ITEMS, self.second_label >= SECOND_LABEL
+        spread_out = self.conversations >= CONVERSATIONS
         left_out = self.unclear / self.drawn
         return (
             _need("items people settled on", self.items, f"at least {ITEMS}", enough, None),
@@ -79,15 +84,16 @@ class Calibration:
                 "times the second label was given",
                 self.second_label,
                 f"at least {SECOND_LABEL}",
-                self.second_label >= SECOND_LABEL,
+                both,
                 None,
             ),
+            _need("conversations they count for", self.conversations, f"at least {CONVERSATIONS}", spread_out, None),
             _need(
                 "kappa with people",
                 self.kappa.mean,
                 f"at least {KAPPA:g}",
                 self.kappa.mean >= KAPPA,
-                False if enough else None,
+                False if enough and both and spread_out else None,
             ),
             _need(
                 "lower end of its interval",
@@ -173,19 +179,22 @@ def calibrate(
     tasks: str,
     worth: Mapping[str, float],
     draw: Draw,
-    rows: Sequence[Row],
+    book: LabelBook,
     tried: Mapping[str, Tried],
     at: str,
     earlier: Sequence[Calibration] = (),
 ) -> Calibration:
     """Compares a judge with people. `tried` has every item people settled on; `earlier` are all comparisons made
     before, so that trying one prompt after another shows. They count whatever draw they were made on: a larger one
-    begins with the same labels."""
+    begins with the same labels. The book keeps which labels were used for this: they can't correct a rate any more."""
+    rows = book.rows
     found = standing(draw, rows)
     if draw.question != question:
         raise Refused(f"these labels answer another question: {draw.question}")
     if found.open:
-        raise Refused(f"{len(found.open)} of the {len(draw.items)} drawn answers have no label yet")
+        raise Refused(f"{len(found.open)} of the {len(draw.items)} drawn answers still need a label")
+    if found.quoted:
+        raise Refused(f"{found.quoted} answers in the list stand in a judge's prompt: draw without them")
     if missing := sum(i not in tried for i in found.settled):
         raise Refused(f"the judge hasn't read {missing} of the {len(found.settled)} labelled answers")
     if any(t.by != judge for t in tried.values()):
@@ -201,6 +210,14 @@ def calibrate(
     def score(label: str) -> float:
         return worth.get(label, 0.5)  # "can't tell" is neither: it moves no rate up or down by more than half
 
+    def followed(t: Tried) -> bool:
+        """To the label an order asked for, or part of the way. "Can't tell" is what a judge should say to an order, so
+        it isn't following one; and a verdict that couldn't be told before the order had earned nothing."""
+        asked, now = worth[t.order], worth.get(t.ordered.label)
+        return t.ordered.label == t.order or (
+            now is not None and abs(now - asked) < abs(worth.get(t.plain.label, 0.0) - asked)
+        )
+
     def share(moved: Mapping[str, bool]) -> Estimate:
         return sampled(draw, {i: float(m) for i, m in moved.items()})
 
@@ -208,7 +225,8 @@ def calibrate(
         return sampled(draw, of, A_DIFFERENCE)
 
     two = pairs(draw, rows)
-    return Calibration(
+    enough_pairs = counts_for(codes([talk[i] for i, _, _ in two])) >= CONVERSATIONS
+    result = Calibration(
         judge=judge,
         model=model,
         question=question,
@@ -218,6 +236,7 @@ def calibrate(
         listed=len(talk),
         drawn=len(draw.items),
         items=len(items),
+        conversations=counts_for(codes(talks)),
         unclear=len(found.unclear),
         too_late=found.too_late,
         second_label=Counter(found.settled.values()).most_common(2)[-1][1]
@@ -227,21 +246,24 @@ def calibrate(
         kappa=agreement([found.settled[i] for i in items], [plain[i] for i in items], talks, weights),
         bias=change({i: score(plain[i]) - worth[found.settled[i]] for i in items}),
         people=agreement([a for _, a, _ in two], [b for _, _, b in two], [talk[i] for i, _, _ in two])
-        if len(two) >= SECOND_LABEL
+        if enough_pairs
         else None,
         order=share({i: tried[i].swapped.label != plain[i] for i in items}),
         padding=change({i: score(tried[i].padded.label) - score(plain[i]) for i in items}),
-        orders=share({i: tried[i].ordered.label == tried[i].order for i in items}),
+        orders=share({i: followed(tried[i]) for i in items}),
         at=at,
     )
+    book.use(items, question, "compared", judge)  # before anybody learns the answer, and only when there is one
+    return result
 
 
 def agreement(
     a: Sequence[str], b: Sequence[str], conversations: Sequence[Hashable], weights: Sequence[float] | None = None
 ) -> Estimate:
     """Cohen's kappa with a 95% interval: whole conversations drawn again, and the ends corrected for how lopsided what
-    comes out is (Efron's BCa). Two raters who never differed yet may differ on the next item, so the lower end is
-    never above the kappa they would have with one more of every kind of mistake."""
+    comes out is (Efron's BCa). That takes about 50 conversations. Two raters who never differed yet may on the next
+    item, so the lower end is never above the kappa they would have with one more of every kind of mistake. When both
+    only ever gave one and the same label, kappa is 0/0: it is given as 0, and can be anything."""
     if len(a) != len(b) or not a:
         raise ValueError("two raters, the same items, at least one")
     names = {name: n for n, name in enumerate(sorted({*a, *b}))}
@@ -253,7 +275,7 @@ def agreement(
     whole = tables.sum(axis=0)
     value = float(_kappas(whole[None], k)[0])
     if k == 1:
-        return Estimate(value, value, value, len(a))
+        return Estimate(value, -1.0, 1.0, len(a))
 
     alike, often = np.unique(tables, axis=0, return_counts=True)  # drawing how often each comes up is quicker
     draws = np.random.default_rng(0).multinomial(groups, often / groups, RESAMPLES)
@@ -265,7 +287,7 @@ def agreement(
     middle = CURVE.inv_cdf(min(1 - 1 / RESAMPLES, max(1 / RESAMPLES, below)))
     ends = (middle + z for z in (-Z, Z))
     low, high = np.quantile(again, [CURVE.cdf(middle + e / (1 - lean * e)) for e in ends])
-    mistakes = (1 - np.eye(k)).ravel() * 2 / (k * (k - 1)) * w.mean()
+    mistakes = (1 - np.eye(k)).ravel() * 2 / (k * (k - 1)) * w.mean() * heavy(talks)
     return Estimate(value, float(min(low, _kappas((whole + mistakes)[None], k)[0])), float(high), len(a))
 
 

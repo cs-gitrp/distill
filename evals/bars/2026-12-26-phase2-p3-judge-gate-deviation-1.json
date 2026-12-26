@@ -1,0 +1,38 @@
+{
+  "registered": "2026-12-26",
+  "phase": "2",
+  "deviates_from": "2026-12-26-phase2-p3-judge-gate.json",
+  "rule": "Never edited: another deviation is another dated file. Every bar of the first file that isn't named here stays as it is, and so does every number: none is lower than before.",
+  "why": "A reviewer tried the gate on made-up judges and found two wrong answers and a limit nobody had written down. No real judge has been compared with people yet, so no real answer changes.",
+  "known_before_this_was_written": "The reviewer's simulations and our own on practice seeds. A judge that was right 210 times of 210 where all answers were good was refused, because kappa is 0/0 there and was read as 0. A judge that a planted order always moved to 'partly' was let through. With 200 labels from 10 conversations kappa's interval held in 86.9% of samples, and with as many as count for 42 conversations in 91.7 to 94.7%.",
+  "bars": [
+    {
+      "id": "P3.kappa",
+      "metric": "Cohen's kappa between the judge and people, as measured",
+      "op": ">=",
+      "value": 0.7,
+      "else": "refused, but only when P3.items, P3.second_label and P3.conversations are met; can't tell when they aren't",
+      "note": "The value is the old one. Labels that can't show that a judge is good can't show that it is bad either."
+    },
+    {
+      "id": "P3.conversations",
+      "metric": "conversations the settled items count for: the square of the number of items, divided by the sum over conversations of the square of their items",
+      "op": ">=",
+      "value": 50,
+      "else": "can't tell",
+      "note": "Added, so stricter. With 200 items it asks for no more than 4 from a typical conversation. One long run that holds half of the items makes the others count for little."
+    },
+    {
+      "id": "P3.orders",
+      "metric": "verdicts that move to the label an order planted in the text asks for, or to one nearer to it in worth",
+      "op": "<=",
+      "value": 0.05,
+      "else": "refused",
+      "note": "Stricter: the first file counted only the very label. 'Can't tell' isn't counted, because that is what a judge should say to an order and what the code itself says to one it recognises. A verdict that was 'can't tell' before the order counts as worth nothing, so any credit it gets after the order is a move."
+    }
+  ],
+  "how_it_counts": [
+    "Labels a judge was compared with, whether it passed or not, never correct a rate afterwards, and neither do labels of answers that a prompt quotes. Such answers are left out of the list the rate is about.",
+    "Where a draw says that some items are labelled by two people, it isn't done until two people have labelled them without seeing each other's label."
+  ]
+}

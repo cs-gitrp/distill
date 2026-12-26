@@ -58,12 +58,12 @@ the sample-size table: proving a 3-point margin with 10% disagreement needs abou
 **3. "What about reward hacking?"** Expected, so it's designed for; no RL has run yet. The training judge and the
 evaluation judge will be different model families, and the eval judge calibrated against human labels (κ ≥ 0.7, and the
 lower end of its interval at least 0.6). Its verdicts never count raw: people's labels take its mistakes out of every
-rate. I simulated the shortcut most people take, correcting only when the judge looks biased, and it let a worse student
-through in up to 99% of runs. Rewards
-will be mostly verifiable (right tool, right arguments, final state, schema), with a length/cost penalty so verbosity
-doesn't pay. Every 50 steps I'll check the dev golden set; if reward rises while dev quality is flat or falling twice,
-training stops and keeps the best checkpoint. And promotion never relies on the training reward: only on goldens and
-live checks.
+rate, and not the labels that chose the judge, since a judge picked for agreeing with those looks better on them than it
+is. I simulated the shortcut most people take, correcting only when the judge looks biased, and it let a worse student
+through in up to 99% of runs. Rewards will be mostly verifiable (right tool, right arguments, final state, schema), with
+a length/cost penalty so verbosity doesn't pay. Every 50 steps I'll check the dev golden set; if reward rises while dev
+quality is flat or falling twice, training stops and keeps the best checkpoint. And promotion never relies on the
+training reward: only on goldens and live checks.
 
 **4. "What if traces contain PII?"** Scrubbed before anything is stored: my own patterns, with check digits for Aadhaar
 and cards, plus an open model (GLiNER) for names in English, Hinglish and Hindi. Two versions: tags for display,
