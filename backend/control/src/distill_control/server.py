@@ -26,13 +26,14 @@ import logging
 import os
 import threading
 import time
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from functools import partial
 from pathlib import Path
 
 import duckdb
 import httpx
 from distill_core.codes import Coder
+from distill_core.events import Kind
 from distill_core.lineage import REPLACE_WITHIN_DAYS, Lineage
 from distill_core.store import Scrubber as Scrub
 from distill_core.store import TraceStore
@@ -48,9 +49,9 @@ from distill_control.apart import Apart, Jobs
 from distill_control.ingest import Stitchers, add_ingest
 from distill_control.patrol import Patrol
 from distill_control.registry import Watch, add_registry
-from distill_control.routing import Routes
+from distill_control.routing import Key, Routes
 from distill_control.runs import Prices, add_runs, prices_from, readers_from
-from distill_control.slices import Diary, add_controls, routes_for
+from distill_control.slices import Diary, Slice, add_controls, routes_for
 
 log = logging.getLogger(__name__)
 PURGE_EVERY_S = 6 * 3600.0
@@ -164,8 +165,9 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
     rollouts, webhook = _set(env, "DISTILL_ROLLOUTS"), _set(env, "DISTILL_WEBHOOK")
     diary = Diary(Path(rollouts) if rollouts else None)
     settings, db = from_env(env), _set(env, "DISTILL_DB")
-    owner_says = {(a.tenant, a.name, task): kinds for a in settings.apps.values() for task, kinds in a.touches.items()}
-    routes = routes_for(slices.from_env(env, owner_says=owner_says), diary, webhook)
+    found = slices.from_env(env, owner_says=_said_by_owners(settings))
+    routes = routes_for(found, diary, webhook)
+    _tell_owners(found, _said_by_owners(settings))
     if routes.keys():
         Patrol(routes).keep_going(diary.catch_up)
     listed = _set(env, "DISTILL_PRICES")
@@ -182,6 +184,20 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
         replace_days=float(_set(env, "DISTILL_REPLACE_DAYS") or REPLACE_WITHIN_DAYS),
         prices=prices_from(json.loads(Path(listed).read_text(encoding="utf-8"))) if listed else None,
     )
+
+
+def _said_by_owners(settings: Settings) -> dict[Key, tuple[Kind, ...]]:
+    apps = {(a.tenant, a.name) for a in settings.apps.values()}
+    return {(*app, task): kinds for app in apps for task, kinds in settings.touches(*app).items()}
+
+
+def _tell_owners(found: Sequence[Slice], said: Mapping[Key, Sequence[Kind]]) -> None:
+    """Who takes a tag off, or misspells a task, finds it in the log."""
+    for key, kinds in sorted(said.items()):
+        name, small = "/".join(key), key in {s.key for s in found}
+        log.info("%s: its owner says that it touches %s", name, " and ".join(kinds) or "nothing")
+        if not small and any(s.key[:2] == key[:2] for s in found):
+            log.warning("%s: its owner says what it touches, and no task of that name has a small model here", name)
 
 
 def _set(env: Mapping[str, str], name: str) -> str | None:

@@ -19,6 +19,7 @@ from datetime import UTC, datetime
 from typing import Any
 
 from distill_core.store import TraceStore
+from distill_core.tools import offered
 from distill_evals.board import board
 from distill_gateway.app import SMALL, error, read_within
 from distill_gateway.config import App, Settings, key_digest, need
@@ -98,7 +99,7 @@ def add_runs(
         app = reader(request)
         if isinstance(app, Response) or store is None:
             return app  # type: ignore[return-value]
-        says = next((a.touches for a in settings.apps.values() if (a.tenant, a.name) == (app.tenant, app.name)), {})
+        says = settings.touches(app.tenant, app.name)
         calls = await run_in_threadpool(store.calls, app.tenant, app.name)
         texts = await run_in_threadpool(store.examples, app.tenant, app.name)
         return JSONResponse(
@@ -276,7 +277,7 @@ def _call(r: Mapping[str, Any], start: float, prices: Prices, earlier: list[list
             "request": {
                 "repeats": before,  # so many messages stand in an earlier call already, and are left out here
                 "messages": request["messages"][before:],
-                "tools": [t["function"]["name"] for t in request.get("tools", []) if "function" in t],
+                "tools": list(offered(request)),
                 "settings": {k: request[k] for k in SETTINGS if k in request},
             },
             "reply": answer["message"] | {"finish_reason": answer["finish_reason"]},

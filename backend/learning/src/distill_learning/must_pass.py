@@ -6,6 +6,7 @@ They are asked of a candidate before it is let in, and of the live model on ever
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
@@ -20,12 +21,29 @@ def cases(path: Path) -> list[dict[str, Any]]:
     data = json.loads(path.read_text(encoding="utf-8"))
     if loose := [c["id"] for c in data["cases"] if c.get("touches") and c.get("report_only")]:
         raise ValueError(f"a case about something nobody can put right can't be only reported: {', '.join(loose)}")
+    if empty := [c["id"] for c in data["cases"] if not _asks_for_something(c)]:
+        raise ValueError(f"every answer is right for these cases, so they show nothing: {', '.join(empty)}")
+    first: dict[str, str] = {}
+    if twice := [c["id"] for c in data["cases"] if first.setdefault(_wording(c), c["id"]) != c["id"]]:
+        raise ValueError(f"the same case is there twice, and counts once: {', '.join(twice)}")
     out = []
     for c in data["cases"]:
         history = "\n".join(f"{m['role']}: {m['content']}" for m in c["history"])
         text = data["prompt"].format(history=history, question=c["message"])
         out.append(c | {"prompt": [{"role": "user", "content": text}]})
     return out
+
+
+def _asks_for_something(case: Mapping[str, Any]) -> bool:
+    words = [w for g in case["has"] for w in g] + list(case["hasnt"])
+    if any(not w.strip() for w in words):
+        return False  # an empty word is in every answer
+    return bool(words) or case.get("asks_for_opinion") is not None
+
+
+def _wording(case: Mapping[str, Any]) -> str:
+    said = [*(m["content"] for m in case["history"]), case["message"]]
+    return "\n".join(" ".join(re.findall(r"\w+", text.casefold())) for text in said)
 
 
 def frame(path: Path) -> tuple[str, str]:

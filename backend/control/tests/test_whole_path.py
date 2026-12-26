@@ -81,6 +81,7 @@ def env(tmp_path, models):
         "answer": "promote",
         "learned_from": {"synthetic": 9},
         "gates": [{"name": "q", "ok": True}],
+        "rule": {"touches": []},
         "model": {"name": MODEL, "weights": "sha256:w"},
     }
     card["evidence"] = {"cases.json": "sha256:" + hashlib.sha256(cases.encode()).hexdigest()}

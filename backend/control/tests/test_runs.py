@@ -216,7 +216,7 @@ def test_calls_without_a_name_reach_the_board_by_their_wording(server):
     assert [(j["name"], j["named_by_the_app"], j["calls"], j["repeats"]) for j in made["jobs"]] == [
         ("1", False, 6, 5 / 6)
     ]
-    assert made["jobs"][0]["touches"] == {"kinds": {}, "said_by": "words"}
+    assert made["jobs"][0]["touches"] == {"kinds": {}, "said_by": "words", "looks_like": {}}
 
 
 def test_the_board_says_what_a_job_touches_from_the_apps_own_words(server, monkeypatch):
@@ -227,7 +227,19 @@ def test_the_board_says_what_a_job_touches_from_the_apps_own_words(server, monke
         scrubber=lambda *_: (Scrubbed("{}", text, ()), Scrubbed("{}", "{}", ())),
     )
     (job,) = c.get("/v1/board", headers=READ).json()["jobs"]
-    assert job["touches"] == {"kinds": {"money": "its tool refund_order (order)"}, "said_by": "words"}
+    assert job["touches"]["kinds"] == {"money": "its tool refund_order (refund)"}
+
+
+def test_one_odd_request_takes_neither_the_board_nor_its_run_away(server):
+    odd = {"type": "function", "function": {}}
+    text = json.dumps({"messages": [{"role": "user", "content": "hi"}], "tools": [odd, None]})
+    answer = json.dumps({"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]})
+    c, _ = server(
+        *(call(n, run=f"run{n}", task=None if n < 4 else "x", links=Links(f"u{n}")) for n in range(1, 7)),
+        scrubber=lambda *_: (Scrubbed(text, text, ()), Scrubbed(answer, answer, ())),
+    )
+    assert c.get("/v1/board", headers=READ).json()["calls"] == 6
+    assert c.get("/v1/runs/run1", headers=READ).json()["calls"][0]["request"]["tools"] == [""]
 
 
 def test_the_price_list_we_keep_can_be_read():

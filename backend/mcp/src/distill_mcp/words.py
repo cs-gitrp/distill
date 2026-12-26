@@ -142,6 +142,7 @@ def _slice(r: dict[str, Any], unwritten: list[str]) -> dict[str, Any]:
         "stage": cut(r["stage"]),
         "share_of_requests_it_answers": f"{100 * r['share']:g}%",
         "next_step_waits_for": cut(waits),
+        "asked_nothing_for_now_because": known(r["held"], "it isn't on hold"),
         "must_pass_cases_last_all_right": "not yet" if r["cases_checked"] is None else when(r["cases_checked"]),
         "evidence_card": known(r["card"], "none that can be approved"),
         "moves": [
@@ -212,7 +213,8 @@ def _job(j: dict[str, Any]) -> dict[str, Any]:
 def _touches(t: dict[str, Any]) -> Any:
     if t["said_by"] is None:
         return UNKNOWN
-    return cut(t["kinds"]) or f"nothing, says {'its owner' if t['said_by'] == 'owner' else 'the list of words'}"
+    said = cut(t["kinds"]) or f"nothing, says {'its owner' if t['said_by'] == 'owner' else 'the list of words'}"
+    return {"its_owner_says": said, "words_also_found": cut(t["looks_like"])} if t["looks_like"] else said
 
 
 def _percent(share: float | None) -> str:

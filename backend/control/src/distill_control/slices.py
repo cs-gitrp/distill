@@ -62,6 +62,7 @@ class Slice:
     ending: str = ""  # how it ends, from the card
     from_people: bool = False  # what its small model learned from, from the card
     weights: str = ""  # which ones it is about, from the card
+    tools: tuple[Mapping[str, Any], ...] | None = None  # the ones of its exam, from the card
 
     @property
     def key(self) -> Key:
@@ -133,7 +134,7 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path, owner_says: Sequen
     student = replace(s.student, add=serves["asks"])
     people = set(card["learned_from"]) != {MADE_UP}
     out = replace(s, student=student, card=print_, slow_s=float(serves["slow_s"]), cases=asked, **exact)
-    return replace(out, from_people=people, weights=str(card["model"]["weights"]))
+    return replace(out, from_people=people, weights=str(card["model"]["weights"]), tools=tuple(serves.get("tools", ())))
 
 
 class Diary:
@@ -228,7 +229,7 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
         rollout.tell = _teller(s, rollout, diary, hook)
         alert = hook.say if hook else None
         cases = list(s.cases)
-        whose = s.from_people, s.weights
+        whose = s.from_people, s.weights, s.tools
         routes[s.key] = Route(rollout, s.student, s.opening, s.reads, cases, s.ending, alert, *whose)
     return Routes(routes)
 

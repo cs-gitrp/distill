@@ -61,6 +61,15 @@ class Settings:
     max_captured_bytes: int = 100_000
     buffer_events: int = 2_000
 
+    def touches(self, tenant: str, app: str) -> dict[str, tuple[Kind, ...]]:
+        """What each task touches, as its owner says. While a key is being changed an app has two rows; when they
+        differ, everything that either of them says counts."""
+        said: dict[str, tuple[Kind, ...]] = {}
+        for a in self.apps.values():
+            if (a.tenant, a.name) == (tenant, app):
+                said |= {task: tuple(dict.fromkeys((*said.get(task, ()), *kinds))) for task, kinds in a.touches.items()}
+        return said
+
     def app_for(self, authorization: str | None) -> App | None:
         scheme, _, key = (authorization or "").partition(" ")
         if scheme.lower() != "bearer" or not key:

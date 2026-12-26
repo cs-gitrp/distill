@@ -85,7 +85,9 @@ def look(c, headers=APP):
 
 def test_what_the_owner_says_a_job_touches_must_have_been_in_its_exam(env):
     def says(*kinds, touches=()):
+        exams = [{"name": f"never wrong about {k}", "ok": True} for k in touches]
         c = card() | {"rule": {"touches": list(touches)}}
+        c["gates"] = c["gates"] + exams
         c["hash"] = digest(c)
         e = env(c)
         first, *others = json.loads(e["DISTILL_APPS"])
@@ -98,6 +100,37 @@ def test_what_the_owner_says_a_job_touches_must_have_been_in_its_exam(env):
 
     assert says("money") == 409 and says("money", touches=["loss"]) == 409  # it stays in shadow, where it harms nobody
     assert says() == 200 and says("money", touches=["money", "loss"]) == 200
+
+
+def test_two_keys_of_one_app_count_together(env):
+    """While a key is being changed an app has two rows, and the new one may have been written in a hurry."""
+    e = env(K3="dk3")
+    first, *others = json.loads(e["DISTILL_APPS"])
+    old, new = first | {"touches": {"rewrite": ["money"]}}, first | {"key_env": "K3"}
+    for newer in (new, new | {"touches": {"rewrite": []}}):
+        for rows in ([old, newer, *others], [newer, old, *others]):
+            with TestClient(from_environment(e | {"DISTILL_APPS": json.dumps(rows)})) as c:
+                assert start(c).status_code == 409
+
+
+def test_what_owners_say_is_in_the_log(env, caplog):
+    caplog.set_level("INFO")
+    e = env()
+    first, *others = json.loads(e["DISTILL_APPS"])
+    apps = [first | {"touches": {"rewrite": [], "rewritte": ["money"]}}, *others]
+    from_environment(e | {"DISTILL_APPS": json.dumps(apps)})
+    assert "documind/web/rewrite: its owner says that it touches nothing" in caplog.text
+    assert "documind/web/rewritte: its owner says what it touches, and no task of that name" in caplog.text
+
+
+def test_the_card_brings_the_tools_of_its_exam(env):
+    look_up = {"type": "function", "function": {"name": "look_up", "description": "Finds a page"}}
+    (s,) = from_env(env(card(tools=[look_up])))
+    assert s.tools == (look_up,)
+    (s,) = from_env(env())
+    assert s.tools == ()
+    (s,) = from_env(env(slice_={"card": ""}))
+    assert s.tools is None
 
 
 def test_only_the_approver_starts_it_and_only_for_its_card(env):

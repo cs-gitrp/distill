@@ -3,6 +3,7 @@
 import json
 import random
 import time
+from dataclasses import replace
 
 import httpx
 import pytest
@@ -121,6 +122,32 @@ def test_another_prompt_under_the_same_name_is_left_alone(messages):
     w = World()
     with w.client:
         assert w.ask(1, messages=messages)[0] == "original"
+
+
+LOOK_UP = {"type": "function", "function": {"name": "look_up", "description": "Finds a page"}}
+SAYS_MORE = {"type": "function", "function": {"name": "look_up", "description": "Finds a page, or pays for it"}}
+REFUND = {"type": "function", "function": {"name": "refund_order", "description": "Gives the money back"}}
+
+
+@pytest.mark.parametrize(
+    ("offers", "knows"),
+    [
+        ({}, True),
+        ({"tools": None}, True),
+        ({"tools": [LOOK_UP]}, True),
+        ({"tools": [LOOK_UP, REFUND]}, False),
+        ({"tools": [SAYS_MORE]}, False),
+        ({"tools": {"refund_order": 1}}, False),
+        ({"tools": [None]}, False),
+        ({"functions": [LOOK_UP["function"]]}, False),
+    ],
+)
+def test_a_tool_that_was_not_in_its_exam_goes_to_the_original(offers, knows):
+    student = Student("s1", "http://student/v1", "tiny")
+    route = Route(Rollout("rewrite", "s1", CARD), student, "Rewrite", {}, tools=(LOOK_UP,))
+    body = {"messages": [{"role": "user", "content": "Rewrite this"}]} | offers
+    assert route.covers(body) is knows
+    assert replace(route, tools=None).covers(body)  # without a card it only watches
 
 
 @pytest.mark.parametrize("stage", list(Stage))

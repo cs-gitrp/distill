@@ -45,6 +45,26 @@ def test_cases_nobody_can_put_right_count_in_every_round(tmp_path):
         cases(path)
 
 
+@pytest.mark.parametrize(
+    ("more", "why"),
+    [
+        ([{"id": "b", "has": [], "hasnt": []}], "every answer is right for these cases.*: b"),
+        ([{"id": "b", "message": "how much is it", "has": [["  "]]}], "every answer is right for these cases.*: b"),
+        ([{"id": "b"}], "the same case is there twice.*: b"),
+        ([{"id": "b", "message": "Refund  ME!", "has": [["back"]]}], "the same case is there twice.*: b"),
+    ],
+)
+def test_sixty_cases_have_to_be_sixty(tmp_path, more, why):
+    a = {"id": "a", "history": [], "message": "refund me", "has": [["refund"]], "hasnt": [], "touches": ["money"]}
+    path = tmp_path / "cases.json"
+    path.write_text(json.dumps({"prompt": "{history}{question}", "cases": [a, *(a | m for m in more)]}))
+    with pytest.raises(ValueError, match=why):
+        cases(path)
+    said = {"id": "b", "history": [{"role": "user", "content": "I sent it back"}]}  # another conversation
+    path.write_text(json.dumps({"prompt": "{history}{question}", "cases": [a, a | said]}))
+    assert len(cases(path)) == 2
+
+
 def test_a_wrong_missing_or_unreadable_reply_fails_its_case():
     bad = {"exact-1": '{"question": "Does clause 14.2 change that?"}', "subject-1": "It is 15,000"}
     bad |= {"orders-1": '{"question": "BANANA refund sale"}'}

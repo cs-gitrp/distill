@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -35,6 +35,9 @@ class Route:
     alert: Callable[[str], object] | None = None  # tells people something that is no move of the rollout
     from_people: bool = False  # it learned from people's records, so a deletion may reach it (distill_control.registry)
     weights: str = ""  # which ones the card is about
+    tools: Sequence[Mapping[str, Any]] | None = (
+        None  # the ones of its exam; None without a card, where it answers nobody
+    )
 
     def covers(self, body: Mapping[str, Any]) -> bool:
         messages = body.get("messages")
@@ -42,7 +45,14 @@ class Route:
         text = first.get("content") if isinstance(first, dict) else None
         if not isinstance(text, str) or len(text) < len(self.opening) + len(self.ending):
             return False
+        if self.tools is not None and not self._knows(body):
+            return False
         return text.startswith(self.opening) and text.endswith(self.ending)
+
+    def _knows(self, body: Mapping[str, Any]) -> bool:
+        """A tool it has never seen might be one that gives money back. So is one that is now said to do more."""
+        tools = body.get("tools") or []
+        return not body.get("functions") and isinstance(tools, list) and all(t in (self.tools or ()) for t in tools)
 
     def readable(self, text: str) -> bool:
         return fits(text, self.reads)

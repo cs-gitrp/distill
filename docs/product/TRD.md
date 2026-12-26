@@ -616,15 +616,20 @@ somebody, so a job gets a tag when it touches something nobody can put right aft
 
 - **Where a tag comes from.** A list of words reads the names and descriptions of the tools the app offers and the app's
   own instructions, never what a person wrote: a customer who types "refund" tags nothing. It is a simple list, in
-  English, and will be wrong in both directions. The board says which word it was. When the owner says what a job touches
-  (`"touches": {"refund": ["money"], "faq": []}` in `DISTILL_APPS`), that ends the question. With no text and no word from
-  the owner the board says that it doesn't know.
+  English, and will be wrong in both directions; how often hasn't been measured. The board says which word it was. When
+  the owner says what a job touches (`"touches": {"refund": ["money"], "faq": []}` in `DISTILL_APPS`), that ends the
+  question, and the board still shows what the words had found, so a tag isn't taken off unseen. When two rows of one app
+  differ, both count. With no text and no word from the owner the board says that it doesn't know.
+- **Tools belong to what was examined.** A card names the tools its exam offered, word for word. A request that offers
+  another one, or the same one with another description, goes to the original.
 - **What a tag asks for.** At least 60 cases for each thing it touches, each asked three times, all right. One wrong
   answer is a no; too few cases are a "can't tell". Sixty right answers in a row still leave up to 4.9% wrong ones
-  possible, and the card says so. No case may be "only reported", the margin can't be wider than 3 points, and a suite of
+  possible, and the card says so. The same case twice, or one that every answer passes, is refused. No case may be "only
+  reported", the margin can't be wider than 3 points, live there is no second try (§7.18), and a suite of
   attacks is needed as well. That one isn't built, so today no tagged job can be promoted at all.
-- **Where it is enforced.** In the decision rule, in the card (it can't be made when the instructions look like money and
-  neither the plan nor a named person says anything about it), in the server (a card whose exam didn't look at what the
+- **Where it is enforced.** In the decision rule, in the card (it can't be made when the instructions or tools look like
+  money and neither the plan nor a named person, with a reason, says anything about it, nor when the decision came from
+  another rule than the one on the card), in the server (a card whose exam didn't look at what the
   owner says stays in shadow) and in the Engineer, which gives such a job up before any training when the cases are
   missing.
 - Sending something to other people isn't on the list: nearly every agent does, and a tag on every job says nothing.
@@ -819,7 +824,8 @@ the server runs, or the slice stays in shadow (ADR-0008). Four rules watch the r
 handed back to the original, too slow (slower than the card's limit). Each is a binomial test (p < 0.001) over the last
 50, 200 and 1,000 replies; the limits are in `Limits`. A step is left upwards only when every share so far is also within
 its limit. The must-pass cases (`patrol.py`) are asked of the live model on every step and then every hour: no step is
-left before they pass, and a case that fails twice in a row rolls back. Every 30 seconds the patrol also asks the server
+left before they pass, and a case that fails twice in a row rolls back. One about something nobody can put right (§7.8)
+does so the first time. Every 30 seconds the patrol also asks the server
 which model it has: other weights, twice in a row, roll back. When nobody could check for 3 hours, people get an alert.
 **Not connected yet:** the sampled judge (PLAN
 day 21), user feedback and tool errors in the table below, and grading of shadow pairs. So an answer that is readable but

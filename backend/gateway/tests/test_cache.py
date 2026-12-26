@@ -6,7 +6,7 @@ import pytest
 from distill_core.codes import Coder
 from distill_core.events import Keep, Links
 from distill_gateway.cache import GONE, Cache
-from distill_gateway.config import App, Reuse, from_env
+from distill_gateway.config import App, Reuse, Settings, from_env
 
 SAID = {"x-distill-user": "asha", "x-distill-conversation": "c1", "x-distill-sources": "d1"}
 LINKS = Links("asha", "c1", ("d1", "d2"))
@@ -330,6 +330,14 @@ def test_it_is_off_until_a_task_is_named():
     assert strict.reuse == {}
     (some,) = settings(cache={"faq": {}, "help": {"minutes": 5, "shared": True}}).apps.values()
     assert some.reuse == {"faq": Reuse(3_600.0, False), "help": Reuse(300.0, True)}
+
+
+def test_what_two_rows_of_one_app_say_it_touches_counts_together():
+    a = App("t", "web", "", "", touches={"faq": (), "refund": ("money",)})
+    b = App("t", "web", "", "", touches={"refund": ("loss", "money")})
+    other = App("t", "two", "", "", touches={"refund": ("health",)})
+    said = Settings({"1": a, "2": b, "3": other}, b"").touches("t", "web")
+    assert said == {"faq": (), "refund": ("money", "loss")}
 
 
 @pytest.mark.parametrize(
