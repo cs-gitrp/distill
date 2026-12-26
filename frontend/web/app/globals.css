@@ -17,6 +17,14 @@
   --near: calc(var(--u) * 2);
   --next: calc(var(--u) * 3.6);
   --apart: calc(var(--u) * 6);
+  /* What people say is on white paper, what is yours is orange, and a place where something is missing is a slot in the ground. */
+  --paper: #ffffff;
+  --print: #0d1440;
+  --yours: #ff5a1f;
+  --slot: color-mix(in srgb, var(--ink) 16%, var(--air, var(--ground)));
+  --cut: 0.24em;
+  /* the outline of the two, lying down: rounder above than below. Everything you press has it. */
+  --body: 1.6em 1.6em 1.3em 1.3em / 1.75em 1.75em 1.05em 1.05em;
   --spring: linear(0, 0.36 9%, 0.78 19%, 1.02 29%, 1.09 38%, 1.06 48%, 1 62%, 0.99 74%, 1);
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: light;
@@ -50,6 +58,7 @@ p { text-wrap: pretty; }
 [data-through] { position: relative; display: inline-block; white-space: nowrap; }
 [data-cut="ground"] { display: block; }
 [data-cut="giant"] { position: absolute; inset: 0; color: #ffffff; clip-path: polygon(0 0, 0 0, 0 0); }
+.piece { background: var(--yours); color: #180700; border-radius: var(--cut); padding: 0 0.28em 0.08em; }
 /* the name of a model stays in one piece */
 .name { white-space: nowrap; }
 a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 2px; }
@@ -61,15 +70,17 @@ button, input { font: inherit; color: inherit; }
 .sign { margin-right: 0.04em; }
 
 .button {
-  display: inline-flex; align-items: center; min-height: 48px; padding: 0.6rem 1.35rem 0.65rem; border: 2px solid var(--ink); border-radius: 99px;
-  background: var(--ink); color: var(--ground); font-size: clamp(1.0625rem, 1.15vw, 1.4rem); font-weight: 700; text-decoration: none; cursor: pointer; transition: scale 0.3s var(--spring), background-color 0.2s, color 0.2s;
+  display: inline-flex; align-items: center; min-height: 48px; padding: 0.6rem 1.35rem 0.65rem; border: 2px solid var(--ink); border-radius: var(--body);
+  background: var(--ink); color: var(--ground); font-size: clamp(1.0625rem, 1.15vw, 1.4rem); font-weight: 700; text-decoration: none; cursor: pointer;
+  transform-origin: 50% 100%; transition: scale 0.45s var(--spring), background-color 0.2s, color 0.2s;
 }
 .button.quiet { background: transparent; color: var(--ink); }
-.button:hover { scale: 1.045; }
-.button:active { scale: 0.96; }
+/* stretches under a hand and is pressed flat, like the two */
+.button:hover { scale: 1.015 1.07; }
+.button:active { scale: 1.05 0.86; transition-duration: 0.08s; }
 .button:disabled { cursor: default; opacity: 0.6; scale: 1; }
 
-.head { position: fixed; inset: 0 0 auto; z-index: 5; pointer-events: none; }
+.head { position: fixed; inset: 0 0 auto; z-index: 5; pointer-events: none; color: var(--over, var(--ink)); }
 /* pages that scroll like paper pass under it */
 html:is([data-chapter="receipt"], [data-chapter="sheet"], [data-chapter="beads"]) .head { background: var(--ground); }
 .head .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem calc(var(--side) - 0.8rem); }
@@ -79,12 +90,12 @@ html:is([data-chapter="receipt"], [data-chapter="sheet"], [data-chapter="beads"]
 .head a, .head button { pointer-events: auto; }
 .mark { font: 900 1.55rem/1 var(--loud); font-stretch: 130%; letter-spacing: -0.05em; text-decoration: none; padding: 0 0.8rem 0.1em; }
 .head nav { display: flex; gap: 0.15rem; }
-.head nav a { padding: 0.5rem 0.9rem; border-radius: 99px; font-weight: 650; text-decoration: none; transition: background-color 0.2s, color 0.2s; }
-.head nav a:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
-.head nav a[aria-current] { background: var(--ink); color: var(--ground); }
+.head nav a { padding: 0.5rem 0.9rem; border-radius: var(--body); font-weight: 650; text-decoration: none; }
+.head nav a:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.head nav a[aria-current] { background: var(--over, var(--ink)); color: var(--air, var(--ground)); }
 .tools { display: flex; gap: 0.2rem; }
 .tool { width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; font-weight: 700; font-size: 1.1rem; cursor: pointer; }
-.tool:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.tool:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 .tool svg { width: 21px; }
 @media (max-width: 819px) {
   .head .wrap { padding-block: 0.6rem; gap: 0.2rem; }

@@ -180,7 +180,7 @@ function Copy({ stage, active }: On) {
       ) : (
         <>
           <Task key={at} c={all[at]!} onStuck={active ? stuck : undefined} onPick={answered} />
-          {at === 0 && <p className={css.how}>Tap the words that belong in the orange ring.</p>}
+          {at === 0 && <p className={css.how}>Tap the words that belong in the hole.</p>}
         </>
       )}
     </Beat>
@@ -361,14 +361,12 @@ function Hundred({ stage, active }: On) {
     <Beat name="hundred">
       <Giant>{over ? "I’ll be asleep." : now.line}</Giant>
       <div className={css.game}>
-        <p className={css.share}><b style={{ fontStretch: `${50 + now.share}%` }}>{now.share}%</b> yours</p>
-        <div>
+        <p className={css.share}><b style={{ fontStretch: `${60 + now.share * 0.9}%` }}>{now.share}%</b> <i className="piece">yours</i></p>
         {still ? <p className={css.tally}>Then 5, then 25, then half, then all of them.</p> : <p className={css.tally}>
           {tally.caught + tally.missed === 0 ? "Move to catch the orange ones." : `${tally.caught} answered.`}
           {tally.missed > 0 && ` ${tally.missed} missed: the giant took ${tally.missed === 1 ? "it" : "those"}, nobody noticed.`}
         </p>}
         <p className={css.small}>On a live app each step has to hold for 200 answers and ten minutes before the next one opens.</p>
-        </div>
         {(over || still) && <p className={css.actions}><Next to="broken">What if I break?</Next></p>}
       </div>
     </Beat>

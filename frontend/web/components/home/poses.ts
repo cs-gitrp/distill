@@ -99,17 +99,18 @@ const alone: Shot = (m, act) => {
     const far = Math.min(you * 1.5, (H * 0.9 - top) * 0.5);
     const before: Pose = { big: big(W * 0.72, H * 0.9 - far * 0.96, far, { lid: 0.55, turn: -0.2 }), small: small(W * 0.3, stand(m, you), you, { turn: 0.1 }) };
     const r = Math.min(you * 2.9, W * 0.6);
-    const after: Pose = { big: big(W * 0.78, top + r, r, { lid: 0.12, tilt: -0.14, turn: -0.2 }), small: small(W * 0.16, H * 0.93 - you * 0.62, you * 0.64), nearer: true };
-    return faces(m, between(before, after, act), 1);
+    const back = small(W * 0.17, H * 0.93 - you * 0.62, you * 0.66);
+    const after: Pose = { big: big(Math.max(W * 0.78, back.x + back.r * 0.7 + r), top + r, r, { lid: 0.12, tilt: -0.14, turn: -0.3 }), small: back, nearer: true };
+    return between(before, after, act);
   }
   const near = size(m, 0.27, 0.15);
   const far = near * 1.4;
   const me = m.beside(small(0, stand(m, near), near, { turn: -0.1 }), 1, W * 0.04);
   const before = faces(m, { big: big(W * 0.87, H * 0.84 - far * 0.96, far, { lid: 0.55, turn: -0.3 }), small: { ...me, x: Math.max(me.x, W * 0.62) } }, 1);
-  const r = size(m, 0.7, 0.38);
-  const you = (r / SCALE) * 0.66;
+  const r = size(m, 0.64, 0.35);
+  const you = size(m, 0.148, 0.08);
   const back = m.beside(small(0, H * 0.9 - you * 0.96, you), 1, W * 0.02);
-  const after: Pose = { big: big(Math.max(W * 0.93, back.x + r * 1.3), H * 0.17 + r, r, { lid: 0.12, tilt: -0.14, turn: -0.4 }), small: back, nearer: true };
+  const after: Pose = { big: big(Math.max(W * 0.9, back.x + you * 0.55 + r), H * 0.19 + r, r, { lid: 0.12, tilt: -0.14, turn: -0.44 }), small: back, nearer: true };
   return between(before, after, act);
 };
 

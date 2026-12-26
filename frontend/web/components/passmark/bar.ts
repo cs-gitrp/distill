@@ -71,7 +71,7 @@ export class Bar implements Thing {
   step(dt: number): boolean {
     let landed = false;
     if (this.fall.at < 1 && dt) {
-      this.fall.speed += dt * 6;
+      this.fall.speed += dt * 7;
       this.fall.at = Math.min(1, this.fall.at + this.fall.speed * dt);
       landed = this.fall.at === 1;
     }
@@ -84,7 +84,7 @@ export class Bar implements Thing {
 
   /** Draws it, if anything changed. The picture goes between the two bodies. */
   draw(p: Pit, W: number, H: number, ground: Rgb, sharp: number) {
-    this.rod = this.down ? { left: p.staff, right: p.end, y: p.y + this.bend.at * 0.5 + p.thick * 0.45, half: p.thick * 0.5 } : null;
+    this.rod = { left: p.staff, right: p.end, y: p.zero + (p.y - p.zero) * this.fall.at + this.bend.at * 0.5 + p.thick * 0.45, half: p.thick * 0.5 };
     const key = [...Object.values(p), W, H, sharp, this.bend.at, this.seal.at, this.fall.at, this.x].map((v) => v.toFixed(2)).join() + this.sockets.join() + ground.map((v) => v.toFixed(2)).join();
     if (key === this.was) return;
     this.was = key;
@@ -95,7 +95,7 @@ export class Bar implements Thing {
     const g = this.canvas.getContext("2d")!;
     g.setTransform(sharp, 0, 0, sharp, -left * sharp, 0);
     this.staff(g, p, `rgb(${shadowOf(ground).map((v) => Math.round(v * 255)).join(" ")})`);
-    g.translate(0, (1 - this.fall.at) * -(p.y + p.thick * 3));
+    g.translate(0, (1 - this.fall.at) * (p.zero - p.y)); // it comes down from "as good as the giant"
     this.bar(g, p, sharp);
     this.clamp(g, p);
   }
@@ -139,7 +139,7 @@ export class Bar implements Thing {
   private bar(g: CanvasRenderingContext2D, p: Pit, sharp: number) {
     const t = p.thick;
     const [from, to] = [p.staff - t, p.end];
-    const key = [t, from, to, sharp].join();
+    const key = [t, (to - from).toFixed(1), sharp].join();
     if (this.print?.key !== key) {
       const canvas = Object.assign(document.createElement("canvas"), { width: Math.ceil((to - from) * sharp), height: Math.ceil(t * sharp) });
       const c = canvas.getContext("2d")!;
@@ -151,7 +151,7 @@ export class Bar implements Thing {
       c.fillStyle = INK;
       c.fillRect(0, 0, t * 0.6, t); // the end of a jump's bar is painted
       c.fillRect(t * 2.05, 0, t * 0.3, t);
-      const room = innerWidth - from - t * 2.75 - t * 0.5;
+      const room = to - from - t * 5.25; // what can be seen of it
       const size = (s: number) => (c.font = `900 ${s}px ${this.font}`);
       size(t * 0.6);
       size(Math.min(t * 0.6, (t * 0.6 * room) / c.measureText(this.words).width));

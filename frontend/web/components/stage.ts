@@ -12,8 +12,8 @@ export const SCALE = Math.sqrt(BIG / SMALL);
 /** Where somebody is and how they look. `up` is where the eyes sit: 1 is the top of the head, -1 the chin. `turn` is where
  *  the face points, below zero to the left. `air` is 1 for somebody who doesn't stand on the ground. */
 export type Who = { x: number; y: number; r: number; lid: number; tilt: number; pitch: number; up: number; eye: number; gap: number; roll: number; turn: number; air: number };
-/** `nearer` is set where the giant stands in front of the small one. */
-export type Pose = { big: Who; small: Who; nearer?: boolean };
+/** `nearer` is set where the giant stands in front of the small one; `roof` is something overhead that a jump stops at. */
+export type Pose = { big: Who; small: Who; nearer?: boolean; roof?: number };
 /** From one pose to another, `t` of the way. */
 export const between = (a: Pose, b: Pose, t: number): Pose => (t <= 0 ? a : t >= 1 ? b : { big: blend(a.big, b.big, t), small: blend(a.small, b.small, t), nearer: t < 0.5 ? a.nearer : b.nearer });
 /** Fills in what a pose leaves out: how each of the two looks when nothing is said about it. */
@@ -172,6 +172,8 @@ export class Stage<C extends string = string> {
   /** Where the story of this chapter stands, from 0 to 1: a pose may differ before and after something happened. */
   act = 0;
   private acted = 0;
+  /** How far the page is on its way out of (or into) this chapter: 0 at rest, 1 where the next one takes over. */
+  away = 0;
   /** Called on every frame while its chapter is on screen. */
   acts: Partial<Record<C, (dt: number, time: number) => void>> = {};
   /** What stands between the two, if anything does. */
@@ -277,7 +279,7 @@ export class Stage<C extends string = string> {
     this.look = { x, y, until: this.time + seconds };
   }
 
-  /** Drops a question on somebody. `from` is where it starts; without it, above the screen. */
+  /** Throws a question at somebody's head. `from` is where it starts; without it, it comes in from the right edge, below the menu and the words. */
   drop(text: string, to: Actor, look = "", done?: (caught: boolean) => void, from?: { x: number; y: number }, spread = 0.7) {
     if (this.options.still || this.falling.size > 40) return;
     const el = document.createElement("span");
@@ -286,8 +288,16 @@ export class Stage<C extends string = string> {
     this.sky.append(el);
     const b = to.body;
     const aim = b.x + (Math.random() - 0.5) * b.r * spread;
-    const f: Falling = { el, to, x: aim, y: -60, vx: 0, vy: 120, turn: (Math.random() - 0.5) * 24, g: 2600, done };
-    if (from) {
+    const f: Falling = { el, to, x: aim, y: -60, vx: 0, vy: 0, turn: (Math.random() - 0.5) * 24, g: 2600, done };
+    if (!from) {
+      const half = el.offsetWidth / 2 + 10;
+      const free = this.room().under(aim - half, innerWidth) + el.offsetHeight + 16;
+      const head = b.y - Math.sqrt(Math.max(0, 1 - ((aim - b.x) / (b.r * 1.1)) ** 2)) * b.r;
+      const y = Math.min(free + Math.random() * innerHeight * 0.05, head - 30);
+      f.g = 1500;
+      const T = Math.sqrt((2 * (head - y)) / f.g);
+      Object.assign(f, { x: innerWidth + half, y, vx: (aim - innerWidth - half) / T });
+    } else {
       const T = 0.75; // seconds in the air, on an arc that ends on the head
       Object.assign(f, from, { vx: (aim - from.x) / T, vy: (b.top + b.r * 0.1 - from.y) / T - 0.5 * 2600 * T });
     }
@@ -319,7 +329,7 @@ export class Stage<C extends string = string> {
     this.sky.append(el);
     const [from, to] = [this.small.body, this.big.body];
     const [left, y, r] = to.eye(-1);
-    const mouth = { x: Math.min(innerWidth - 40, (left + to.eye(1)[0]) / 2), y: y + r * 2 };
+    const mouth = { x: Math.min(innerWidth - 40, left * 0.3 + to.eye(1)[0] * 0.7), y: y + r * 2.1 };
     // the size belongs in here: as a property of its own it would shrink the way it travels as well
     const at = (x: number, y: number, turn: number, size: number) => `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${size})`;
     const half = el.offsetWidth / 2 + 12;
@@ -335,11 +345,19 @@ export class Stage<C extends string = string> {
     };
   }
 
-  /** Tells the page the colour of the ground as it is drawn now: whatever has to look cut out of it uses `--air`. */
+  /**
+   * Tells the page the colour of the ground as it is drawn now: whatever has to look cut out of it uses `--air`. The menu
+   * is on screen while the ground goes from light to dark, so its ink, `--over`, turns when the ground does.
+   */
   private air_ = "";
   private air() {
     const c = `rgb(${this.ground.map((v) => Math.round(v * 255)).join(" ")})`;
-    if (c !== this.air_) document.documentElement.style.setProperty("--air", (this.air_ = c));
+    if (c === this.air_) return;
+    const { style, dataset } = document.documentElement;
+    style.setProperty("--air", (this.air_ = c));
+    const dark = light(this.ground) < 0.2;
+    const inkIsDark = dataset.theme !== "dark" && light(rgb(this.groundOf(this.chapter))) > 0.2;
+    style.setProperty("--over", dark !== inkIsDark ? "var(--ink)" : dark ? "#ffffff" : "#0d1440");
   }
   private groundOf(c: C) {
     return this.options.ground[document.documentElement.dataset.theme === "dark" ? "dark" : "light"][c];
@@ -378,6 +396,7 @@ export class Stage<C extends string = string> {
     if (still) this.at = scrollY;
     else this.at = Math.min(scrollY + far, Math.max(scrollY - far, this.at));
     const { i, other, t } = this.where(this.at);
+    this.away = still ? 0 : Math.min(1, t * 2);
     const now = this.sections[i]!;
     if (now.name !== this.chapter) this.options.onChapter?.((this.chapter = now.name));
     // words that stay in their place are only there while the two stand still
@@ -388,7 +407,8 @@ export class Stage<C extends string = string> {
       for (const s of this.sections) s.el.toggleAttribute("data-open", s.name === open);
     }
     const here = this.options.pose(now.name, room(i), still ? this.act : ease(this.acted));
-    this.small.room = room(i).above({ ...here.small, x: here.small.x + this.small.aside }, 14);
+    const me = here.small;
+    this.small.room = Math.min(room(i).above({ ...me, x: me.x + this.small.aside }, 14), me.y - me.r - (here.roof ?? -1e4));
     return other < 0 || still ? here : between(here, this.options.pose(this.sections[other]!.name, room(other), 0), t);
   }
 
@@ -544,6 +564,8 @@ export class Stage<C extends string = string> {
   }
 }
 
+/** How light a colour is to the eye, from 0 to 1. */
+const light = (c: Rgb) => c.reduce((s, v, i) => s + (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i]!, 0);
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 /** Goes a little past the end and comes back. */
 const back = (t: number) => (t <= 0 ? 0 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);

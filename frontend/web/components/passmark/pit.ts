@@ -49,6 +49,7 @@ export function inPit(p: Pit, his: Partial<Who> = {}, mine: Partial<Who> = {}): 
   const eye = 0.13;
   const up = Math.min(0.68, 1 - (p.y + p.thick * 0.75 - p.zero) / p.r - eye);
   return {
+    roof: p.y + p.thick * 0.8,
     big: big(p.giant, p.zero + p.r, p.r, { lid: 0.05, tilt: -0.14, turn: -0.24, up, eye, ...his }),
     small: small(p.x, p.floor - p.me * 0.96, p.me, { turn: 0.08, ...mine }),
   };

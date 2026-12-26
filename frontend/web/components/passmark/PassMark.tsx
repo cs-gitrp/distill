@@ -8,13 +8,13 @@ import css from "./passmark.module.css";
 
 type Props<C extends string> = {
   stage: RefObject<Stage<C> | null>;
-  /** On screen now: the bar comes down when this turns true. */
+  /** On screen now: the staff walks in with the two when this turns true, and the bar is set. */
   active: boolean;
   margin: number;
   worst?: number;
   /** One for each question or condition: a bead in the staff. */
   sockets?: Socket[];
-  /** It comes down while you watch. Otherwise it was there first. */
+  /** It is lowered from the giant's height to its own while you watch. Otherwise it hung there first. */
   arrives?: boolean;
   /** Somebody tried to move it. */
   onPull?: () => void;
@@ -40,13 +40,16 @@ export function PassMark<C extends string>({ stage, active, margin, worst = 0, s
     const b = (mine.current = new Bar(`At most ${margin} points behind the giant`, margin, calm() || !arrives));
     b.sockets = sockets;
     if (bar) bar.current = b;
-    let wait = 0.35;
+    let wait = 0.5;
     let below = true;
     s.thing = b;
     s.props = (dt) => {
       const m = s.room();
       const p = pit(m, margin, worst);
-      if ((wait -= dt) < 0 || !dt) {
+      const out = s.away * (m.W - p.staff + p.thick * 2);
+      [p.staff, p.end] = [p.staff + out, p.end + out];
+      if (s.away < 0.05) wait -= dt;
+      if (wait < 0 || !dt) {
         if (b.step(dt)) {
           b.hit((p.staff + m.W) / 2, 520);
           s.big.squash.speed += 0.7;

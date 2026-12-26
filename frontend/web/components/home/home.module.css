@@ -30,7 +30,8 @@ section[id="watch"] .words { top: auto; bottom: 7svh; width: 45vw; }
 section[id="copy"] .words { left: 45vw; width: calc(54vw - var(--side)); }
 /* a wide shot: everything to know in a strip of sky */
 section[id="hundred"] .words { top: max(4.8rem, 11svh); width: 58vw; --col: 58vw; }
-section[id="hundred"] .game { display: grid; grid-template-columns: auto 1fr; column-gap: var(--next); align-items: center; }
+section[id="hundred"] .game { display: grid; grid-template-columns: auto 1fr; column-gap: var(--next); align-items: baseline; }
+section[id="hundred"] .game > :nth-child(n + 3) { grid-column: 2; }
 
 .you h1 { position: absolute; left: var(--side); top: clamp(4.6rem, 11svh, 7.5rem); font-size: var(--title); line-height: 0.78; letter-spacing: -0.05em; }
 .you h1 span { display: block; width: fit-content; white-space: nowrap; transform-origin: 0 100%; }
@@ -59,22 +60,26 @@ section[id="hundred"] .game { display: grid; grid-template-columns: auto 1fr; co
 .huge + * { margin-top: 0; }
 
 .asked { font-size: var(--read); font-weight: 500; }
-.answer { margin-top: var(--in); max-width: 24em; font: 750 var(--say)/1.32 var(--loud); font-stretch: 78%; letter-spacing: -0.01em; }
+/* The words that can be picked are loose pieces of the same paper as the message, as high as the hole in it: you see that
+   one of them has to go there. A piece that is taken leaves its slot, one that didn't fit lies flat and crossed out. */
+.answer { margin-top: var(--in); max-width: 24em; font: 750 var(--say)/1.5 var(--loud); font-stretch: 78%; letter-spacing: -0.01em; }
 .answer [role="button"] {
-  padding: 0 0.12em 0.02em; background: linear-gradient(var(--ink), var(--ink)) 0 94% / 100% 0.07em no-repeat; box-decoration-break: clone; -webkit-box-decoration-break: clone;
-  cursor: pointer; border-radius: 0.16em; transition: background-size 0.25s var(--out), color 0.2s;
+  display: inline-block; padding: 0 0.3em 0.04em; line-height: 1.22; background: var(--paper); color: var(--print); border-radius: var(--cut);
+  cursor: pointer; transition: rotate 0.35s var(--spring), scale 0.35s var(--spring), background-color 0.2s;
 }
-.answer [role="button"][aria-disabled="false"]:focus-visible { background-size: 100% 100%; background-position: 0 100%; color: var(--ground); }
+.answer [aria-disabled="false"]:focus-visible { rotate: -2deg; scale: 1.06; }
 /* not on a touch screen: there the last tap would leave a word of the next question lit, like a hint */
-@media (hover: hover) { .answer [role="button"][aria-disabled="false"]:hover { background-size: 100% 100%; background-position: 0 100%; color: var(--ground); } }
-.answer [data-wrong] { text-decoration: line-through; text-decoration-thickness: 0.1em; opacity: 0.55; }
-.answer [data-gone] { opacity: 0.25; }
-.answer [data-hint] { background-size: 100% 100%; background-position: 0 100%; color: var(--ground); }
+@media (hover: hover) { .answer [aria-disabled="false"]:hover { rotate: -2deg; scale: 1.06; } }
+.answer [aria-disabled="true"] { cursor: default; }
+.answer [data-wrong] { background: var(--slot); color: inherit; text-decoration: line-through; text-decoration-thickness: 0.09em; }
+.answer [data-gone] { background: var(--slot); color: transparent; }
+.answer [data-hint] { animation: itch 1.3s infinite; }
 .how { margin-top: var(--near); font-size: var(--note); font-weight: 650; }
-.ghost { position: fixed; z-index: 4; margin: 0; border: 0; padding: 0.1em 0.4em; background: #ff5a1f; color: #180700; border-radius: 99px; font: 750 var(--say)/1.24 var(--loud); font-stretch: 60%; pointer-events: none; }
-.message { margin-top: var(--next); width: fit-content; padding: 0.42em 0.8em 0.52em; border-radius: 0.95em 0.95em 0.95em 0.2em; background: #fff; color: #0d1440; font: 700 var(--say)/1.22 var(--sans); letter-spacing: -0.02em; }
-.hole { padding: 0 0.3em 0.05em; border-radius: 0.5em; box-shadow: inset 0 0 0 3px #ff5a1f; }
-.hole[data-put] { background: #ff5a1f; color: #180700; }
+.ghost { position: fixed; z-index: 4; margin: 0; padding: 0 0.3em 0.04em; background: var(--yours); color: #180700; border-radius: var(--cut); font: 750 var(--say)/1.22 var(--loud); font-stretch: 78%; letter-spacing: -0.01em; pointer-events: none; }
+/* what somebody types to an agent. The vague words are cut out of it: through the hole you see the ground. */
+.message { margin-top: var(--next); width: fit-content; padding: 0.5em 0.8em 0.6em; border-radius: 0.95em 0.95em 0.95em 0; background: var(--paper); color: var(--print); font: 700 var(--say)/1.3 var(--sans); letter-spacing: -0.02em; }
+.hole { padding: 0 0.3em 0.04em; border-radius: var(--cut); background: var(--air, var(--ground)); color: var(--ink); }
+.hole[data-put] { background: var(--yours); color: #180700; }
 @media (prefers-reduced-motion: no-preference) {
   .hole:not([data-put]) { display: inline-block; animation: itch 2.6s 1.2s infinite; }
   .hole[data-put] { display: inline-block; animation: pop 0.5s var(--spring); }
@@ -86,7 +91,7 @@ section[id="hundred"] .game { display: grid; grid-template-columns: auto 1fr; co
 .said > :is(.old, .new) { font: 650 var(--say)/1.2 var(--sans); letter-spacing: -0.015em; }
 .old { opacity: 0; transition: opacity 0.4s; }
 .new { margin-top: var(--in); font-weight: 750; }
-.new [data-new] { background: #ff5a1f; color: #180700; border-radius: 0.2em; padding: 0 0.16em 0.06em; margin-inline: -0.06em; }
+.new [data-new] { background: var(--yours); color: #180700; border-radius: var(--cut); padding: 0 0.2em 0.06em; }
 .said > :nth-child(n + 2) { opacity: 0; translate: 0 18px; transition: opacity 0.4s, translate 0.7s var(--out); }
 .said[data-step="said"] > *, .said[data-step="thinking"] > .old { opacity: 1; translate: 0; }
 .said > .plain { margin-top: var(--next); }
@@ -98,19 +103,22 @@ section[id="hundred"] .game { display: grid; grid-template-columns: auto 1fr; co
 .score + .plain { margin-top: var(--near); }
 
 .game { margin-top: var(--next); }
-.share { font: 800 var(--lead)/1 var(--loud); font-stretch: 52%; word-spacing: 0.1em; }
-.share b { color: #ff5a1f; font-weight: 900; -webkit-text-stroke: 0.045em var(--ink); paint-order: stroke fill; }
-.tally { margin-top: var(--in); font-size: var(--read); font-weight: 650; min-height: 1.4em; }
+.share { grid-row: span 2; font: 900 var(--lead)/1 var(--loud); font-stretch: 60%; white-space: nowrap; }
+.share i { font-size: 0.5em; font-style: normal; font-stretch: 100%; vertical-align: 0.14em; }
+.tally { font-size: var(--read); font-weight: 650; min-height: 1.4em; }
 .small { margin-top: var(--near); max-width: 34em; font-size: var(--note); }
+.tally + .small { margin-top: var(--in); }
 
-.break fieldset { border: 0; padding: 0; margin: var(--near) 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; }
-.break legend { float: left; font-weight: 650; margin-right: 0.8rem; padding: 0.55rem 0; }
+/* one choice of three: a socket each, like those in the staff of the bar, and one white bead: the answer that is noise */
+.break fieldset { border: 0; padding: 0; margin: var(--near) 0 0; display: flex; flex-wrap: wrap; align-items: center; column-gap: 1.5rem; font-size: var(--read); font-weight: 650; }
+.break legend { float: left; margin-right: 1.5rem; padding: 0.6rem 0; }
 .break fieldset label { position: relative; cursor: pointer; }
 .break fieldset input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-.break fieldset span { display: block; padding: 0.5rem 1.05rem; border-radius: 99px; border: 2px solid var(--ink); font-weight: 700; transition: scale 0.2s var(--spring); }
-.break fieldset label:active span { scale: 0.95; }
-.break fieldset input:checked + span { background: var(--ink); color: var(--ground); }
-.break fieldset input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 3px; }
+.break fieldset span { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 0; }
+.break fieldset span::before { content: ""; width: 1.05em; height: 1.05em; border-radius: 50%; background: var(--slot); transition: scale 0.35s var(--spring); }
+.break fieldset input:checked + span::before { background: radial-gradient(circle at 36% 30%, #fff 0 22%, #d5daf2 74%, #aab2d8); scale: 1.12; }
+.break fieldset label:active span::before { scale: 0.86; }
+.break fieldset input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
 .break .actions { margin-top: var(--near); }
 .replies { display: flex; flex-wrap: wrap; gap: 5px; margin-top: var(--near); min-height: 5.1rem; align-content: flex-start; }
 .replies i { width: 13px; height: 13px; border-radius: 50%; background: radial-gradient(circle at 35% 28%, #fff 0 8%, #ffb48a 24%, #ff5a1f 62%); animation: land 0.3s var(--spring) backwards; }
@@ -131,16 +139,15 @@ section[id="hundred"] .game { display: grid; grid-template-columns: auto 1fr; co
   .intro { top: calc(4.6rem + 14.4vw * 2.98 + var(--next)); right: var(--side); width: auto; max-width: 34em; }
   .huge { position: static; font-size: min(var(--col) / (var(--n) * 0.9), 21vw); margin-bottom: var(--next); }
   section[id="copy"] .words { top: calc(4rem + 13svh); }
-  .answer { line-height: 1.36; }
   .replies i { width: 9px; height: 9px; }
   .replies { gap: 4px; min-height: 3.6rem; }
-  .break fieldset span { padding: 0.45rem 0.85rem; }
+  .break fieldset { column-gap: 1.2rem; }
   .break legend { float: none; width: 100%; padding: 0; }
-  .end h2 { font-size: 13vw; }
-}
-@media (max-width: 819px) and (max-height: 720px) {
   .break[data-over] fieldset { display: none; } /* it comes back with "Let me try again" */
-  .break[data-over] .small { line-height: 1.3; }
+  section[id="hundred"] .game { column-gap: var(--near); }
+  section[id="hundred"] .game > :nth-child(n + 3) { grid-column: 1 / -1; }
+  .share { grid-row: auto; }
+  .end h2 { font-size: 13vw; }
 }
 /* A window this low (a phone on its side, a page zoomed to 200%) has no sky for words: they scroll like paper in the left
    half, and the two have the right one. */
