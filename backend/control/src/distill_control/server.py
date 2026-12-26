@@ -75,8 +75,9 @@ def build(
 ) -> FastAPI:
     """`helper` scrubs in a process of its own; `names` alone does it in this one, for tests."""
     routes = routes or Routes({})
-    if approver_key and settings.app_for(f"Bearer {approver_key}"):
-        raise ValueError("an app holds the approver's key, so it could approve itself")
+    nobody = Settings({}, settings.code_key)
+    readers, trainers = readers or nobody, trainers or nobody
+    _keys_apart(settings, readers, trainers, approver_key, routes)
     scrub = helper.scrub if helper else Scrubber(names, settings.code_key) if names else None
     store = open_store(db, scrub, wait_for_store_s) if db else None
     last = [diary.catch_up if diary else None, store.close if store else None, helper.close if helper else None]
@@ -89,14 +90,27 @@ def build(
     else:
         api = create_app(settings, client=client, router=routes, on_stop=stop)
     lineage = Lineage(store, replace_days) if store else None
-    watch, nobody = Watch(routes, lineage), Settings({}, settings.code_key)
+    watch = Watch(routes, lineage)
     if routes.keys():
         watch.keep_going()
     add_controls(api, settings, routes, approver_key, diary, watch.refuses)
-    add_registry(api, trainers or nobody, readers or nobody, Coder(settings.code_key), routes, lineage)
-    add_runs(api, settings, readers or nobody, store, prices)
+    add_registry(api, trainers, readers, Coder(settings.code_key), routes, lineage, watch)
+    add_runs(api, settings, readers, store, prices)
     add_ingest(api, settings, store, run_for)
     return api
+
+
+def _keys_apart(
+    settings: Settings, readers: Settings, trainers: Settings, approver: str | None, routes: Routes
+) -> None:
+    """A key that a model's server is shown opens nothing here, and only a person holds the approver's."""
+    rights = {"approve": lambda key: key == f"Bearer {approver}", "read": readers.app_for, "train": trainers.app_for}
+    shown = [routes.route(key).student.key for key in routes.keys()] + [a.upstream_key for a in settings.apps.values()]
+    if any(may(f"Bearer {key}") for key in shown for may in rights.values()):
+        raise ValueError("a key that is sent to a model's server may also approve, read or train here")
+    for who, holds in {"an app": settings, "a reader": readers, "a training job": trainers}.items():
+        if approver and holds.app_for(f"Bearer {approver}"):
+            raise ValueError(f"{who} holds the approver's key, so it could approve a model by itself")
 
 
 def open_store(db: str, scrub: Scrub | None, wait_s: float) -> TraceStore | None:
