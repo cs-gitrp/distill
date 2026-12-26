@@ -976,7 +976,8 @@ See §7.10; the bars are in EVALS §6.
 - The `gepa` library alone (0.1.4, no dependencies), in one Kaggle job, `learning/kaggle/rewrite_prompt.py`. The small
   model as it is on one T4; gpt-oss-20b, run by us, reads its mistakes on the other and writes new instructions.
 - The metric is the slice's own: a third each for the right part of the document, the exact answer among the first
-  results, and seeing that an opinion is asked. A reply the app can't read is worth nothing. At most 600 questions.
+  results, and seeing that an opinion is asked. A reply the app can't read is worth nothing. At most 600 questions,
+  and it stops 80 minutes into the job.
 - Only the app's words before and after the conversation change. The result is a "prompt adapter": the old and the new
   pieces, and a hash over all four (`distill_core.frames`). `Student.words` applies it in the gateway, the card carries
   it as `serves.words`, and a request in other words than the old ones never gets there.

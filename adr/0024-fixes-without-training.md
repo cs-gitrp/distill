@@ -30,8 +30,8 @@ lists. Those that are left are announced and then asked the development question
 
 **Rung 2 lets GEPA look for a better frame** for Qwen3.5-2B as it is, in one Kaggle job. gpt-oss-20b, run by us on the
 second card, reads what the small model made of a few chats and writes other instructions. An answer is worth what
-DocuMind's own search finds with it. At most 600 questions, a fixed seed, training questions only. The three best and
-the app's own words are then asked the development questions, once.
+DocuMind's own search finds with it. At most 600 questions and 80 minutes, a fixed seed, training questions only. The
+three best and the app's own words are then asked the development questions, once.
 
 **Copied text loses.** Five words in a row, or one word that is a name, a number or a code, that fewer than five people
 said and the app didn't. Such instructions score 0 without being tried, aren't repaired, and their words are written
@@ -61,8 +61,8 @@ the examples into the instructions. That is the leak we don't want, so ours asks
 
 The slice's tokens aren't counted yet, but the price list already says something: **the very same gpt-oss-20b costs 0.03
 USD per million tokens in and 0.14 out at DeepInfra, against 0.17 and 0.36 at Groq**
-([OpenRouter, 26 Dec 2026](https://openrouter.ai/openai/gpt-oss-20b)). What stands in the way isn't price or quality. It is that another company would see people's questions, and that its terms
-have to be read. That is for the app's owner to decide, and a small model has to be compared with it honestly.
+([OpenRouter, 26 Dec 2026](https://openrouter.ai/openai/gpt-oss-20b)). What stands in the way isn't price or quality.
+It is that another company would see people's questions, and that its terms have to be read. That is for the app's owner to decide, and a small model has to be compared with it honestly.
 
 ## Consequences
 

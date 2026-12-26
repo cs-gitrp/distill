@@ -32,7 +32,7 @@ CHOOSE = 40  # training questions that choose inside the search; it learns from 
 BATCH = 5  # questions in one round
 FINALISTS = 3
 SEED = 0
-MINUTES = 60  # the search stops here, counted from the start of the job
+MINUTES = 80  # the search stops here, counted from the start of the job, which has 120
 LOADS = (1, 2, 4, 8, 16, 32)  # questions in flight
 ASKED = 100  # questions at each load, at least
 REHEARSAL = False
@@ -108,7 +108,7 @@ if not REHEARSAL:
     PLAN = plan_of(read(W / "distill" / "results" / "ledger.jsonl"), "documind/rewrite", DATASET["id"], INSTRUCTIONS)
     said, PLACES = PLAN.body["search"], PLAN.body["places"]
     mine = {"questions_asked_at_most": BUDGET, "choosing_questions": CHOOSE, "at_a_time": BATCH}
-    mine |= {"finalists": FINALISTS, "seed": SEED, "library": f"gepa {GEPA}"}
+    mine |= {"finalists": FINALISTS, "minutes_at_most": MINUTES, "seed": SEED, "library": f"gepa {GEPA}"}
     if other := {k: (v, said[k]) for k, v in mine.items() if said[k] != v}:
         raise SystemExit(f"the plan is for another search: {other}")
     print("plan: entry", PLAN.seq, "of", PLAN.at)
@@ -306,7 +306,21 @@ from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import onnxruntime
+
 sys.path.insert(0, os.getcwd())
+whole = onnxruntime.InferenceSession
+
+
+def one_thread(model, options=None, *args, **more):
+    """Each process would take every processor for its reranker, and they wait for each other. With one thread each, the
+    same results came 2.7 times faster (26 Dec 2026, 48 questions, 4 processors: 2.0 instead of 5.3 s a question)."""
+    options = options or onnxruntime.SessionOptions()
+    options.intra_op_num_threads = 1
+    return whole(model, options, *args, **more)
+
+
+onnxruntime.InferenceSession = one_thread
 
 
 @functools.cache
@@ -380,8 +394,8 @@ DM = f"{W}/dm/bin/python"
 run(f"cd {W}/documind && {DM} {W}/index.py")
 log = OUT / "look.log"
 look_ = subprocess.Popen(
-    [DM, f"{W}/look.py", str(os.cpu_count() - (1 if GPUS else 0))], cwd=W / "documind", env=ENV, stdout=open(log, "w"),
-    stderr=subprocess.STDOUT,
+    [DM, f"{W}/look.py", str(os.cpu_count() - (1 if GPUS else 0))], cwd=W / "documind",
+    env=ENV | {"OMP_NUM_THREADS": "1"}, stdout=open(log, "w"), stderr=subprocess.STDOUT,
 )  # fmt: skip
 wait_for(LOOK, look_, log, 120)
 wait_for(SMALL, servers[0], logs[0], 1500)

@@ -26,7 +26,7 @@ def test_it_searches_as_announced():
     assert constant(JOB, "BUDGET") == plan["questions_asked_at_most"] and constant(JOB, "BATCH") == plan["at_a_time"]
     assert constant(JOB, "CHOOSE") == plan["choosing_questions"] and constant(JOB, "SEED") == plan["seed"]
     assert constant(JOB, "FINALISTS") == plan["finalists"] and f"gepa {constant(JOB, 'GEPA')}" == plan["library"]
-    assert not constant(JOB, "REHEARSAL")
+    assert constant(JOB, "MINUTES") == plan["minutes_at_most"] and not constant(JOB, "REHEARSAL")
 
 
 def test_it_searches_with_the_same_code_as_the_scores():

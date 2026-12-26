@@ -68,6 +68,7 @@ SEARCH = {
     "choosing_questions": 40,
     "at_a_time": 5,
     "finalists": 3,
+    "minutes_at_most": 80,
     "seed": 0,
 }
 Body = dict[str, Any]
@@ -164,7 +165,8 @@ def rung_2(dataset: Mapping[str, Any], summary: Mapping[str, Any], book: Sequenc
         "data": f"Made-up conversations about public documents. The search learns from training questions only; the "
         f"{dataset['rows']['dev']} development questions choose between its finalists and give the number. The goldens "
         "are not read.",
-        "stops": f"After {SEARCH['questions_asked_at_most']} questions put to the small model. Instructions with text "
+        "stops": f"After {SEARCH['questions_asked_at_most']} questions put to the small model, or "
+        f"{SEARCH['minutes_at_most']} minutes into the job. Instructions with text "
         "copied from a conversation lose, whatever they score.",
     }
 
