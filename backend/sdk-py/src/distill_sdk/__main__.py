@@ -48,8 +48,8 @@ def _import(file: Path, base_url: str) -> int:
         return _sorry("Put the app's Distill key into the environment variable DISTILL_API_KEY first.")
     try:
         tally = send_file(file, base_url, key, _tell)
-    except Stopped as e:
-        return _sorry(f"{e}\nRun the same command again to go on: nothing is taken in twice.")
+    except (Stopped, KeyboardInterrupt) as e:
+        return _sorry(f"{e or 'Stopped.'}\nRun the same command again to go on: nothing is taken in twice.")
     print(tally)
     return 0
 

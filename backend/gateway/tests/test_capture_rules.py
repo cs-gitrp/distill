@@ -110,6 +110,40 @@ def test_stopping_waits_for_the_batch_that_is_being_written():
     assert (sink.kept, capture.written, capture.failed) == (151, 151, 0)
 
 
+def test_other_work_waits_for_what_has_just_happened_and_never_runs_beside_it():
+    done, at_once = [], []
+
+    def work(name):
+        at_once.append(name)
+        assert len(at_once) == 1
+        time.sleep(0.02)
+        done.append(at_once.pop())
+        return name
+
+    async def day():
+        capture = Capture(SimpleNamespace(write=lambda events: work(f"{len(events)} live")), 1000)
+        await capture.start()
+        live = SimpleNamespace(keep=Keep.CONTENT)
+        jobs = [asyncio.create_task(capture.in_between(lambda n=n: work(n))) for n in range(3)]
+        jobs[1].cancel()  # whoever asked for it went away before it began
+        await asyncio.sleep(0.01)  # the first has begun
+        capture.put(live)
+        capture.put(live)
+        assert (await jobs[0], await jobs[2]) == (0, 2)
+        with pytest.raises(ZeroDivisionError):
+            await capture.in_between(lambda: 1 / 0)
+        assert await capture.in_between(lambda: work("after")) == "after"
+        last = asyncio.create_task(capture.in_between(lambda: work("never")))
+        await asyncio.sleep(0)
+        capture.put(live)
+        await capture.stop()
+        with pytest.raises(asyncio.CancelledError):
+            await last
+
+    asyncio.run(day())
+    assert done == [0, "2 live", 2, "after", "1 live"]
+
+
 def test_a_long_text_keeps_its_counts_only(recorded, upstream, make_gateway):
     upstream.state.playing = next(r for r in recorded if r["id"] == "openai/gpt-oss-20b:plain")
     sink = MemorySink()

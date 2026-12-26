@@ -51,7 +51,7 @@ def model_calls(payload: Any) -> Iterator[dict[str, Any] | Unclear | None]:
                     yield _line(span, resource.get("resource") or {})
                 except Unclear as e:
                     yield e
-                except (AttributeError, KeyError, TypeError, ValueError, RecursionError):
+                except (AttributeError, KeyError, TypeError, ValueError, OverflowError, RecursionError):
                     yield Unclear("not a span as OTLP describes it")
 
 

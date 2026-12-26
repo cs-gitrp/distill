@@ -1,16 +1,21 @@
 """Taking in the calls an app has already made. Every conversation here is made up."""
 
 import json
+import os
 import re
 import socket
+import subprocess
+import sys
 import threading
 import time
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
+from functools import partial
 
 import httpx
 import pytest
 from distill_control import ingest
+from distill_control.apart import Apart
 from distill_control.ingest import MOST_BYTES, MOST_CALLS, Stitchers
 from distill_control.runs import Prices
 from distill_control.server import build
@@ -18,6 +23,7 @@ from distill_core.events import CaptureEvent, Keep, Links
 from distill_core.store import TraceStore
 from distill_gateway.config import App, Settings, key_digest
 from fastapi.testclient import TestClient
+from helper_jobs import recorder
 from test_whole_path import serve
 
 PEOPLE = re.compile("Asha Kulkarni|Rohan Mehta")
@@ -67,11 +73,13 @@ def db(tmp_path):
     return tmp_path / "t.duckdb"
 
 
-def whole_server(db):
+def whole_server(db, helper=None):
     """The gateway, the scrubber and the store, with a stand-in provider."""
-    upstream = httpx.MockTransport(lambda r: httpx.Response(200, json=call(0)["response"]))
+    said = json.dumps(call(0)["response"]).encode()
+    upstream = httpx.MockTransport(lambda r: httpx.Response(200, stream=httpx.ByteStream(said)))
     prices = Prices({"big": (1.0, 2.0)}, 0.4)
-    return build(SETTINGS, str(db), names, httpx.AsyncClient(transport=upstream), readers=READERS, prices=prices)
+    client = httpx.AsyncClient(transport=upstream)
+    return build(SETTINGS, str(db), names, client, helper=helper, readers=READERS, prices=prices)
 
 
 @contextmanager
@@ -91,7 +99,7 @@ def server(db):
 
 
 def on_disk(db, text):
-    return any(text in f.read_bytes() for f in db.parent.iterdir())
+    return any(text in f.read_bytes() for f in db.parent.iterdir() if f.is_file())
 
 
 def refused(answer):
@@ -567,8 +575,13 @@ def test_spans_that_are_not_taken_say_so_the_way_exporters_expect(server):
         1: "private", 2: "some of its attributes were dropped before it got here", 3: "the same attribute twice",
     }  # fmt: skip
     odd = spans(
-        server, export({"spanId": 3, "attributes": 5}, span(5, startTimeUnixNano="yesterday"), span(7), span(7))
-    )
+        server,
+        export(
+            {"spanId": 3, "attributes": 5}, span(5, startTimeUnixNano="yesterday"),
+            span(6, startTimeUnixNano="9" * 400), span(7), span(7),
+        ),
+    )  # fmt: skip
+    assert odd.json()["partialSuccess"]["rejectedSpans"] == "3"
     assert (odd.json()["already_here"], odd.json()["partialSuccess"]["errorMessage"]) == (
         2, "not a span as OTLP describes it",
     )  # fmt: skip
@@ -603,3 +616,108 @@ def test_an_exporter_is_asked_to_send_again_what_there_was_no_time_for(server, m
     answers = [spans(server, body) for _ in range(6)]
     assert answers[0].status_code == 503 and answers[0].headers["retry-after"] == "1"
     assert answers[-1].json()["already_here"] == 4
+
+
+@contextmanager
+def for_real(db, each_s=0.0):
+    """On a port, with the scrubber in a process of its own, as it runs for an app."""
+    with serve(whole_server(db, Apart(partial(recorder, b"k" * 32, PEOPLE.pattern, each_s)))) as url:
+        yield url
+
+
+def bring(file, url):
+    """The command an app's owner types."""
+    command = [sys.executable, "-m", "distill_sdk", "import", str(file), "--base-url", url]
+    return subprocess.Popen(  # noqa: S603
+        command, env=os.environ | {"DISTILL_API_KEY": "dk_web"}, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+        encoding="utf-8",
+    )  # fmt: skip
+
+
+def finished(command):
+    out, err = command.communicate(timeout=120)
+    assert command.returncode == 0, err
+    assert "dk_web" not in out + err
+    return out
+
+
+def test_a_history_goes_in_with_the_sdks_command_and_what_is_forgotten_stays_out(db, tmp_path):
+    asks = "Asha Kulkarni asks about her peculiar hamster"
+    wants = {"role": "assistant", "content": "Let me look."}
+    tool = {"role": "tool", "tool_call_id": "1", "content": "page 4"}
+    asha = {"user": "asha@example.org", "conversation": "a1"}
+    file = tmp_path / "from the app" / "calls.jsonl"
+    file.parent.mkdir()
+    history = lines(
+        call(9, "And a parrot?", "Rohan Mehta has to agree.", user="u2", conversation="b1", task="answer"),
+        call(2, "", "Yes, it may stay.", request={"model": "big", "messages": [
+            {"role": "user", "content": asks}, wants, tool]}, task="answer", **asha),
+        call(1, asks, wants["content"], task="look-up", **asha),
+        call(3, "A zebra in private", private=True, conversation="z1"),
+        call(4, "A zebra long ago", at=ago(days=200), conversation="z2"),
+    )  # fmt: skip
+    file.write_bytes(history)
+
+    with for_real(db) as url:
+        web = httpx.Client(base_url=url, headers=key("rk_web"), timeout=30)
+        told = finished(bring(file, url))
+        assert "5 lines" in told and "3 taken in now" in told
+        assert "private (line 4)" in told and "older than the keeping time (line 5)" in told
+        parrot, hamster = web.get("/v1/runs").json()["runs"]
+        assert (parrot["calls"], hamster["calls"], hamster["tasks"]) == (1, 2, ["look-up", "answer"])
+        run = web.get(f"/v1/runs/{hamster['id']}")
+        assert "<PERSON_" in run.text and "peculiar hamster" in run.text
+        for raw in ("Asha", "asha", "Kulkarni", "Rohan"):
+            assert raw not in run.text + web.get("/v1/runs").text + web.get(f"/v1/runs/{parrot['id']}").text
+        jobs = web.get("/v1/board").json()["jobs"]
+        assert {j["name"]: (j["calls"], j["with_text"]) for j in jobs} == {"answer": (2, 2), "look-up": (1, 1)}
+
+        again = finished(bring(file, url))
+        assert "0 taken in now" in again and "3 were there already" in again
+        assert web.get("/v1/runs").json()["runs"] == [parrot, hamster]
+    assert on_disk(db, b"peculiar hamster") and not on_disk(db, b"Asha") and not on_disk(db, b"asha@")
+
+    with for_real(db) as url:
+        web = httpx.Client(base_url=url, headers=key("rk_web"), timeout=30)
+        gone = httpx.post(f"{url}/v1/forget", headers=key("dk_web"), json={"kind": "user", "id": "asha@example.org"})
+        assert gone.json() == {"removed": 2}
+        again = finished(bring(file, url))
+        assert "0 taken in now" in again and "1 were there already" in again
+        assert "its user, conversation, run or one of its documents was deleted (line 2, 3)" in again
+        assert [r["id"] for r in web.get("/v1/runs").json()["runs"]] == [parrot["id"]]
+        assert web.get(f"/v1/runs/{hamster['id']}").status_code == 404
+    assert not on_disk(db, b"peculiar hamster") and not on_disk(db, b"zebra")
+
+
+def test_live_calls_stay_fast_and_none_is_lost_while_a_history_comes_in(db, tmp_path):
+    file = tmp_path / "calls.jsonl"
+    file.write_bytes(lines(*[call(n, f"Question {n} " + "x" * 2_000, conversation=f"c{n % 50}") for n in range(100)]))
+    live = {"X-Distill-Capture": "content", "X-Distill-User": "live", "X-Distill-Sources": "none"}
+
+    with for_real(db, each_s=0.01) as url, httpx.Client(base_url=url, headers=key("dk_web") | live) as app:
+
+        def ask(n):
+            """Ten in a second: the scrubber can follow that and has time left for the history."""
+            body = {"model": "big", "messages": [{"role": "user", "content": f"live {n}"}]}
+            began = time.perf_counter()
+            r = app.post("/v1/chat/completions", json=body, headers={"X-Distill-Conversation": f"live-{n}"})
+            took = time.perf_counter() - began
+            assert r.status_code == 200
+            time.sleep(max(0.0, 0.1 - took))
+            return took * 1000
+
+        alone = sorted(ask(n) for n in range(30))
+        command, beside = bring(file, url), []
+        while command.poll() is None and len(beside) < 600:
+            beside.append(ask(30 + len(beside)))
+        assert "100 taken in now" in finished(command)
+        end = time.monotonic() + 30
+        while (at := app.get("/v1/health").json()["capture"])["written"] < 30 + len(beside):
+            assert time.monotonic() < end, at
+            time.sleep(0.05)
+        assert (at["dropped"], at["failed"]) == (0, 0) and len(beside) > 20
+        beside.sort()
+        half, most = beside[len(beside) // 2], beside[len(beside) * 95 // 100]
+        print(f"alone {alone[15]:.0f} ms, 95% within {alone[28]:.0f}; {len(beside)} calls beside an import "
+              f"{half:.0f} ms, 95% within {most:.0f}, slowest {beside[-1]:.0f}")  # fmt: skip
+        assert half < 100 and most < 500  # a call waits for this machine, never for the import
