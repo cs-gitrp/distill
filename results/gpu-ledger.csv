@@ -10,3 +10,4 @@ date_utc,week,kernel,purpose,accelerator,gpu_hours,status,note
 2026-12-26,2026-W52,distill-prompt-score,"score that check's answers, to see that the files fit",none,0.00,complete,
 2026-12-26,2026-W52,distill-search-threads,time DocuMind's search by processes and threads,none,0.00,complete,
 2026-12-26,2026-W52,distill-agent,"record DocuMind's agent mode, gpt-oss-20b",T4 x2,1.33,complete,"1,577 calls, 79.4 min of work; both cards"
+2026-12-26,2026-W52,distill-prompt-check,check rung 2 without a card,none,0.00,complete,
