@@ -44,7 +44,7 @@ HUNG, OUT_OF_REACH = "the server hangs", "every packet to and from the server is
 FOLDER, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 KEYS = json.loads((FOLDER / "keys.json").read_text())
 CODER = Coder(KEYS["code"].encode())
-APP, APPROVER = ({"Authorization": f"Bearer {KEYS[k]}"} for k in ("web", "approver"))
+APP, APPROVER, READER = ({"Authorization": f"Bearer {KEYS[k]}"} for k in ("web", "approver", "reader"))
 http = httpx.Client(timeout=PATIENCE_S)
 
 
@@ -165,6 +165,7 @@ def pid(container: str) -> str:
 class Phase:
     name: str
     began: float = field(default_factory=time.time)
+    fault_at: float = 0.0
     ended: float = 0.0
     died_at: list[float] = field(default_factory=list)
     facts: dict[str, Any] = field(default_factory=dict)
@@ -213,6 +214,11 @@ def phase(name: str, focus: str = "") -> Iterator[Phase]:
     ips.update({x["ip"]: x["part"] for x in pods()})
     crowd.focus = focus
     try:
+        # what was asked before this phase is answered and written before anything is taken away, so that every failure
+        # and every lost record is counted where it belongs
+        ask(settled := f"settled-{len(phases)}", settled)
+        until(lambda: recorded(settled), 120, "the phase before is over")
+        p.fault_at = time.time()
         yield p
     except Exception as e:
         p.holds(f"went as planned ({type(e).__name__}: {str(e)[:300]})", False)
@@ -269,7 +275,14 @@ def whole_path(facts: dict[str, Any]) -> None:
         return b"".join(f.read_bytes() for f in STORE.glob("traces.duckdb*"))
 
     assert person.encode() not in files(), "a mail address was stored"
+
+    def read_back(key: dict[str, str]) -> httpx.Response:
+        return http.get(f"{FRONT}/runs", headers=key)
+
+    assert read_back(APP).status_code == 403, "an app's key read the records"
+    assert [r["with_text"] for r in read_back(READER).json()["runs"]] == [1], read_back(READER).text
     assert forget("pat").json() == {"removed": 1}
+    assert read_back(READER).json()["runs"] == [], "a deleted request can still be read"
     assert until(lambda: look_inside("SELECT count(*) FROM requests"), 10, "readable") == [(0,)]
     assert secret.encode() not in files(), "deleted text is still in the file"
     print("   captured, scrubbed, deleted, and gone from the file", flush=True)
@@ -611,7 +624,7 @@ def judge(got: list[Got], provider: dict[str, Any], small: dict[str, Any], store
             failed = [g for g in asked if g.ask in bad and g not in cut]
             ways[way] = {
                 "asked": len(asked), "failed": len(failed), "cut_short": len(cut),
-                "last_failure_after_s": round(max((g.at - p.began for g in failed), default=0.0), 1),
+                "last_failure_after_s": round(max((g.at - p.fault_at for g in failed), default=0.0), 1),
                 "nobody_answered_for_s": round(silence(got, bad, way, p.began, p.ended), 1),
                 "slowest_s": round(max((g.seconds for g in asked if g.ask not in bad), default=0.0), 2),
                 "why": dict(Counter(bad[g.ask] for g in failed).most_common(4)),
@@ -627,6 +640,11 @@ def judge(got: list[Got], provider: dict[str, Any], small: dict[str, Any], store
             "server_answered": sum(w in ("server", "student") for w in by.values()),
             "and_not_recorded": sum(w in ("server", "student") and a not in stored for a, w in by.items()),
             "untrue": p.untrue,
+            "who_failed": [
+                {"after_s": round(g.at - p.fault_at, 2), "seconds": round(g.seconds, 2), "kind": g.kind, "task": g.task,
+                 "status": g.status, "route": g.route, "why": bad[g.ask]}
+                for g in mine if g.way.startswith("front") and g.ask in bad
+            ][:100],
         })  # fmt: skip
     return {"phases": out}
 

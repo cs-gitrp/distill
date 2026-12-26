@@ -97,7 +97,7 @@ def values(image: str) -> dict[str, Any]:
     return {
         "image": {"repository": repository, "tag": tag, "pullPolicy": "Never"},
         "codeKey": key("code"), "approverKey": key("approver"), "webhook": key("webhook"),
-        "apps": [app | {"key": key("web"), "upstreamKey": key("provider")}],
+        "apps": [app | {"key": key("web"), "upstreamKey": key("provider"), "readerKey": key("reader")}],
         "slices": slices, "cards": {"configMap": "cards", "items": items},
         "keepText": tag == "text",
         "server": {"resources": {"requests": {"cpu": "500m", "memory": "1Gi"}, "limits": {"memory": "5Gi"}}},
@@ -113,17 +113,22 @@ def values(image: str) -> dict[str, Any]:
 def stand_in(who: str, image: str, script: str) -> list[dict[str, Any]]:
     labels = {"app": who}
     env = {"WHO": who, "MODELS": " ".join(model(t) for t, (s, _) in TASKS.items() if s == who)}
+    env["NOTES"] = f"/notes/{who}"
     container = {
         "name": who, "image": image, "imagePullPolicy": "Never",
         "command": ["/app/bin/python", f"/stand-ins/{script}"],
         "env": [{"name": k, "value": v} for k, v in env.items()],
         "readinessProbe": {"tcpSocket": {"port": 9000}, "periodSeconds": 1},
-        "volumeMounts": [{"name": "script", "mountPath": "/stand-ins"}],
+        "volumeMounts": [{"name": "script", "mountPath": "/stand-ins"}, {"name": "notes", "mountPath": "/notes"}],
+        "securityContext": {"runAsUser": 0},  # the folder on the node is root's
     }  # fmt: skip
     pod = {
         "terminationGracePeriodSeconds": 1,
         "containers": [container],
-        "volumes": [{"name": "script", "configMap": {"name": "stand-ins"}}],
+        "volumes": [
+            {"name": "script", "configMap": {"name": "stand-ins"}},
+            {"name": "notes", "hostPath": {"path": "/var/notes", "type": "DirectoryOrCreate"}},
+        ],
     }
     port = {"port": 9000, "targetPort": 9000, "nodePort": PORTS[who]}
     return [
@@ -169,7 +174,7 @@ def world(image: str, keys: dict[str, str], provider: Path) -> dict[str, Any]:
 if __name__ == "__main__":
     folder, image = Path(sys.argv[1]), sys.argv[2]
     provider = Path(sys.argv[3]) if len(sys.argv) > 3 else HERE / "stand_ins.py"
-    keys = {name: secrets.token_hex(24) for name in ("code", "approver", "web", "provider", "student")}
+    keys = {name: secrets.token_hex(24) for name in ("code", "approver", "web", "reader", "provider", "student")}
     keys["webhook"] = f"http://room.{WORLD}.svc:9000/hook"
     folder.mkdir(parents=True, exist_ok=True)
     (folder / "world.json").write_text(json.dumps(world(image, keys, provider)))

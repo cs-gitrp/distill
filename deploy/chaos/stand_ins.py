@@ -16,6 +16,7 @@ import json
 import os
 import re
 import time
+from pathlib import Path
 
 import uvicorn
 from fastapi import FastAPI, Request
@@ -24,7 +25,13 @@ from fastapi.responses import JSONResponse, Response, StreamingResponse
 WHO, MODELS = os.environ["WHO"], os.environ.get("MODELS", "").split()
 api = FastAPI()
 be = {"delay": 0.1, "broken": ""}
-told: list[dict] = []
+NOTES = Path(os.environ.get("NOTES", os.devnull))  # outlives the pod: what a dead student said must still be known
+told: list[dict] = [json.loads(line) for line in NOTES.read_text().splitlines()] if NOTES.is_file() else []
+
+
+def keep(note: dict) -> None:
+    with NOTES.open("a") as f:
+        f.write(json.dumps(note) + "\n")
 
 
 def reply(ask: str, model: str) -> dict:
@@ -52,6 +59,7 @@ async def answer(request: Request) -> Response:
 
     def done(status: int, sent: bytes) -> None:
         note.update(status=status, sha=hashlib.sha256(sent).hexdigest(), seconds=delay)
+        keep(note)
 
     if refused := re.findall(r"please (4\d\d)", text):
         sent = json.dumps({"error": {"message": f"{WHO} refuses {ask}", "type": "refused", "code": None}}).encode()
@@ -84,6 +92,7 @@ async def models() -> dict:
 @api.post("/hook")
 async def hook(request: Request) -> None:
     told.append({"alert": (await request.json())["text"]})
+    keep(told[-1])
 
 
 @api.get("/told")
