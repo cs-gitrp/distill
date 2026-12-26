@@ -42,7 +42,8 @@ const PAGES = {
     await look("bar");
     const { x, y } = await page.evaluate(() => {
       const r = document.querySelector("#tape").getBoundingClientRect();
-      return { x: innerWidth * 0.3, y: r.top + r.height / 2 };
+      // in a low window the tape only spans the right half
+      return { x: innerWidth * (innerHeight <= 560 && innerWidth >= 640 ? 0.56 : 0.3), y: r.top + r.height / 2 };
     });
     await page.mouse.move(x, y);
     await page.mouse.down();

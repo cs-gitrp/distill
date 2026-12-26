@@ -6,7 +6,7 @@ import { amount, CONDITIONS, limit, PLAIN, points, reading, RULE, verdict, type 
 import { number } from "@/lib/replay";
 import { count, day } from "@/lib/format";
 import type { Entry } from "@/lib/types";
-import { big, SCALE, small, Spring, upright, type Play } from "../stage";
+import { big, low, right, SCALE, small, Spring, upright, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import css from "./proof.module.css";
 
@@ -20,12 +20,18 @@ const when = (at: string) => `${day(at.slice(0, 10))}, ${at.slice(11, 16)} UTC`;
 /** The field: height is quality. The giant's head is zero, "as good as the giant"; a point is `k` px. */
 function field(W: number, H: number, worst: number) {
   const tall = upright(W, H);
+  if (low(W, H)) {
+    // the words have the left half: the bar rests on a post where they end
+    const { r, you: me, x: giant, me: x } = right(W, H);
+    const [zero, stand] = [H * 0.27, H - me * 1.86];
+    return { tall, zero, k: Math.min(H * 0.05, (stand - zero) / Math.max(4, worst)), stand, r, me, x: x + W * 0.025, giant, from: W * 0.505 };
+  }
   const zero = tall ? Math.max(H * 0.5, 400) : H * 0.4; // on a phone the words need the first 400 px
   const r = tall ? Math.min(W * 0.72, (H - zero) / 1.7) : Math.max(H * 0.66, W * 0.3);
   const me = Math.min(r / SCALE, tall ? W * 0.19 : H * 0.2); // one bead is one million parameters here too
   const stand = H - me * 1.86; // the top of the small one's head when it stands
   const k = Math.min(H * (tall ? 0.034 : 0.046), (stand - zero) / Math.max(4, worst));
-  return { tall, zero, k, stand, r: me * SCALE, me, x: W * (tall ? 0.22 : 0.49), giant: W * (tall ? 0.98 : 0.86) };
+  return { tall, zero, k, stand, r: me * SCALE, me, x: W * (tall ? 0.22 : 0.49), giant: W * (tall ? 0.98 : 0.86), from: 0 };
 }
 
 type Chapter = "jump" | "sheet" | "key";
@@ -46,6 +52,7 @@ export function Proof({ name, plan, card, earlier, yes }: { name: string; plan: 
         const f = field(W, H, worst); // its eyes stay below the bar, or nobody sees it say no
         if (chapter === "jump") return { big: big(f.giant, f.zero + f.r, f.r, { lid: 0.18, up: Math.min(0.68, 0.84 - (margin * f.k + 26) / f.r), gap: f.tall ? 0.17 : 0.2 }), small: small(f.x, H - f.me * 0.86, f.me) };
         if (chapter === "sheet") return f.tall ? { big: big(W * 1.9, H * 0.6, f.r), small: small(W * 1.5, H, f.me) } : { big: big(W * 1.06, H * 0.5 + f.r, f.r, { lid: 0.3, gap: 0.17 }), small: small(W * 0.82, H - f.me * 0.7, f.me) };
+        if (f.from) return { big: big(f.giant, H * 0.4 + f.r, f.r, { lid: approved ? 1 : 0.1, tilt: approved ? 0 : -0.2 }), small: small(f.x, H - f.me * 0.86, f.me) };
         const r = f.tall ? W * 0.6 : Math.max(W * 0.3, H * 0.55);
         return { big: big(W * (f.tall ? 0.72 : 0.72), H * (f.tall ? 0.66 : 0.46) + r, r, { lid: approved ? 1 : 0.1, tilt: approved ? 0 : -0.2 }), small: small(W * (f.tall ? 0.18 : 0.44), H - (r / SCALE) * 0.86, r / SCALE) };
       },
@@ -189,6 +196,8 @@ function Jump({ stage, card, plan, margin, worst, tries, active }: Here & { plan
       const [W, H] = [innerWidth, innerHeight];
       const f = field(W, H, worst);
       const y = f.zero + margin * f.k;
+      box.current?.style.setProperty("--from", `${f.from}px`);
+      box.current?.style.setProperty("--bar", `${y}px`);
       box.current?.style.setProperty("--zero", `${f.zero}px`);
       box.current?.style.setProperty("--k", `${f.k}px`);
       box.current?.style.setProperty("--x", `${f.x}px`);
