@@ -219,7 +219,8 @@ def phase(name: str, focus: str = "") -> Iterator[Phase]:
     crowd.focus = focus
     try:
         # what was asked before this phase is answered and written before anything is taken away, so that every failure
-        # and every lost record is counted where it belongs
+        # and every lost record is counted where it belongs. No answer usually takes longer than 2.1 s
+        time.sleep(2.5)
         ask(settled := f"settled-{len(phases)}", settled)
         until(lambda: recorded(settled), 120, "written")
     except (AssertionError, httpx.HTTPError) as e:
@@ -657,6 +658,10 @@ def judge(got: list[Got], provider: dict[str, Any], small: dict[str, Any], store
             "server_answered": sum(w in ("server", "student") for w in by.values()),
             "and_not_recorded": sum(w in ("server", "student") and a not in stored for a, w in by.items()),
             "untrue": p.untrue,
+            "not_recorded": [
+                {"after_s": round(g.at - p.fault_at, 2), "seconds": round(g.seconds, 2), "kind": g.kind, "way": g.way}
+                for g in ours if by[g.ask] in ("server", "student") and g.ask not in stored
+            ][:20],
             "who_failed": [
                 {"after_s": round(g.at - p.fault_at, 2), "seconds": round(g.seconds, 2), "kind": g.kind, "task": g.task,
                  "status": g.status, "route": g.route, "why": bad[g.ask]}
