@@ -128,7 +128,9 @@ def request(g: Got) -> tuple[dict[str, Any], dict[str, str]]:
     headers = {"X-Distill-User": "crowd", "X-Distill-Conversation": g.ask, "X-Distill-Sources": "none"}
     if g.task:
         headers["X-Distill-Task"] = g.task
-    if g.task == "watched":  # only what may be kept is copied to a model that watches
+    # only what may be kept is copied to a model that watches. Few of them: a slow machine cleans 1.7 texts a second, the
+    # copy is one more, and a crowd that sends faster than that tests a growing queue instead of the faults
+    if g.task == "watched" and g.way == "server":
         headers["X-Distill-Capture"] = "content"
     more = {"stream": True} if g.kind == "stream" else {}
     return {"model": "big", "messages": [{"role": "user", "content": text}]} | more, headers

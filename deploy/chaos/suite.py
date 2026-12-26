@@ -410,15 +410,17 @@ def scrubber_killed() -> None:
         parent = pid(server()["container"])
         old = on_node("pgrep", "-P", parent, "-f", "spawn_main")
         on_node("pkill", "-9", "-P", parent, "-f", "spawn_main")
-        user = "after-the-scrubber"
+        user, began, sent = "after-the-scrubber", time.monotonic(), 0
 
         def text_again() -> bool:
-            ask(f"t{time.time_ns()}", user, "words to keep")
+            nonlocal sent
+            if sent <= (time.monotonic() - began) / 2:  # not at every look: they would all wait to be cleaned
+                sent += 1
+                ask(f"t{sent}", user, "words to keep")
             code = CODER.code("user", "shop", user)
             sql = "SELECT count(*) FROM texts JOIN requests USING (request_id) WHERE user_code = "
             return look_inside(f"{sql}'{code}'")[0][0] > 0
 
-        began = time.monotonic()
         until(text_again, 120, "scrubbed text is stored again")
         p.facts["text_back_s"] = round(time.monotonic() - began, 1)
         p.holds(
