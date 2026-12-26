@@ -57,6 +57,11 @@ ul, ol { list-style: none; }
 :lang(hi) { line-height: 1.5; }
 h1, h2, h3 { font-family: var(--loud); font-weight: 900; font-stretch: 118%; letter-spacing: -0.04em; line-height: 0.9; text-wrap: balance; }
 h2 { font-size: clamp(2.5rem, 6.1vw, 7rem); }
+/* a folded part of a page: its corner points down when it lies open */
+summary { width: fit-content; padding: 0.75rem 0; font-weight: 800; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; display: inline-block; width: 0.5em; height: 0.5em; margin: 0 0 0.12em 0.6em; border: solid currentColor; border-width: 0 0.17em 0.17em 0; border-radius: 0.06em; rotate: -45deg; transition: rotate 0.35s var(--spring); }
+[open] > summary::after { rotate: 45deg; margin-bottom: 0.25em; }
 /* a word that stands between the two: see components/Through.tsx */
 [data-through] { position: relative; display: inline-block; white-space: nowrap; }
 [data-cut="ground"] { display: block; }

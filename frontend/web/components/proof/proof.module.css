@@ -39,7 +39,6 @@
 .sheet :is(th, td) { text-align: left; padding: 0.7rem 1.1rem 0.7rem 0; border-bottom: 2px solid var(--slot); vertical-align: baseline; }
 .sheet td:not(:last-child) { font: 800 1.3rem/1 var(--loud); font-stretch: 80%; white-space: nowrap; }
 .failures { margin-top: var(--near); }
-.failures summary { cursor: pointer; font-weight: 700; padding: 0.6rem 0; }
 .failures li { margin-top: var(--near); }
 .caveats { margin-top: var(--in); max-width: 44em; }
 .caveats li { padding: 0.7rem 0; }

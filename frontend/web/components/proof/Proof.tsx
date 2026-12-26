@@ -1,12 +1,13 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { headline, paths, rest } from "@/lib/logbook";
-import { amount, CONDITIONS, limit, PLAIN, points, reading, RULE, verdict, type Card, type standing } from "@/lib/proof";
+import { headline } from "@/lib/logbook";
+import { amount, CONDITIONS, limit, PLAIN, points, reading, RULE, verdict, type Card, type standing, type Step } from "@/lib/proof";
 import { number } from "@/lib/replay";
 import { count, day } from "@/lib/format";
 import type { Entry } from "@/lib/types";
 import type { Bar, Mark, Socket } from "../passmark/bar";
+import { Fields, Said } from "../Fields";
 import { keep } from "../Keep";
 import { PassMark } from "../passmark/PassMark";
 import { inPit, pit, type View } from "../passmark/pit";
@@ -14,9 +15,6 @@ import { big, faces, halves, SCALE, small, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import css from "./proof.module.css";
 
-const REPO = "https://github.com/cs-gitrp/distill/blob/main/";
-/** Said better in words elsewhere on the page, or only meant for the program. */
-const MACHINE = ["slice", "rule", "extra_margin", "places"];
 const WORD = { PROVED: "Cleared.", "NOT GOOD ENOUGH": "Not good enough.", "CAN'T TELL": "Too close to call." } as Record<string, string>;
 type Yes = ReturnType<typeof standing>;
 const when = (at: string) => `${day(at.slice(0, 10))}, ${at.slice(11, 16)} UTC`;
@@ -28,7 +26,7 @@ const GROUND = {
 };
 
 /** The evidence for one switch, in the order it came to be. Without a result it shows what was announced, and blanks. */
-export function Proof({ name, plan, card, earlier, yes }: { name: string; plan: Entry | null; card: Card | null; earlier: Card[]; yes: Yes }) {
+export function Proof({ name, steps, plan, card, earlier, yes }: { name: string; steps: Step[]; plan: Entry | null; card: Card | null; earlier: Card[]; yes: Yes }) {
   const margin = +((card?.rule ?? RULE).margin * 100).toFixed(1);
   const approved = Boolean(yes && !yes.ended);
   const view = useMemo<View>(() => (card ? { worst: -card.quality.low * 100, best: card.quality.high * 100, tags: true } : { near: 1.06 }), [card]);
@@ -88,14 +86,31 @@ export function Proof({ name, plan, card, earlier, yes }: { name: string; plan: 
           ))}
         </ul>
 
+        {steps.length > 0 && (
+          <>
+            <h3>First, without training</h3>
+            <p className={css.lead}>If something simpler is good enough, nobody trains anything.</p>
+            <ul className={css.gates}>
+              {steps.map((s) => (
+                <li key={s.rung} data-ok={s.ok}>
+                  <i aria-hidden="true" />
+                  <b>{s.name}</b>
+                  <span>{s.asks} <Link href={`/logbook/#entry-${s.seq}`}>Entry {s.seq}</Link></span>
+                  <em>{s.says}</em>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
         <h3>What was announced</h3>
         {plan ? (
           <>
             <p className={css.claim}>{headline(plan)}</p>
             <dl className={css.plan}>
               <div><dt>Written</dt><dd>{when(plan.at)}, as <Link href={`/logbook/#entry-${plan.seq}`}>entry {plan.seq} in the logbook</Link></dd></div>
-              {rest(plan, MACHINE).map(([k, text]) => <div key={k}><dt>{k}</dt><dd><Linked text={text} /></dd></div>)}
             </dl>
+            <Fields entry={plan} without={["slice"]} />
           </>
         ) : (
           <p className={css.lead}>Nothing yet. When this test is announced it appears here, before it runs.</p>
@@ -109,7 +124,7 @@ export function Proof({ name, plan, card, earlier, yes }: { name: string; plan: 
                 <thead><tr><th scope="col">Measured</th><th scope="col">Giant</th><th scope="col">Small one</th><th scope="col">Where from</th></tr></thead>
                 <tbody>
                   {measured.filter(([, n]) => n.original !== null).map(([k, n]) => (
-                    <tr key={k}><th scope="row">{k} <small>{n.unit}</small></th><td>{amount(n.original, n.unit)}</td><td>{amount(n.student, n.unit)}</td><td><small><Linked text={n.source} /></small></td></tr>
+                    <tr key={k}><th scope="row">{k} <small>{n.unit}</small></th><td>{amount(n.original, n.unit)}</td><td>{amount(n.student, n.unit)}</td><td><small><Said text={n.source} /></small></td></tr>
                   ))}
                 </tbody>
               </table>
@@ -168,10 +183,6 @@ export function Proof({ name, plan, card, earlier, yes }: { name: string; plan: 
       <Key {...{ stage, card, yes, v }} />
     </div>
   );
-}
-
-function Linked({ text }: { text: string }) {
-  return paths(text).map((p, k) => (p.path ? <a key={k} href={REPO + p.path}>{p.text}</a> : p.text));
 }
 
 type Here = Pick<ReturnType<typeof useStage<Chapter>>, "stage"> & { card: Card | null };

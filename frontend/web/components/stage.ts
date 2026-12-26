@@ -414,7 +414,9 @@ export class Stage<C extends string = string> {
     if (now.name !== this.chapter) this.options.onChapter?.((this.chapter = now.name));
     // words that stay in their place are only there while the two stand still
     const real = this.where(scrollY);
-    const open = still || (real.i === i && Math.max(t, real.t) < 0.045) ? now.name : null;
+    // (with reduced motion they may stay until the next ones take their place, unless something scrolls in between)
+    const swap = still && (other < 0 || (now.held && this.sections[other]!.held));
+    const open = swap || (real.i === i && Math.max(t, real.t) < 0.045) ? now.name : null;
     if (open !== this.open) {
       this.open = open;
       for (const s of this.sections) s.el.toggleAttribute("data-open", s.name === open);

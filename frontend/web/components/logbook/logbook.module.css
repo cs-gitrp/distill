@@ -18,7 +18,7 @@
 
 [data-theme="dark"] .entries :global(.sheet) { --sheet: #173651; --ink: #dcefff; }
 /* Every entry is a page, tied to its bead with a thread. */
-.entries { padding: 4svh 0 14svh var(--side); --tie: 2.9rem; --hole: 1.5rem; }
+.entries { overflow-x: clip; padding: 4svh 0 14svh var(--side); --tie: 2.9rem; --hole: 1.5rem; }
 .entries li { position: relative; width: calc(var(--string) - var(--side) - 4.6vw); }
 .entries li + li { margin-top: clamp(4rem, 13svh, 9rem); }
 .pin { position: absolute; left: calc(var(--string) - var(--side)); top: var(--tie); width: 0; height: 0; }
@@ -28,12 +28,6 @@
 .kind { padding-right: 2.6rem; font-size: var(--note); }
 .kind b { margin-right: 0.5em; font: 900 1.12em/1 var(--loud); font-stretch: 112%; letter-spacing: -0.02em; }
 .entries article h2 { margin-top: var(--near); max-width: 25em; font: 800 calc(var(--say) * 1.12)/1.14 var(--loud); font-stretch: 78%; letter-spacing: -0.012em; text-wrap: pretty; overflow-wrap: anywhere; }
-.entries dl { margin-top: var(--next); }
-.entries dl > div { padding: 0.7rem 0; max-width: 46em; }
-.entries dl > div + div { border-top: 2px solid var(--slot); }
-.entries dt { font-weight: 800; }
-.entries dd { overflow-wrap: anywhere; }
-.path { display: inline-block; max-width: 100%; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--near); margin-top: var(--next); }
 .foot p { font-size: var(--note); }
 .foot code { margin-left: 0.3em; font: 750 1.12em/1 var(--loud); font-stretch: 84%; letter-spacing: 0.02em; }
@@ -47,8 +41,8 @@
 @media (prefers-reduced-motion: no-preference) {
   .entries article, .thread { transition: rotate 0.9s var(--spring); }
   /* below the break the beads are gone: the pages hang crooked and their threads dangle */
-  .entries [data-mark="after"] article { rotate: -2.6deg; }
-  .entries [data-mark="after"]:nth-child(even) article { rotate: -1.2deg; }
+  .entries [data-mark="after"] article { rotate: calc(-2.6deg * var(--lean, 1)); }
+  .entries [data-mark="after"]:nth-child(even) article { rotate: calc(-1.2deg * var(--lean, 1)); }
   .entries [data-mark="after"] .thread { rotate: 78deg; }
 }
 

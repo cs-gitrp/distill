@@ -1,31 +1,21 @@
 "use client";
-import { Fragment, useEffect, useRef, useState, type PointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
 import book from "@/data/ledger.json";
 import { fingerprint, holds, read, START, type Line } from "@/lib/ledger";
-import { forge, headline, paths, rest, STAMPS } from "@/lib/logbook";
+import { forge, headline, STAMPS } from "@/lib/logbook";
 import { day } from "@/lib/format";
 import type { Entry } from "@/lib/types";
 import type { Room } from "@/lib/room";
+import { Fields } from "../Fields";
 import { keep } from "../Keep";
 import { big, faces, SCALE, small, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import css from "./logbook.module.css";
 import { Beads } from "./string";
 
-/** What an entry says, with its files as links. A link breaks as a whole, and keeps the comma after it. */
-function Said({ text }: { text: string }) {
-  const all = paths(text);
-  return all.map((p, k) => {
-    const mark = /^[;,.)]+/;
-    if (!p.path) return <Fragment key={k}>{keep(all[k - 1]?.path ? p.text.replace(mark, "") : p.text)}</Fragment>;
-    return <span key={k} className={css.path}><a href={REPO + p.path}>{p.text}</a>{all[k + 1]?.text.match(mark)?.[0]}</span>;
-  });
-}
-
-const REPO = "https://github.com/cs-gitrp/distill/blob/main/";
 const BARS = "https://github.com/cs-gitrp/distill/tree/main/evals/bars";
 const HISTORY = "https://github.com/cs-gitrp/distill/commits/main/results/ledger.jsonl";
-const ANNOUNCED = book.some((l) => read(l).kind === "preregister");
+const ANNOUNCED = book.map(read).some((e) => e.kind === "preregister" && !e.body.rung); // a rung is a try before any training, not an exam
 const COLOUR: Record<Entry["kind"], string> = { preregister: "#ffd24a", result: "#ff5a1f", decision: "#2f45ff", lesson: "#ffffff", denied: "#39407a" };
 type Mark = "holds" | "broken" | "after";
 type Chapter = "string" | "beads" | "tail";
@@ -94,6 +84,7 @@ export function Logbook() {
       const from = middle(dot.current!);
       plumb = from.x;
       root.current!.style.setProperty("--string", `${from.x}px`);
+      for (const li of list.current!.children as HTMLCollectionOf<HTMLElement>) li.style.setProperty("--lean", String(Math.min(1, 620 / li.offsetHeight))); // a long page swings its foot as far as a short one
       const tall = innerWidth < 820 && innerHeight > 560 || innerHeight > innerWidth;
       b.hang(from, pins.map((p) => ({ ...p, x: from.x })), book.map((l) => COLOUR[read(l).kind]), START, prints, tail.current!.getBoundingClientRect().top + scrollY + innerHeight * (tall ? END.tall : END.wide), document.documentElement.scrollHeight - 6);
       if (calm()) (stage.current?.redraw(), b.draw());
@@ -262,11 +253,7 @@ export function Logbook() {
                   ) : (
                     <h2 data-verbatim><span>{keep(headline(e))}</span></h2>
                   )}
-                  <dl>
-                    {rest(e).map(([name, text]) => (
-                      <div key={name}><dt>{name}</dt><dd><Said text={text} /></dd></div>
-                    ))}
-                  </dl>
+                  <Fields entry={e} />
                   {forging !== i && (
                     <div className={css.foot}>
                       {i === forged ? <button className="button" onClick={restore} disabled={busy}>Put the real words back</button> : <button className="button quiet" disabled={busy} onClick={() => setForging(i)}>Change this one</button>}

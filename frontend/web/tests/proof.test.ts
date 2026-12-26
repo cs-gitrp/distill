@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
-import { CONDITIONS, EXTRA_MARGIN, limit, points, reading, RULE, standing, told, verdict, type Card } from "../lib/proof.ts";
+import { CONDITIONS, EXTRA_MARGIN, limit, points, reading, RULE, standing, steps, told, verdict, type Card } from "../lib/proof.ts";
 import type { Entry } from "../lib/types.ts";
 
 const card = (answer: Card["answer"], gates: Card["gates"], more = 0) =>
@@ -27,6 +27,16 @@ test("the home page tells what became of the students, all of them", () => {
   assert.match(told(["reject"]), /^Its first real student failed/);
   assert.equal(told(["reject", "promote"]), "Its second real student passed. The one before it didn’t pass.");
   assert.match(told(["reject", "promote", "cant_tell"]), /^Its third .* Of the 2 before it, 1 passed\.$/);
+});
+
+test("what was tried before training: the last word about each step, and nothing that wasn't tried", () => {
+  const e = (seq: number, kind: Entry["kind"], body: Entry["body"]): Entry => ({ seq, at: "2026-12-26T00:00:00Z", kind, body: { slice: "a/b", ...body }, prev: "", hash: "" });
+  const book = [e(4, "decision", { rung: 1, outcome: "skipped" }), e(5, "preregister", { rung: 2 }), e(6, "preregister", { rung: 2, slice: "c/d" })];
+  const told = () => steps(book, "a/b").map((s) => [s.rung, s.says, s.ok, s.seq]);
+  assert.deepEqual(told(), [[1, "not asked yet", "wait", 4], [2, "no result yet", "wait", 5]]);
+  book.push(e(7, "result", { of: 5, outcome: "missed" }));
+  assert.deepEqual(told()[1], [2, "not good enough", "false", 7]);
+  assert.deepEqual(steps([], "a/b"), []);
 });
 
 test("a yes holds until it is taken back, and then for good", () => {

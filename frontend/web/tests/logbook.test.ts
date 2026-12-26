@@ -8,8 +8,16 @@ test("every real entry can be told: a sentence, and no raw objects", () => {
   for (const line of book) {
     const e = read(line);
     assert.ok(headline(e).length > 3);
-    for (const [name, text] of rest(e)) assert.ok(name && text && !text.includes("[object"), name);
+    for (const { name, says } of rest(e)) for (const text of [says].flat()) assert.ok(name && text && !text.includes("[object"), name);
   }
+});
+
+test("sentences come first, in the order somebody asks for them; numbers and lists are small print", () => {
+  const body = { slice: "a/b", limits: { p95_s: 0.2 }, stops: "After 600 questions, or 80 minutes.", looked_at: [{ model: "m", provider: "P", via: "R", cost: 0.4319, in_the_way: ["its price"] }, { seen: [] }], experiment: "Do they?", bar: "At most 3 behind.", surprise: "one more sentence here" };
+  const all = rest({ seq: 9, at: "2026-12-26T00:00:00Z", kind: "preregister", body, prev: "", hash: "" });
+  assert.deepEqual(all.filter((f) => !f.small).map((f) => f.name), ["Has to reach", "When it stops", "Surprise"]);
+  assert.deepEqual(all.filter((f) => f.small).map((f) => f.name), ["The job", "The limits", "Looked at"]);
+  assert.deepEqual(all.find((f) => f.name === "Looked at")!.says, ["m from P through R, 43% of today’s price or more. In the way: its price.", "seen: none"]);
 });
 
 test("a forged sentence is shown and caught, the same sentence is not", async () => {

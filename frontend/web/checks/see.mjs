@@ -13,8 +13,9 @@ export const stoppable = (page) =>
     const later = globalThis.setTimeout; // or the words change between measuring them and taking the picture
     globalThis.setTimeout = (f, ms, ...a) => later(() => (held ? waiting.push(() => f(...a)) : f(...a)), ms);
     let paused = []; // kept here: one that is stopped on its last frame is no longer among the page's animations
-    globalThis.stopTime = (stop) => {
+    globalThis.stopTime = async (stop) => {
       held = stop;
+      if (stop) await new Promise((done) => later(done, 40)); // what had begun to change is on the page by then
       if (stop) for (const a of document.getAnimations()) a.playState === "running" && (a.pause(), paused.push(a));
       else for (const a of paused.splice(0)) a.play();
       const still = Promise.all(paused.map((a) => a.ready.catch(() => {}))); // a pause takes until the next frame
@@ -75,7 +76,7 @@ export async function see(page, lab, { low = false } = {}) {
     const range = document.createRange();
     for (let n; (n = walk.nextNode()); ) {
       const e = n.parentElement;
-      if (!/[\p{L}\p{N}]/u.test(n.data) || e.closest("script, style, noscript, svg, .skip, option, nextjs-portal, [data-may-overflow], [data-drawn]") || shown(e) < 0.35 || e.clientWidth === 1 || fading(e)) continue;
+      if (!/[\p{L}\p{N}]/u.test(n.data) || e.closest("script, style, noscript, svg, .skip, option, nextjs-portal, [data-may-overflow], [data-drawn], details:not([open]) > :not(summary)") || shown(e) < 0.35 || e.clientWidth === 1 || fading(e)) continue;
       const s = getComputedStyle(e);
       if (/, 0\)$/.test(s.webkitTextFillColor)) continue; // left empty on purpose, like the place a word was taken from
       const block = e.closest("p, h1, h2, h3, li, dt, dd, button, a, legend, label, summary, th, td") ?? e;
@@ -107,7 +108,7 @@ export async function see(page, lab, { low = false } = {}) {
         if (a.block !== b.block && !(a.moving && b.moving) && Math.min(a.right, b.right) - Math.max(a.left, b.left) > 5 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4) out.push(`"${a.text}" lies on "${b.text}"`);
     // one word alone on the last line, and names that are broken in two
     for (const e of document.querySelectorAll("p, h1, h2, h3, h1 span, li, dd, dt, legend, label")) {
-      if (e.querySelector("p, li, div, dl, h2, h3") || e.closest("[data-may-overflow], [data-verbatim]") || shown(e) < 0.35) continue;
+      if (e.querySelector("p, li, div, dl, h2, h3") || e.closest("[data-may-overflow], [data-verbatim], details:not([open]) > :not(summary)") || shown(e) < 0.35) continue;
       const box = e.getBoundingClientRect();
       if (!box.width || box.bottom < 0 || box.top > innerHeight) continue;
       const rows = [];

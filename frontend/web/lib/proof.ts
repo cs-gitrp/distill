@@ -106,6 +106,22 @@ export function told(answers: Answer[]): string {
   return `Its ${which} real student ${last}.${earlier}`;
 }
 
+/** What is tried before anybody trains a model, from the logbook: the last word about each. */
+export type Step = { rung: number; name: string; asks: string; says: string; ok: "true" | "false" | "wait"; seq: number };
+const RUNGS: Record<number, [string, string]> = {
+  1: ["A cheaper model, ready made", "Does somebody sell one that does the job for a third of the price?"],
+  2: ["Better instructions", "Can the small one do it untrained, if it is asked better?"],
+};
+export function steps(book: Entry[], slice: string): Step[] {
+  return Object.entries(RUNGS).flatMap(([n, [name, asks]]) => {
+    const about = book.findLast((e) => e.body.slice === slice && e.body.rung === +n && (e.kind === "decision" || e.kind === "preregister"));
+    if (!about) return [];
+    const result = about.kind === "preregister" ? book.findLast((e) => e.kind === "result" && e.body.of === about.seq) : about;
+    const came = { passed: "good enough", missed: "not good enough", undecided: "can’t tell", stopped: "stopped", skipped: "not asked yet" }[String(result?.body.outcome)];
+    return [{ rung: +n, name, asks, says: came ?? "no result yet", ok: came === "good enough" ? "true" : came === "not good enough" ? "false" : "wait", seq: (result ?? about).seq } as Step];
+  });
+}
+
 /** Who said yes to this card, and whether that still holds: the last decision about it counts. */
 export function standing(card: Card | null, book: Entry[]): { by: string; at: string; ended: { at: string; why: string } | null } | null {
   const about = book.filter((e) => card && e.kind === "decision" && (e.body.approved === card.hash || e.body.rolled_back === card.hash));
