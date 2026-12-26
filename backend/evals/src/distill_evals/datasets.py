@@ -8,8 +8,10 @@
 - **No near copies.** A training row that says almost the same as another, or as a development or golden row, goes.
 - **No flooding.** One person supplies at most `user_cap` of the training rows.
 - **No test data.** Rows that hold registered test data are removed and counted; the finished set is checked again.
+- **Only teachers that may teach.** One call answered by a model whose terms don't allow it stops everything (L10).
 
-The id is a hash of the rows and settings, so the same calls always give the same id, and a changed row another one.
+The id is a hash of the rows, the settings, and who answered on what permission. The same calls always give the same id;
+the same text said to come from another teacher, or allowed only by a signature, is another set.
 """
 
 from __future__ import annotations
@@ -23,8 +25,9 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from distill_evals.contamination import Guard, words
+from distill_evals.teachers import Teachers
 
-VERSION = 2
+VERSION = 3
 SHINGLE = 4  # words
 SKETCH = 64  # the smallest hashes of a text stand for all of them
 COMMON = 0.2  # a piece in more than this share of the rows is the app's own wording
@@ -49,8 +52,9 @@ class Dataset:
     report: dict[str, Any]
 
 
-def build(rows: Sequence[Row], guard: Guard, settings: Settings | None = None) -> Dataset:
+def build(rows: Sequence[Row], guard: Guard, teachers: Teachers, settings: Settings | None = None) -> Dataset:
     s = settings or Settings()
+    taught = teachers.check(r.get("model") for r in rows)
     if not 0 < s.golden + s.dev < 1:
         raise ValueError("golden and dev together must leave something to train on")
     ordered = sorted(rows, key=lambda r: (r["at"], r["request_id"]))
@@ -90,6 +94,7 @@ def build(rows: Sequence[Row], guard: Guard, settings: Settings | None = None) -
     report = {
         "version": VERSION,
         "settings": asdict(s),
+        "teachers": taught,
         "calls": len(ordered),
         "rows": {p: len(parts[p]) for p in parts},
         "people": {p: len({_person(r) for r in parts[p]}) for p in parts},
@@ -97,7 +102,7 @@ def build(rows: Sequence[Row], guard: Guard, settings: Settings | None = None) -
         "removed": {k: n for k, n in sorted(gone.items()) if n},
         "without_a_person": sum(not r.get("user_code") for r in ordered),
     }
-    return Dataset(_id(parts, s), train, dev, golden, report)
+    return Dataset(_id(parts, s, taught), train, dev, golden, report)
 
 
 def goldens_needed(discordant: float, margin: float) -> int:
@@ -175,8 +180,10 @@ def _over_cap(rows: Sequence[Row], cap: float) -> set[str]:
     return out
 
 
-def _id(parts: dict[str, list[Row]], s: Settings) -> str:
-    h = hashlib.sha256(json.dumps([VERSION, asdict(s)], sort_keys=True).encode())
+def _id(parts: dict[str, list[Row]], s: Settings, taught: Sequence[dict[str, Any]]) -> str:
+    # not the wording or its date: reading unchanged terms again must not make another set
+    allowed = [[t["model"], t["provider"], t["policy"], t.get("signed")] for t in taught]
+    h = hashlib.sha256(json.dumps([VERSION, asdict(s), allowed], sort_keys=True).encode())
     for part, rows in parts.items():
         h.update(part.encode())
         for r in rows:

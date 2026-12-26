@@ -418,8 +418,10 @@ says; 4 by unit tests; 6 in the trace store; 8 and 11 in the first slice's card.
    and length-limited (dual-LLM pattern, §9.6).
 6. **Tenant isolation everywhere.** `tenant_id` on every row; Postgres RLS; ClickHouse row policies; adapters keyed and
    encrypted per tenant; cache keys and vLLM prefix-cache salts per tenant.
-7. **Teacher licence gate.** No dataset from a teacher whose terms forbid training on outputs, unless the tenant signs an
-   override that records their legal basis (L10).
+7. **Teacher licence gate.** No dataset from a teacher whose terms forbid training on outputs, depend on something a
+   person must vouch for, or weren't read, unless the tenant signs an override that records their legal basis, which the
+   card then shows (L10, built: [ADR-0016](../../adr/0016-who-may-teach.md)). A teacher that isn't in
+   `config/teachers.json` is always refused.
 8. **Every money number is metered.** Savings = metered tokens × dated price-table rows; never a modelled guess shown as
    fact. Estimates are labelled "estimate".
 9. **Every model has a rollback target and a kill switch.** One API call or one button restores the previous route for a
@@ -1059,7 +1061,7 @@ users(id, tenant_id, email, oidc_sub, created_at)
 memberships(user_id, tenant_id, role[owner|engineer|approver|viewer])
 api_keys(id, tenant_id, app_id, hash, scopes[], created_at, revoked_at)
 apps(id, tenant_id, name, default_provider, upstream_key_ref)            -- key in Vault, ref only
-teacher_policies(provider, model, outputs_trainable[yes|no|unknown], terms_url, checked_at, note)
+teacher_policies(provider, models[], licence, policy[yes|no|ask], says, quote, source, seen)   -- a JSON file until then
 tenant_teacher_overrides(tenant_id, provider, model, legal_basis, signed_by, signed_at)
 slices(id, tenant_id, app_id, label, description, centroid vector(1024), status, safety_tag bool,
        distillability float, distill_ci_low, distill_ci_high, created_at, updated_at)

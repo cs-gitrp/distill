@@ -47,17 +47,32 @@ tried Qwen3.5-4B, Gemma 4 E2B and Qwen3-4B-Instruct-2507, spike B Qwen3.5-9B. **
 
 ## 3. Teachers (models whose outputs we learn from)
 
-**In use:** gpt-oss-20b, self-hosted. **Planned:** the gate that enforces this table (L10); until then we keep to it by
-hand.
+**In use:** gpt-oss-20b, self-hosted, and the gate that enforces this table (L10). The gate reads
+[config/teachers.json](../../config/teachers.json), which has the exact quote, the page and the date for each row; this
+is the short version. All pages were read on 26 Dec 2026.
 
-| Teacher | Where | Weights licence | Output-use terms | Distill policy |
+`yes`: the terms allow it and leave nothing to check. `no`: they forbid it. `ask`: it depends on something a person has
+to vouch for, or the terms weren't read. `no` and `ask` need a file signed by the tenant, and a teacher that isn't in
+the table is refused ([ADR-0016](../../adr/0016-who-may-teach.md)).
+
+| Teacher | Where | Weights licence | What the terms say about training on outputs | Policy |
 |---|---|---|---|---|
-| gpt-oss-120b / 20b | Groq free tier (DocuMind's main) | Apache-2.0 | Groq's [services agreement](https://console.groq.com/docs/legal/services-agreement) (22 Jun 2026, read 24 Dec 2026): outputs belong to the customer and training on them isn't ruled out, but §6.3(e) forbids using the service to "directly or indirectly, develop or improve products, services, or other offerings that are similar or compete with the Cloud Services" | `yes`, only for a model that runs inside the tenant's own app and is never published or offered as a model service. Anything wider uses the self-hosted path |
-| gpt-oss-20b, self-hosted | llama.cpp on Kaggle | Apache-2.0 | none beyond the licence | `yes`. Used for DocuMind's synthetic traffic, so nothing public depends on a provider's terms |
-| Qwen3.8-27B | Groq (DocuMind, CardioBot) | Apache-2.0 (its card, 24 Dec 2026) | Groq: as above | as above |
-| Gemini 3.5 flash-lite | Google AI Studio free tier | closed | Google's API terms restrict using outputs to develop competing models (verify current wording); free tier may use prompts to improve Google products (noted in DocuMind's router) | **blocked by default** in the licence gate |
-| Nemotron, Gemma via OpenRouter `:free` | OpenRouter | NVIDIA Open Model Licence / Apache-2.0 (verify) | OpenRouter + upstream terms: verify | per model |
-| GPT / Claude / Gemini (customers' frontier) | Customer's own keys | closed | OpenAI, Anthropic and Google terms each restrict using outputs to build competing models (verify current wording) | **blocked by default**; tenant override records their legal basis (e.g. narrow internal task model), shown on every model card |
+| gpt-oss-20b / 120b | self-hosted (llama.cpp on Kaggle) | Apache-2.0 | nothing | `yes`. Used for DocuMind's synthetic traffic, so nothing public depends on a provider's terms |
+| Qwen3 0.6B to 8B, Qwen3.5 0.8B to 9B, Qwen3.8-27B (ten cards read) | self-hosted | Apache-2.0 | nothing | `yes` |
+| DeepSeek-R1; V3-0324, V3.2, V4 Pro and Flash | self-hosted | MIT | R1's card allows "distillation for training other LLMs"; the others say nothing | `yes` |
+| Mistral 7B v0.3, Small 3.2, Ministral 3 8B | self-hosted | Apache-2.0 | nothing | `yes` |
+| Ministral 8B 2410 | self-hosted | Mistral AI Research License | outputs for non-commercial research only | `no` |
+| Llama 3.1, 3.2, 3.3, 4 | self-hosted | Llama Community License | allowed, but the name of a model that is distributed or made available has to begin with "Llama" | `ask` |
+| Llama 3 | self-hosted | Meta Llama 3 Community License | outputs may not improve any other language model | `no` |
+| gpt-oss, Qwen3.8-27B | Groq (DocuMind, CardioBot) | Apache-2.0 | Groq's [services agreement](https://console.groq.com/docs/legal/services-agreement) (22 Jun 2026): outputs belong to the customer and training on them isn't ruled out, but §6.3(e) forbids using the service to "directly or indirectly, develop or improve products, services, or other offerings that are similar or compete with the Cloud Services" | `ask`: somebody signs that the model stays inside the tenant's own app and is never published or offered as a service. Anything wider uses the self-hosted path |
+| Llama 3.1, 3.3 | Groq | Llama Community License | Groq's terms and Llama's | `ask` |
+| OpenAI's models | OpenAI's API | closed | no models that compete with OpenAI's; private classifiers and fine-tuning at OpenAI are exempt | `no` |
+| Claude | Anthropic's API | closed | no training on outputs without Anthropic's permission | `no` |
+| Gemini | Gemini API, free and paid | closed | no models that compete with the service; on the free tier Google also uses prompts and answers itself | `no` |
+| Gemini | Google Cloud | closed | output may not replace the use of a Google model or improve a similar one | `no` |
+| DeepSeek | DeepSeek's API | MIT for the open versions | "training other models (such as model distillation)" is a named use | `yes` |
+| Mistral | Mistral's API, commercial terms | differs by model | outputs are the customer's; only image outputs are limited | `yes` (text) |
+| anything (Nemotron, Gemma `:free`, …) | OpenRouter | differs by model | its own terms forbid a competing service; the model's and the host's count too and weren't read | `ask` |
 
 ## 4. Software dependencies
 
