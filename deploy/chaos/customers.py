@@ -56,6 +56,7 @@ class Got:
 class Customers:
     key: str
     tasks: Sequence[str]
+    usual: str  # the task that is asked most when no other matters more
     focus: str = ""  # the task that matters most right now
     got: list[Got] = field(default_factory=list)
     waiting: dict[str, Got] = field(default_factory=dict)
@@ -86,7 +87,7 @@ class Customers:
                 break
             g = Got(f"n{next(self._numbers)}", way, kind, time.time())
             if kind in ("task", "focus"):
-                g.task = self.focus or self.tasks[0] if kind == "focus" else self.tasks[n % len(self.tasks)]
+                g.task = self.focus or self.usual if kind == "focus" else self.tasks[n % len(self.tasks)]
             running.add(t := asyncio.create_task(self._ask(g, base, sdk)))
             t.add_done_callback(running.discard)
         await asyncio.gather(*running)

@@ -10,6 +10,7 @@ evals/bars/2026-12-26-phase7-chaos.json; the exit code is 1 when one is missed, 
 
 from __future__ import annotations
 
+import contextlib
 import json
 import os
 import platform
@@ -99,6 +100,13 @@ def health() -> dict[str, Any]:
     return about
 
 
+def counts() -> str:
+    try:
+        return str(health()["capture"])
+    except httpx.HTTPError as e:
+        return f"the server doesn't answer: {type(e).__name__}"
+
+
 def slices() -> dict[str, Any]:
     r = http.get(f"{SERVER}/slices", headers=APP, timeout=5).json()
     return {"owed": r["not_written_yet"], **{s["task"]: s for s in r["slices"]}}
@@ -166,21 +174,22 @@ class Phase:
         if not true:
             self.untrue.append(what)
 
-    def recording_is_back(self, limit: float = 180.0) -> None:
-        """A new request is in the store: asking to forget its user says that one was there."""
-        began, n = time.monotonic(), 0
+    def recording_is_back(self, limit: float = 150.0) -> None:
+        """A new request is in the store: asking to forget its user says that one was there. One is sent every two
+        seconds, because the first ones may meet a server that isn't back, or wait behind many others."""
+        began, marks = time.monotonic(), list[str]()
         while time.monotonic() - began < limit:
-            n += 1
-            user = f"mark-{len(phases)}-{n}"
-            try:
-                ask(user, user)
-                until(lambda user=user: recorded(user), 5, "written")
-                if (r := forget(user)).status_code == 200 and r.json()["removed"] == 1:
+            with contextlib.suppress(httpx.HTTPError, duckdb.Error, OSError):
+                if len(marks) <= (time.monotonic() - began) / 2:
+                    marks.append(f"mark-{len(phases)}-{len(marks)}")
+                    ask(marks[-1], marks[-1])
+                found = next((m for m in marks if recorded(m)), None)
+                if found and (r := forget(found)).status_code == 200 and r.json()["removed"] == 1:
                     self.facts["recording_back_s"] = round(time.monotonic() - began, 1)
+                    print(f"   recording is back after {self.facts['recording_back_s']} s", flush=True)
                     return
-            except (AssertionError, httpx.HTTPError):
-                pass
-        self.holds(f"recording came back within {limit:.0f} s", False)
+            time.sleep(0.25)
+        self.holds(f"recording came back within {limit:.0f} s ({counts()})", False)
 
 
 def recorded(user: str) -> bool:
@@ -199,7 +208,7 @@ def phase(name: str, focus: str = "") -> Iterator[Phase]:
     if phases:
         phases[-1].ended = p.began
     phases.append(p)
-    print(f"\n== {name}", flush=True)
+    print(f"\n== {name} ({time.strftime('%H:%M:%S', time.gmtime())}, {counts()})", flush=True)
     ips.update({x["ip"]: x["part"] for x in pods()})
     crowd.focus = focus
     try:
@@ -235,10 +244,9 @@ def rolled_back(p: Phase, task: str) -> None:
         60,
         "on the disk",
     )
-    tries = (
-        [n["at"] for n in told(TASKS[task][0]) if n.get("model") == model(task) and n["ask"]] if task != "dead" else []
-    )
-    p.facts["last_try_after_rollback_s"] = round(max(0.0, max(tries, default=0.0) - move["at"]), 3)
+    if task not in ("dead", "cut"):  # those two can't say when they were asked last
+        last = max((n["at"] for n in heard_by(TASKS[task][0], task)), default=0.0)
+        p.facts["last_try_after_rollback_s"] = round(max(0.0, last - move["at"]), 3)
 
 
 def diary() -> list[dict[str, Any]]:
@@ -288,6 +296,14 @@ def whole_path(facts: dict[str, Any]) -> None:
         lambda: any("Rolled back shop/web/start" in x.get("alert", "") for x in told("room")), 20, "people heard of it"
     )
     print(f"   {len(small)} of {len(routes)} answered by the small model, then none", flush=True)
+
+    until(lambda: health()["capture"]["waiting"] == 0, 60, "everything is written")
+    began, had = time.monotonic(), health()["capture"]["written"]
+    with ThreadPoolExecutor(20) as many:
+        list(many.map(lambda n: ask(f"r{n}", "pat3", "I moved in on the fourth and the heating is broken."), range(60)))
+    until(lambda: health()["capture"]["written"] - had >= 60, 120, "all of them are written")
+    facts["records_with_text_a_second"] = round(60 / (time.monotonic() - began), 1)
+    print(f"   {facts['records_with_text_a_second']} records with text a second", flush=True)
 
 
 def walls() -> None:
@@ -386,10 +402,12 @@ def no_webhook() -> None:
         began = time.monotonic()
         p.holds("the stop is taken", order("rollback", APP, task="byhand").json()["rolled_back"] == ["byhand"])
         p.facts["stop_took_s"] = round(time.monotonic() - began, 2)
-        time.sleep(HELD)
-        p.holds(
-            "the alert was given up", "an alert could not be sent" in kubectl("logs", "-n", OURS, "distill-server-0")
+        until(
+            lambda: "an alert could not be sent" in kubectl("logs", "-n", OURS, "distill-server-0"),
+            60,
+            "the alert was given up",
         )
+        p.facts["alert_given_up_after_s"] = round(time.monotonic() - began)
         kubectl("scale", "deploy/room", "-n", WORLD, "--replicas=1")
         kubectl("rollout", "status", "deploy/room", "-n", WORLD, "--timeout=60s")
         rolled_back(p, "byhand")
@@ -629,7 +647,7 @@ if __name__ == "__main__":
     began, facts = time.time(), {}
     walls()
     whole_path(facts)
-    crowd = Customers(KEYS["web"], [t for t in TASKS if t != "start"])
+    crowd = Customers(KEYS["web"], [t for t in TASKS if t != "start"], usual="kept")
     with phase("nothing is wrong") as p:
         time.sleep(HELD)
         p.recording_is_back()
