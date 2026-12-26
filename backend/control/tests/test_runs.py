@@ -283,5 +283,7 @@ def test_reading_keys_come_from_the_environment():
         readers_from(env | {"R": "dk_app"}, SETTINGS)
     with pytest.raises(ValueError, match="isn't there"):
         readers_from(env | {"DISTILL_READERS": json.dumps([row | {"app": "typo"}])}, SETTINGS)
+    with pytest.raises(ValueError, match="one key twice"):
+        readers_from(env | {"DISTILL_READERS": json.dumps([row, row])}, SETTINGS)
     with pytest.raises(ValueError, match="R is not set"):
         readers_from({"DISTILL_READERS": json.dumps([row])}, SETTINGS)

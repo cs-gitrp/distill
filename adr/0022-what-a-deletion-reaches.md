@@ -24,6 +24,12 @@ Whoever opens the list sees neither codes nor how often somebody is in, and can'
 
 **What a deletion reached is worked out, never noted.** Deletions are kept for good already, as blocks. A model is
 reached when a block that came after its start is on its list. There is no second place that could miss one in a crash.
+Deletions are numbered and a start remembers the last number, so a clock that is put right in between changes nothing.
+What was trained further from a reached model is reached too.
+
+**A start that came to nothing stays on the list.** The job may have died after it wrote its weights somewhere. When it
+begins again under the same name, the first start is put aside as ended, and a deletion that reached it isn't done until
+somebody has looked for its files.
 
 **A reached model has seven days** (a server can ask for fewer, or up to 30). It goes on answering meanwhile, and the
 approver, the board and the webhook say until when. When the time is over it's rolled back and the original answers
@@ -31,8 +37,18 @@ again. A deletion counts as finished when every model it reached is retired **an
 files are gone: we can't see into other disks, so the report says who still has to do what.
 
 **No list, no service.** A model that learned from real records and isn't in the store can't be started, and is rolled
-back if it runs. Losing the store file must not turn into "nobody is in it". Made-up data needs no list; the card says
-what the model learned from.
+back if it runs. Losing the store file must not turn into "nobody is in it". The list and the card must be about the same
+weights and agree on whether real people are in them. Made-up data needs no list; the card says what the model learned
+from.
+
+**A store that can't be read isn't a lost one.** Until it's back, the deadlines that are known hold, and a model nobody
+can look up is asked nothing. It isn't rolled back: a rollback is for good, and a server that restarts while the old one
+still has the file would end a model that did nothing wrong. A model that has ended is asked nothing either, not even in
+shadow.
+
+**Weights count, not names, and across a customer's apps.** One app may be answered by a model that another one trained.
+So whoever holds a training key can also have such a model taken back, by saying that the same weights learned from
+somebody. That only brings the original back. Models of two customers never touch.
 
 **Cards about real records show no text.** The failures on a card quote questions. With real people's records only
 their ids stay.
@@ -64,6 +80,8 @@ DocuMind records.** Until then every training job refuses real records anyway.
 
 ## Consequences
 
+- The approver's key can't also be a reader's, a training job's or one that a model's server gets to see, or the server
+  doesn't start. Otherwise a job could write its own model down and approve it.
 - Many people deleting means training again every week. For a small LoRA model that's about an hour on a free card. The
   drift checks ask for a new training for other reasons too, and either settles both.
 - The Engineer and every training job go through the same question. The rewriter's job on Kaggle still refuses real

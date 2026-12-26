@@ -34,6 +34,7 @@ class Route:
     ending: str = ""
     alert: Callable[[str], object] | None = None  # tells people something that is no move of the rollout
     from_people: bool = False  # it learned from people's records, so a deletion may reach it (distill_control.registry)
+    weights: str = ""  # which ones the card is about
 
     def covers(self, body: Mapping[str, Any]) -> bool:
         messages = body.get("messages")
@@ -56,6 +57,7 @@ class Routes:
     def __init__(self, routes: Mapping[Key, Route]) -> None:
         self._routes = dict(routes)
         self._lock = threading.Lock()
+        self._held: dict[Key, str] = {}
 
     def __call__(self, ask: Ask) -> Plan:
         route = self._routes.get((ask.app.tenant, ask.app.name, ask.task or ""))
@@ -63,6 +65,9 @@ class Routes:
             return ORIGINAL
         with self._lock:
             stage, takes = route.rollout.stage, route.rollout.takes(ask.key)
+            held = self._held and (ask.app.tenant, ask.app.name, ask.task or "") in self._held
+        if held:
+            return Plan(readable=route.readable)
         if takes:
             return Plan(student=route.student, readable=route.readable, seen=lambda r: self._note(route, r))
         if stage is Stage.SHADOW:
@@ -92,6 +97,17 @@ class Routes:
             rollout.roll_back(at, why)
             return True
 
+    def hold(self, key: Key, why: str | None) -> None:
+        """Keeps a small model from being asked anything, not even as a copy, without a word on its rollout: that goes
+        on where it was once `why` is None again."""
+        with self._lock:
+            if why and self._held.get(key) != why:
+                log.warning("%s: its small model is asked nothing, because %s", "/".join(key), why)
+            if why:
+                self._held[key] = why
+            else:
+                self._held.pop(key, None)
+
     def cases_asked(self, key: Key, at: float, wrong: Mapping[str, str]) -> None:
         with self._lock:
             self._routes[key].rollout.cases_asked(at, wrong)
@@ -107,6 +123,7 @@ class Routes:
                     "stage": r.rollout.stage,
                     "share": r.rollout.share,
                     "waits_for": r.rollout.waits_for(now),
+                    "held": self._held.get((t, a, task)),
                     "cases_checked": r.rollout.checked,
                     "card": r.rollout.approval,
                     "history": [asdict(e) for e in r.rollout.history],
