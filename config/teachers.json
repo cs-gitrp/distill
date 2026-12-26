@@ -1,0 +1,198 @@
+{
+ "note": "May a model be trained on what these models answer? `provider` is where the model ran: the same model somewhere else falls under other terms. `yes`: the terms allow it and leave nothing to check. `no`: they forbid it. `ask`: it depends on something a person has to vouch for, or the terms were not read. Quotes are copied from the page on the date given, with line breaks as spaces. A model that isn't here is refused.",
+ "teachers": [
+  {
+   "provider": "self-hosted",
+   "models": ["gpt-oss-20b", "gpt-oss-120b"],
+   "licence": "Apache-2.0",
+   "policy": "yes",
+   "says": "The licence says nothing about outputs, and the usage policy next to it only asks to obey the law.",
+   "quote": "Build freely without copyleft restrictions or patent risk—ideal for experimentation, customization, and commercial deployment.",
+   "source": "https://huggingface.co/openai/gpt-oss-20b",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "self-hosted",
+   "models": [
+    "qwen3-0.6b", "qwen3-1.7b", "qwen3-4b", "qwen3-4b-instruct-2507", "qwen3-8b",
+    "qwen3.5-0.8b", "qwen3.5-2b", "qwen3.5-4b", "qwen3.5-9b", "qwen3.8-27b"
+   ],
+   "licence": "Apache-2.0",
+   "policy": "yes",
+   "says": "The licence says nothing about outputs. The card and the licence file of each of these ten were read; no other Qwen model was.",
+   "quote": "license: apache-2.0",
+   "source": "https://huggingface.co/Qwen/Qwen3-0.6B/blob/main/README.md",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "self-hosted",
+   "models": ["scripted"],
+   "licence": "our own code",
+   "policy": "yes",
+   "says": "Not a model: a few lines of ours that take its place in a rehearsal. What they say can't become a card.",
+   "quote": "Stands in for the model in a rehearsal at full size: the right form, made of the words it was given.",
+   "source": "https://github.com/cs-gitrp/distill/blob/main/backend/learning/kaggle/documind_traffic.py",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "self-hosted",
+   "models": ["deepseek-r1"],
+   "licence": "MIT",
+   "policy": "yes",
+   "says": "Training other models on it is allowed in so many words. Not the DeepSeek-R1-Distill models: those fall under Qwen's and Llama's licences as well.",
+   "quote": "DeepSeek-R1 series support commercial use, allow for any modifications and derivative works, including, but not limited to, distillation for training other LLMs.",
+   "source": "https://huggingface.co/deepseek-ai/DeepSeek-R1",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "self-hosted",
+   "models": ["deepseek-v3-0324", "deepseek-v3.2", "deepseek-v4-pro", "deepseek-v4-flash", "deepseek-v4-flash-0731"],
+   "licence": "MIT",
+   "policy": "yes",
+   "says": "The licence says nothing about outputs. All five cards have the same sentence.",
+   "quote": "This repository and the model weights are licensed under the MIT License.",
+   "source": "https://huggingface.co/deepseek-ai/DeepSeek-V4-Pro",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "self-hosted",
+   "models": ["mistral-7b-instruct-v0.3", "mistral-small-3.2-24b-instruct-2506", "ministral-3-8b-instruct-2512"],
+   "licence": "Apache-2.0",
+   "policy": "yes",
+   "says": "The licence says nothing about outputs. Other Mistral models have a research licence that does, so each needs its own look.",
+   "quote": "Open-source license allowing usage and modification for both commercial and non-commercial purposes.",
+   "source": "https://huggingface.co/mistralai/Ministral-3-8B-Instruct-2512",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "self-hosted",
+   "models": ["ministral-8b-instruct-2410"],
+   "licence": "Mistral AI Research License",
+   "policy": "no",
+   "says": "Its outputs are for non-commercial research only.",
+   "quote": "You shall only use the Mistral Models, Derivatives (whether or not created by Mistral AI) and Outputs for Research Purposes.",
+   "source": "https://huggingface.co/mistralai/Ministral-8B-Instruct-2410",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "self-hosted",
+   "models": ["llama-3.1-*", "meta-llama-3.1-*", "llama-3.2-*", "llama-3.3-*", "llama-4-*"],
+   "licence": "Llama Community License (3.1, 3.2, 3.3 and 4 have the same sentence)",
+   "policy": "ask",
+   "says": "Allowed, but a model trained on its outputs that is distributed or made available needs a name that begins with \"Llama\", and Distill names models after the job they do.",
+   "quote": "If you use the Llama Materials or any outputs or results of the Llama Materials to create, train, fine tune, or otherwise improve an AI model, which is distributed or made available, you shall also include “Llama” at the beginning of any such AI model name.",
+   "source": "https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama4/LICENSE",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "self-hosted",
+   "models": ["llama-3-*", "meta-llama-3-*"],
+   "licence": "Meta Llama 3 Community License",
+   "policy": "no",
+   "says": "The first Llama 3 forbids improving any language model but Llama 3 with its outputs. Later versions dropped that.",
+   "quote": "You will not use the Llama Materials or any output or results of the Llama Materials to improve any other large language model (excluding Meta Llama 3 or derivative works thereof).",
+   "source": "https://raw.githubusercontent.com/meta-llama/llama-models/main/models/llama3/LICENSE",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "groq",
+   "models": ["gpt-oss-20b", "gpt-oss-120b", "qwen3.8-27b"],
+   "licence": "Apache-2.0",
+   "policy": "ask",
+   "says": "Outputs belong to the customer and training on them isn't ruled out, but nothing made with the service may compete with Groq's. Somebody has to vouch that the trained model stays inside the customer's own app and is never published or offered as a service.",
+   "quote": "use the Cloud Services to, directly or indirectly, develop or improve products, services, or other offerings that are similar or compete with the Cloud Services",
+   "source": "https://console.groq.com/docs/legal/services-agreement",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "groq",
+   "models": ["llama-3.1-*", "llama-3.3-*"],
+   "licence": "Llama Community License",
+   "policy": "ask",
+   "says": "Groq's terms and Llama's both count: the trained model may not compete with Groq's services, and once it is distributed or made available its name has to begin with \"Llama\".",
+   "quote": "By accessing a Third-Party Offering, Customer agrees to the applicable Third-Party Offering terms.",
+   "source": "https://console.groq.com/docs/legal/services-agreement",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "openai",
+   "models": ["*"],
+   "licence": "closed",
+   "policy": "no",
+   "says": "Outputs may not be used to develop models that compete with OpenAI's. Exceptions: models that only sort or classify and are never handed out, and fine-tuning at OpenAI itself.",
+   "quote": "use Output to develop artificial intelligence models that compete with OpenAI’s products and services",
+   "source": "https://openai.com/policies/services-agreement/",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "anthropic",
+   "models": ["*"],
+   "licence": "closed",
+   "policy": "no",
+   "says": "Training any model on outputs needs Anthropic's permission first. The commercial terms also forbid training competing models.",
+   "quote": "Use outputs to train an AI model (e.g., “model scraping” or “model distillation”) without prior authorization from Anthropic",
+   "source": "https://www.anthropic.com/legal/aup",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "gemini-api-free",
+   "models": ["*"],
+   "licence": "closed",
+   "policy": "no",
+   "says": "The service may not be used to develop competing models. On the free tier Google also uses prompts and answers to improve its products, and people may read them.",
+   "quote": "You may not use the Services to develop models that compete with the Services (e.g., Gemini API or Google AI Studio).",
+   "source": "https://aistudio.google.com/docs/terms",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "gemini-api-paid",
+   "models": ["*"],
+   "licence": "closed",
+   "policy": "no",
+   "says": "The service may not be used to develop competing models, the same as on the free tier. What differs: Google doesn't use prompts and answers to improve its products.",
+   "quote": "You may not use the Services to develop models that compete with the Services (e.g., Gemini API or Google AI Studio).",
+   "source": "https://aistudio.google.com/docs/terms",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "google-cloud",
+   "models": ["*"],
+   "licence": "closed",
+   "policy": "no",
+   "says": "Output may not replace the use of a Google model or improve a similar one, which is what Distill does. Only Google's own tuning and distillation features are exempt.",
+   "quote": "(i) substitute, replace, or circumvent the use of a Google Model, directly or indirectly, or (ii) create or improve models similar to a Google Model.",
+   "source": "https://cloud.google.com/terms/service-terms",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "deepseek",
+   "models": ["deepseek-*"],
+   "licence": "MIT for the open versions",
+   "policy": "yes",
+   "says": "The platform's terms name training other models as a permitted use of outputs.",
+   "quote": "You may apply the Inputs and Outputs of the Services to a wide range of use cases, including personal use, academic research, derivative product development, training other models (such as model distillation), etc.",
+   "source": "https://cdn.deepseek.com/policies/en-US/deepseek-open-platform-terms-of-service.html",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "mistral",
+   "models": ["mistral-*", "ministral-*", "magistral-*", "codestral-*", "devstral-*"],
+   "licence": "differs by model",
+   "policy": "yes",
+   "says": "Outputs belong to the customer. The only limit on training is for images, and we record text. Read in the commercial terms, with the additional terms and the usage policy they refer to.",
+   "quote": "Customer may not use image Outputs to develop or train any image generation product that competes with a Mistral AI Product.",
+   "source": "https://legal.mistral.ai/terms/commercial-terms-of-service",
+   "seen": "2026-12-26"
+  },
+  {
+   "provider": "openrouter",
+   "models": ["*"],
+   "licence": "differs by model",
+   "policy": "ask",
+   "says": "A middleman: the terms of the model and of whoever runs it count as well, and those were not read. Its own terms forbid building a competing service with it.",
+   "quote": "You are solely responsible for reviewing the Model Terms applicable to each Model before accessing or using that Model",
+   "source": "https://openrouter.ai/terms",
+   "seen": "2026-12-26"
+  }
+ ]
+}
