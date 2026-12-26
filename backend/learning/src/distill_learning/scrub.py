@@ -92,6 +92,7 @@ SPACED = re.compile(r"[^\W_]+(?:[^\w\n]{1,2}[^\W_]+)*")  # "5010 0234-5678", but
 WORD = re.compile(r"(?:[^\W_]|[\u0900-\u0963\u0966-\u097f])+")
 NUMBERED = re.compile(r"(\D{3,}?)\d{1,4}")  # rohansharma99
 LONGEST = 300  # letters and digits; anything longer, like a private key, is only looked for by its shape
+LONGEST_REPLY = 100_000  # bytes, put together. The gateway stops other texts at this size, but not a stream
 SAID_AS_SECRET = re.compile(rf"(?:{UNLOCKS})\W{{0,3}}(?:(?:is|was|to|hai)\W{{1,3}})?$", re.I)
 QUOTES = "\"'`“”‘’"
 
@@ -131,6 +132,8 @@ class Scrubber:
     def __call__(self, run: str, request: bytes, reply: bytes) -> tuple[Scrubbed, Scrubbed] | None:
         try:
             sides = read_request(request), read_reply(reply)
+            if (size := len(json.dumps(sides[1], ensure_ascii=False).encode())) > LONGEST_REPLY:
+                raise Unreadable(f"a reply of {size} bytes")
             return self._scrub(run, sides)
         except Unreadable as e:
             log.info("not kept: %s", e)

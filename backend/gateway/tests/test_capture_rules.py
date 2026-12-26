@@ -23,6 +23,10 @@ FULL = {
 }
 
 
+def waiting(size=0, **more):
+    return SimpleNamespace(keep=Keep.CONTENT, request_body=None, response_body=b"x" * size, **more)
+
+
 def app(keep=Keep.CONTENT, explicit=True):
     return App("documind", "web", "http://x", "k", keep, explicit)
 
@@ -73,14 +77,15 @@ def test_an_event_the_store_can_not_take_costs_only_itself():
 
         def write(self, events):
             self.calls += 1
-            if any(e in self.bad for e in events):
+            if any(e.name in self.bad for e in events):
                 raise ValueError("this one")
             self.kept += events
 
     for bad, kept, calls in (({"3"}, 9, 11), (set("0123456789"), 0, 4)):  # the second store is simply down
         sink = Picky(bad)
         capture = Capture(sink, 100)
-        capture._buffer.extend("0123456789")
+        for name in "0123456789":
+            capture.put(waiting(name=name))
         asyncio.run(capture._flush())
         assert (len(sink.kept), sink.calls) == (kept, calls)
         assert (capture.written, capture.failed) == (kept, 10 - kept)
@@ -100,7 +105,7 @@ def test_stopping_waits_for_the_batch_that_is_being_written():
     async def day(sink):
         capture = Capture(sink, 1000)
         await capture.start()
-        capture.put(event := SimpleNamespace(keep=Keep.CONTENT))
+        capture.put(event := waiting())
         await asyncio.sleep(0.05)
         for _ in range(150):
             capture.put(event)
@@ -125,7 +130,7 @@ def test_other_work_waits_for_what_has_just_happened_and_never_runs_beside_it():
     async def day():
         capture = Capture(SimpleNamespace(write=lambda events: work(f"{len(events)} live")), 1000)
         await capture.start()
-        live = SimpleNamespace(keep=Keep.CONTENT)
+        live = waiting()
         first = asyncio.create_task(capture.in_between(lambda: work("first"), 0.01))  # it has begun by then
         await asyncio.sleep(0)
         late = asyncio.create_task(capture.in_between(lambda: work("late"), 0.02))
@@ -156,7 +161,7 @@ def test_other_work_can_run_out_of_time_at_any_moment_and_the_recorder_goes_on()
         await capture.start()
         ran, gave_up = [], 0
         for n in range(400):
-            capture.put(SimpleNamespace(keep=Keep.CONTENT))
+            capture.put(waiting())
             try:
                 await capture.in_between(lambda n=n: ran.append(n), (n % 20) / 20_000)
             except TimeoutError:
@@ -239,3 +244,18 @@ def test_settings_name_keys_and_never_show_them():
     assert "gsk_secret" not in repr(settings) and "c" * 40 not in repr(settings)
     with pytest.raises(ValueError, match="G is not set"):
         from_env(env | {"G": ""})
+
+
+def test_long_records_leave_the_oldest_behind_and_go_out_in_small_batches():
+    batches = []
+    capture = Capture(SimpleNamespace(write=lambda events: batches.append([e.name for e in events])), 100, 30_000_000)
+    for name in "abcdefg":
+        capture.put(waiting(6_000_000, name=name))
+    assert (capture.dropped, capture._waiting) == (2, 30_000_000)
+    assert capture.lift(15_000_000) and not capture.lift(1)  # replies that come in may take half of the room
+    capture.put(waiting(6_000_000, name="h"))
+    assert (capture.dropped, capture._waiting) == (6, 12_000_000)
+    capture.put_down(15_000_000)
+    capture.put(waiting(6_000_000, name="i"))
+    asyncio.run(capture.stop())
+    assert batches == [["g", "h"], ["i"]] and (capture._waiting, capture._coming) == (0, 0)

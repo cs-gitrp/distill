@@ -48,6 +48,9 @@ LEFT = 499  # what nginx writes when the caller hung up before there was an answ
 # the first word of a streamed answer or tool call. Keep-alive lines, an empty first chunk and thinking come before it
 WORD = re.compile(rb'"(?:content|arguments)"\s*:\s*"[^"]')
 
+# a client library leaves as soon as it has read this, often before the provider has closed the stream
+WHOLE = re.compile(rb"(?:^|[\r\n])data: ?\[DONE\]\s*$")
+
 Held = AsyncExitStack[bool | None]  # what a call holds until its answer is out
 Forget = Callable[[str, str, str], int]  # tenant, kind, code -> how many records went
 FORGETTABLE = ("user", "conversation", "source")
@@ -109,7 +112,7 @@ def create_app(
     forget: Forget | None = None,
     on_stop: Callable[[], None] | None = None,
 ) -> FastAPI:
-    capture = Capture(sink, settings.buffer_events)
+    capture = Capture(sink, settings.buffer_events, settings.max_capture_memory)
     coder = Coder(settings.code_key)
     cache = Cache(coder, settings.max_captured_bytes)
     shadows, room = Shadows(), Room(settings)
@@ -203,7 +206,8 @@ def create_app(
 
         def event(sent: bytes, reply: bytes | None, **how: Any) -> CaptureEvent:
             """What capture hears of a call. `reply` is None when it was too long to be held on to."""
-            fits = reply is not None and max(len(sent), len(reply)) <= settings.max_captured_bytes
+            most = settings.max_captured_stream_bytes if how["streamed"] else settings.max_captured_bytes
+            fits = reply is not None and len(sent) <= settings.max_captured_bytes and len(reply) <= most
             common: dict[str, Any] = {
                 "request_id": request_id,
                 "tenant": app.tenant,
@@ -346,7 +350,8 @@ def create_app(
             word: float | None = None
             seen = b""
             whole: bytearray | None = bytearray() if content or asked else None
-            most = max(settings.max_captured_bytes, LONGEST_ANSWER if asked else 0)
+            most = settings.max_captured_stream_bytes if streamed else settings.max_captured_bytes
+            most = max(most if content else 0, LONGEST_ANSWER if asked else 0)
             tail = b""
             completed = False
             try:
@@ -360,14 +365,19 @@ def create_app(
                     if keep is not Keep.OFF or failed:
                         tail = (tail + chunk)[-USAGE_TAIL:]
                         if whole is not None:
-                            whole += chunk
-                            if len(whole) > most:
+                            if len(whole) + len(chunk) <= most and capture.lift(len(chunk)):
+                                whole += chunk
+                            else:
+                                capture.put_down(len(whole))
                                 whole = None
                     yield chunk
                 completed = True
             finally:
+                completed = completed or (streamed and WHOLE.search(tail) is not None)
                 judge(upstream.status_code, tail)
                 reply = None if whole is None else bytes(whole)
+                if reply:
+                    capture.put_down(len(reply))
                 capture.put(
                     event(
                         body,
@@ -384,7 +394,7 @@ def create_app(
                         usage_tail=tail,
                     )
                 )
-                if asked and reply and completed and upstream.status_code == 200:
+                if asked and reply and len(reply) <= LONGEST_ANSWER and completed and upstream.status_code == 200:
                     try:
                         cache.keep(asked, reply, streamed, plan.readable)
                     except Exception as e:  # the caller has the answer already

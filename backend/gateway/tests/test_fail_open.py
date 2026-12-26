@@ -17,7 +17,7 @@ from distill_gateway.config import App, Settings, key_digest
 from distill_gateway.connections import Load, Room
 from distill_gateway.students import ORIGINAL
 from fastapi import FastAPI, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.testclient import TestClient
 
 BEARER = f"Bearer {KEY}".encode()
@@ -121,6 +121,65 @@ def test_a_client_that_leaves_early_is_recorded_as_incomplete(make_gateway):
         while not sink.events and time.time() < deadline:
             time.sleep(0.05)
     assert [e.completed for e in sink.events] == [False]
+
+
+CHUNK = '{{"id":"chatcmpl-1","object":"chat.completion.chunk","choices":[{{"index":0,"delta":{{"content":"{}"}}}}]}}'
+PIECE = f"data: {CHUNK}\n\n"
+LAST = 'data: {"choices":[{"index":0,"delta":{},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'
+
+
+def talker(words, piece="word ", stays_s=0.0):
+    """A provider that streams so many pieces, and stays on the line for a while after the end."""
+    api = FastAPI()
+
+    @api.post("/v1/chat/completions")
+    async def reply():
+        async def pieces():
+            for _ in range(words):
+                yield PIECE.format(piece)
+            yield LAST
+            await asyncio.sleep(stays_s)
+
+        return StreamingResponse(pieces(), media_type="text/event-stream")
+
+    return api
+
+
+def heard(sink, n=1):
+    deadline = time.time() + 5
+    while len(sink.events) < n and time.time() < deadline:
+        time.sleep(0.02)
+    return sink.events
+
+
+@pytest.mark.parametrize(("words", "kept"), [(3_000, Keep.CONTENT), (20_000, Keep.METADATA)])
+def test_a_long_streamed_answer_is_kept_whole(make_gateway, words, kept):
+    """The first recording of an agent lost the text of every answer over 500 tokens: 26 Dec 2026."""
+    sink = MemorySink()
+    with serve(talker(words)) as up, serve(api := make_gateway(sink, base_url=f"{up}/v1", explicit=False)) as url:
+        got = httpx.post(f"{url}/v1/chat/completions", content=b"{}", headers=HEADERS, timeout=30).content
+    (seen,) = heard(sink)
+    assert len(got) > 300_000 and seen.completed and seen.keep is kept
+    assert seen.response_body == (got if kept is Keep.CONTENT else None)
+    assert api.state.capture._coming == 0
+
+
+def test_a_caller_who_leaves_at_the_end_mark_has_heard_it_all(make_gateway):
+    """The OpenAI library does so, and what it had read was taken for cut off."""
+    sink = MemorySink()
+    with (
+        serve(talker(5, stays_s=1.0)) as up,
+        serve(api := make_gateway(sink, base_url=f"{up}/v1", explicit=False)) as url,
+        openai.OpenAI(base_url=f"{url}/v1", api_key=KEY) as client,
+    ):
+        for _ in range(3):
+            asked = client.chat.completions.create(model="m", messages=[], stream=True)
+            assert "".join(c.choices[0].delta.content or "" for c in asked) == "word " * 5
+        with client.chat.completions.create(model="m", messages=[], stream=True) as asked:
+            next(iter(asked))
+        heard(sink, 4)
+        assert api.state.capture._coming == 0
+    assert [e.completed for e in sink.events][:3] == [True] * 3 and sink.events[0].response_body.endswith(b"[DONE]\n\n")
 
 
 def test_odd_letters_in_a_header_cost_nobody_the_answer(make_gateway):

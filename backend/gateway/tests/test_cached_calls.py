@@ -227,13 +227,13 @@ def test_the_cache_puts_no_text_into_the_records_of_a_call_that_may_only_leave_n
 
 def test_a_long_answer_is_cached_though_it_is_too_long_for_the_records(world):
     with world() as w:
-        w.provider.long = "word " * 200
+        w.provider.long = "word " * 22_000
         for _ in range(2):
-            r = w.post(CONTENT, stream=True)
-        first, second = w.events(2)
+            r = w.post(CONTENT)
+        events = w.events(2)
         assert r.headers["X-Distill-Route"] == "cache" and len(w.provider.asked) == 1
-    assert first.keep is Keep.METADATA and first.request_body is first.response_body is None
-    assert second.keep is Keep.CONTENT  # sent back in one piece it is short enough
+    assert {e.keep for e in events} == {Keep.METADATA}
+    assert all(e.request_body is e.response_body is None for e in events)
 
 
 def test_two_at_once_both_get_an_answer_of_their_own(world):
