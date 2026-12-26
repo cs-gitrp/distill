@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from distill_core.store import DAY
-from distill_evals.drift import Cut, Told
+from distill_evals.drift_calls import Cut, Told
 
 FOLDER = Path(__file__).resolve().parents[2] / "evals" / "drift"
 START = 1_790_000_000.0 - 1_790_000_000.0 % DAY  # a midnight

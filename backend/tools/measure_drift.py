@@ -32,7 +32,9 @@ import numpy as np
 from distill_core.store import DAY
 from distill_evals import drift
 from distill_evals.cache_score import most
-from distill_evals.drift import Call, Learnt, Report, Said, look, read
+from distill_evals.drift import Report, look
+from distill_evals.drift_calls import Call, read
+from distill_evals.drift_learnt import Learnt, Said
 from drift_traffic import DRIFTS, FOLDER, START, Plan, Row, Traffic
 
 if sys.platform == "linux":
@@ -385,7 +387,8 @@ def commit() -> str:
 
 def fingerprint() -> str:
     """Which checks, traffic and texts these are, however a checkout ends its lines."""
-    files = [Path(drift.__file__), Path(drift_traffic.__file__), *(FOLDER / f"{h}.json" for h in ("practice", "test"))]
+    checks = sorted(Path(drift.__file__).parent.glob("drift*.py"))
+    files = [*checks, Path(drift_traffic.__file__), *(FOLDER / f"{h}.json" for h in ("practice", "test"))]
     whole = b"".join(f.read_bytes().replace(b"\r\n", b"\n") for f in files)
     return f"sha256:{hashlib.sha256(whole).hexdigest()}"
 

@@ -26,7 +26,8 @@ from typing import Any
 
 import numpy as np
 from distill_core.store import DAY
-from distill_evals.drift import Call, Said, Told
+from distill_evals.drift_calls import Call, Told
+from distill_evals.drift_learnt import Said
 from drift_traffic import Plan
 from measure_drift import SIZES, Watched, commit, drift_plan, fingerprint, quiet_plan, share
 

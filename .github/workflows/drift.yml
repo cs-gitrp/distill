@@ -8,7 +8,7 @@ on:
   push:
     paths:
       - evals/drift/**
-      - backend/evals/src/distill_evals/drift.py
+      - backend/evals/src/distill_evals/drift*.py
       - backend/tools/drift_traffic.py
       - backend/tools/measure_drift.py
       - backend/tools/compare_drift.py

@@ -5,7 +5,10 @@ import json
 import random
 
 import pytest
-from distill_evals.drift import DAY, KEPT, Cut, Learnt, Told, language, look, read, told
+from distill_evals.drift import look
+from distill_evals.drift_calls import KEPT, Cut, Told, language, read, told
+from distill_evals.drift_counting import DAY
+from distill_evals.drift_learnt import Learnt
 from drift_traffic import Plan, Traffic
 
 UNTIL = 1_800_000_000.0
