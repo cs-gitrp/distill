@@ -32,6 +32,6 @@ fetch(  # the words it was trained on; its own weights are in the file above
     ["config.json", "tokenizer_config.json", "spm.model"],
 )
 offline = os.environ | {"HF_HUB_OFFLINE": "1"}
-found = subprocess.run([sys.executable, "-c", TRY], env=offline, check=True, capture_output=True, text=True).stdout
+found = subprocess.run([sys.executable, "-c", TRY], env=offline, check=True, stdout=subprocess.PIPE, text=True).stdout
 if found.strip() != "[(0, 13)]":
     sys.exit(f"it should find one name, and finds {found}")
