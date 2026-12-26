@@ -202,7 +202,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] L6 tutor
 - [ ] L6 OPD result
 - [ ] OPD on tau2 or second slice
-- [ ] M2 opportunity board + can't-tell
+- [ ] M2 opportunity board + can't-tell: the engine is built (`GET /v1/board`); no screen yet, and no job promoted to
+      check its costs against
 - [ ] M1 mining v2 (embeddings, clusters, stable ids)
 - [ ] C8 paraphrase check
 - [ ] M3 predictor scaffold

@@ -14,10 +14,12 @@ import json
 import math
 from collections import Counter
 from collections.abc import Iterable, Mapping
+from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
 from distill_core.store import TraceStore
+from distill_evals.board import board
 from distill_gateway.app import SMALL, error, read_within
 from distill_gateway.config import App, Settings, key_digest, need
 from fastapi import FastAPI, Request, Response
@@ -26,7 +28,12 @@ from fastapi.responses import JSONResponse
 
 PAGE, MOST = 50, 200
 SETTINGS = ("temperature", "max_tokens", "max_completion_tokens", "reasoning_effort", "response_format", "tool_choice")
-Prices = Mapping[str, tuple[float, float]]  # model -> dollars for a million tokens in, and out
+
+
+@dataclass(frozen=True, slots=True)
+class Prices:
+    models: Mapping[str, tuple[float, float]] = field(default_factory=dict)  # dollars for a million tokens, in and out
+    machine_usd_per_hour: float | None = None  # what a small model would run on
 
 
 def readers_from(env: Mapping[str, str], settings: Settings) -> Settings:
@@ -43,13 +50,14 @@ def readers_from(env: Mapping[str, str], settings: Settings) -> Settings:
 
 
 def prices_from(listed: Mapping[str, Any]) -> Prices:
-    return {p["model"]: (p["in"], p["out"]) for p in listed["models"]}
+    machine = next((m["usd_per_hour"] for m in listed["machines"] if m["used_for"] == "student"), None)
+    return Prices({p["model"]: (p["in"], p["out"]) for p in listed["models"]}, machine)
 
 
 def add_runs(
     api: FastAPI, settings: Settings, readers: Settings, store: TraceStore | None, prices: Prices | None = None
 ) -> None:
-    prices = prices or {}
+    prices = prices or Prices()
 
     def reader(request: Request) -> App | Response:
         if not readers.apps:
@@ -81,6 +89,15 @@ def add_runs(
                 "keeps_text": store.keeps_text,
             }
         )
+
+    @api.get("/v1/board", response_model=None)
+    async def jobs(request: Request) -> Response:
+        """What a small model could take over, and what stands in the way of each job."""
+        app = reader(request)
+        if isinstance(app, Response) or store is None:
+            return app  # type: ignore[return-value]
+        calls = await run_in_threadpool(store.calls, app.tenant, app.name)
+        return JSONResponse(await run_in_threadpool(board, calls, prices.models, prices.machine_usd_per_hour))
 
     @api.get("/v1/runs/{run_id:path}", response_model=None)
     async def run(request: Request, run_id: str) -> Response:
@@ -210,7 +227,7 @@ def _sum(numbers: Iterable[Any]) -> Any:
 
 
 def _call(r: Mapping[str, Any], start: float, prices: Prices, earlier: list[list[str]]) -> dict[str, Any]:
-    price, used_in, used_out = prices.get(r["model"] or ""), r["input_tokens"], r["output_tokens"]
+    price, used_in, used_out = prices.models.get(r["model"] or ""), r["input_tokens"], r["output_tokens"]
     usd: float | None = 0.0  # a small model costs its machine and the cache nothing: neither is on the provider's bill
     if by(r["route"]) in ("original", "handed back"):
         known = price and used_in is not None and used_out is not None
