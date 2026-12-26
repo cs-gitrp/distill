@@ -97,7 +97,9 @@ sys.path[:0] = [f"{W}/distill/backend/{part}/src" for part in ("learning", "core
 from distill_core.frames import Frame, Swap
 from distill_evals.ledger import read
 from distill_evals.rungs import INSTRUCTIONS, plan_of
+from distill_learning.dialogues import Dialogue
 from distill_learning.must_pass import frame, prompts
+from distill_learning.prompt_search import questions, split
 
 CASES = W / "distill" / "evals" / "must_pass" / "documind-rewrite.json"
 APP = Frame(*frame(CASES))
@@ -110,6 +112,12 @@ if not REHEARSAL:
     if other := {k: (v, said[k]) for k, v in mine.items() if said[k] != v}:
         raise SystemExit(f"the plan is for another search: {other}")
     print("plan: entry", PLAN.seq, "of", PLAN.at)
+talks = {d["id"]: Dialogue(**d) for d in rows_of(TALKS)}
+train = rows_of(TRAIN)
+QUESTIONS = questions(train, talks, APP)
+names = sorted({q.talk.source for q in QUESTIONS})
+print(len(QUESTIONS), "of", len(train), "training questions come with a note of their answer, on", names)
+split(QUESTIONS, CHOOSE, SEED)  # too few of them stops the job here, before the cards have anything to do
 
 # %% [markdown]
 # ## Install
@@ -362,16 +370,6 @@ if __name__ == "__main__":
     ThreadingHTTPServer(("127.0.0.1", 8102), Look).serve_forever()
 
 # %%
-from distill_learning.dialogues import Dialogue
-from distill_learning.prompt_search import questions
-
-talks = {d["id"]: Dialogue(**d) for d in rows_of(TALKS)}
-train = rows_of(TRAIN)
-QUESTIONS = questions(train, talks, APP)
-names = sorted({q.talk.source for q in QUESTIONS})
-print(
-    len(QUESTIONS), "of", len(train), "training questions come with a note of their answer, on", len(names), "documents"
-)
 (W / "names.json").write_text(json.dumps(names))
 shutil.copytree(TALKS.parent / "docs", W / "docs", dirs_exist_ok=True)
 (W / "indexes").mkdir(exist_ok=True)
@@ -404,7 +402,7 @@ if GPUS:  # llama.cpp says nothing when it finds no card and answers from the pr
 
 # %%
 from distill_learning.copied import Said
-from distill_learning.prompt_search import Found, Trial, faults, finalists, given, pieces, seen_by_it, split, templates
+from distill_learning.prompt_search import Found, Trial, faults, finalists, given, pieces, seen_by_it, templates
 from distill_learning.rewrite import ASKS, Judge
 
 chunks = {n: json.loads((W / "indexes" / f"{n}_meta.json").read_text(encoding="utf-8"))["chunks"] for n in names}
