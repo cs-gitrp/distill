@@ -767,6 +767,11 @@ real. In spike A, vLLM served one adapter for each Qwen candidate on a T4. **Pla
   hybrid (Gated DeltaNet) architecture in the pinned vLLM before relying on it; SGLang is the alternative.
 - **Quantisation:** AWQ (4-bit) for GPU, GGUF (Q4_K_M / Q5_K_M) for CPU via llama.cpp. A quantised build ships only if it
   is within 1 point of fp16 on the golden set.
+- **Which way is quick enough on one T4** (`learning/kaggle/serve_speed.py`, not run yet): 16 setups of vLLM and
+  llama.cpp with untrained models, timed on the development questions against the registered limit, before a training is
+  announced. Speed only. A setup with other weights (8-bit, 4-bit, the 0.8B) has to sit the exam in exactly that form.
+  From reading the pinned sources: vLLM 0.34.0 drafts for Qwen3.5 with its MTP head or by copying from the prompt, but a
+  merge by transformers drops that head, so it would have to be put back into a trained student's files.
 - **Base upgrades:** a new base model means retraining all adapters on it; Argo Rollouts canaries the new server image.
 
 ### 7.16 Router (S4)
