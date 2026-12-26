@@ -17,7 +17,7 @@ TRL carries the messages and calls the tools. It isn't imported here, so this ca
 Close the last sessions with `environments(...).close()` if the tools have worlds.
 """
 
-# mypy: disable-error-code="import-not-found"
+# mypy: disable-error-code="import-not-found,import-untyped"
 
 from __future__ import annotations
 
