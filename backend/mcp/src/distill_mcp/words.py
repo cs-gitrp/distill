@@ -40,7 +40,8 @@ IN_THE_WAY = (
     "too few conversations to show later that a small model is as good (more_conversations_needed says how many are "
     "missing); cheaper_as_it_is = the provider charges less than a machine of its own would cost; cost_unknown = "
     "tokens or a price are missing, or less than a day was seen; repeats = many requests are the same, so an answer "
-    "cache comes first."
+    "cache comes first. What a job touches that nobody can put right afterwards (health, money, loss, access) asks for "
+    "a harder exam. Unless the owner said it, a list of words found it, and that can be wrong."
 )
 
 
@@ -189,6 +190,7 @@ def _job(j: dict[str, Any]) -> dict[str, Any]:
         "job": cut(j["name"]),
         "named_by": "the app" if j["named_by_the_app"] else "Distill, from calls the app gave no name",
         "stands_in_the_way": cut(j["stands_in_the_way"]),
+        "touches": _touches(j["touches"]),
         "more_conversations_needed": known(j["more_conversations"]),
         "calls": known(j["calls"]),
         "share_of_calls": _percent(j["share_of_calls"]),
@@ -205,6 +207,12 @@ def _job(j: dict[str, Any]) -> dict[str, Any]:
         "share_of_the_bill": _percent(j["share_of_the_bill"]),
         "own_machine_usd_a_week": known(j["machine_usd_a_week"]),
     }
+
+
+def _touches(t: dict[str, Any]) -> Any:
+    if t["said_by"] is None:
+        return UNKNOWN
+    return cut(t["kinds"]) or f"nothing, says {'its owner' if t['said_by'] == 'owner' else 'the list of words'}"
 
 
 def _percent(share: float | None) -> str:

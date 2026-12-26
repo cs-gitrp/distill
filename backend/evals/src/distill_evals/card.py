@@ -20,6 +20,7 @@ from typing import Any
 
 from distill_evals.decide import Decision, Rule
 from distill_evals.ledger import Entry, problems
+from distill_evals.safety import seen
 
 FAILURES_SHOWN = 20
 MADE_UP = "synthetic"  # where records come from that nobody real wrote
@@ -74,11 +75,12 @@ def make(
     evidence: Mapping[str, str],
     failures: Sequence[Mapping[str, Any]],
     caveats: Sequence[str],
+    cleared_by: str = "",
 ) -> dict[str, Any]:
     """`measured_at` is when the goldens were opened (UTC, as the ledger writes it). `evidence` is each file with its
     `fingerprint`. `learned_from` counts the records by where they come from: `synthetic` for made-up ones. `failures`
     are the goldens where the student did worse, all of them; the card shows the first ones and says how many there
-    are."""
+    are. `cleared_by` is the person who says that the job doesn't touch what its instructions make it look like."""
     slice_id = f"{serves.tenant}/{serves.task}"
     announced = _announced(ledger, entry, measured_at)
     fits = {"slice": slice_id, "dataset": dataset, "rule": json.loads(json.dumps(asdict(rule)))}
@@ -92,6 +94,9 @@ def make(
     for e in ledger:
         if e.kind == "result" and (e.body.get("weights"), e.body.get("dataset")) == (model["weights"], dataset):
             raise NotReady(f"these weights have already sat these goldens: entry {e.seq}")
+    looks_like = {k: why for k, why in seen({}, (serves.opening, serves.ending)).items() if k not in rule.touches}
+    if looks_like and not cleared_by:
+        raise NotReady(f"the job seems to touch {_and(looks_like)}: announce it as such, or say who knows better")
     if not learned_from:
         raise NotReady("the card doesn't say whose records the model learned from")
     shown = [dict(f) if set(learned_from) == {MADE_UP} else {"id": f["id"]} for f in failures[:FAILURES_SHOWN]]
@@ -112,12 +117,17 @@ def make(
         "more_goldens": decision.more_goldens,
         "numbers": {k: asdict(n) for k, n in numbers.items()},
         "must_pass": dict(must_pass),
+        "touches": {"announced": list(rule.touches), "looks_like": looks_like, "cleared_by": cleared_by or None},
         "evidence": dict(evidence),
         "failures": {"count": len(failures), "shown": shown},
         "caveats": list(caveats),
     }
     kept: dict[str, Any] = json.loads(json.dumps(card, allow_nan=False))  # as it will be read back
     return kept | {"hash": digest(kept)}
+
+
+def _and(found: Mapping[Any, str]) -> str:
+    return " and ".join(f"{kind} ({why})" for kind, why in found.items())
 
 
 def _announced(ledger: Sequence[Entry], number: int, measured_at: str) -> Entry:

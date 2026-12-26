@@ -124,7 +124,8 @@ Promote candidate S over current model T on a slice only if **all** hold:
    simulation it does in 2.5 to 3.3% at about 1,000 goldens and in up to 4.9% at the smallest sample, 436. Goldens from
    one document count as independent, which makes the interval a little too narrow; the card says how many documents.
 2. **Must-pass:** 100% pass. A case may be marked `report_only` when the current model fails it itself, before any
-   student has been trained; the card still shows it.
+   student has been trained; the card still shows it. A job that touches health, money, a loss or access (TRD §7.8) needs
+   at least 60 cases about each, asked three times and never wrong, none of them `report_only`, and condition 6 as well.
 3. **pass^k** (agent slices): lower bound of the CI of the difference > −(δ + 2 points).
 4. **Cost:** cost per task ≤ 1/3 of T's (point estimate), or the slice's own cost target if stricter.
 5. **Latency:** p95 total latency ≤ T's p95 × 1.1.

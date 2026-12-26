@@ -125,7 +125,7 @@ C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without 
 ### 5.2 Mine: find what a small model can take over
 
 **Built, not scored yet:** a first M1 without names for the slices, and M4 without the review queue. M2 has its engine
-and no screen. **Planned:** M3 and M5, whose hard gate is already in the decision rule (P4).
+and no screen. M5 on made-up jobs: no real job that touches health or money has gone through it. **Planned:** M3.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -133,7 +133,7 @@ and no screen. **Planned:** M3 and M5, whose hard gate is already in the decisio
 | M2 | **Opportunity board** | P0 | Each slice shows share of traffic, current cost per task, expected cost with a small model, and the chance it works. | Savings estimate within ±25% of the measured savings after promotion (checked on every promoted slice). |
 | M3 | **Distillability predictor** | P1 | A learned score for "a small model can match this slice", with an interval; says **"can't tell yet: need about N more runs"** when unsure. | Calibrated (ECE ≤ 0.1) once ≥ 30 slice outcomes exist; before that it is labelled "experimental" and uses a documented heuristic. |
 | M4 | **Golden set builder** | P0 | Held-out runs per slice, split by time (train on earlier weeks, test on later), plus a human review queue to confirm or fix goldens. | No run appears in both train and test; ≥ 200 reviewed goldens per promoted slice (or the slice's δ is widened, see EVALS). |
-| M5 | **Safety tags** (added in planning) | P0 | Slices that touch safety (CardioBot red flags, payments, deletion) are tagged "hard gate": any single regression blocks promotion. | Hard-gate slices never promote with a failed must-pass case (CI test with a planted failure). |
+| M5 | **Safety tags** (added in planning) | P0 | Jobs that touch health, money, a loss (something deleted or cancelled for good) or access are tagged, by a list of words or by the app's owner. Such a job needs cases of its own, and one wrong answer in them blocks promotion. | Hard-gate slices never promote with a failed must-pass case (CI test with a planted failure). |
 
 ### 5.3 Train: the cheapest-first ladder
 

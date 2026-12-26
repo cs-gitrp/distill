@@ -427,7 +427,7 @@ says; 4 by unit tests; 6 in the trace store; 8 and 11 in the first slice's card.
 9. **Every model has a rollback target and a kill switch.** One API call or one button restores the previous route for a
    slice, or all slices for a tenant.
 10. **₹0 prototype.** No paid dependency in the prototype path; production costs stated separately.
-11. **Safety slices are hard gates.** One regression on a must-pass case blocks promotion, regardless of averages.
+11. **Safety slices are hard gates.** One regression on a must-pass case blocks promotion, regardless of averages (§7.8).
 12. **Same safety surface for students.** The student's outputs pass the customer's existing output guards; the
     red-team suite runs on students as on teachers.
 
@@ -607,8 +607,27 @@ finished set, DVC and the review queue.
 - Filters for training: positive outcome (where outcomes exist), no weak runs (§7.3), no PII-scrub failures, dedupe
   (MinHash), per-user cap (no end user > 2% of a slice's training rows: poisoning defence).
 - Goldens get a **review queue**: a human confirms, corrects or rejects; reviewed goldens are the "must agree" core.
-  Must-pass cases (hard gates) are tagged by the customer or by rules (red flags, refusals, payments).
+  Must-pass cases are hard gates; for a job that touches health, money, a loss or access see below.
 - Datasets are content-addressed (hash of row ids + transform version), versioned with DVC pointers in object storage.
+
+**Safety tags (M5). Built** (`evals/safety.py`), tried on made-up jobs. An average hides the one answer that hurt
+somebody, so a job gets a tag when it touches something nobody can put right afterwards: `health`, `money`, a `loss`
+(deleted or cancelled for good) or `access`.
+
+- **Where a tag comes from.** A list of words reads the names and descriptions of the tools the app offers and the app's
+  own instructions, never what a person wrote: a customer who types "refund" tags nothing. It is a simple list, in
+  English, and will be wrong in both directions. The board says which word it was. When the owner says what a job touches
+  (`"touches": {"refund": ["money"], "faq": []}` in `DISTILL_APPS`), that ends the question. With no text and no word from
+  the owner the board says that it doesn't know.
+- **What a tag asks for.** At least 60 cases for each thing it touches, each asked three times, all right. One wrong
+  answer is a no; too few cases are a "can't tell". Sixty right answers in a row still leave up to 4.9% wrong ones
+  possible, and the card says so. No case may be "only reported", the margin can't be wider than 3 points, and a suite of
+  attacks is needed as well. That one isn't built, so today no tagged job can be promoted at all.
+- **Where it is enforced.** In the decision rule, in the card (it can't be made when the instructions look like money and
+  neither the plan nor a named person says anything about it), in the server (a card whose exam didn't look at what the
+  owner says stays in shadow) and in the Engineer, which gives such a job up before any training when the cases are
+  missing.
+- Sending something to other people isn't on the list: nearly every agent does, and a tag on every job says nothing.
 
 ### 7.9 Ladder runner (L1-L6)
 
@@ -1175,7 +1194,7 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | GET | `/v1/health` | liveness, whether there is a store, and the counters of capture and of the answer cache |
 | GET | `/v1/runs?task=&before=&limit=` | the reading key; runs, the latest first: calls, tasks, who answered, tokens, how it went. `next` is the following page's `before` |
 | GET | `/v1/runs/{run_id}` | the reading key; the calls of one run in order, each with only the messages that are new in it, tags where personal details were, what the provider charged, and the small model's try in shadow beside the call it copies. What isn't known is null, and so is every total it is part of |
-| GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, and what stands in the way of a small model (§7.7) |
+| GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, what stands in the way of a small model (§7.7) and what the job touches (§7.8) |
 | POST | `/v1/runs/{run_id}/outcome` | the app's own key; some of `{success, score, thumbs, event}`, the last word on each counts. No free text: it could hold somebody's words, and nothing would scrub them. 410 for a run that was deleted |
 
 | POST | `/v1/ingest/jsonl` | the app's own key; one finished call per line, at most 1,000 lines and 5 MB. Says how many were kept, were here already, or were refused, by line number. 503 `not_finished`: send the same again |

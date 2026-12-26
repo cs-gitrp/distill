@@ -150,7 +150,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] 200 DocuMind human labels (Chandan)
 - [ ] P3 judge calibration + PPI (code done 26 Dec 2026, all 11 bars met on made-up judges; no real judge until there are 200 labels)
 - [ ] S7 sampled judge in the canary
-- [ ] M5 safety tags + must-pass suites
+- [x] M5 safety tags: found by a list of words or said by the app's owner; 60 cases of its own for each thing a job touches,
+      and one wrong answer is a no. Tried on made-up jobs; the first real suite is CardioBot's (D2)
 - [ ] D2 CardioBot through the gateway (CardioSense branch)
 - [ ] D2 CardioBot slice with hard gates
 - [x] L10 licence gate + teacher policy table: 19 rows with quote, source and date (`config/teachers.json`), and no set

@@ -10,7 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlsplit
 
-from distill_core.events import Keep
+from distill_core.events import KINDS, Keep, Kind
 
 UPSTREAMS = {
     "groq": "https://api.groq.com/openai/v1",
@@ -41,6 +41,7 @@ class App:
     # request says so and names the user, conversation and sources it came from.
     explicit_content: bool = True
     reuse: Mapping[str, Reuse] = field(default_factory=dict)  # by task. One that isn't named is never cached
+    touches: Mapping[str, tuple[Kind, ...]] = field(default_factory=dict)  # by task, as its owner says; () is nothing
 
     @property
     def host(self) -> str | None:
@@ -80,7 +81,8 @@ def from_env(env: Mapping[str, str]) -> Settings:
     """`DISTILL_APPS` is a JSON list; keys and upstream keys are named by variable, never written in it.
 
     An app may name tasks whose answers can be given again, each with its own terms; `{}` stands for these:
-    `"cache": {"faq": {"minutes": 60, "shared": false}}`.
+    `"cache": {"faq": {"minutes": 60, "shared": false}}`. It may also say which of its tasks touch something nobody can
+    put right afterwards, and which don't, though they look like it: `"touches": {"refund": ["money"], "faq": []}`.
     """
     apps: dict[str, App] = {}
     for row in json.loads(env.get("DISTILL_APPS", "[]")):
@@ -101,6 +103,7 @@ def _app(row: Mapping[str, Any], env: Mapping[str, str]) -> App:
         keep=keep,
         explicit_content=bool(row.get("explicit_content", True)),
         reuse=reuse,
+        touches={task: _touches(task, kinds) for task, kinds in row.get("touches", {}).items()},
     )
 
 
@@ -115,6 +118,12 @@ def _reuse(task: str, terms: Any) -> Reuse:
     if isinstance(minutes, bool) or not isinstance(minutes, int | float) or not 0 < minutes <= DAY_MINUTES:
         raise ValueError(f"cache for {task!r}: minutes go up to {DAY_MINUTES}, a day")
     return Reuse(minutes * 60.0, shared)
+
+
+def _touches(task: str, kinds: Any) -> tuple[Kind, ...]:
+    if not task or not isinstance(kinds, list) or not all(k in KINDS for k in kinds):
+        raise ValueError(f"touches for {task!r}: a list of {', '.join(KINDS)}, or [] for nothing")
+    return tuple(k for k in KINDS if k in kinds)
 
 
 def need(env: Mapping[str, str], name: str) -> str:

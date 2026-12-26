@@ -24,12 +24,13 @@ import json
 import logging
 import os
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from pathlib import Path
 from typing import Any
 
 from distill_core import clock
+from distill_core.events import Kind
 from distill_core.replies import check_reads
 from distill_evals.card import MADE_UP, NotReady, approvable, fingerprint
 from distill_gateway.app import SMALL, error, read_within
@@ -70,16 +71,23 @@ class Slice:
         return "/".join(self.key)
 
 
-def from_env(env: Mapping[str, str], root: Path | None = None) -> list[Slice]:
-    """`root` is the folder the cards' paths count from: DISTILL_ROOT, or else where the server was started."""
+def from_env(
+    env: Mapping[str, str], root: Path | None = None, owner_says: Mapping[Key, Sequence[Kind]] | None = None
+) -> list[Slice]:
+    """`root` is the folder the cards' paths count from: DISTILL_ROOT, or else where the server was started.
+    `owner_says` is what tasks touch that nobody can put right afterwards (`App.touches`)."""
     root = root or Path(env.get("DISTILL_ROOT", "").strip() or ".")
-    found = [_slice(row, env, root) for row in json.loads(env.get("DISTILL_SLICES", "").strip() or "[]")]
+    found = [
+        _slice(row, env, root, owner_says or {}) for row in json.loads(env.get("DISTILL_SLICES", "").strip() or "[]")
+    ]
     if len({s.key for s in found}) != len(found):
         raise ValueError("DISTILL_SLICES names one task twice")
     return found
 
 
-def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
+def _slice(
+    row: Mapping[str, Any], env: Mapping[str, str], root: Path, owner_says: Mapping[Key, Sequence[Kind]]
+) -> Slice:
     s = row["student"]
     student = Student(
         name=s["model"],
@@ -95,7 +103,7 @@ def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
         return out
     path = root / row["card"]
     try:
-        return _with_card(out, json.loads(path.read_text(encoding="utf-8")), root)
+        return _with_card(out, json.loads(path.read_text(encoding="utf-8")), root, owner_says.get(out.key, ()))
     except NotReady as e:  # it can still run in shadow
         log.warning("%s: its card can't be approved: %s", out.name, e)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
@@ -103,7 +111,7 @@ def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
     return out
 
 
-def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
+def _with_card(s: Slice, card: Mapping[str, Any], root: Path, owner_says: Sequence[Kind]) -> Slice:
     print_, serves = approvable(card), card["serves"]
     here = {"tenant": s.tenant, "app": s.app, "task": s.task, "reads": dict(s.reads)}
     for what, mine in (here | {"model": s.student.model}).items():
@@ -111,6 +119,8 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
             raise NotReady(f"it is about another {what}: {serves[what]!r}")
     if not serves["opening"].startswith(s.opening):
         raise NotReady(f"it is about another opening: {serves['opening'][:80]!r}")
+    if missed := [k for k in owner_says if k not in card["rule"]["touches"]]:
+        raise NotReady(f"its owner says that it touches {' and '.join(missed)}, and its exam didn't look at that")
     if card["evidence"].get(serves["cases"]) != fingerprint(root / serves["cases"]):
         raise NotReady("the must-pass cases here are not those of its exam: new cases go in a file of their own")
     if s.student.timeout_s <= serves["slow_s"]:

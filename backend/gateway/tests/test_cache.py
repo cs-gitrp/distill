@@ -343,10 +343,13 @@ def test_it_is_off_until_a_task_is_named():
         {"cache": {"faq": {"minutes": True}}},
         {"cache": {"faq": {"minutes": "5"}}},
         {"cache": {"faq": True}},
+        {"touches": {"faq": "money"}},
+        {"touches": {"faq": ["mony"]}},
+        {"touches": {"": ["money"]}},
         {"cache": {"": {}}},
         {"cache": {"faq": {}}, "keep": "off"},
     ],
 )
 def test_a_setup_that_is_unclear_does_not_start(row):
-    with pytest.raises(ValueError, match=r"cache for|nothing may be kept"):
+    with pytest.raises(ValueError, match=r"cache for|touches for|nothing may be kept"):
         settings(**row)

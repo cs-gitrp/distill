@@ -399,6 +399,21 @@ class TraceStore:
         with self._held():
             return self._rows(sql, [tenant, app, self._clock() - self._keep_s])
 
+    def examples(self, tenant: str, app: str, of_each: int = 60, most: int = 2_000) -> list[dict[str, Any]]:
+        """The text of the newest calls of each job the app gave a name, to see what kind of work it is."""
+        sql = f"""
+            SELECT r.request_id AS id, coalesce(r.run_id, r.request_id) AS run, r.task, r.user_code AS person,
+                q.train AS request
+            FROM requests r
+            JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
+            WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ? AND r.status = 200 AND r.completed AND {MAY_TEACH}
+                AND r.endpoint = 'chat/completions' AND r.task IS NOT NULL AND q.train IS NOT NULL
+            QUALIFY row_number() OVER (PARTITION BY r.task ORDER BY r.started_at DESC, r.request_id) <= ?
+            ORDER BY row_number() OVER (PARTITION BY r.task ORDER BY r.started_at DESC, r.request_id), r.task
+            LIMIT ?"""  # noqa: S608
+        with self._held():
+            return self._rows(sql, [tenant, app, self._clock() - self._keep_s, of_each, most])
+
     def outcome(self, tenant: str, app: str, run_id: str) -> dict[str, str]:
         with self._held():
             return self._outcomes(tenant, app, [run_id]).get(run_id, {})

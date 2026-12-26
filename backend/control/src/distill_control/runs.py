@@ -96,8 +96,12 @@ def add_runs(
         app = reader(request)
         if isinstance(app, Response) or store is None:
             return app  # type: ignore[return-value]
+        says = next((a.touches for a in settings.apps.values() if (a.tenant, a.name) == (app.tenant, app.name)), {})
         calls = await run_in_threadpool(store.calls, app.tenant, app.name)
-        return JSONResponse(await run_in_threadpool(board, calls, prices.models, prices.machine_usd_per_hour))
+        texts = await run_in_threadpool(store.examples, app.tenant, app.name)
+        return JSONResponse(
+            await run_in_threadpool(board, calls, prices.models, prices.machine_usd_per_hour, texts, says)
+        )
 
     @api.get("/v1/runs/{run_id:path}", response_model=None)
     async def run(request: Request, run_id: str) -> Response:

@@ -131,6 +131,7 @@ def test_the_board_says_what_stands_in_the_way_and_what_it_cant_know(tmp_path):
             assert rewrite["job"] == "rewrite" and rewrite["provider_charged_usd"] == pytest.approx(0.0024)
             assert rewrite["provider_charged_usd_a_week"] == "not known"  # less than a day was seen
             assert {"too_few", "cost_unknown"} <= set(rewrite["stands_in_the_way"])
+            assert rewrite["touches"] == "not known"  # nothing of the app's own words could be made out
             assert plan["provider_charged_usd"] == plan["share_of_the_bill"] == "not known"
 
     asyncio.run(look())

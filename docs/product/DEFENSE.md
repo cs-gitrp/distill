@@ -230,6 +230,7 @@ One line per failure: what was tried, what happened, what changed.
 | **PPI** | Prediction-powered inference: correcting a judge's numbers using a small human-graded sample. |
 | **Golden set** | Held-out real jobs with known good answers, used to test, never to train. |
 | **Must-pass case** | A test that must pass every time (safety, money), regardless of averages. |
+| **Safety tag** | A mark on a job that touches health, money, a loss or access. It asks for 60 cases of its own, each right three times out of three. |
 | **Non-inferiority** | Proving "not worse by more than δ", rather than "better". |
 | **δ (margin)** | The most quality we accept losing, set before the test. |
 | **Bootstrap interval** | Resampling the test set many times to see how much the score could vary. |

@@ -149,10 +149,11 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
     logging.getLogger("httpx").setLevel(logging.WARNING)  # it writes whole addresses, and the webhook's is a secret
     rollouts, webhook = _set(env, "DISTILL_ROLLOUTS"), _set(env, "DISTILL_WEBHOOK")
     diary = Diary(Path(rollouts) if rollouts else None)
-    routes = routes_for(slices.from_env(env), diary, webhook)
+    settings, db = from_env(env), _set(env, "DISTILL_DB")
+    owner_says = {(a.tenant, a.name, task): kinds for a in settings.apps.values() for task, kinds in a.touches.items()}
+    routes = routes_for(slices.from_env(env, owner_says=owner_says), diary, webhook)
     if routes.keys():
         Patrol(routes).keep_going(diary.catch_up)
-    settings, db = from_env(env), _set(env, "DISTILL_DB")
     listed = _set(env, "DISTILL_PRICES")
     keep_text = db and env.get("DISTILL_KEEP_TEXT", "").strip() == "1"
     return build(
