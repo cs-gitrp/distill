@@ -1,0 +1,64 @@
+{
+ "commit": "58f0b01fda99fee8c17ef40a3970f0b2ff539c58",
+ "half": "second",
+ "pairs": "sha256:5f0f78fec13bed2055023dc3089f066537a856276c1cc0a834ad9abf3952cba1",
+ "rules": "sha256:07f6eb2060cb717c8ddb821fa12c2f42e8879da8134b82f0685ec5276894b95b",
+ "left_out_because_two_readers_disagree": 2,
+ "choice": "words, no model: two questions share an answer when their plain form (backend/gateway/src/distill_gateway/wording.py) is the same. The rules after the review of 26 Dec 2026",
+ "answer": "passed",
+ "score": {
+  "near_misses": 771,
+  "false_hits": 0,
+  "false_hit_share": 0.0,
+  "false_hit_share_95_upper": 0.0039,
+  "questions": 188,
+  "questions_with_a_false_hit": 0,
+  "questions_with_a_false_hit_95_upper": 0.0158,
+  "other_wordings_hit": "3/337",
+  "other_wordings_hit_by_language": {
+   "english": "2/251",
+   "hindi": "1/35",
+   "hinglish": "0/51"
+  },
+  "false_hits_by_kind": {
+   "amount": "0/27",
+   "comparison": "0/28",
+   "date": "0/63",
+   "language": "0/26",
+   "name": "0/32",
+   "negation": "0/71",
+   "number": "0/68",
+   "opposite": "0/77",
+   "order": "0/44",
+   "person": "0/48",
+   "scope": "0/80",
+   "subject": "0/111",
+   "unit": "0/34",
+   "who": "0/62"
+  },
+  "false_hits_by_language": {
+   "english": "0/524",
+   "hindi": "0/105",
+   "hinglish": "0/142"
+  },
+  "false_hits_in_full": []
+ },
+ "a_look_that_finds_nothing_ms": {
+  "1 KB before the question": {
+   "p50": 0.025,
+   "p99": 0.038
+  },
+  "90 KB before the question": {
+   "p50": 0.32,
+   "p99": 0.354
+  }
+ },
+ "keeping_a_streamed_answer_ms": {
+  "100 pieces": 0.26,
+  "1000 pieces": 2.59
+ },
+ "machine": {
+  "processors": 4,
+  "system": "linux"
+ }
+}

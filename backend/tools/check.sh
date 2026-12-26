@@ -1,14 +1,15 @@
 #!/usr/bin/env bash
-# Every check CI runs, side by side. Prints only what failed, then a summary.
+# Every check CI runs, and the unit tests of deploy/, side by side. Prints only what failed, then a summary.
 cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 run() { local name=$1; shift; ( "$@" >"$out/$name" 2>&1; echo $? >"$out/$name.rc" ) & }
-run lint uv run --no-sync ruff check .
-run format uv run --no-sync ruff format --check .
+run lint uv run --no-sync ruff check . ../deploy
+run format uv run --no-sync ruff format --check . ../deploy
 run types uv run --no-sync mypy
 # the gateway's tests open real sockets and wait on them; the rest is quick
 run tests-gateway uv run --no-sync pytest -q --tb=short gateway
 run tests-rest uv run --no-sync pytest -q --tb=short --ignore=gateway/tests
+run tests-deploy uv run --no-sync pytest -q --tb=short --rootdir ../deploy/chaos ../deploy/chaos
 run bars uv run --no-sync python tools/check_bars.py
 run gpu-ledger uv run --no-sync python tools/check_gpu_ledger.py
 run links uv run --no-sync python tools/check_links.py

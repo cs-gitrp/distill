@@ -1,0 +1,12 @@
+{
+  "chosen": "2026-12-26",
+  "bar": "evals/bars/2026-12-26-phase4-l1-cache-second-set.json",
+  "choice": "words, no model: two questions share an answer when their plain form (backend/gateway/src/distill_gateway/wording.py) is the same. The rules after the review of 26 Dec 2026",
+  "rules": "sha256:07f6eb2060cb717c8ddb821fa12c2f42e8879da8134b82f0685ec5276894b95b",
+  "pairs": "sha256:5f0f78fec13bed2055023dc3089f066537a856276c1cc0a834ad9abf3952cba1",
+  "practice": {
+    "false_hits": "0/483",
+    "other_wordings_hit": "38/222"
+  },
+  "note": "Written before any pair of the second set was scored. `backend/tools/score_cache.py second` refuses other rules or other pairs."
+}

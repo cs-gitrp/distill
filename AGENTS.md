@@ -6,8 +6,8 @@
   ruff, mypy, pytest, and the bar, GPU-ledger, link, ledger and evidence-card checks in `backend/tools/`. For
   `frontend/web`, run `npm test`, `npm run build` and `npm run types` there; for `frontend/sdk-ts`, `npm test`. CI also
   scans for secrets.
-- **Packages:** one per folder in `backend/` (`core/`, `gateway/`, `control/`, `learning/`, `envs/`, `serving/`, `sdk-py/`,
-  `mcp/`, `evals/`), each `src/distill_<name>`. `core` imports nothing else from this repo; everything may import `core`.
+- **Packages:** one per folder in `backend/` (`core/`, `gateway/`, `control/`, `learning/`, `engineer/`, `envs/`,
+  `serving/`, `sdk-py/`, `mcp/`, `evals/`), each `src/distill_<name>`. `core` imports nothing else from this repo; everything may import `core`.
   `harness/` is `src/meridian_harness`: it will be shared with other projects, so it never imports anything of Distill's.
 - **Pass bars** live in `evals/bars/`. A committed bar file never changes: a deviation is a new dated file. CI compares
   each one with its first commit.

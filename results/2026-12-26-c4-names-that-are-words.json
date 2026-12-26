@@ -1,0 +1,66 @@
+{
+ "date": "2026-12-26",
+ "what": "C4 scrubber on names that are also words, the half that was held back, scored once",
+ "run": "https://github.com/cs-gitrp/distill/actions/runs/51928682499",
+ "commit": "426ed09af0e4d554276d3126eb645a09e8f427db",
+ "script": "backend/tools/measure_scrubber.py",
+ "announced": "evals/bars/2026-12-26-phase1-c4-names-that-are-words.json",
+ "bars": {
+  "C4.word_names_small_letters": {
+   "bar": ">= 0.95",
+   "got": 0.8953,
+   "found": "590 of 659",
+   "passed": false
+  },
+  "C4.word_names_capitals": {
+   "bar": ">= 0.95",
+   "got": 1.0,
+   "found": "541 of 541",
+   "passed": true
+  },
+  "C4.phrases_touched": {
+   "bar": "<= 0.01",
+   "got": 0.0,
+   "found": "0 of 300",
+   "passed": true
+  }
+ },
+ "what_it_means": "Somebody whose first name is an English word that is hardly a name in the census, such as Star or Bright, is missed about one time in ten when the name is written in small letters. With a capital nobody was missed.",
+ "honest_limits": [
+  "the builder of the scrubber wrote this set, so it is no blind set",
+  "55 of the 69 misses are two names, 'star' and 'bright', on their own",
+  "37 of 87 times the same word, meant as a word, was hidden along with the person"
+ ],
+ "result": {
+  "people with capitals": [
+   "541/541",
+   1.0
+  ],
+  "people in small letters": [
+   "590/659",
+   0.8953
+  ],
+  "phrases touched": [
+   "0/300",
+   0.0
+  ],
+  "the word itself hidden": [
+   "37/87",
+   0.4253
+  ],
+  "people missed": {
+   "star": 29,
+   "bright": 26,
+   "bright verma": 2,
+   "jolly biswas": 2,
+   "bright chawla": 2,
+   "jolly gill": 1,
+   "candy gill": 1,
+   "bright rao": 1,
+   "mini rao": 1,
+   "candy biswas": 1,
+   "star chawla": 1,
+   "star nair": 1
+  }
+ }
+}

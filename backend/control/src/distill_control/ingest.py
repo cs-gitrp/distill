@@ -320,6 +320,8 @@ def event(line: Mapping[str, Any], app: App, coder: Coder, most_text: int, oldes
     asked, answered = _written(request), _written(response)
     text = keep is Keep.CONTENT and "messages" in request and max(len(asked), len(answered)) <= most_text
     run, task, model = _said(line, "run"), _said(line, "task"), request.get("model")
+    if run and "\n" in run:  # nobody could open it: a run is read by its id in an address
+        raise Refused("`run` holds a line break")
     return CaptureEvent(
         request_id=coder.code("import", app.tenant, f"{app.name}\x1f{name}"),
         tenant=app.tenant,

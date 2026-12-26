@@ -26,9 +26,9 @@ requests) have no date yet.
 ## Branching and release flow
 
 - Monorepo `distill` (public) in two halves (Chandan, 24 Dec 2026): `backend/` (`core/`, `gateway/`, `control/`,
-  `learning/`, `envs/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `harness/`, `tools/`) and `frontend/` (`web/`, `sdk-ts/`). Shared at the top:
-  `evals/bars/` (pre-registered pass bars), `results/`, `deploy/` (the Space; Helm, kind and Terraform in phase 7),
-  `docs/`, `adr/`.
+  `learning/`, `engineer/`, `envs/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `harness/`, `tools/`) and `frontend/`
+  (`web/`, `sdk-ts/`). Shared at the top: `evals/bars/` (pre-registered pass bars), `results/`, `deploy/` (the Space; Helm,
+  kind and Terraform in phase 7), `docs/`, `adr/`.
 - One short-lived branch per feature (`feat/gateway`, `feat/ladder-sft` ...), daily commits; a PR per feature titled with
   its ID ("C1: gateway"); CI must pass; **merge commits only**.
 - **DocuMind and CardioSense changes** (provider entry, headers, `GUIDE_GROQ_URL`) are made in those repos on their own
@@ -95,15 +95,17 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 - [x] C1 gateway pass-through + conformance subset (100 of 100 identical)
 - [x] C1 capture + fail-open
+- [ ] C4 people called Star or Bright, in small letters (ADR-0015): close the gap and score it on a new set, before the
+      first trace from real users
 - [ ] D1 DocuMind provider + headers: written in DocuMind (PR #70) and off by default; a run through it is still to be
       shown
 - [x] C5 import of JSON lines, OpenTelemetry (JSON) and Langfuse exports, on made-up data. DocuMind's own history stays
       out: it is from before its privacy page told people about training
 - [ ] C5 scores of an export as outcomes (which score means success is the app's to say)
-- [x] C4 scrubber v1 + seeded PII set: 98.3% of the kinds it looked for, 100% of Aadhaar/PAN/card numbers, scored once
-      on 24 Dec on sentences we made up (`results/2026-12-24-c4-scrubber.json`). Home addresses and birth dates in a
-      sentence aren't looked for. It has changed since and that test half is used up: a second, blind test set comes
-      next, and today's version has no score yet. It used to take ordinary phrases for names ("Where Based Paint") and
+- [x] C4 scrubber v1 + seeded PII set: 743 of 750 details and all Aadhaar/PAN/card numbers, scored once on 26 Dec on a
+      blind second set (`results/2026-12-26-c4-second-set.json`). Home addresses and birth dates in a sentence aren't
+      looked for. Names that are also words miss one of their three bars: 89.5% in small letters, against 95%
+      (`results/2026-12-26-c4-names-that-are-words.json`). It used to take ordinary phrases for names ("Where Based Paint") and
       swap those words everywhere, also in the app's own instructions: a rehearsal on 25 Dec lost 6 of 534 prompts to
       this (1.1%; the job stops above 1%, and did). Now 1 of the same 534 (ADR-0015)
 - [ ] C3 stitcher: built; to be scored on the recording
@@ -144,20 +146,21 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 25 | BFCL forgetting harness; **P8** red-team on students (promptfoo, PyRIT) | Base vs student BFCL subset; red-team paired report |
 | 26 | DocuMind `plan` and `verify` slices end to end; `verify` compared with DocuMind's M2 | **Milestone M2:** two more slices with cards; M2 comparison published |
 
-- [ ] P2 step-level grading + pass^k
+- [ ] P2 step-level grading + pass^k (code done 26 Dec 2026; step agreement on `rewrite` and a 2-step slice still has to be measured)
 - [ ] C6 outcome signals: an app can say how a run went and it joins its run; DocuMind doesn't send its thumbs yet
 - [ ] Review queue UI
 - [ ] 200 DocuMind human labels (Chandan)
-- [ ] P3 judge calibration + PPI
+- [ ] P3 judge calibration + PPI (code done 26 Dec 2026, repaired after a review; all 22 bars met on made-up judges; no real judge until there are 200 labels, and others for its rates)
 - [ ] S7 sampled judge in the canary
-- [ ] M5 safety tags + must-pass suites
+- [x] M5 safety tags: found by a list of words or said by the app's owner; 60 cases of its own for each thing a job touches,
+      and one wrong answer is a no. Tried on made-up jobs; the first real suite is CardioBot's (D2)
 - [ ] D2 CardioBot through the gateway (CardioSense branch)
 - [ ] D2 CardioBot slice with hard gates
 - [x] L10 licence gate + teacher policy table: 19 rows with quote, source and date (`config/teachers.json`), and no set
       without a `yes` or a signature. Groq's terms came out as "ask", so training on DocuMind's own Groq answers waits
       for a signed file; the self-hosted teacher doesn't (ADR-0016)
 - [ ] BFCL forgetting harness
-- [ ] P8 red-team on students
+- [ ] P8 red-team on students (480 attacks on `rewrite` built 26 Dec 2026, bars registered; no student asked yet)
 - [ ] `plan` slice card
 - [ ] `verify` slice card + M2 comparison
 
@@ -201,10 +204,13 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 42 | **M2** opportunity board: savings estimate, heuristic distillability, "can't tell yet: N more runs" | Board shows N from EVALS §4.4 |
 | 43 | **M1** mining v2: bge-m3, UMAP and HDBSCAN for the calls v1 leaves over, slice ids that stay the same; **C8** embedding check for paraphrases; **M3** LightGBM predictor scaffold (trains once ≥ 30 outcomes; "experimental" label until then) | Purity ≥ 0.85 with those calls included; ids unchanged on a second run; a planted paraphrase of a benchmark question caught; calibration report code ready; label shown |
 
-- [x] L1/S5 answer cache: exact, and reworded by rules (0 of 489 near-misses wrong, 14% of the rewordings found)
-- [ ] L1 a second set of near-misses, written against the rules by somebody else. `reworded` is closed until it passes
-- [ ] L2 cheaper-model rung
-- [ ] L3 GEPA rung
+- [x] L1/S5 answer cache for the same request. For other wordings, rules were tried, passed their bar (0 of 771 near-misses
+      wrong) and found 3 of 337 rewordings somebody else had written, so they were taken out (ADR-0012)
+- [ ] L2 cheaper-model rung: built (price, companies and terms first, then the same questions as everybody). On the real
+      token counts 5 of 12 offers are cheap enough and none may be asked yet. Waits for its entry in the ledger; a yes
+      from DocuMind's owner to one of them opens it
+- [ ] L3 GEPA rung: built, tried on the real recording with stand-ins for both models. Waits for L2's entry, then one GPU
+      session
 - [ ] L6 tutor
 - [ ] L6 OPD result
 - [ ] OPD on tau2 or second slice
@@ -245,12 +251,14 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 55 | **A7** A2A card; **A8** AG-UI stream; **U6** Engineer timeline UI | Timeline updates < 1 s after a step |
 | 56 | Autonomous run on a new DocuMind slice (human only at approval) | **Milestone M5:** ledger shows the whole ladder run by the Engineer |
 
-- [ ] A1 harness + action set: the harness is built and tested (`backend/harness`, ADR-0010), moved forward while the GPU
-      hours were used up; no action set, planner or `SliceState` yet
-- [ ] A3/A4 policies, budgets, approvals: budgets and approvals are in the harness; no policies yet
+- [x] A1 harness + action set for one card (`backend/harness`, `backend/engineer`; ADR-0010, ADR-0017): tried on 300 made-up
+      jobs, [no rule broken](../../results/2026-12-26-engineer-made-up.json)
+- [ ] A1 a lab that starts real Kaggle jobs, after the first real run was done by hand; then the other rungs
+- [ ] A3/A4 policies, budgets, approvals: budgets, approvals and the order of things are in code; no rules per tenant yet
 - [ ] A5 memory + quarantine + injection tests
 - [ ] A2 lifecycle workflow + resume test
-- [ ] A6 MCP server + MCP App
+- [x] A6 MCP server: look and roll back (26 Dec 2026)
+- [ ] A6 card as an MCP App, savings, start, OAuth (after B2)
 - [ ] A7 A2A card
 - [ ] A8 AG-UI + U6 timeline
 - [ ] Autonomous slice run
@@ -266,12 +274,15 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 61 | **K1/K2** Evidently drift + retrain triggers; **K3** MLflow registry + lineage | Planted drift triggers a ledger entry |
 | 62 | **K4** FinOps + counterfactual accounting; Grafana dashboards; SLO alerts | Savings in three labelled views for DocuMind |
 
-- [ ] Helm + kind + ArgoCD
-- [ ] Argo Rollouts + CI drill
+- [x] Helm + kind (26 Dec 2026, ADR-0014)
+- [ ] ArgoCD
+- [x] Rollback drill in CI (4.0 s, stand-in models)
+- [ ] Argo Rollouts
 - [ ] Redpanda + ClickHouse + driver tests
-- [ ] Chaos + k6
+- [x] Chaos + k6 (26 Dec 2026: every chaos bar met; overhead met at 50 a second, 6 of 9 times at 200, missed at 1,000)
+- [ ] Records written many at a time, then the recorder as a process of its own (what the 1,000 a second need first: ADR-0014)
 - [ ] K1/K2 drift + triggers
-- [ ] K3 registry + lineage
+- [ ] K3 registry + lineage (engine done 26 Dec 2026, in the trace store instead of MLflow: ADR-0022; its screen and the first real model are left)
 - [ ] K4 FinOps + dashboards + SLO alerts
 
 ## Phase 8: SaaS (days 63-69)
@@ -292,7 +303,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] B3 billing (test mode)
 - [ ] B4 webhooks + Slack + n8n
 - [ ] K5 weekly report
-- [ ] C7/B5 retention + deletion + privacy page
+- [ ] C7/B5 retention + deletion + privacy page (retention, deletion and its report done 26 Dec 2026; DocuMind's page needs one more sentence before a model learns from real records)
 - [ ] C2 spans and `run.tool`, which need a place on the server (Python and TypeScript SDKs, OTLP/JSONL ingest done 26 Dec 2026)
 - [ ] B6 Agent Skill + docs
 - [ ] U2 trace explorer
@@ -336,8 +347,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 2. Create free accounts when their phase starts (Neon or Supabase, Upstash, Stripe test mode, Slack workspace); keys go
    only into `.env` files on E: or Space secrets, never into chat.
 3. Say "push" for the DocuMind and CardioSense integration branches (Distill's own daily batches need no asking).
-4. Label about 200 DocuMind items (day 20) and about 200 CardioBot items (day 23), and play the user on 30 tau2 tasks
-   for each agent, blind (from day 36; about 3-4 hours in total).
+4. Label about 200 DocuMind items (day 20) and about 200 CardioBot items (day 23), which lets a judge in, and other
+   items for every rate that judge is to give (ADR-0020). Play the user on 30 tau2 tasks for each agent, blind (from day
+   36; about 3-4 hours in total).
 5. Be the approver for every promotion in the demo and dogfood.
 6. Check the Hinglish behaviour of the CardioBot student by ear.
 7. Decide the open questions below.

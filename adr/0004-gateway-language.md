@@ -31,4 +31,12 @@ Faster to build and explain; a clear, measured reason to change later instead of
 | 1 | 1.39 ms | 1.78 ms | 1.78 ms |
 | 10 | 1.43 ms | 3.57 ms | 7.56 ms |
 
-The gate itself (1,000 requests a second, on kind) is still to be run.
+## The gate, first run
+
+26 Dec 2026, on kind ([results](../results/2026-12-26-gateway-overhead.json)): missed. At 50 requests a second the gateway
+adds 2.9 to 5.7 ms (p99), at 200 it stays under 15 ms in 6 runs of 9, at 1,000 it is far too slow. Python stays for now,
+because the gate counts after profiling and fixes. The profile is made; what it points at first is the store, not the
+language: each record is written with statements of its own (ADR-0014). Then the gate runs again.
+
+The gate doesn't say how many apps there are. That one app whose provider hangs may not slow down another is a bar of its
+own since ([P7.neighbour](../evals/bars/2026-12-26-phase7-neighbour.json)).

@@ -1,0 +1,63 @@
+{
+  "registered": "2026-12-26",
+  "phase": "7",
+  "source": "docs/product/EVALS.md section 2 (fail-open), section 10 (rollback time); adr/0014",
+  "rule": "Written before any result exists. Never edited: a deviation is a new dated file in this folder. A miss is published.",
+  "adds_to": "C1.fail_open in 2026-12-24-phase1.json (store, router and student taken away: every request succeeds). These say what succeeds means in a cluster, and add the rest that can go away.",
+  "setup": "One GitHub Actions machine, one kind node, the chart in deploy/helm/distill, stand-ins for the provider and the students. About 29 requests a second leave by the clock while one thing after another is taken away (deploy/chaos/suite.py). A run counts only if every fault is proven to have taken effect and the same calls straight to the provider all succeed.",
+  "succeeds": "The customer gets exactly the bytes the provider (or the student that answered) sent for this request, refusals included, no more than 5 seconds later than that model took. Anything else is a failure, whoever is to blame.",
+  "bars": [
+    {
+      "id": "P7.answered",
+      "evals": "2",
+      "metric": "requests to the front that succeed while the store's disk is full, silent or broken, the scrubber is killed, a student is dead, cut off or talks nonsense, the provider is slow, the webhook is gone, the server's process is killed, its pod is deleted, or everything is updated",
+      "op": "==",
+      "value": 1.0,
+      "unit": "share",
+      "measured_on": "the whole run except the phase where a front pod itself is killed, one try each, no retries",
+      "note": "a streamed answer that had begun in a process that was killed can't be finished by anyone: these are counted apart and published"
+    },
+    {
+      "id": "P7.answered_sdk",
+      "evals": "2",
+      "metric": "the same through the front with the OpenAI library's usual two retries, also while a front pod is killed",
+      "op": "==",
+      "value": 1.0,
+      "unit": "share",
+      "measured_on": "the whole run, answers that are not streamed"
+    },
+    {
+      "id": "P7.recording_back",
+      "evals": "2",
+      "metric": "seconds from the end of a fault until a new request is found in the store, without anyone touching Distill",
+      "op": "<=",
+      "value": 120,
+      "unit": "s",
+      "measured_on": "the slowest fault. After the disk broke: from when it is mounted again and the pod is started, which a person does"
+    },
+    {
+      "id": "P7.rollouts_kept",
+      "evals": "2",
+      "metric": "rollouts a fault had nothing to do with that are on the same step afterwards, and rollbacks that are on the disk",
+      "op": "==",
+      "value": 1.0,
+      "unit": "share",
+      "measured_on": "every slice after every fault"
+    },
+    {
+      "id": "P7.stop_keeps_records",
+      "evals": "2",
+      "metric": "requests the server answered around a planned update that are in the store afterwards",
+      "op": "==",
+      "value": 1.0,
+      "unit": "share",
+      "measured_on": "every request the server sent on during the update"
+    }
+  ],
+  "measured_without_a_bar": [
+    "how long the server alone, without front and spares, answers nobody when it is killed, deleted or updated, and what customers see then, with and without the library's retries",
+    "requests answered by a spare, which are not recorded",
+    "requests the provider got twice",
+    "what customers without retries see while a front pod is killed"
+  ]
+}

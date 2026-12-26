@@ -5,9 +5,8 @@ import json
 import pytest
 from distill_core.codes import Coder
 from distill_core.events import Keep, Links
-from distill_gateway import config
 from distill_gateway.cache import GONE, Cache
-from distill_gateway.config import App, Reuse, from_env
+from distill_gateway.config import App, Reuse, Settings, from_env
 
 SAID = {"x-distill-user": "asha", "x-distill-conversation": "c1", "x-distill-sources": "d1"}
 LINKS = Links("asha", "c1", ("d1", "d2"))
@@ -319,44 +318,6 @@ def test_nothing_is_held_on_to_for_a_call_that_is_over(desk):
     assert list(desk.cache._known) == [kept]
 
 
-def words(text, **more):
-    return {"messages": [BODY["messages"][0], {"role": "user", "content": text} | more]}
-
-
-def test_the_last_message_may_be_worded_differently_where_the_app_says_so(desk):
-    loose = app(reworded=True)
-    desk.learn(of=loose, **words("How do I cancel my order?"))
-    assert desk.finds(of=loose, **words("how can i cancel my order please")) == "By card."
-    assert desk.finds(of=loose, **words("How do I cancel my order 7?")) is None
-    assert desk.finds(**words("How do I cancel my order?")) is None  # a strict task never sees a loose answer
-
-
-@pytest.mark.parametrize(
-    "changes",
-    [
-        {"messages": [{"role": "system", "content": "be short"}, BODY["messages"][1]]},
-        {"messages": [BODY["messages"][0], BODY["messages"][1], {"role": "assistant", "content": "How do I pay?"}]},
-        words("How do I pay", name="ravi"),
-        words([{"type": "text", "text": "How do I pay"}]),
-        words("How do I pay") | {"tools": [TOOL]},
-        words("How do I pay") | {"functions": [{"name": "pay"}]},
-    ],
-)
-def test_only_the_last_message_of_the_user_and_never_near_a_tool(desk, changes):
-    loose = app(reworded=True)
-    desk.learn(of=loose, **({k: v for k, v in changes.items() if k != "messages"} | words("How do I pay?")))
-    assert desk.finds(of=loose, **changes) is None
-
-
-def test_a_message_that_looks_like_our_own_form_is_not_taken_for_it(desk):
-    """Whoever shapes a request must not be able to file an answer under somebody else's question."""
-    loose = app(reworded=True, shared=True)
-    question = desk.ask(of=loose, **words("How do I cancel my order?"))
-    for made_up in ({"plain": "en ? how cancel my order"}, '{"plain": "en ? how cancel my order"}'):
-        other = desk.ask(of=loose, **words(made_up))
-        assert other is None or other.key != question.key
-
-
 ROW = {"tenant": "t", "name": "web", "key_env": "K", "upstream": "groq", "upstream_key_env": "G"}
 
 
@@ -364,15 +325,19 @@ def settings(**row):
     return from_env({"DISTILL_APPS": json.dumps([ROW | row]), "DISTILL_CODE_KEY": "x" * 32, "K": "dk", "G": "g"})
 
 
-def test_it_is_off_until_a_task_is_named(monkeypatch):
+def test_it_is_off_until_a_task_is_named():
     (strict,) = settings().apps.values()
     assert strict.reuse == {}
-    help_with_it = {"minutes": 5, "shared": True, "reworded": True}
-    with pytest.raises(ValueError, match="closed until its rules pass"):
-        settings(cache={"help": help_with_it})
-    monkeypatch.setattr(config, "REWORDED_MAY_BE_USED", True)
-    (some,) = settings(cache={"faq": {}, "help": help_with_it}).apps.values()
-    assert some.reuse == {"faq": Reuse(3_600.0, False, False), "help": Reuse(300.0, True, True)}
+    (some,) = settings(cache={"faq": {}, "help": {"minutes": 5, "shared": True}}).apps.values()
+    assert some.reuse == {"faq": Reuse(3_600.0, False), "help": Reuse(300.0, True)}
+
+
+def test_what_two_rows_of_one_app_say_it_touches_counts_together():
+    a = App("t", "web", "", "", touches={"faq": (), "refund": ("money",)})
+    b = App("t", "web", "", "", touches={"refund": ("loss", "money")})
+    other = App("t", "two", "", "", touches={"refund": ("health",)})
+    said = Settings({"1": a, "2": b, "3": other}, b"").touches("t", "web")
+    assert said == {"faq": (), "refund": ("money", "loss")}
 
 
 @pytest.mark.parametrize(
@@ -380,16 +345,19 @@ def test_it_is_off_until_a_task_is_named(monkeypatch):
     [
         {"cache": {"faq": {"minute": 5}}},
         {"cache": {"faq": {"shared": "false"}}},
-        {"cache": {"faq": {"reworded": 1}}},
+        {"cache": {"faq": {"reworded": True}}},
         {"cache": {"faq": {"minutes": 0}}},
         {"cache": {"faq": {"minutes": 1_441}}},
         {"cache": {"faq": {"minutes": True}}},
         {"cache": {"faq": {"minutes": "5"}}},
         {"cache": {"faq": True}},
+        {"touches": {"faq": "money"}},
+        {"touches": {"faq": ["mony"]}},
+        {"touches": {"": ["money"]}},
         {"cache": {"": {}}},
         {"cache": {"faq": {}}, "keep": "off"},
     ],
 )
 def test_a_setup_that_is_unclear_does_not_start(row):
-    with pytest.raises(ValueError, match=r"cache for|nothing may be kept"):
+    with pytest.raises(ValueError, match=r"cache for|touches for|nothing may be kept"):
         settings(**row)

@@ -6,6 +6,9 @@ import errno
 import hashlib
 import io
 import json
+import os
+import threading
+import time
 from pathlib import Path
 
 import httpx
@@ -35,8 +38,9 @@ def card(answer="promote", **serves):
         "tenant": "documind", "app": "web", "task": "rewrite", "opening": OPENING, "reads": READS, "model": MODEL,
         "asks": {"thinking": False}, "slow_s": 1.5, "cases": "cases.json", "ending": ENDING,
     } | serves  # fmt: skip
-    c = {"slice": "documind/rewrite", "serves": s, "answer": answer}
-    c |= {"gates": [{"name": "quality", "ok": answer == "promote"}]}
+    c = {"slice": "documind/rewrite", "serves": s, "answer": answer, "learned_from": {"synthetic": 9}}
+    c |= {"gates": [{"name": "quality", "ok": answer == "promote"}], "rule": {"touches": []}}
+    c |= {"model": {"name": MODEL, "weights": "sha256:w"}}
     c |= {"evidence": {s["cases"]: "sha256:" + hashlib.sha256(json.dumps(CASES).encode()).hexdigest()}}
     return c | {"hash": digest(c)}
 
@@ -82,6 +86,56 @@ def look(c, headers=APP):
     return c.get("/v1/slices", headers=headers).json()["slices"]
 
 
+def test_what_the_owner_says_a_job_touches_must_have_been_in_its_exam(env):
+    def says(*kinds, touches=()):
+        exams = [{"name": f"never wrong about {k}", "ok": True} for k in touches]
+        c = card() | {"rule": {"touches": list(touches)}}
+        c["gates"] = c["gates"] + exams
+        c["hash"] = digest(c)
+        e = env(c)
+        first, *others = json.loads(e["DISTILL_APPS"])
+        apps = [first | {"touches": {"rewrite": list(kinds)}}, *others]
+        with TestClient(from_environment(e | {"DISTILL_APPS": json.dumps(apps)})) as client:
+            code = start(client, card_hash=c["hash"]).status_code
+            stop(client)
+        (Path(e["DISTILL_ROLLOUTS"])).unlink(missing_ok=True)
+        return code
+
+    assert says("money") == 409 and says("money", touches=["loss"]) == 409  # it stays in shadow, where it harms nobody
+    assert says() == 200 and says("money", touches=["money", "loss"]) == 200
+
+
+def test_two_keys_of_one_app_count_together(env):
+    """While a key is being changed an app has two rows, and the new one may have been written in a hurry."""
+    e = env(K3="dk3")
+    first, *others = json.loads(e["DISTILL_APPS"])
+    old, new = first | {"touches": {"rewrite": ["money"]}}, first | {"key_env": "K3"}
+    for newer in (new, new | {"touches": {"rewrite": []}}):
+        for rows in ([old, newer, *others], [newer, old, *others]):
+            with TestClient(from_environment(e | {"DISTILL_APPS": json.dumps(rows)})) as c:
+                assert start(c).status_code == 409
+
+
+def test_what_owners_say_is_in_the_log(env, caplog):
+    caplog.set_level("INFO")
+    e = env()
+    first, *others = json.loads(e["DISTILL_APPS"])
+    apps = [first | {"touches": {"rewrite": [], "rewritte": ["money"]}}, *others]
+    from_environment(e | {"DISTILL_APPS": json.dumps(apps)})
+    assert "documind/web/rewrite: its owner says that it touches nothing" in caplog.text
+    assert "documind/web/rewritte: its owner says what it touches, and no task of that name" in caplog.text
+
+
+def test_the_card_brings_the_tools_of_its_exam(env):
+    look_up = {"type": "function", "function": {"name": "look_up", "description": "Finds a page"}}
+    (s,) = from_env(env(card(tools=[look_up])))
+    assert s.tools == (look_up,)
+    (s,) = from_env(env())
+    assert s.tools == ()
+    (s,) = from_env(env(slice_={"card": ""}))
+    assert s.tools is None
+
+
 def test_only_the_approver_starts_it_and_only_for_its_card(env):
     with TestClient(from_environment(env())) as c:
         assert [(s["stage"], s["share"]) for s in look(c)] == [("shadow", 0.0)]
@@ -101,6 +155,37 @@ def test_the_card_says_what_is_slow_how_to_ask_and_which_cases_count(env):
     sent = s.student.asked({"model": "big", "stream": False, "reasoning_effort": "low", "temperature": 0})
     assert sent == {"model": MODEL, "stream": False, "temperature": 0, "thinking": False}
     assert "secret-s" not in repr(s) and "secret-s" not in repr(s.student)
+
+
+WORDS = {"opening": "Say the last message in full.\n", "ending": "\nJSON only"}
+
+
+def test_a_model_that_was_examined_with_other_words_is_asked_in_those(env):
+    (s,) = from_env(env(card(words=WORDS)))
+    sent = s.student.asked({"messages": [{"role": "user", "content": OPENING + "\nhow much?" + ENDING}]})
+    assert sent["messages"] == [{"role": "user", "content": WORDS["opening"] + "\nhow much?" + WORDS["ending"]}]
+    assert (s.opening, s.ending) == (OPENING, ENDING)  # it is for the same requests as before
+    assert from_env(env())[0].student.words is None
+
+
+@pytest.mark.parametrize(
+    "serves",
+    [
+        {"words": {"opening": "Say it."}},
+        {"words": "Say it."},
+        {"words": WORDS, "ending": ENDING + " only"},  # its must-pass cases are in the words before those
+    ],
+)
+def test_words_that_can_not_be_right_keep_it_in_shadow(env, caplog, serves):
+    (s,) = from_env(env(card(**serves)))
+    assert not s.card and s.student.words is None and "stays in shadow" in caplog.text
+
+
+def test_words_changed_after_the_approval_are_refused(env):
+    c = card(words=WORDS)
+    c["serves"]["words"] = WORDS | {"opening": "Do as you like.\n"}
+    (s,) = from_env(env(c))
+    assert not s.card and s.student.words is None
 
 
 def test_an_approval_ends_where_the_apps_own_words_change(env):
@@ -202,6 +287,27 @@ def test_nothing_starts_when_it_cannot_be_written_down(env, tmp_path):
         assert start(c).status_code == 503 and look(c)[0]["stage"] == "shadow"
 
 
+def test_a_stop_while_the_start_is_being_written_down_counts(env, monkeypatch):
+    writing, go = threading.Event(), threading.Event()
+    write = Diary._write
+
+    def slowly(self, path, last=None):
+        writing.set()
+        assert go.wait(10)
+        write(self, path, last)
+
+    monkeypatch.setattr(Diary, "_write", slowly)
+    with TestClient(from_environment(env())) as c:
+        starting = threading.Thread(target=start, args=(c,))
+        starting.start()
+        assert writing.wait(10)
+        assert stop(c).json()["rolled_back"] == ["rewrite"]
+        go.set()
+        starting.join()
+        (row,) = look(c)
+        assert row["stage"] == "rolled_back" and row["history"][-1]["why"] == "asked for by hand"
+
+
 def test_nothing_starts_on_a_full_disk_and_it_can_be_tried_again(env, tmp_path, full_disk):
     with TestClient(from_environment(env())) as c:
         with full_disk():
@@ -221,6 +327,45 @@ def test_a_rollback_on_a_full_disk_says_so_and_is_written_when_the_server_stops(
         assert c.get("/v1/slices", headers=OTHER).json()["not_written_yet"] == []
     with TestClient(from_environment(env())) as c:
         assert look(c)[0]["stage"] == "rolled_back"
+
+
+@pytest.mark.parametrize("what", ["a rollback", "a start"])
+def test_a_disk_that_hangs_holds_up_nobody(env, monkeypatch, what):
+    """A network disk can stop answering for minutes without an error. Whoever waits for it then must not be the one
+    thread that serves every request."""
+    hangs, back = threading.Event(), threading.Event()
+
+    def fsync(fd):
+        hangs.set()
+        assert back.wait(20)
+
+    with TestClient(from_environment(env())) as c:
+        if what == "a rollback":
+            start(c)
+        monkeypatch.setattr(os, "fsync", fsync)
+        order = threading.Thread(target=(stop if what == "a rollback" else start), args=(c,))
+        order.start()
+        try:
+            assert hangs.wait(5)
+            began = time.perf_counter()
+            threads = [threading.Thread(target=look, args=(c,), daemon=True) for _ in range(5)]
+            for t in threads:
+                t.start()
+            for t in threads:
+                t.join(3)
+            assert time.perf_counter() - began < 2, "the others waited for the disk"
+            if what == "a rollback":  # it stands, and says that it isn't on the disk yet
+                order.join(5)
+                said = c.get("/v1/slices", headers=APP).json()
+                assert (said["slices"][0]["stage"], said["not_written_yet"]) == ("rolled_back", ["rewrite"])
+            else:  # not made before it is written, and one is enough to wait for
+                assert look(c)[0]["stage"] == "shadow" and start(c).status_code == 409
+        finally:
+            back.set()
+            order.join(5)
+        assert look(c)[0]["stage"] == ("rolled_back" if what == "a rollback" else "canary")
+    with TestClient(from_environment(env())) as c:
+        assert look(c)[0]["stage"] == ("rolled_back" if what == "a rollback" else "canary")
 
 
 @pytest.fixture
@@ -298,8 +443,19 @@ def test_a_missing_card_does_not_stop_the_server(env, caplog):
 
 
 def test_settings_that_would_be_unsafe_stop_the_server(env):
-    with pytest.raises(ValueError, match="approve itself"):
+    with pytest.raises(ValueError, match="an app holds the approver's key"):
         from_environment(env(DISTILL_APPROVER_KEY="dk"))
+    for name in ("DISTILL_READERS", "DISTILL_TRAINERS"):
+        listed = {name: json.dumps([{"tenant": "documind", "app": "web", "key_env": "X"}])}
+        with pytest.raises(ValueError, match="holds the approver's key"):
+            from_environment(env(X="boss", **listed))
+        for shown in ("S", "G"):  # to the small model's server, or to the provider
+            with pytest.raises(ValueError, match="sent to a model's server"):
+                from_environment(env(X="key", **{shown: "key"}, **listed))
+    with pytest.raises(ValueError, match="sent to a model's server"):
+        from_environment(env(S="boss"))
+    with pytest.raises(ValueError, match="one key twice"):
+        from_environment(env(K2="dk"))
     e = env()
     with pytest.raises(ValueError, match="twice"):
         from_env(e | {"DISTILL_SLICES": json.dumps(json.loads(e["DISTILL_SLICES"]) * 2)})
@@ -319,3 +475,19 @@ def test_the_webhook_hears_of_every_move(env, monkeypatch):
         stop(c)
     assert any("1% of the calls" in t and "(approved)" in t for t in said)
     assert any("asked for by hand" in t for t in said)
+
+
+def test_the_time_a_model_learnt_from_is_watched_from_the_servers_own_records(env, tmp_path, monkeypatch):
+    watched = []
+    monkeypatch.setattr("distill_control.drift.Drift.keep_going", lambda self: watched.append(self))
+    learnt = {"learnt": ["2026-11-01", "2026-11-29"]}
+    (s,) = from_env(env(slice_=learnt))
+    assert s.learnt == (1793491200.0, 1793491200.0 + 28 * 86400)
+    with TestClient(from_environment(env(slice_=learnt, DISTILL_DB=str(tmp_path / "t.duckdb")))) as c:
+        assert look(c)[0]["stage"] == "shadow" and len(watched) == 1
+    with TestClient(from_environment(env(DISTILL_DB=str(tmp_path / "t.duckdb")))):
+        assert len(watched) == 1  # nothing to compare with
+    with pytest.raises(ValueError, match="DISTILL_DB"):
+        from_environment(env(slice_=learnt))
+    with pytest.raises(ValueError, match="before it ends"):
+        from_env(env(slice_={"learnt": ["2026-11-29", "2026-11-01"]}))

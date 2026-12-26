@@ -1,0 +1,32 @@
+{
+  "registered": "2026-12-26",
+  "phase": "4",
+  "clarifies": "2026-12-26-phase4-l1-cache.json",
+  "bars_touched": ["L1.false_hits"],
+  "rule": "Written before the second set was, and before it was scored. No bar moves. A miss is published, and `reworded` then stays closed.",
+  "why_a_second_set": "The first test half was scored with the first version of the rules (0 of 489) and is used up. The rules became stricter the same day after a review, so today's version has no score. And one person had written the pairs and the rules.",
+  "set": "evals/cache/second/english.txt, hinglish.txt and hindi.txt. Written by somebody who has not read the rules, their tests, ADR-0012 or the first pairs. A third one then says for every pair, without seeing how it was marked, whether the two may share an answer. A pair the two don't agree on is left out and counted. Whoever works on the rules doesn't open it before its score is out.",
+  "bars": [
+    {
+      "id": "L1.false_hits",
+      "evals": "10",
+      "metric": "upper end of the one-sided 95% interval (Clopper-Pearson) of the share of near-misses that get the other question's answer",
+      "op": "<",
+      "value": 0.01,
+      "unit": "share",
+      "measured_on": "all near-misses of the second set, once",
+      "note": "It needs at least 299 near-misses without a false hit, 473 with one and 628 with two."
+    }
+  ],
+  "scored": "Once, by hand, in GitHub Actions, with the rules named in evals/cache/second/chosen.json. How a pair is scored is as it was. Whatever it says is published.",
+  "reported_without_bar": [
+    "the share of other wordings that do get the answer: over all, by language",
+    "false hits by kind and by language, every one of them in full",
+    "questions with at least one false hit",
+    "how many pairs were left out because the two readers didn't agree"
+  ],
+  "honest_limits": [
+    "The writer, the reader and the author of the rules are all language models of one family, so they may overlook the same things.",
+    "The share is over pairs made to be mistaken for each other. How often real traffic brings such pairs is not known, so this is no rate of wrong answers in use."
+  ]
+}
