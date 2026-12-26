@@ -141,6 +141,12 @@ def test_a_simulated_answer_says_so_and_has_to_look_like_a_real_one():
     assert ask(s, "convert", amount=1009, to="USD").level is Level.REFUSED
 
 
+def test_half_an_emoji_in_an_answer_is_marked_and_not_passed_on():
+    broken = Simulator(lambda _: "Orders above 499 ship free \ud83d")
+    s = Session(SEARCH, tools(allowed={"search_help": {Level.SIMULATED}}, simulator=broken))
+    assert ask(s, "search_help", query="do you ship").result == "Orders above 499 ship free ?"
+
+
 def test_a_line_to_the_model_that_is_down_is_not_the_students_doing_and_not_remembered():
     up = []
 
@@ -163,6 +169,7 @@ def test_a_line_to_the_model_that_is_down_is_not_the_students_doing_and_not_reme
         ("convert", '{"amount": 5, "to": ', "not a JSON object"),
         ("convert", "[5]", "not a JSON object"),
         ("convert", '{"amount": NaN, "to": "USD"}', "not a JSON object"),
+        ("email_customer", '{"order_id": "C-1", "text": "\\ud83d"}', "not a JSON object"),  # half an emoji
         ("convert", '{"amount": "5", "to": "USD"}', "is not of type 'number'"),
         ("convert", '{"amount": 5, "to": "USD", "now": true}', "Additional properties"),
         ("refund_order", '{"order_id": 5, "amount": 5}', "is not of type 'string'"),

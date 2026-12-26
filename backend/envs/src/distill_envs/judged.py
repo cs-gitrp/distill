@@ -96,7 +96,9 @@ class Judge:
 
     def quotes(self, prompt: str, data: Mapping[str, Any], n: int) -> list[str | None]:
         """What the judge points at for each of `n` things."""
-        written = json.dumps(data, ensure_ascii=False)
+        written = (
+            json.dumps(data, ensure_ascii=False).encode("utf-8", "replace").decode()
+        )  # half an emoji can't be sent
         fence = f"=== {hashlib.sha256(written.encode()).hexdigest()[:16]} ==="  # nothing in the data can have known it
         found = read_object(self._ask(prompt.format(fence=fence, data=written))) or {}
         try:
