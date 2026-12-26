@@ -29,6 +29,7 @@ from .answers import as_json, as_stream, counts
 from .cache import LONGEST_ANSWER, Cache, Question
 from .capture import Capture, Sink, Unclear, keep_for, links_for, plain_id, told
 from .config import Settings
+from .connections import Connections
 from .students import ORIGINAL, Answer, Ask, Plan, Result, Router, Shadows, Student, ask_student, note
 
 log = logging.getLogger(__name__)
@@ -73,9 +74,7 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(api: FastAPI) -> AsyncIterator[None]:
-        timeout = httpx.Timeout(settings.read_timeout_s, connect=settings.connect_timeout_s)
-        limits = httpx.Limits(max_connections=1_000, max_keepalive_connections=100)
-        api.state.client = client or httpx.AsyncClient(timeout=timeout, limits=limits)
+        api.state.connections = Connections(settings, client)
         await capture.start()
         tidying = asyncio.create_task(cache.keep_tidy())
         yield
@@ -85,8 +84,7 @@ def create_app(
         await asyncio.to_thread(deleting.shutdown)
         if on_stop:
             await asyncio.to_thread(on_stop)
-        if client is None:
-            await api.state.client.aclose()
+        await api.state.connections.close()
 
     api = FastAPI(title="Distill gateway", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
     api.state.capture, api.state.cache = capture, cache
@@ -203,7 +201,8 @@ def create_app(
                 log.warning("gateway: routing failed (%s)", type(e).__name__)
                 asked = None  # nobody knows now what the app can read
 
-        http: httpx.AsyncClient = request.app.state.client
+        connections: Connections = request.app.state.connections
+        http = connections.of(app)
         headers = [(b"Authorization", f"Bearer {app.upstream_key}".encode()), (b"Accept-Encoding", b"identity")]
         for name in ("content-type", "accept"):
             if value := request.headers.get(name):
@@ -233,7 +232,7 @@ def create_app(
         if plan.student and not parsed.get("stream"):
             route = f"escalated:{plan.student.name}"
             try:
-                answer = await ask_student(http, plan.student, plan, parsed)
+                answer = await ask_student(connections.of(plan.student), plan.student, plan, parsed)
                 if answer.result.used:
                     note(plan, answer.result)
                     by = f"student:{plan.student.name}"
@@ -249,7 +248,7 @@ def create_app(
                 note(plan, failed)
 
         async def copy_to(shadow: Student) -> None:
-            answer = await ask_student(http, shadow, plan, parsed, shadow=True)
+            answer = await ask_student(connections.of(shadow), shadow, plan, parsed, shadow=True)
             note(plan, answer.result)
             capture.put(tried(answer, f"shadow:{shadow.name}", request_id))
 
@@ -258,6 +257,11 @@ def create_app(
         try:
             outgoing = http.build_request(request.method, f"{app.base_url}/{endpoint}", content=body, headers=headers)
             upstream = await http.send(outgoing, stream=True)
+        except httpx.PoolTimeout:  # not the student's fault either, so it isn't judged
+            log.error(
+                "gateway: %s/%s has %d calls open, and no more fit", app.tenant, app.name, settings.max_open_per_app
+            )
+            return error(503, "Too many of this app's calls are still open. Send it again.", "too_many_open")
         except httpx.TimeoutException:
             judge(504, b"")
             return error(504, "The model provider did not answer in time.", "upstream_timeout")

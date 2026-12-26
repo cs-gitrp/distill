@@ -54,7 +54,8 @@ class Settings:
     apps: Mapping[str, App]  # sha256 of the Distill key -> app
     code_key: bytes = field(repr=False)
     connect_timeout_s: float = 5.0
-    read_timeout_s: float = 120.0
+    read_timeout_s: float = 600.0  # as long as the OpenAI library waits: who gives up earlier is for the app to say
+    max_open_per_app: int = 1_000  # calls to its provider at once. Its own, so a provider that hangs stops one app only
     max_body_bytes: int = 20_000_000
     # of a request, and of its reply. A longer text keeps its counts only: scrubbing it takes too long, and no small
     # model learns from it. 2,000 of them waiting stay under 400 MB.

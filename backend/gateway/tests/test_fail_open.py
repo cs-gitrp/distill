@@ -1,14 +1,17 @@
 """Bar C1.fail_open: nothing of Distill's own may fail a request."""
 
+import asyncio
 import gzip
 import time
 
 import httpx
+import openai
 import pytest
 from conftest import KEY, MemorySink, serve
 from distill_core.events import Keep
 from distill_gateway.app import create_app
 from distill_gateway.config import App, Settings, key_digest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 BEARER = f"Bearer {KEY}".encode()
@@ -129,3 +132,48 @@ def test_odd_letters_in_a_header_cost_nobody_the_answer(make_gateway):
         r = c.post("/v1/chat/completions", content=b"{}", headers=[(b"content-type", odd), (b"authorization", BEARER)])
     assert (r.status_code, r.json(), r.headers["x-request-id"]) == (200, {"ok": True}, "r1")
     assert heard[b"content-type"] == odd and "server" not in r.headers and "openai-organization" not in r.headers
+
+
+def test_a_model_may_think_as_long_as_the_openai_library_waits():
+    assert Settings({}, b"").read_timeout_s >= openai.DEFAULT_TIMEOUT.read
+
+
+def test_one_app_whose_provider_hangs_stops_nobody_else():
+    api, free = FastAPI(), asyncio.Event()
+
+    @api.post("/{who}/chat/completions")
+    async def answer(who: str):
+        if who == "hangs":
+            await free.wait()
+        return {"who": who}
+
+    most = 20
+    with serve(api) as up:
+        apps = {key_digest(k): App("t", k, f"{up}/{k}", "u") for k in ("hangs", "works")}
+        settings = Settings(apps, b"k" * 32, connect_timeout_s=0.5, max_open_per_app=most)
+        with serve(create_app(settings)) as url:
+
+            async def crowd():
+                async with httpx.AsyncClient(limits=httpx.Limits(max_connections=None), timeout=30) as http:
+
+                    def call(who):
+                        return http.post(
+                            f"{url}/v1/chat/completions", json={}, headers={"Authorization": f"Bearer {who}"}
+                        )
+
+                    stuck = [asyncio.create_task(call("hangs")) for _ in range(most)]
+                    await asyncio.sleep(1)
+                    began = time.perf_counter()
+                    works = await call("works")
+                    took = time.perf_counter() - began
+                    one_more = await call("hangs")
+                    for t in stuck:
+                        t.cancel()
+                    await asyncio.gather(*stuck, return_exceptions=True)
+                    return works, took, one_more
+
+            works, took, one_more = asyncio.run(crowd())
+            free.set()
+    assert works.json() == {"who": "works"} and took < 0.5
+    # it hears so soon, in words that make a client library try again
+    assert one_more.status_code == 503 and one_more.json()["error"]["code"] == "too_many_open"
