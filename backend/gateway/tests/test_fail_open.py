@@ -1,17 +1,23 @@
 """Bar C1.fail_open: nothing of Distill's own may fail a request."""
 
 import asyncio
+import contextlib
 import gzip
+import json
 import time
+from contextlib import AsyncExitStack
 
 import httpx
 import openai
 import pytest
 from conftest import KEY, MemorySink, serve
 from distill_core.events import Keep
-from distill_gateway.app import create_app
+from distill_gateway.app import Passing, create_app
 from distill_gateway.config import App, Settings, key_digest
-from fastapi import FastAPI
+from distill_gateway.connections import Load, Room
+from distill_gateway.students import ORIGINAL
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from fastapi.testclient import TestClient
 
 BEARER = f"Bearer {KEY}".encode()
@@ -74,9 +80,12 @@ def test_a_full_buffer_drops_capture_not_requests(recorded, ask, make_gateway):
     assert stats["dropped"] > 0
 
 
-def test_an_unreachable_provider_is_an_openai_style_error(ask, make_gateway):
-    with serve(make_gateway(base_url="http://127.0.0.1:9/v1")) as url:
+def test_an_unreachable_provider_is_an_openai_style_error_and_on_record(ask, make_gateway):
+    sink = MemorySink()
+    with serve(make_gateway(sink, base_url="http://127.0.0.1:9/v1")) as url:
         reply = ask(url, 1)[0]
+    (seen,) = sink.events  # when the provider was away has to be seen later
+    assert (seen.status, seen.completed, seen.response_body) == (reply.status_code, False, None)
     assert reply.status_code in (502, 504)
     assert reply.json()["error"]["type"] in ("upstream_unreachable", "upstream_timeout")
 
@@ -150,7 +159,7 @@ def test_one_app_whose_provider_hangs_stops_nobody_else():
     most = 20
     with serve(api) as up:
         apps = {key_digest(k): App("t", k, f"{up}/{k}", "u") for k in ("hangs", "works")}
-        settings = Settings(apps, b"k" * 32, connect_timeout_s=0.5, max_open_per_app=most)
+        settings = Settings(apps, b"k" * 32, max_open_per_app=most)
         with serve(create_app(settings)) as url:
 
             async def crowd():
@@ -166,14 +175,101 @@ def test_one_app_whose_provider_hangs_stops_nobody_else():
                     began = time.perf_counter()
                     works = await call("works")
                     took = time.perf_counter() - began
+                    began = time.perf_counter()
                     one_more = await call("hangs")
+                    line = time.perf_counter() - began
                     for t in stuck:
                         t.cancel()
                     await asyncio.gather(*stuck, return_exceptions=True)
-                    return works, took, one_more
+                    return works, took, one_more, line
 
-            works, took, one_more = asyncio.run(crowd())
+            works, took, one_more, line = asyncio.run(crowd())
             free.set()
     assert works.json() == {"who": "works"} and took < 0.5
-    # it hears so soon, in words that make a client library try again
-    assert one_more.status_code == 503 and one_more.json()["error"]["code"] == "too_many_open"
+    # it hears so at once, in words that make a client library try again: calls that stand in line slow everybody down
+    assert one_more.status_code == 503 and one_more.json()["error"]["code"] == "too_many_open" and line < 0.5
+
+
+def test_a_caller_who_hangs_up_before_the_first_byte_gives_its_place_back(make_gateway):
+    api, left = FastAPI(), []
+
+    @api.post("/v1/chat/completions")
+    async def answer(request: Request):
+        if (await request.body()) == b"{}":
+            return {"ok": True}
+        while not await request.is_disconnected():  # noqa: ASYNC110 - only asking tells
+            await asyncio.sleep(0.02)
+        left.append(True)  # the provider hears of it too, and can stop working on it
+
+    sink = MemorySink()
+    with serve(api) as up, serve(make_gateway(sink, base_url=f"{up}/v1", max_open_per_app=2)) as url:
+        for _ in range(4):
+            with pytest.raises(httpx.ReadTimeout):
+                httpx.post(f"{url}/v1/chat/completions", content=b'{"a": 1}', headers=HEADERS, timeout=0.3)
+        time.sleep(0.3)
+        assert httpx.post(f"{url}/v1/chat/completions", content=b"{}", headers=HEADERS).json() == {"ok": True}
+        assert len(left) == 4 and httpx.get(f"{url}/v1/health").json()["too_many_open"] == 0
+    assert [(e.status, e.completed) for e in sink.events] == [(499, False)] * 4 + [(200, True)]
+
+
+def test_a_reply_that_nobody_is_left_to_hear_gives_everything_back():
+    async def relay():
+        yield b"never sent"
+
+    async def gone():
+        return {"type": "http.disconnect"}
+
+    async def send(_):
+        raise OSError("the caller is gone")
+
+    async def main():
+        given_back = []
+        async with AsyncExitStack() as held:
+            held.callback(given_back.append, "place")
+            reply = Passing(relay(), 200, {}, held.pop_all())
+        assert given_back == []
+        for version in ("2.0", "2.4"):
+            with contextlib.suppress(Exception):
+                await reply({"type": "http", "asgi": {"spec_version": version}}, gone, send)
+        assert given_back == ["place"]
+
+    asyncio.run(main())
+
+
+def test_long_bodies_go_through_unread_and_one_app_gets_half_of_the_room(make_gateway):
+    big = App("t", "big", "", "")
+    room = Room(Settings({}, b"", max_open_bytes=1_000_000))
+    a, b, c = Load(room, big), Load(room, big), Load(room, App("t", "other", "", ""))
+    assert a.fits(300_000) and a.fits(450_000) and not b.fits(100_000)  # one app has half of it at most
+    assert b.fits(60_000) and c.fits(500_000)  # short ones always fit
+    a.put_down()
+    a.put_down()
+    assert b.fits(500_000) and room.refused == 1
+
+    got, routed = [], []
+
+    def provider(request):
+        got.append(len(request.content))
+        return httpx.Response(200, stream=httpx.ByteStream(b'{"ok": true}'))
+
+    sink = MemorySink()
+    text = json.dumps({"messages": [{"role": "user", "content": 'say "model": "x" ' + "y" * 5_000}], "model": "real"})
+    http = httpx.AsyncClient(transport=httpx.MockTransport(provider))
+    settings = Settings({key_digest(KEY): App("t", "a", "http://up/v1", "k")}, b"k" * 32, max_read_bytes=1_000)
+    with TestClient(create_app(settings, sink, http, router=lambda ask: routed.append(ask.body) or ORIGINAL)) as client:
+        assert client.post("/v1/chat/completions", content=text, headers=HEADERS).json() == {"ok": True}
+    assert got == [len(text)] and sink.events[0].model == "real" and routed == [{"model": "real"}]
+
+
+def test_no_cookie_goes_from_one_callers_answer_to_the_next_question(make_gateway):
+    api, heard = FastAPI(), []
+
+    @api.post("/v1/chat/completions")
+    async def answer(request: Request):
+        heard.append(request.headers.get("cookie"))
+        return JSONResponse({}, headers={"set-cookie": "session=1; Path=/"})
+
+    with serve(api) as up, serve(make_gateway(base_url=f"{up}/v1")) as url:
+        for _ in range(2):
+            httpx.post(f"{url}/v1/chat/completions", content=b"{}", headers=HEADERS)
+    assert heard == [None, None]

@@ -24,7 +24,7 @@ spec:
           import httpx
           http = httpx.Client(base_url="http://{{ include "distill.name" . }}:{{ .Values.front.service.port }}", timeout=10)
           end = time.monotonic() + 60
-          while not (health := http.get("/v1/health").json())["store"]:  # a spare: the server can't be reached yet
+          while not (health := http.get("/v1/health").json()).get("store"):  # the server can't be reached yet
               assert time.monotonic() < end, health
               time.sleep(1)
           r = http.post("/v1/chat/completions", headers={"Authorization": "Bearer nobody"}, json={})

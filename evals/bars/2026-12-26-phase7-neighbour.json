@@ -1,0 +1,31 @@
+{
+  "registered": "2026-12-26",
+  "phase": "7",
+  "source": "docs/product/EVALS.md section 2 (fail-open); adr/0014 (one app may not hold up the others)",
+  "rule": "Written before any result exists. Never edited: a deviation is a new dated file in this folder. A miss is published.",
+  "adds_to": "2026-12-26-phase7-chaos.json, whose faults all happen to one app. Here a second app's provider hangs: 300 of its calls come through the front and stay open, then 1,200 go straight to the server, which holds 1,000 and refuses the rest. All of them hang up at the end. The first app's requests are judged, by the first file's meaning of succeed.",
+  "bars": [
+    {
+      "id": "P7.neighbour",
+      "evals": "2",
+      "metric": "requests of the first app that succeed while the second app's provider hangs and all of its places are taken, through the front and at the server alone",
+      "op": "==",
+      "value": 1.0,
+      "unit": "share",
+      "measured_on": "that phase, one try each, no retries"
+    },
+    {
+      "id": "P7.neighbour_recorded",
+      "evals": "2",
+      "metric": "requests of the first app through the front that the server answered, and not a spare, which records nothing",
+      "op": ">=",
+      "value": 0.99,
+      "unit": "share",
+      "measured_on": "that phase"
+    }
+  ],
+  "measured_without_a_bar": [
+    "the median and the slowest time of the first app's requests at the server alone, beside the phase in which nothing is wrong",
+    "how long after they hang up the second app gets an answer again"
+  ]
+}

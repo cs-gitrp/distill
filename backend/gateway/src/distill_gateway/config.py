@@ -57,10 +57,23 @@ class Settings:
     read_timeout_s: float = 600.0  # as long as the OpenAI library waits: who gives up earlier is for the app to say
     max_open_per_app: int = 1_000  # calls to its provider at once. Its own, so a provider that hangs stops one app only
     max_body_bytes: int = 20_000_000
+    max_open_bytes: int = 400_000_000  # what the bodies of all open calls may take, and one app's half of it
+    # a longer body goes to the provider unread. As an object it can take eight times its size, and half a second of
+    # everybody's time; no small model gets anything near as long
+    max_read_bytes: int = 2_000_000
     # of a request, and of its reply. A longer text keeps its counts only: scrubbing it takes too long, and no small
     # model learns from it. 2,000 of them waiting stay under 400 MB.
     max_captured_bytes: int = 100_000
     buffer_events: int = 2_000
+
+    def touches(self, tenant: str, app: str) -> dict[str, tuple[Kind, ...]]:
+        """What each task touches, as its owner says. While a key is being changed an app has two rows; when they
+        differ, everything that either of them says counts."""
+        said: dict[str, tuple[Kind, ...]] = {}
+        for a in self.apps.values():
+            if (a.tenant, a.name) == (tenant, app):
+                said |= {task: tuple(dict.fromkeys((*said.get(task, ()), *kinds))) for task, kinds in a.touches.items()}
+        return said
 
     def app_for(self, authorization: str | None) -> App | None:
         scheme, _, key = (authorization or "").partition(" ")
@@ -87,7 +100,10 @@ def from_env(env: Mapping[str, str]) -> Settings:
     """
     apps: dict[str, App] = {}
     for row in json.loads(env.get("DISTILL_APPS", "[]")):
-        apps[key_digest(need(env, row["key_env"]))] = _app(row, env)
+        key = key_digest(need(env, row["key_env"]))
+        if key in apps:
+            raise ValueError("DISTILL_APPS has one key twice: each app needs a key of its own")
+        apps[key] = _app(row, env)
     return Settings(apps=apps, code_key=need(env, "DISTILL_CODE_KEY").encode())
 
 

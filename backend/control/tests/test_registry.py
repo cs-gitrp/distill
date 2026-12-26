@@ -1,18 +1,18 @@
 """Whom a model learned from, what a deletion reaches, and that a model which may not answer any longer doesn't."""
 
 import json
+from dataclasses import replace
 
 import duckdb
 import httpx
 import pytest
-from distill_control.registry import OVERDUE, UNKNOWN, Watch
+from distill_control.registry import ENDED, NO_LIST, NOBODYS, OTHERS, OVERDUE, UNKNOWN, Watch
 from distill_control.rollout import Rollout, Stage
 from distill_control.routing import Route, Routes
 from distill_control.runs import when
 from distill_control.server import build, from_environment
 from distill_core.codes import Coder
 from distill_core.events import CaptureEvent, Keep, Links
-from distill_core.lineage import Lineage
 from distill_core.store import DAY, Scrubbed, TraceStore
 from distill_gateway.config import App, Settings, key_digest
 from distill_gateway.students import Student
@@ -48,28 +48,38 @@ def event(n, user, app="web"):
 class Server:
     """The whole server with a small model that waits for its start, and a clock that can be moved."""
 
-    def __init__(self, tmp_path, monkeypatch, from_people=True, days=7.0, stored=True):
-        self.at, self.alerts = NOW, []
+    def __init__(self, tmp_path, monkeypatch, from_people=True, days=7.0, stored=True, weights="sha256:w"):
+        self.at, self.alerts, watches = NOW, [], []
         scrub = lambda *_: (Scrubbed("shown", "learnt", ()), Scrubbed("shown", "learnt", ()))  # noqa: E731
         store = TraceStore(tmp_path / "t.duckdb", scrub, clock=lambda: self.at) if stored else None
         if store:
             store.write([event(1, "asha"), event(2, "ben"), event(3, "cleo", app="two")])
         monkeypatch.setattr("distill_control.server.open_store", lambda *_: store)
         monkeypatch.setattr("distill_control.registry.clock.now", lambda: self.at)
-        monkeypatch.setattr(Watch, "keep_going", lambda self, every_s=0: None)
+        monkeypatch.setattr(Watch, "keep_going", lambda self, every_s=0: watches.append(self))
         student = Student(SERVED, "http://student/v1", SERVED, "none")
         self.rollout = Rollout("documind/web/rewrite", SERVED, "sha256:card")
-        route = Route(self.rollout, student, "Rewrite", {}, alert=self.alerts.append, from_people=from_people)
+        route = Route(self.rollout, student, "Rewrite", {}, alert=self.alerts.append)
+        route = replace(route, from_people=from_people, weights=weights)
         self.routes = Routes({KEY: route})
         client = httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, json={})))
         more = {"readers": READERS, "trainers": TRAINERS, "replace_days": days, "approver_key": "boss"}
         self.api = build(SETTINGS, "x", None, client, routes=self.routes, **more)
-        self.watch = Watch(self.routes, Lineage(store, days) if store else None)
+        (self.watch,) = watches
         self.c = TestClient(self.api)
         self.c.__enter__()
 
     def look(self):
         self.watch.look(lambda: self.at)
+
+    def held(self):
+        return self.routes.look("documind", "web")[0]["held"]
+
+    def fail(self):
+        def broken():
+            raise duckdb.IOException("the disk")
+
+        self.watch._lineage.finished = broken
 
     def begin(self, key="tk", **changes):
         said = PLAN | {"records": ["r1", "r2"]} | changes
@@ -113,7 +123,6 @@ def server(tmp_path, monkeypatch):
 def test_from_a_deletion_to_the_original_answering_again(server):
     """The whole way: trained, approved, answering, somebody deletes, nobody replaces it, and it's over."""
     s = server()
-    assert s.begin().json()["people"] == 2
     s.trained()
     assert s.start().status_code == 200 and s.rollout.stage is Stage.CANARY
     s.look()
@@ -163,13 +172,52 @@ def test_it_isnt_enough_to_have_begun(server):
     assert s.start().status_code == 409
 
 
-def test_without_a_store_no_model_that_learned_from_people_answers(server):
+def test_without_a_store_a_model_that_learned_from_people_waits(server):
+    """It isn't rolled back: that's for good, and the store may only have been busy at a restart."""
     s = server(stored=False)
-    assert s.start().status_code == 409
+    r = s.start()
+    assert r.status_code == 409 and NO_LIST in r.json()["error"]["message"]
     s.routes.start(KEY, NOW, "sha256:card")
     s.look()
-    assert s.rollout.stage is Stage.ROLLED_BACK
+    assert (s.rollout.stage, s.held()) == (Stage.CANARY, NO_LIST)
     assert s.begin().status_code == 503
+
+
+def test_a_store_that_fails_later_changes_no_deadline(server):
+    s = server()
+    s.trained()
+    s.start()
+    s.forget("ben")
+    s.look()
+    s.fail()
+    s.look()
+    assert (s.rollout.stage, s.held()) == (Stage.CANARY, None)
+    s.at += 8 * DAY
+    s.look()
+    assert (s.rollout.stage, s.held()) == (Stage.ROLLED_BACK, OVERDUE)
+
+
+def test_a_list_that_cant_be_read_starts_nothing(server):
+    s = server()
+    s.trained()
+    s.look()
+    s.fail()
+    r = s.start()
+    assert r.status_code == 409 and NO_LIST in r.json()["error"]["message"]
+
+
+def test_a_deletion_that_comes_between_the_question_and_the_start_counts(server, monkeypatch):
+    s = server()
+    s.trained()
+    write = s.routes.start
+
+    def slowly(*said):
+        s.watch._lineage.end("documind", "web", "t1", "somebody deleted")
+        return write(*said)
+
+    monkeypatch.setattr(s.routes, "start", slowly)
+    s.start()
+    assert s.rollout.stage is Stage.ROLLED_BACK and s.rollout.history[-1].why == ENDED
 
 
 def test_an_overdue_model_cant_be_started_either(server):
@@ -179,6 +227,45 @@ def test_an_overdue_model_cant_be_started_either(server):
     s.at += DAY
     r = s.start()
     assert r.status_code == 409 and OVERDUE in r.json()["error"]["message"]
+
+
+def test_the_card_and_the_list_have_to_be_about_the_same_weights(server):
+    s = server(weights="sha256:other")
+    s.trained()
+    r = s.start()
+    assert r.status_code == 409 and OTHERS in r.json()["error"]["message"]
+
+
+def test_a_list_that_says_nobody_doesnt_fit_a_card_that_says_somebody(server):
+    s = server()
+    s.trained(records=None, made_up=True)
+    r = s.start()
+    assert r.status_code == 409 and NOBODYS in r.json()["error"]["message"]
+
+
+@pytest.mark.parametrize("from_people", [True, False])
+def test_a_model_that_has_ended_is_asked_nothing_more(server, from_people):
+    """Not even as a copy in shadow: its files are about to go, or gone."""
+    s = server(from_people=from_people)
+    s.trained()
+    assert s.held() is None
+    assert s.change("end", why="deleted").status_code == 200
+    assert s.held() == ENDED
+    r = s.start()
+    assert r.status_code == 409 and ENDED in r.json()["error"]["message"]
+
+
+def test_another_apps_model_of_the_same_name_changes_nothing(server):
+    s = server(from_people=False, weights="", days=1)
+    assert s.start().status_code == 200
+    ticket = s.begin("tk_two", records=["r3"]).json()["ticket"]
+    said = {"ticket": ticket, "weights": "sha256:two", "serves_as": SERVED}
+    assert s.change("ready", "tk_two", **said).status_code == 200
+    s.trained()  # the name is taken in the other app only
+    s.forget("cleo")
+    s.at += 2 * DAY
+    s.look()
+    assert (s.rollout.stage, s.held()) == (Stage.CANARY, None)
 
 
 def test_a_model_of_made_up_data_needs_no_list(server):
@@ -230,6 +317,19 @@ def test_the_job_hears_what_to_leave_out(server):
     assert r.status_code == 409 and r.json()["error"]["message"] == "None of these records may be used any more."
 
 
+def test_a_training_that_came_to_nothing_stays_on_the_list(server):
+    """It may have left weights behind, so a deletion isn't done before those are gone too."""
+    s = server()
+    s.begin()
+    s.forget("ben")
+    r = s.begin()
+    assert r.json()["earlier"] == ["t1.start1"]
+    (deletion,) = s.get("deletions")
+    assert deletion["done"] is None and [m["name"] for m in deletion["models"]] == ["t1.start1"]
+    assert s.change("files-gone", name="t1.start1").status_code == 200
+    assert s.get("deletions")[0]["done"] == when(s.at)
+
+
 @pytest.mark.parametrize(
     "bad",
     [
@@ -272,6 +372,7 @@ def test_whoever_has_an_id_can_ask_which_models_learned_from_it(server):
     assert ask("user", "cleo") == ask("source", "asha") == []
     assert ask("user", "asha", "rk_two") == []
     assert ask("name", "asha") == ask("user", "") == ask("user", "%ff") == 400
+    assert ask("run", "run%31") == []  # a run is filed under the id as the app sent it
 
 
 def test_each_door_opens_for_its_own_key_only(server):

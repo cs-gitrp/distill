@@ -6,10 +6,12 @@ import json
 import httpx
 import pytest
 from distill_control.rollout import Stage
+from distill_control.routing import Routes
 from distill_core import clock
 from distill_core.events import Keep
 from distill_mcp.api import Distill
 from distill_mcp.server import Keys
+from distill_mcp.words import _touches, slices
 from helper_mcp import (
     BOSS,
     CARD,
@@ -135,6 +137,22 @@ def test_the_board_says_what_stands_in_the_way_and_what_it_cant_know(tmp_path):
             assert plan["provider_charged_usd"] == plan["share_of_the_bill"] == "not known"
 
     asyncio.run(look())
+
+
+def test_what_an_owner_says_and_what_the_words_found_stand_side_by_side():
+    job = {"kinds": {}, "said_by": "owner", "looks_like": {"money": "its tool refund_order (refund)"}}
+    assert _touches(job)["its_owner_says"] == "nothing, says its owner" and "refund" in str(_touches(job))
+    assert _touches(job | {"looks_like": {}}) == "nothing, says its owner"
+    assert _touches({"kinds": {"loss": "x"}, "said_by": "words", "looks_like": {}}) == {"loss": "x"}
+
+
+def test_a_small_model_on_hold_is_shown_as_such():
+    routes = Routes(small_model())
+    (key,) = routes.keys()
+    for why, shown in ((None, "it isn't on hold"), ("its list can't be read",) * 2):
+        routes.hold(key, why)
+        _, (small,) = recorded(slices({"slices": routes.look(*key[:2]), "not_written_yet": []}))
+        assert small["asked_nothing_for_now_because"] == shown
 
 
 def test_runs_come_in_pages_and_a_run_can_be_opened(tmp_path):

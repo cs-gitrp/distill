@@ -416,9 +416,9 @@ says; 4 by unit tests; 6 in the trace store; 8 and 11 in the first slice's card.
    check: PLAN day 43).
 4. **Fail open.** Any Distill error on the hot path sends the request to the customer's original model. Unit tests take
    away the store, the router and the student. A suite in CI breaks the real thing: the store's disk, the scrubber, the
-   students, the server and a front (ADR-0014). Two things still reach
-   customers: the first seconds of requests to a server that hangs wait about 25 s, and an answer that was being sent
-   when its server or front died is cut off.
+   students, the server and a front (ADR-0014). Three things still reach customers: the first seconds of requests to a
+   server that hangs wait about 25 s; an answer that was being sent when its server or front died is cut off; and an app
+   whose provider hangs is told 503 once 1,000 of its calls are open. Other apps don't notice that one.
 5. **Raw trace text never enters a tool-using LLM.** The Engineer sees structured summaries only. Text that must be read
    by an LLM (slice labelling, rubric drafting) goes to a quarantined call with no tools, whose output is schema-checked
    and length-limited (dual-LLM pattern, §9.6).
@@ -466,6 +466,12 @@ Each component: responsibility, interfaces, prototype vs production.
   of one that names no user, conversation or document, so a deletion may not find it.
 - **What is not kept as text:** a request or reply over 100 KB (its counts are), and any call with an `X-Distill-` header
   that says two things (nothing is). A list of sources may go on in a second header.
+- **What one app may hold:** 1,000 open calls, and 200 MB of requests out of 400 MB for all apps together. Beyond that
+  it gets a 503 at once (`too_many_open`): nobody stands in line, because a line slowed every other app down (ADR-0014).
+  A request over 2 MB goes on without being read into objects, so it can't go to a small model.
+- **Who hangs up** frees his place at the provider at once, also before the first byte of an answer. Such a call is
+  recorded with the status 499, one that the provider never answered with the 502 or 504 the caller got.
+- **Cookies** from a provider are not kept: they would go from one person's answer to the next person's question.
 - **Response headers:** `X-Distill-Route` (`original`, `student:<name>`, `escalated:<name>` when the original answered
   in the student's place, or `cache`) and `X-Distill-Error` when Distill itself refused the call. Planned:
   `X-Distill-Cost`, and the route `cheaper:<model>`.
@@ -622,15 +628,20 @@ somebody, so a job gets a tag when it touches something nobody can put right aft
 
 - **Where a tag comes from.** A list of words reads the names and descriptions of the tools the app offers and the app's
   own instructions, never what a person wrote: a customer who types "refund" tags nothing. It is a simple list, in
-  English, and will be wrong in both directions. The board says which word it was. When the owner says what a job touches
-  (`"touches": {"refund": ["money"], "faq": []}` in `DISTILL_APPS`), that ends the question. With no text and no word from
-  the owner the board says that it doesn't know.
+  English, and will be wrong in both directions; how often hasn't been measured. The board says which word it was. When
+  the owner says what a job touches (`"touches": {"refund": ["money"], "faq": []}` in `DISTILL_APPS`), that ends the
+  question, and the board still shows what the words had found, so a tag isn't taken off unseen. When two rows of one app
+  differ, both count. With no text and no word from the owner the board says that it doesn't know.
+- **Tools belong to what was examined.** A card names the tools its exam offered, word for word. A request that offers
+  another one, or the same one with another description, goes to the original.
 - **What a tag asks for.** At least 60 cases for each thing it touches, each asked three times, all right. One wrong
   answer is a no; too few cases are a "can't tell". Sixty right answers in a row still leave up to 4.9% wrong ones
-  possible, and the card says so. No case may be "only reported", the margin can't be wider than 3 points, and a suite of
+  possible, and the card says so. The same case twice, or one that every answer passes, is refused. No case may be "only
+  reported", the margin can't be wider than 3 points, live there is no second try (§7.18), and a suite of
   attacks is needed as well. That one isn't built, so today no tagged job can be promoted at all.
-- **Where it is enforced.** In the decision rule, in the card (it can't be made when the instructions look like money and
-  neither the plan nor a named person says anything about it), in the server (a card whose exam didn't look at what the
+- **Where it is enforced.** In the decision rule, in the card (it can't be made when the instructions or tools look like
+  money and neither the plan nor a named person, with a reason, says anything about it, nor when the decision came from
+  another rule than the one on the card), in the server (a card whose exam didn't look at what the
   owner says stays in shadow) and in the Engineer, which gives such a job up before any training when the cases are
   missing.
 - Sending something to other people isn't on the list: nearly every agent does, and a tag on every job says nothing.
@@ -749,8 +760,8 @@ the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020
 
 | Call | Whose key | What it does |
 |---|---|---|
-| `POST /v1/registry` | `DISTILL_TRAINERS` | Right before training: name, task, base, dataset, plan (the ledger entry's hash), where the files will be, and the ids of the records. Answers which to leave out, and a ticket. `made_up: true` instead of ids for data nobody real wrote |
-| `POST /v1/registry/{name}/ready` | the same | The weights' hash and the name they are served as. Only with the ticket of the last start |
+| `POST /v1/registry` | `DISTILL_TRAINERS` | Right before training: name, task, base, dataset, plan (the ledger entry's hash), where the files will be, and the ids of the records. Answers which to leave out, a ticket, and under which names earlier starts of it were put aside. `made_up: true` instead of ids for data nobody real wrote. Refuses to build on a model that a deletion has reached |
+| `POST /v1/registry/{name}/ready` | the same | The weights' hash and the name they are served as. Only with the ticket of the last start, and only for weights that aren't listed yet |
 | `POST /v1/registry/{name}/end`, `/files-gone` | the same | Out of use (not while it answers), and later: every copy of its files is deleted |
 | `GET /v1/registry` | `DISTILL_READERS` | Every model: what it learned from, its plan, how far it's rolled out, its card, how many deletions reached it, and until when it may answer |
 | `GET /v1/deletions` | the same | For each deletion: records removed, models reached, what is still to do, and when it was done |
@@ -760,8 +771,10 @@ the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020
   approval and every later move. The person who approved gets a name with accounts (ADR-0023).
 - **Two tables beside the traces,** `models` and `learned_from` (a hash for each person, conversation, source and run,
   with a salt of the model's own). What a deletion reached is a join with `blocked`, worked out each time.
-- **The watch** looks every minute at the models that answer. One whose time is over, or that learned from people and
-  isn't in the registry, is rolled back and the reason stands in its history. `/v1/slices/start` refuses both.
+- **The watch** looks every minute at the small models. One whose time is over, that has ended, that isn't in the
+  registry although it learned from people, or that is there with other weights than its card's is rolled back, and the
+  reason stands in its history. `/v1/slices/start` refuses all of these. While the store can't be read, known deadlines
+  hold and a model nobody can look up is **on hold**: asked nothing, not rolled back (`held` in `/v1/slices`).
 - **Not built:** a screen, copying to MLflow, handing out a training set, and training jobs that ask. The rewriter's
   job refuses real people's records until then.
 
@@ -823,7 +836,8 @@ the server runs, or the slice stays in shadow (ADR-0008). Four rules watch the r
 handed back to the original, too slow (slower than the card's limit). Each is a binomial test (p < 0.001) over the last
 50, 200 and 1,000 replies; the limits are in `Limits`. A step is left upwards only when every share so far is also within
 its limit. The must-pass cases (`patrol.py`) are asked of the live model on every step and then every hour: no step is
-left before they pass, and a case that fails twice in a row rolls back. Every 30 seconds the patrol also asks the server
+left before they pass, and a case that fails twice in a row rolls back. One about something nobody can put right (§7.8)
+does so the first time. Every 30 seconds the patrol also asks the server
 which model it has: other weights, twice in a row, roll back. When nobody could check for 3 hours, people get an alert.
 **Not connected yet:** the sampled judge (PLAN
 day 21), user feedback and tool errors in the table below, and grading of shadow pairs. So an answer that is readable but
@@ -1197,7 +1211,7 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | GET | `/v1/slices` | the app's own slices: prompt, student, stage, share, what the step still waits for, history |
 | POST | `/v1/slices/start` | the approver's key and `{tenant, app, task, card}`, where `card` is the card's hash |
 | POST | `/v1/slices/rollback` | the app's own key; `{"task": "..."}`, or `{"all": true}` for every task. Anything else is refused, and a slice in shadow stays as it is |
-| GET | `/v1/health` | liveness, whether there is a store, and the counters of capture and of the answer cache |
+| GET | `/v1/health` | liveness, whether there is a store, the counters of capture and of the answer cache, and how many calls were refused because their app had too many open |
 | GET | `/v1/runs?task=&before=&limit=` | the reading key; runs, the latest first: calls, tasks, who answered, tokens, how it went. `next` is the following page's `before` |
 | GET | `/v1/runs/{run_id}` | the reading key; the calls of one run in order, each with only the messages that are new in it, tags where personal details were, what the provider charged, and the small model's try in shadow beside the call it copies. What isn't known is null, and so is every total it is part of |
 | GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, what stands in the way of a small model (§7.7) and what the job touches (§7.8) |
@@ -1330,7 +1344,7 @@ Distill's own cost next to the customer's savings (honest margin).
 
 ## 14. Observability
 
-**Planned.** **Built:** the counters of capture and of the cache in `/v1/health`, and whether there is a store.
+**Planned.** **Built:** the counters of capture, of the cache and of refused calls in `/v1/health`, and whether there is a store.
 
 ### 14.1 Metrics and SLOs
 

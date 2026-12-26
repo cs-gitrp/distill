@@ -14,6 +14,10 @@ done
 caches=$(helm template distill $chart -f example.yaml | grep -c '"cache\\"') # in example.yaml, and only the server may
 [ "$caches" = 1 ] || { echo "$caches parts have a cache, and deletions reach only the server's"; exit 1; }
 
+front() { helm template distill $chart -f example.yaml "$@" | grep 'checksum/config' | head -1; }
+[ "$(front)" != "$(front --set front.serverTakes=300)" ] || { echo "the front's pods don't hear of a new nginx.conf"; exit 1; }
+twice='{"tenant":"documind","app":"web","task":"x","opening":"x","reads":{"question":{"text":[3,400]}},"student":{"model":"m","base_url":"https://s.example"}}'
+
 refused() { # what it is, a piece of the reason, the values
   local what=$1 why=$2
   shift 2
@@ -29,11 +33,21 @@ refused "a thing to touch that isn't on the list" "touches" --set apps[0].touche
 refused "two apps with one key" "have the same key" --set apps[1].tenant=x --set apps[1].name=y \
   --set apps[1].upstream=groq --set apps[1].key.secret=distill --set apps[1].key.key=documind-web \
   --set apps[1].upstreamKey.secret=distill --set apps[1].upstreamKey.key=groq
+refused "one reading key for two apps" "same readerKey" --set apps[1].tenant=x --set apps[1].name=y \
+  --set apps[1].upstream=groq --set apps[1].key.secret=distill --set apps[1].key.key=y --set apps[1].upstreamKey.secret=distill \
+  --set apps[1].upstreamKey.key=groq --set apps[1].readerKey.secret=distill --set apps[1].readerKey.key=documind-reader
+refused "a training job that could approve" "approve its own model" --set approverKey.key=documind-trainer
+refused "a small model's server that could approve" "gets to see it" --set approverKey.key=student
+refused "a cache of what may not be kept" "can't have a cache" --set apps[0].keep=off
+refused "prices nobody can find" "cards.configMap" --set cards.configMap= --set slices=null
+refused "one task twice" "twice" --set-json "slices=[$twice,$twice]"
+refused "a list that names nobody and lets everybody in" "for everybody" --set-json networkPolicy.from=[]
+refused "a provider that the network policy shuts out" "let it out" --set apps[0].upstream=http://vllm.models.svc:8000/v1
 refused "a key written into the values" "apps/0/key" --set-string apps[0].key=dk_live
 refused "keys sent unencrypted out of the cluster" "upstream" --set apps[0].upstream=http://api.example.com/v1
 refused "a second server" "replicas" --set server.replicas=2
 refused "only one spare" "minimum" --set spare.replicas=1
 refused "a front image that can change" "pattern" --set front.image=nginx:latest
 refused "a slice for an app that isn't there" "no such app" --set slices[0].app=wbe
-refused "a card nobody can find" "cards.configMap" --set cards.configMap=
+refused "a card nobody can find" "slice rewrite has a card" --set cards.configMap= --set prices=
 refused "a typing mistake" "retentionDay" --set retentionDay=30

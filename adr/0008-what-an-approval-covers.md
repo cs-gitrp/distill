@@ -17,7 +17,8 @@ A reviewer who inherited the code found that a person could approve one thing an
 
 - **A slice is a prompt.** It is the requests of one app's task whose first message begins and ends with the app's own
   words, all of them. The card carries both ends; the exam only opens for goldens in those words. Anything else under
-  the same name goes to the original model.
+  the same name goes to the original model. So does a request that offers a tool the exam didn't have, or has under
+  another description (added 26 Dec 2026).
 - **A model is named after its weights** (`rewrite-` and the start of their SHA-256). The servers know it only by that
   name. The card holds the name, and a server set up with another one stays in shadow. Which weights the live server has
   is looked at every 30 seconds: other ones, twice in a row, end the rollout.
@@ -26,7 +27,7 @@ A reviewer who inherited the code found that a person could approve one thing an
 - **The card brings what was fixed in the exam:** how the app reads a reply, what is added to each request, what counts
   as slow, and the must-pass cases. The server refuses the card when its own settings differ.
 - **The must-pass cases are asked of the live model** on every step and then every hour. No step is left before they
-  pass; one that fails twice in a row sends everything back.
+  pass; one that fails twice in a row sends everything back, and one about health, money, a loss or access at once.
 - **A stop outlives everything.** Once rolled back, a model stays out with that card, also after a restart or when an
   older setup is put back. A start that can't be written down doesn't happen.
 

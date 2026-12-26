@@ -40,6 +40,7 @@ def card(answer="promote", **serves):
     } | serves  # fmt: skip
     c = {"slice": "documind/rewrite", "serves": s, "answer": answer, "learned_from": {"synthetic": 9}}
     c |= {"gates": [{"name": "quality", "ok": answer == "promote"}], "rule": {"touches": []}}
+    c |= {"model": {"name": MODEL, "weights": "sha256:w"}}
     c |= {"evidence": {s["cases"]: "sha256:" + hashlib.sha256(json.dumps(CASES).encode()).hexdigest()}}
     return c | {"hash": digest(c)}
 
@@ -87,7 +88,9 @@ def look(c, headers=APP):
 
 def test_what_the_owner_says_a_job_touches_must_have_been_in_its_exam(env):
     def says(*kinds, touches=()):
+        exams = [{"name": f"never wrong about {k}", "ok": True} for k in touches]
         c = card() | {"rule": {"touches": list(touches)}}
+        c["gates"] = c["gates"] + exams
         c["hash"] = digest(c)
         e = env(c)
         first, *others = json.loads(e["DISTILL_APPS"])
@@ -100,6 +103,37 @@ def test_what_the_owner_says_a_job_touches_must_have_been_in_its_exam(env):
 
     assert says("money") == 409 and says("money", touches=["loss"]) == 409  # it stays in shadow, where it harms nobody
     assert says() == 200 and says("money", touches=["money", "loss"]) == 200
+
+
+def test_two_keys_of_one_app_count_together(env):
+    """While a key is being changed an app has two rows, and the new one may have been written in a hurry."""
+    e = env(K3="dk3")
+    first, *others = json.loads(e["DISTILL_APPS"])
+    old, new = first | {"touches": {"rewrite": ["money"]}}, first | {"key_env": "K3"}
+    for newer in (new, new | {"touches": {"rewrite": []}}):
+        for rows in ([old, newer, *others], [newer, old, *others]):
+            with TestClient(from_environment(e | {"DISTILL_APPS": json.dumps(rows)})) as c:
+                assert start(c).status_code == 409
+
+
+def test_what_owners_say_is_in_the_log(env, caplog):
+    caplog.set_level("INFO")
+    e = env()
+    first, *others = json.loads(e["DISTILL_APPS"])
+    apps = [first | {"touches": {"rewrite": [], "rewritte": ["money"]}}, *others]
+    from_environment(e | {"DISTILL_APPS": json.dumps(apps)})
+    assert "documind/web/rewrite: its owner says that it touches nothing" in caplog.text
+    assert "documind/web/rewritte: its owner says what it touches, and no task of that name" in caplog.text
+
+
+def test_the_card_brings_the_tools_of_its_exam(env):
+    look_up = {"type": "function", "function": {"name": "look_up", "description": "Finds a page"}}
+    (s,) = from_env(env(card(tools=[look_up])))
+    assert s.tools == (look_up,)
+    (s,) = from_env(env())
+    assert s.tools == ()
+    (s,) = from_env(env(slice_={"card": ""}))
+    assert s.tools is None
 
 
 def test_only_the_approver_starts_it_and_only_for_its_card(env):
@@ -220,6 +254,27 @@ def test_a_record_with_a_step_that_no_longer_exists_means_shadow(env, tmp_path):
 def test_nothing_starts_when_it_cannot_be_written_down(env, tmp_path):
     with TestClient(from_environment(env(DISTILL_ROLLOUTS=str(tmp_path)))) as c:  # a folder, not a file
         assert start(c).status_code == 503 and look(c)[0]["stage"] == "shadow"
+
+
+def test_a_stop_while_the_start_is_being_written_down_counts(env, monkeypatch):
+    writing, go = threading.Event(), threading.Event()
+    write = Diary._write
+
+    def slowly(self, path, last=None):
+        writing.set()
+        assert go.wait(10)
+        write(self, path, last)
+
+    monkeypatch.setattr(Diary, "_write", slowly)
+    with TestClient(from_environment(env())) as c:
+        starting = threading.Thread(target=start, args=(c,))
+        starting.start()
+        assert writing.wait(10)
+        assert stop(c).json()["rolled_back"] == ["rewrite"]
+        go.set()
+        starting.join()
+        (row,) = look(c)
+        assert row["stage"] == "rolled_back" and row["history"][-1]["why"] == "asked for by hand"
 
 
 def test_nothing_starts_on_a_full_disk_and_it_can_be_tried_again(env, tmp_path, full_disk):
@@ -357,8 +412,19 @@ def test_a_missing_card_does_not_stop_the_server(env, caplog):
 
 
 def test_settings_that_would_be_unsafe_stop_the_server(env):
-    with pytest.raises(ValueError, match="approve itself"):
+    with pytest.raises(ValueError, match="an app holds the approver's key"):
         from_environment(env(DISTILL_APPROVER_KEY="dk"))
+    for name in ("DISTILL_READERS", "DISTILL_TRAINERS"):
+        listed = {name: json.dumps([{"tenant": "documind", "app": "web", "key_env": "X"}])}
+        with pytest.raises(ValueError, match="holds the approver's key"):
+            from_environment(env(X="boss", **listed))
+        for shown in ("S", "G"):  # to the small model's server, or to the provider
+            with pytest.raises(ValueError, match="sent to a model's server"):
+                from_environment(env(X="key", **{shown: "key"}, **listed))
+    with pytest.raises(ValueError, match="sent to a model's server"):
+        from_environment(env(S="boss"))
+    with pytest.raises(ValueError, match="one key twice"):
+        from_environment(env(K2="dk"))
     e = env()
     with pytest.raises(ValueError, match="twice"):
         from_env(e | {"DISTILL_SLICES": json.dumps(json.loads(e["DISTILL_SLICES"]) * 2)})

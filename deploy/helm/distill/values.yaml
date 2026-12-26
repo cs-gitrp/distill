@@ -68,6 +68,7 @@ front:
   # Requests at the server at once, from all fronts together. More than that go to a spare, unrecorded, instead of
   # waiting in line. One server answers 100 a second on a slow machine (ADR-0014), so 100 is right for models that take
   # a second. With slower ones raise it by 100 for every second, or part of the traffic is not recorded.
+  # With several apps, one of them gets three quarters of it at most.
   serverTakes: 100
   image: docker.io/nginxinc/nginx-unprivileged:1.30-alpine-slim@sha256:5d8bb9437d74a600ec5dbf90c035451c724dc33eac8d3a71078f6f8612c345f6
   resources:
@@ -77,7 +78,7 @@ front:
 
 networkPolicy:
   enabled: true
-  from: null  # who may call the front: a list of peers, or null for everybody
+  from: null  # who may call the front: a list of peers, or null for everybody. An empty list is refused
   egress: []  # more places the gateway may reach, as rules. It reaches public addresses on 443 anyway
   toServer: []  # peers that may reach the server around the front
 

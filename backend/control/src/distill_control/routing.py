@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import logging
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
 from typing import Any
 
@@ -34,6 +34,10 @@ class Route:
     ending: str = ""
     alert: Callable[[str], object] | None = None  # tells people something that is no move of the rollout
     from_people: bool = False  # it learned from people's records, so a deletion may reach it (distill_control.registry)
+    weights: str = ""  # which ones the card is about
+    tools: Sequence[Mapping[str, Any]] | None = (
+        None  # the ones of its exam; None without a card, where it answers nobody
+    )
 
     def covers(self, body: Mapping[str, Any]) -> bool:
         messages = body.get("messages")
@@ -41,7 +45,14 @@ class Route:
         text = first.get("content") if isinstance(first, dict) else None
         if not isinstance(text, str) or len(text) < len(self.opening) + len(self.ending):
             return False
+        if self.tools is not None and not self._knows(body):
+            return False
         return text.startswith(self.opening) and text.endswith(self.ending)
+
+    def _knows(self, body: Mapping[str, Any]) -> bool:
+        """A tool it has never seen might be one that gives money back. So is one that is now said to do more."""
+        tools = body.get("tools") or []
+        return not body.get("functions") and isinstance(tools, list) and all(t in (self.tools or ()) for t in tools)
 
     def readable(self, text: str) -> bool:
         return fits(text, self.reads)
@@ -57,6 +68,9 @@ class Routes:
         self._routes = dict(routes)
         self._lock = threading.Lock()  # every request waits for it, so nothing slow is done under it
         self._starting = threading.Lock()
+        self._key: Key | None = None  # the one that is just being started
+        self._stop: tuple[float, str] | None = None  # somebody said stop meanwhile
+        self._held: dict[Key, str] = {}
 
     def __call__(self, ask: Ask) -> Plan:
         route = self._routes.get((ask.app.tenant, ask.app.name, ask.task or ""))
@@ -64,6 +78,9 @@ class Routes:
             return ORIGINAL
         with self._lock:
             stage, takes = route.rollout.stage, route.rollout.takes(ask.key)
+            held = self._held and (ask.app.tenant, ask.app.name, ask.task or "") in self._held
+        if held:
+            return Plan(readable=route.readable)
         if takes:
             return Plan(student=route.student, readable=route.readable, seen=lambda r: self._note(route, r))
         if stage is Stage.SHADOW:
@@ -88,21 +105,41 @@ class Routes:
             rollout = self._routes[key].rollout
             with self._lock:
                 first = rollout.first_move(at, card)
+                self._key, self._stop = key, None
             if rollout.tell:
                 rollout.tell(first)
             with self._lock:
                 rollout.begin(first)
+                if self._stop:
+                    rollout.roll_back(*self._stop)
         finally:
+            with self._lock:
+                self._key = None
             self._starting.release()
 
     def roll_back(self, key: Key, at: float, why: str) -> bool:
-        """Whether there was anything to take back. A model in shadow answers nobody, and goes on watching."""
+        """Whether there was anything to take back. A model in shadow answers nobody, and goes on watching. One whose
+        start is still being written down is taken back before it has answered anybody."""
         with self._lock:
             rollout = self._routes[key].rollout
+            if key == self._key and rollout.stage not in LIVE:
+                self._stop = self._stop or (at, why)
+                return True
             if rollout.stage not in LIVE:
                 return False
             rollout.roll_back(at, why)
             return True
+
+    def hold(self, key: Key, why: str | None) -> None:
+        """Keeps a small model from being asked anything, not even as a copy, without a word on its rollout: that goes
+        on where it was once `why` is None again."""
+        with self._lock:
+            if why and self._held.get(key) != why:
+                log.warning("%s: its small model is asked nothing, because %s", "/".join(key), why)
+            if why:
+                self._held[key] = why
+            else:
+                self._held.pop(key, None)
 
     def cases_asked(self, key: Key, at: float, wrong: Mapping[str, str]) -> None:
         with self._lock:
@@ -119,6 +156,7 @@ class Routes:
                     "stage": r.rollout.stage,
                     "share": r.rollout.share,
                     "waits_for": r.rollout.waits_for(now),
+                    "held": self._held.get((t, a, task)),
                     "cases_checked": r.rollout.checked,
                     "card": r.rollout.approval,
                     "history": [asdict(e) for e in r.rollout.history],

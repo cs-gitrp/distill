@@ -2,7 +2,8 @@
 
 What people send tells whether a reply can be read and came in time, not whether it is right. These cases do, and they
 are asked of the very server that answers people: the right weights behind the wrong settings pass an exam and fail
-here. A wrong answer is asked for once more, so that a rounding slip on a shared card sends nobody back.
+here. A wrong answer is asked for once more, so that a rounding slip on a shared card sends nobody back. Not so when the
+case is about something nobody can put right afterwards: there the exam allowed no slip either.
 
 Which weights the server has is looked at every time, as nothing else would notice others: a server may answer to any
 name, quickly and readably. Two looks in a row that find others end the rollout. A server that can't be asked is no such
@@ -76,7 +77,10 @@ class Patrol:
     def _wrong(self, route: Route) -> dict[str, str]:
         out = {}
         for case in route.cases:
-            if judge(case, self._ask(route.student, case)) and (why := judge(case, self._ask(route.student, case))):
+            why = judge(case, self._ask(route.student, case))
+            if why and not case.get("touches"):
+                why = judge(case, self._ask(route.student, case))
+            if why:
                 out[str(case["id"])] = why
         return out
 

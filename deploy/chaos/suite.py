@@ -11,6 +11,7 @@ nothing.
 
 from __future__ import annotations
 
+import asyncio
 import contextlib
 import json
 import os
@@ -27,6 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
+from statistics import median
 from typing import Any
 
 import duckdb
@@ -39,12 +41,18 @@ from make_world import OURS, PORTS, TASKS, WORLD, card, model
 ROOT = Path(__file__).resolve().parents[2]
 BARS = [
     ROOT / f"evals/bars/{name}.json"
-    for name in ("2026-12-24-phase1", "2026-12-26-phase7-chaos", "2026-12-26-phase7-silent-server")
+    for name in (
+        "2026-12-24-phase1",
+        "2026-12-26-phase7-chaos",
+        "2026-12-26-phase7-silent-server",
+        "2026-12-26-phase7-neighbour",
+    )
 ]
 STORE = Path("/mnt/distill/store")
 NODE = "distill-control-plane"
 HELD = 20.0  # seconds each fault lasts
 HUNG, OUT_OF_REACH = "the server hangs", "every packet to and from the server is lost"
+NEIGHBOUR = "another app's provider hangs, and all its places are taken"
 FOLDER, OUT = Path(sys.argv[1]), Path(sys.argv[2])
 KEYS = json.loads((FOLDER / "keys.json").read_text())
 CODER = Coder(KEYS["code"].encode())
@@ -472,6 +480,57 @@ def slow_provider() -> None:
         p.recording_is_back()
 
 
+async def hang(port: int, calls: int, over: asyncio.Event, said: Counter[int]) -> None:
+    """The other app's calls, which nobody answers until all of them hang up. Bare sockets, because so many calls in an
+    HTTP library would slow down the crowd's own, which run in this process too."""
+    body = json.dumps({"model": "big", "messages": [{"role": "user", "content": "take 120 s"}]}).encode()
+    head = f"POST /v1/chat/completions HTTP/1.1\r\nHost: distill\r\nAuthorization: Bearer {KEYS['other']}\r\n"
+    head += f"Content-Type: application/json\r\nContent-Length: {len(body)}\r\n\r\n"
+
+    async def one(n: int) -> None:
+        await asyncio.sleep(n / 300)
+        reading, writing = await asyncio.open_connection("127.0.0.1", port)
+        writing.write(head.encode() + body)
+        answer, end = asyncio.ensure_future(reading.readline()), asyncio.ensure_future(over.wait())
+        await asyncio.wait((answer, end), return_when=asyncio.FIRST_COMPLETED)
+        said[int(answer.result().split()[1]) if answer.done() and answer.result() else 0] += 1
+        for t in (answer, end):
+            t.cancel()
+        writing.transport.abort()
+
+    await asyncio.gather(*(one(n) for n in range(calls)))
+
+
+def neighbour() -> None:
+    async def all_of_them() -> tuple[Counter[int], Counter[int]]:
+        over, front, alone = asyncio.Event(), Counter[int](), Counter[int]()
+        through = asyncio.create_task(hang(30080, 300, over, front))
+        await asyncio.sleep(3)
+        straight = asyncio.create_task(hang(30081, 1_200, over, alone))
+        await asyncio.sleep(HELD + 4)
+        over.set()
+        await asyncio.gather(through, straight)
+        return front, alone
+
+    with phase(NEIGHBOUR) as p:
+        before = health()["too_many_open"]
+        front, alone = asyncio.run(all_of_them())
+        hung_up = time.monotonic()
+        p.facts["the_other_app_at_the_front"] = {str(k): n for k, n in front.items()}
+        p.facts["the_other_app_at_the_server"] = {str(k): n for k, n in alone.items()}  # 0: open until they hung up
+        p.holds("calls of the other app waited at the front", front[0] >= 250)
+        p.holds("and took every place it has at the server", alone[503] > 100 and health()["too_many_open"] > before)
+
+        def answered() -> bool:
+            said = {"model": "big", "messages": [{"role": "user", "content": "Hello again."}]}
+            theirs = {"Authorization": f"Bearer {KEYS['other']}"}
+            return http.post(f"{SERVER}/chat/completions", headers=theirs, json=said).status_code == 200
+
+        until(answered, 30, "the other app is answered again after its callers hung up")
+        p.facts["the_other_app_answered_after_s"] = round(time.monotonic() - hung_up, 1)
+        p.recording_is_back()
+
+
 def nonsense() -> None:
     with phase("a student talks nonsense", focus="sick") as p:
         until(lambda: heard_by("student-a", "sick"), 20, "it is asked")
@@ -618,8 +677,8 @@ def broken_disk() -> None:
         p.recording_is_back()
 
 
-FAULTS = (full_disk, silent_disk, scrubber_killed, no_webhook, slow_provider, nonsense, dead_student, cut_off_student,
-          crash, pod_deleted, hung, out_of_reach, front_killed, update, broken_disk)  # fmt: skip
+FAULTS = (full_disk, silent_disk, scrubber_killed, no_webhook, slow_provider, neighbour, nonsense, dead_student,
+          cut_off_student, crash, pod_deleted, hung, out_of_reach, front_killed, update, broken_disk)  # fmt: skip
 
 
 # the judgement
@@ -660,6 +719,7 @@ def judge(got: list[Got], provider: dict[str, Any], small: dict[str, Any], store
                 "asked": len(asked), "failed": len(failed), "cut_short": len(cut),
                 "last_failure_after_s": round(max((g.at - p.fault_at for g in failed), default=0.0), 1),
                 "nobody_answered_for_s": round(silence(got, bad, way, p.began, p.ended), 1),
+                "median_s": round(median([g.seconds for g in asked if g.ask not in bad] or [0.0]), 3),
                 "slowest_s": round(max((g.seconds for g in asked if g.ask not in bad), default=0.0), 2),
                 "why": dict(Counter(bad[g.ask] for g in failed).most_common(4)),
             }  # fmt: skip
@@ -668,6 +728,7 @@ def judge(got: list[Got], provider: dict[str, Any], small: dict[str, Any], store
         out.append({
             "phase": p.name, "seconds": round(p.ended - p.began), "ways": ways, **p.facts,
             "answered_by": dict(Counter(by.values())),
+            "front_answered_by_a_spare": sum(by[g.ask] == "spare" for g in ours if g.way.startswith("front")),
             "escalated": sum(g.route.startswith("escalated:") for g in ours),
             "by_a_student": sum(g.route.startswith("student:") for g in ours),
             "asked_twice_of_the_provider": sum(len(provider.get(g.ask, ())) > 1 for g in ours),
@@ -695,6 +756,8 @@ def bars(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
     loud = [f for f in found if f not in silent]
     updated = next((f for f in found if "updated" in f["phase"]), {"server_answered": 0, "and_not_recorded": 1})
     student = [f for f in found if f["phase"].startswith("a student")]
+    beside = [f for f in found if f["phase"] == NEIGHBOUR]
+    asked = sum(f["ways"][way]["asked"] for f in beside for way in ("front", "front, with the SDK"))
     measured = {
         "C1.fail_open": share("front", student + [f for f in found if f["phase"].startswith("the store's")]),
         "S8.rollback_time": max((f.get("rolled_back_after_s", 999.0) for f in student), default=999.0),
@@ -703,9 +766,11 @@ def bars(found: list[dict[str, Any]]) -> list[dict[str, Any]]:
         "P7.recording_back": max(f.get("recording_back_s", 999.0) for f in found[1:]),
         "P7.rollouts_kept": sum(f["rollouts_kept"] for f in found) / len(found),
         "P7.silent_server": max((f["ways"]["front"]["last_failure_after_s"] for f in silent), default=999.0),
+        "P7.neighbour": min((share(way, beside) for way in ("front", "server")), default=0.0) if beside else 0.0,
+        "P7.neighbour_recorded": 1 - sum(f["front_answered_by_a_spare"] for f in beside) / asked if asked else 0.0,
         "P7.stop_keeps_records": 1 - updated["and_not_recorded"] / max(1, updated["server_answered"]),
     }
-    check = {"==": lambda a, b: a == b, "<=": lambda a, b: a <= b, "<": lambda a, b: a < b}
+    check = {"==": lambda a, b: a == b, "<=": lambda a, b: a <= b, "<": lambda a, b: a < b, ">=": lambda a, b: a >= b}
     return [
         {"id": b["id"], "measured": measured[b["id"]], "bar": f"{b['op']} {b['value']}",
          "passed": check[b["op"]](measured[b["id"]], b["value"])}

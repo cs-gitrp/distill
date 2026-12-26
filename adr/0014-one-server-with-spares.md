@@ -18,12 +18,12 @@ The chart in `deploy/helm/distill` installs three parts:
 |---|---|---|
 | server | exactly 1 (StatefulSet) | Everything. It has the disk, the small models, the answer cache and the approver's key |
 | spare | 2 or more | The same image without a store, small models or cache: it passes a request to the customer's own model and records nothing |
-| front (nginx) | 2 or more | Sends each request to the server; to a spare when the server can't be reached, is not ready, or has 100 requests open |
+| front (nginx) | 2 or more | Sends each request to the server; to a spare when the server can't be reached, is not ready, or has 100 requests open, 75 of them from the same app |
 
 - **A request whose server dies before the first byte of an answer is sent again, to a spare.** The provider may work,
   and bill, twice. The customer gets an answer. A stream that has begun can't be continued by anyone.
-- **Orders and records go only to the server:** `/v1/forget`, `/v1/slices`, `/v1/runs`, `/v1/board`, `/v1/ingest`. A
-  spare would say "done" to a stop that stopped nothing. While the server is away they get a 503 that says to send it
+- **Orders, records and `/v1/health` go only to the server:** `/v1/forget`, `/v1/slices`, `/v1/runs`, `/v1/board`,
+  `/v1/ingest` and the registry's. A spare would say "done" to a stop that stopped nothing. While the server is away they get a 503 that says to send it
   again. A spare has no cache for the same reason: a deletion would not reach it.
 - **Never two servers.** The old one is gone before the new one starts. With an overlap the new one would wait 30 s for
   the file, give up and record nothing until its next restart, and it could miss a rollback the old one made in its last
@@ -101,9 +101,8 @@ Added at the front, against the same calls straight to the provider. The bar is 
   and even the provider's own answers come late. ADR-0004 asks for profiling and fixes before the gateway is written in
   another language. What the profile says, on our own PC: the store writes each record with statements of its own (2.1
   ms of processor time each; one statement for a hundred records took 0.3), and the HTTP client's connection pool goes
-  through every open connection for each request (0.2 ms with 10 open, 4.4 ms with 200, under the profiler). Neither is
-  fixed here. Since these runs each app has connections of its own, up to 1,000, so a provider that hangs stops one app
-  only; and a model may think for 10 minutes instead of 2.
+  through every open connection for each request (0.2 ms with 10 open, 4.4 ms with 200, under the profiler). The first
+  isn't fixed here, the second only in part (next section).
 - **With models that take 5 s the bar is missed as well,** because hundreds of requests are open. So the front gives the
   server only 100 at once (`front.serverTakes`), and the rest to the spares. Why so few: with 300, the last in line on
   the slowest machine waited over 5 s at 200 a second, and on our own PC a full server let them wait 8.4 s with 300 open
@@ -114,6 +113,24 @@ Added at the front, against the same calls straight to the provider. The bar is 
   so they can be counted.
 - One scrubber takes 1.6 to 2.9 records with text a second, depending on the machine. More than that waits, up to 2,000
   records, and those without text wait behind them; then the oldest go.
+
+## One app may not hold up the others
+
+These runs had one app. A reviewer then tried two, with a provider that hangs for one of them. Each app already had
+connections of its own, and the other one still waited 4.2 s (p50): calls over the limit of 1,000 stood in line, and for
+each of them the HTTP library goes through all connections in the one thread that serves everybody. What changed, with
+the times of the same scripts on our own PC (they are not a results file):
+
+| What one app does | What the others noticed, or it cost | Now |
+|---|---|---|
+| Its provider hangs, 1,000 calls are open, 20 more come each second | The other app waits 4.2 s | 4 ms. There is no line: call 1,001 gets a 503 |
+| Its callers hang up before the answer starts | The place stays taken until the provider answers; the server took 12 s to stop | Free at once; 2.6 s |
+| It sends 20 MB in one request | 41 MB of memory; 17 MB of token ids took 135 | 21 and 18 MB, and all bodies together at most 400 MB, half of it for one app |
+| It fills the 100 places at the front | Every other app goes to a spare, unrecorded | It gets 75; what is over goes to a spare |
+
+Calls that end with a 499, 502 or 504 are recorded now, so a provider's bad hour can be seen. The rows of overhead and
+chaos above are from before this change; both are measured again before it is released, and the chaos suite then has a
+second app whose provider hangs ([bars](../evals/bars/2026-12-26-phase7-neighbour.json)).
 
 ## Options for the layout
 

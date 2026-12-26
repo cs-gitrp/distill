@@ -3,7 +3,11 @@
 A training job says what it's about to learn from and hears what it may not use any more. People read which models there
 are and what became of each deletion. And a model that learned from somebody who has deleted their records answers for a
 few days more at most, then the original does again. So does, at once, one that learned from people and isn't written
-down here: nobody could say whether a deletion had reached it.
+down here, or is written down with other weights than its card's: nobody could say whether a deletion had reached it.
+
+A model that has ended, or whose time is over, isn't asked anything any more, not even as a copy in shadow. While the
+store can't be read the last known deadlines hold, and a model nobody can look up waits. That is no rollback: one is for
+good, and the store may be back after a restart.
 
 DISTILL_TRAINERS is written like DISTILL_READERS: who may register models, and which keys they hold.
 """
@@ -18,7 +22,7 @@ from typing import Any
 
 from distill_core import clock
 from distill_core.codes import Coder
-from distill_core.lineage import KINDS, Lineage, NotNow, Plan, Start
+from distill_core.lineage import KINDS, Finished, Lineage, NotNow, Plan, Start
 from distill_gateway.app import SMALL, error, read_within
 from distill_gateway.capture import Unclear, plain_id
 from distill_gateway.config import App, Settings
@@ -26,7 +30,6 @@ from fastapi import FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from distill_control.rollout import LIVE
 from distill_control.routing import Key, Route, Routes
 from distill_control.runs import when
 
@@ -34,45 +37,63 @@ log = logging.getLogger(__name__)
 LOOK_EVERY_S = 60.0
 SET = 20_000_000  # bytes: the ids of some hundred thousand records
 UNKNOWN = "it learned from people's records and isn't in this server's list of models, so no deletion could reach it"
+OTHERS = "this server's list of models knows its name with other weights than its card's"
+NOBODYS = "its card says that it learned from people's records, and the list says that it learned from nobody"
+ENDED = "it has ended"
 OVERDUE = "somebody whose records it learned from has deleted them, and the time to replace it is over"
+NO_LIST = "it learned from people's records, and this server's list of models can't be read"
+Known = dict[tuple[str, str], list[Finished]]
 
 
 class Watch:
-    """Takes models back that may not answer any longer. `lineage` is None on a server without a store."""
+    """Takes models back that may not answer any longer. `lineage` is None on a server whose store isn't there."""
 
     def __init__(self, routes: Routes, lineage: Lineage | None) -> None:
         self._routes, self._lineage = routes, lineage
+        self._known: Known | None = None  # as of the last look that worked
         self._told: set[tuple[Key, str, float]] = set()
 
     def refuses(self, key: Key) -> str | None:
-        """Why this task's small model may not start to answer, or None."""
-        return self._why_not(key, self._routes.route(key), self._may(), clock.now())
+        """Why this task's small model may not start to answer, or None. For this what was known before won't do."""
+        route = self._routes.route(key)
+        try:
+            known = self._lineage.finished() if self._lineage else None
+        except Exception as e:  # a store that fails in any way is a store that can't be asked
+            log.error("registry: the list can't be read (%s)", type(e).__name__)
+            known = None
+        if known is None:
+            return NO_LIST if route.from_people else None
+        return _why_not(key, route, known, clock.now())
 
     def replace_by(self) -> dict[Key, float]:
         """Until when the small models may answer that a deletion has reached."""
-        may = self._may()
-        found = {key: may.get((key[0], self._routes.route(key).student.model)) for key in self._routes.keys()}
-        return {key: until for key, until in found.items() if until is not None}
+        found = {key: _one(key, self._routes.route(key), self._known or {}) for key in self._routes.keys()}
+        return {key: m.replace_by for key, m in found.items() if m and m.replace_by is not None}
 
     def look(self, now: Callable[[], float] = clock.now) -> None:
-        may = self._may()
-        for key, route in self._routes.live().items():
-            if why := self._why_not(key, route, may, now()):
+        try:
+            self._known = self._lineage.finished() if self._lineage else None
+        except Exception as e:
+            log.error("registry: the list can't be read (%s), so the last known one holds", type(e).__name__)
+        for key in self._routes.keys():
+            route = self._routes.route(key)
+            if self._known is None:
+                self._routes.hold(key, NO_LIST if route.from_people else None)
+                continue
+            why = _why_not(key, route, self._known, now())
+            if why:
                 self._routes.roll_back(key, now(), why)
-            elif until := may.get((key[0], route.student.model)):
-                self._tell(key, route, until, now())
+            self._routes.hold(key, why)
+            if (m := _one(key, route, self._known)) and m.replace_by and not why:
+                self._tell(key, route, m.replace_by, now())
 
-    def _may(self) -> dict[tuple[str, str], float | None]:
-        return self._lineage.may_answer() if self._lineage else {}
-
-    def _why_not(
-        self, key: Key, route: Route, may: dict[tuple[str, str], float | None], at: float
-    ) -> str | None:  # fmt: skip
-        who = (key[0], route.student.model)
-        if who not in may:
-            return UNKNOWN if route.from_people else None
-        until = may[who]
-        return OVERDUE if until is not None and at >= until else None
+    def answers(self, tenant: str, app: str, name: str) -> str | None:
+        """The task that this model answers now, whichever app's it is."""
+        for key, route in self._routes.live().items():
+            m = _one(key, route, self._lineage.finished() if self._lineage else {}) if key[0] == tenant else None
+            if m and (m.app, m.name) == (app, name):
+                return key[2] if key[1] == app else "a task of another app"
+        return None
 
     def _tell(self, key: Key, route: Route, until: float, at: float) -> None:
         """Once when a deletion has reached it, and again on the last day."""
@@ -99,8 +120,35 @@ class Watch:
         return thread
 
 
+def _one(key: Key, route: Route, known: Known) -> Finished | None:
+    """The model this task uses. A card says which weights; without one there is only the name."""
+    some = known.get((key[0], route.student.model), [])
+    if route.weights:
+        return next((m for m in some if m.weights == route.weights), None)
+    return next((m for m in some if m.app == key[1]), None)
+
+
+def _why_not(key: Key, route: Route, known: Known, at: float) -> str | None:
+    m = _one(key, route, known)
+    if m is None:
+        if any(other.app == key[1] for other in known.get((key[0], route.student.model), [])):
+            return OTHERS
+        return UNKNOWN if route.from_people else None
+    if m.ended:
+        return ENDED
+    if route.from_people and m.made_up:
+        return NOBODYS
+    return OVERDUE if m.replace_by is not None and at >= m.replace_by else None
+
+
 def add_registry(
-    api: FastAPI, trainers: Settings, readers: Settings, coder: Coder, routes: Routes, lineage: Lineage | None
+    api: FastAPI,
+    trainers: Settings,
+    readers: Settings,
+    coder: Coder,
+    routes: Routes,
+    lineage: Lineage | None,
+    watch: Watch,
 ) -> None:
     def who(request: Request, may: Settings, right: str) -> App | Response:
         if not may.apps:
@@ -117,7 +165,8 @@ def add_registry(
 
     @api.post("/v1/registry", response_model=None)
     async def begin(request: Request) -> Response:
-        """Asked right before training. The job leaves out what is in `leave_out`, or it doesn't train."""
+        """Asked right before training. The job leaves out what is in `leave_out`, or it doesn't train. `earlier` names
+        starts that came to nothing: whatever weights they left have to go as well."""
         app = trainer(request)
         if isinstance(app, Response) or lineage is None:
             return app  # type: ignore[return-value]
@@ -134,7 +183,8 @@ def add_registry(
         except NotNow as e:
             return _not_now(e)
         counts = {"learns_from": start.records, "people": start.people}
-        return JSONResponse({"ticket": start.ticket, "leave_out": sorted(start.leave_out)} | counts)
+        said = {"ticket": start.ticket, "leave_out": sorted(start.leave_out), "earlier": list(start.earlier)}
+        return JSONResponse(said | counts)
 
     @api.post("/v1/registry/{name}/{what}", response_model=None)
     async def change(request: Request, name: str, what: str) -> Response:
@@ -151,9 +201,10 @@ def add_registry(
             return error(400, f"Send {', '.join(CHANGES[what])}.", "invalid_request")
 
         def end(tenant: str, app: str, name: str, why: str) -> None:
-            if busy := _answering(lineage, routes, tenant, app, name):
+            if busy := watch.answers(tenant, app, name):
                 raise NotNow(f"it still answers {busy}: roll that back first")
             lineage.end(tenant, app, name, why)
+            watch.look()  # from here on it isn't asked anything, in shadow either
 
         do: dict[str, Callable[..., None]] = {"ready": lineage.ready, "end": end, "files-gone": lineage.files_are_gone}
         try:
@@ -188,7 +239,8 @@ def add_registry(
             return app  # type: ignore[return-value]
         try:
             asked = json.loads(await read_within(request, SMALL) or b"")
-            kind, raw = _word(asked, "kind"), plain_id(_word(asked, "id"))
+            kind, raw = _word(asked, "kind"), _word(asked, "id")
+            raw = raw if kind == "run" else plain_id(raw)  # a run is filed as the app called it
             if kind not in KINDS or not raw:
                 raise ValueError
         except (ValueError, RecursionError, Unclear):
@@ -227,12 +279,6 @@ def _plan(app: App, said: Any) -> tuple[Plan, list[str] | None]:
 def _not_now(e: NotNow) -> Response:
     text = str(e)
     return error(409, f"{text[0].upper()}{text[1:]}.", "not_now")
-
-
-def _answering(lineage: Lineage, routes: Routes, tenant: str, app: str, name: str) -> str | None:
-    served = {m["name"]: m["serves_as"] for m in lineage.models(tenant, app)}.get(name)
-    rows = routes.look(tenant, app)
-    return next((s["task"] for s in rows if s["student"] == served and s["stage"] in LIVE), None)
 
 
 def _time(at: float | None) -> str | None:

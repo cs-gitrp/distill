@@ -15,7 +15,11 @@ spec:
   ingress:
     - ports: [{port: http}]
       {{- if not (kindIs "invalid" .Values.networkPolicy.from) }}
-      from: {{- toYaml .Values.networkPolicy.from | nindent 8 }}
+      from:
+        {{- toYaml .Values.networkPolicy.from | nindent 8 }}
+        - podSelector:  # `helm test`
+            matchLabels: {{- include "distill.labels" . | nindent 14 }}
+              app.kubernetes.io/component: test
       {{- end }}
   egress:
     - {{- toYaml $dns | nindent 6 }}

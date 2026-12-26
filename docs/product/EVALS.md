@@ -58,7 +58,8 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
 - Fail-open, on kind: nothing failed while the store's disk was full, hanging or broken, or while a stand-in student was
   dead, silent or talking nonsense ([results](../../results/2026-12-26-chaos.json)). When the server itself hangs, a few
   requests wait about 25 s (10 of 716 in the last run, 57 to 81 before), and one that is killed cuts off the answers it
-  was sending. ClickHouse, Redpanda and Redis don't exist yet.
+  was sending. All of it with one app: that one app whose provider hangs leaves the others alone is a unit test so
+  far, and has [bars](../../evals/bars/2026-12-26-phase7-neighbour.json) for the cluster. ClickHouse, Redpanda and Redis don't exist yet.
 
 **Checked by unit tests only:** no raw PII stored, the contamination guard. **Not measured yet:** stitching.
 
