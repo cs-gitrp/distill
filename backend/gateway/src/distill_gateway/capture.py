@@ -6,8 +6,8 @@ import asyncio
 import contextlib
 import logging
 from collections import deque
-from collections.abc import Iterable, Mapping
-from typing import Protocol
+from collections.abc import Callable, Iterable, Mapping
+from typing import Any, Protocol
 from urllib.parse import unquote
 
 from distill_core.codes import Coder
@@ -34,6 +34,7 @@ class Capture:
         self._wake = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
         self._writing: asyncio.Future[None] | None = None
+        self._others: deque[tuple[Callable[[], Any], asyncio.Future[Any]]] = deque()
         self.written = self.dropped = self.failed = 0
 
     def put(self, event: CaptureEvent) -> None:
@@ -44,6 +45,19 @@ class Capture:
             self.dropped += 1
         self._buffer.append(event)
         self._wake.set()
+
+    async def in_between[T](self, job: Callable[[], T], wait_s: float) -> T:
+        """Do other slow work, such as an import, in the writer's own place while no request waits to be written. So the
+        two never run side by side, and what has just happened goes first. Raises TimeoutError when its turn did not
+        come in time: then it never will. A job that has begun is waited for."""
+        done: asyncio.Future[T] = asyncio.get_running_loop().create_future()
+        self._others.append(mine := (job, done))
+        self._wake.set()
+        await asyncio.wait({done}, timeout=wait_s)
+        if mine in self._others:
+            self._others.remove(mine)
+            raise TimeoutError
+        return await done
 
     async def start(self) -> None:
         self._task = asyncio.create_task(self._run())
@@ -57,14 +71,29 @@ class Capture:
             await self._writing
         while self._buffer:
             await self._flush()
+        for _, done in self._others:
+            done.set_exception(TimeoutError())
+        self._others.clear()
 
     async def _run(self) -> None:
         while True:
             await self._wake.wait()
             self._wake.clear()
-            while self._buffer:
-                self._writing = asyncio.ensure_future(self._flush())
+            while self._buffer or self._others:
+                # taken out here, not when it starts: until then its caller may still take it back
+                now = self._flush() if self._buffer else self._other(*self._others.popleft())
+                self._writing = asyncio.ensure_future(now)
                 await asyncio.shield(self._writing)  # `stop` ends the waiting, not the writing
+
+    async def _other(self, job: Callable[[], Any], done: asyncio.Future[Any]) -> None:
+        try:
+            result = await asyncio.to_thread(job)
+        except Exception as e:
+            if not done.cancelled():
+                done.set_exception(e)
+        else:
+            if not done.cancelled():
+                done.set_result(result)
 
     async def _flush(self) -> None:
         assert self._sink is not None  # noqa: S101 - put() keeps the buffer empty without a sink

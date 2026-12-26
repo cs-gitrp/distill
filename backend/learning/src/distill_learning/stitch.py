@@ -126,7 +126,7 @@ class Stitcher:
         except (Unreadable, RecursionError):  # the second: arguments nested too deep to write out again
             return None
         where = (e.tenant, e.app, e.links.user or "", e.links.conversation or "")
-        ended = e.at + e.total_ms / 1000
+        ended = e.at + (e.total_ms or 0) / 1000
         for place, open_runs in list(self._runs.items()):  # forget what is over, in every group
             self._runs[place] = [r for r in open_runs if e.at - r.last_at <= self._gap]
             if not self._runs[place]:
