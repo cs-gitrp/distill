@@ -63,7 +63,7 @@ flowchart LR
   subgraph DataPlane["Data plane (hot path)"]
     GW[Gateway<br/>OpenAI-compatible, BYOK]
     RT[Router<br/>cache / student / cheaper / frontier]
-    SC[Semantic cache<br/>RedisVL]
+    SC[Answer cache<br/>in memory]
     SH[Shadow mirror]
   end
 
@@ -197,7 +197,8 @@ Rules on the hot path:
   escalate before the first byte is sent to the client: the student's first N tokens are held for the check (N set per
   slice; 0 for slices with strict TTFT budgets, which then rely on the router score only).
 
-**Built:** the original or a student answers; there is no cache, cheaper model or risk score yet. A slice is one prompt of
+**Built:** the original or a student answers, or an earlier answer of the original is given again (§7.17); there is no
+cheaper model or risk score yet. A slice is one prompt of
 an app: the task name it sends (`X-Distill-Task`) and the words its first message begins with
 ([ADR-0008](../../adr/0008-what-an-approval-covers.md)). Capture goes from the buffer in memory to the store; when the buffer is full its
 oldest event goes, and is counted. Finding names and runs is heavy, and Python computes in one thread at a time, so it is
@@ -451,7 +452,8 @@ Each component: responsibility, interfaces, prototype vs production.
 - **Request headers (all optional):** `X-Distill-Run` (a random run id), `X-Distill-Task` (a name the app gives the
   call, e.g. DocuMind's role), `X-Distill-User`, `X-Distill-Conversation`, `X-Distill-Sources` (ids of the documents
   used, separated by commas, or `none`; a comma or a non-English letter inside an id is percent-encoded),
-  `X-Distill-Capture` (`off`, `metadata` or `content`) and `X-Distill-Route: original` (no student for this call).
+  `X-Distill-Capture` (`off`, `metadata` or `content`) and `X-Distill-Route: original` (no student and no cache
+  for this call).
 - **When text is kept:** only if the server keeps text (`DISTILL_KEEP_TEXT=1`), the app is set up with `"keep":
   "content"` in `DISTILL_APPS`, and the call says `content` and names its user, conversation and sources, so that a
   deletion can find it again. Otherwise only counts, timings and codes are kept, and with `off` nothing. **An app set up
@@ -459,9 +461,9 @@ Each component: responsibility, interfaces, prototype vs production.
   of one that names no user, conversation or document, so a deletion may not find it.
 - **What is not kept as text:** a request or reply over 100 KB (its counts are), and any call with an `X-Distill-` header
   that says two things (nothing is). A list of sources may go on in a second header.
-- **Response headers:** `X-Distill-Route` (`original`, `student:<name>`, or `escalated:<name>` when the original
-  answered in the student's place) and `X-Distill-Error` when Distill itself refused the call. Planned:
-  `X-Distill-Cost`, and the routes `cache` and `cheaper:<model>`.
+- **Response headers:** `X-Distill-Route` (`original`, `student:<name>`, `escalated:<name>` when the original answered
+  in the student's place, or `cache`) and `X-Distill-Error` when Distill itself refused the call. Planned:
+  `X-Distill-Cost`, and the route `cheaper:<model>`.
 - **SLO:** overhead p99 < 15 ms excluding upstream time (production target, still to be measured). Python (FastAPI,
   uvicorn, httpx with connection pools) in v1; the hot path is small enough to port to Go or Rust if measurement demands
   (the gate and a first measurement are in ADR-0004).
@@ -743,13 +745,19 @@ router below.
 
 ### 7.17 Cache (L1, S5)
 
-**Planned.**
+**Built, off until an app's setup names the task** (`cache.py`, `answers.py`, `wording.py`,
+[ADR-0012](../../adr/0012-the-answer-cache.md)).
 
-- Exact cache: hash of (tenant, model route, normalised messages, tools, params).
-- Semantic cache: RedisVL with the signature embedding; hit only if similarity ≥ the slice's threshold **and** the
-  number/entity guard passes (all numbers, dates and named entities in the new request appear in the cached request;
-  DocuMind C3's guard, reused). Thresholds tuned on a paraphrase / near-miss set; false-hit rate < 1%.
-- Never caches requests with tool results that change over time unless the slice allows it.
+- The same person gets the same answer to the same request again, from memory, for up to a day. The key covers the whole
+  request except how it is sent (as a stream or not). `shared` lets everybody have the same answer; it is off by default.
+- Only whole answers of the original model that the app can read are kept. A student's never are, so a rollback leaves
+  none behind.
+- `/v1/forget` empties the cache before it says 200. A call that a deletion couldn't find again isn't cached.
+- `reworded` also takes a last message in other words, when its plain form is the same. Rules decide that, and no
+  embedding model: two were compared, and neither was safe. Not for real people until a second set of pairs, written
+  against the rules by somebody else, is passed.
+
+**Not there yet:** sharing the cache between gateway processes.
 
 ### 7.18 Rollout controller (S6-S8)
 
@@ -1122,7 +1130,7 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | GET | `/v1/slices` | the app's own slices: prompt, student, stage, share, what the step still waits for, history |
 | POST | `/v1/slices/start` | the approver's key and `{tenant, app, task, card}`, where `card` is the card's hash |
 | POST | `/v1/slices/rollback` | the app's own key; `{"task": "..."}`, or `{"all": true}` for every task. Anything else is refused, and a slice in shadow stays as it is |
-| GET | `/v1/health` | liveness, whether there is a store, and capture counters |
+| GET | `/v1/health` | liveness, whether there is a store, and the counters of capture and of the answer cache |
 | GET | `/v1/runs?task=&before=&limit=` | the reading key; runs, the latest first: calls, tasks, who answered, tokens, how it went. `next` is the following page's `before` |
 | GET | `/v1/runs/{run_id}` | the reading key; the calls of one run in order, each with only the messages that are new in it, tags where personal details were, what the provider charged, and the small model's try in shadow beside the call it copies. What isn't known is null, and so is every total it is part of |
 | GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, and what stands in the way of a small model (§7.7) |
@@ -1255,7 +1263,7 @@ Distill's own cost next to the customer's savings (honest margin).
 
 ## 14. Observability
 
-**Planned.** **Built:** the capture counters in `/v1/health`, and whether there is a store.
+**Planned.** **Built:** the counters of capture and of the cache in `/v1/health`, and whether there is a store.
 
 ### 14.1 Metrics and SLOs
 

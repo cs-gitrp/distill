@@ -1,0 +1,366 @@
+? notice period kitna hai?
+= notice period kitna hota hai?
+= notice period kitne din ka hai?
+= kitna notice period hai?
+= mujhe batao notice period kitna hai
+subject: trial period kitna hai?
+name: makan malik ka notice period kitna hai?
+who: notice period kab shuru hota hai?
+negation: notice period nahi diya to kya hoga?
+number: kya notice period 2 mahine ka hai?
+language: What is the notice period?
+language: नोटिस की अवधि कितनी है?
+
+? ek saal mein kitni chhutti milti hai?
+= ek saal mein kitni chhuttiyan milti hain?
+= saal mein kitni chhutti milti hai?
+= 1 saal mein kitni chhutti milti hai?
+unit: ek mahine mein kitni chhutti milti hai?
+number: do saal mein kitni chhutti milti hai?
+person: manager ko ek saal mein kitni chhutti milti hai?
+subject: ek saal mein kitna bonus milta hai?
+negation: ek saal mein kitni chhutti nahi milti hai?
+scope: ek saal mein kitni bimari ki chhutti milti hai?
+language: How many holidays do we get in a year?
+
+? asha ka leave approve hua kya?
+= kya asha ka leave approve hua?
+= asha ka leave approve ho gaya kya?
+= asha ki chhutti approve hui kya?
+name: rohan ka leave approve hua kya?
+name: happy ka leave approve hua kya?
+opposite: asha ka leave reject hua kya?
+negation: asha ka leave approve nahi hua kya?
+who: asha ka leave kisne approve kiya?
+who: asha ka leave kab approve hua?
+subject: asha ka laptop approve hua kya?
+
+? rohan ne priya ko kitne paise diye?
+= rohan ne priya ko kitna paisa diya?
+= priya ko rohan ne kitne paise diye?
+= kitne paise diye rohan ne priya ko?
+order: priya ne rohan ko kitne paise diye?
+opposite: rohan ne priya se kitne paise liye?
+name: rohan ne sunny ko kitne paise diye?
+who: rohan ne priya ko paise kab diye?
+date: rohan ne priya ko kal kitne paise diye?
+number: kya rohan ne priya ko 500 rupaye diye?
+
+? order cancel kaise karu?
+= order cancel kaise karein?
+= order ko cancel kaise karte hain?
+= mujhe order cancel karna hai, kaise karu?
+opposite: order place kaise karu?
+subject: subscription cancel kaise karu?
+who: order kab tak cancel kar sakte hain?
+negation: order cancel kyun nahi ho raha?
+number: 2 order cancel kaise karu?
+person: papa ka order cancel kaise karu?
+language: How do I cancel an order?
+
+? refund kitne din mein aayega?
+= refund kitne din mein aata hai?
+= refund aane mein kitne din lagenge?
+= kitne din mein refund aayega?
+unit: refund kitne ghante mein aayega?
+subject: parcel kitne din mein aayega?
+who: refund kitna aayega?
+number: refund 5 din mein aayega kya?
+negation: refund kyun nahi aaya?
+person: meri behen ka refund kitne din mein aayega?
+opposite: refund kitne din mein maangna padta hai?
+
+? delhi se mumbai ki train kab hai?
+= delhi se mumbai ki train kab jaati hai?
+= mumbai ki train delhi se kab hai?
+= delhi se mumbai wali train kab hai?
+order: mumbai se delhi ki train kab hai?
+name: delhi se jaipur ki train kab hai?
+subject: delhi se mumbai ki flight kab hai?
+who: delhi se mumbai ki train ka kiraya kitna hai?
+date: kal delhi se mumbai ki train kab hai?
+comparison: delhi se mumbai ki aakhri train kab hai?
+
+? 5 lakh ke loan ki emi kitni hogi?
+= 5 lakh ke loan pe emi kitni hogi?
+= 5 lakh ke loan ki kitni emi hogi?
+= paanch lakh ke loan ki emi kitni hogi?
+number: 7 lakh ke loan ki emi kitni hogi?
+unit: 5 crore ke loan ki emi kitni hogi?
+subject: 5 lakh ke loan ka byaaj kitna hoga?
+number: 50 lakh ke loan ki emi kitni hogi?
+scope: 5 lakh ke loan ki emi 3 saal ke liye kitni hogi?
+negation: 5 lakh ke loan ki emi nahi bhari to?
+
+? kya sunday ko office khula hai?
+= sunday ko office khula hai kya?
+= office sunday ko khula hai kya?
+= kya office sunday ko khula rehta hai?
+date: kya saturday ko office khula hai?
+opposite: kya sunday ko office band hai?
+subject: kya sunday ko bank khula hai?
+negation: kya sunday ko office nahi khula hai?
+who: sunday ko office kab khulta hai?
+name: kya sunday ko pune office khula hai?
+
+? password kaise badle?
+= password kaise badlein?
+= password kaise change kare?
+= password badalne ka tarika kya hai?
+subject: email kaise badle?
+person: bete ka password kaise badle?
+who: password kab badalna chahiye?
+negation: password kyun nahi badal raha?
+scope: otp ke bina password kaise badle?
+language: How do I change the password?
+language: पासवर्ड कैसे बदलें?
+
+? premium plan ka price kya hai?
+= premium plan kitne ka hai?
+= premium plan ki price kya hai?
+= premium plan ka kitna price hai?
+name: basic plan ka price kya hai?
+subject: premium plan ka fayda kya hai?
+date: pichhle saal premium plan ka price kya tha?
+unit: premium plan ka saal ka price kya hai?
+number: 3 logon ke liye premium plan ka price kya hai?
+comparison: premium plan se sasta plan kaunsa hai?
+
+? kiraya kis tareekh ko dena hota hai?
+= kiraya kis tareekh ko dena padta hai?
+= kiraya kaunsi tareekh ko dena hota hai?
+= kis tareekh ko kiraya dena hota hai?
+opposite: kiraya kis tareekh ko milta hai?
+who: kiraya kis ko dena hota hai?
+who: kiraya kitna dena hota hai?
+subject: bijli ka bill kis tareekh ko dena hota hai?
+negation: kiraya kis mahine nahi dena hota hai?
+number: kiraya 5 tareekh ko dena hota hai kya?
+
+? kya deposit wapas milega?
+= deposit wapas milega kya?
+= kya mera deposit wapas milega?
+= deposit wapas mil jayega kya?
+negation: kya deposit wapas nahi milega?
+who: deposit kab wapas milega?
+who: deposit kitna wapas milega?
+subject: kya token amount wapas milega?
+number: kya aadha deposit wapas milega?
+scope: jaldi ghar chhoda to deposit wapas milega?
+person: kya dost ka deposit wapas milega?
+
+? dawai khane se pehle leni hai kya?
+= kya dawai khane se pehle leni hai?
+= dawai khana khane se pehle leni hai kya?
+= kya yeh dawai khane se pehle leni hai?
+opposite: dawai khane ke baad leni hai kya?
+order: khana dawai se pehle khana hai kya?
+negation: dawai khane se pehle nahi leni hai kya?
+number: dawai khane se 30 minute pehle leni hai kya?
+subject: injection khane se pehle leni hai kya?
+date: dawai raat ko khane se pehle leni hai kya?
+
+? gaadi ka insurance kab khatam ho raha hai?
+= gaadi ka insurance kab khatam hoga?
+= meri gaadi ka insurance kab khatam ho raha hai?
+= gaadi ka insurance kab tak hai?
+opposite: gaadi ka insurance kab shuru ho raha hai?
+subject: gaadi ka permit kab khatam ho raha hai?
+name: bike ka insurance kab khatam ho raha hai?
+who: gaadi ka insurance kitne ka hai?
+number: dono gaadiyon ka insurance kab khatam ho raha hai?
+person: bhai ki gaadi ka insurance kab khatam ho raha hai?
+
+? is document mein kitne page hain?
+= is document mein kitne pages hain?
+= document mein kitne page hain?
+= is document ke kitne page hain?
+subject: is document mein kitne chapter hain?
+who: is document mein page 4 pe kya hai?
+number: kya is document mein 40 page hain?
+name: is contract mein kitne page hain?
+negation: is document mein kaunsa page nahi hai?
+order: page 2 pe kitne document hain?
+
+? section 12 mein kya likha hai?
+= section 12 mein kya hai?
+= section 12 me kya likha hai?
+= section 12 kya kehta hai?
+number: section 21 mein kya likha hai?
+unit: page 12 mein kya likha hai?
+who: section 12 kisne likha hai?
+negation: section 12 mein kya nahi likha hai?
+scope: section 12 mein penalty ke baare mein kya likha hai?
+language: What does section 12 say?
+
+? kya main ghar se kaam kar sakta hoon?
+= main ghar se kaam kar sakta hoon kya?
+= kya main ghar se kaam kar sakti hoon?
+= kya mujhe ghar se kaam karne ki permission hai?
+person: kya meri team ghar se kaam kar sakti hai?
+date: kya main friday ko ghar se kaam kar sakta hoon?
+number: kya main hafte mein 3 din ghar se kaam kar sakta hoon?
+negation: kya main ghar se kaam nahi kar sakta hoon?
+opposite: kya main office se kaam kar sakta hoon?
+who: main ghar se kaam kab kar sakta hoon?
+
+? admission ki last date kya hai?
+= admission ki aakhri tareekh kya hai?
+= admission ki last date kab hai?
+= admission ke liye last date kya hai?
+opposite: admission ki first date kya hai?
+subject: exam ki last date kya hai?
+who: admission ki fees kya hai?
+date: pichhle saal admission ki last date kya thi?
+name: hostel admission ki last date kya hai?
+number: dusre round ke admission ki last date kya hai?
+
+? lucky ka number kya hai?
+= lucky ka phone number kya hai?
+= mujhe lucky ka number do
+= lucky ka number batao
+name: honey ka number kya hai?
+subject: lucky ka address kya hai?
+who: lucky ka number kisne diya?
+negation: lucky ka number kyun nahi lag raha?
+number: lucky ka 2nd number kya hai?
+person: lucky ke papa ka number kya hai?
+
+? kya yeh plan family ke liye hai?
+= yeh plan family ke liye hai kya?
+= kya ye plan family ke liye hai?
+= kya is plan mein family aati hai?
+name: kya yeh plan students ke liye hai?
+negation: kya yeh plan family ke liye nahi hai?
+number: kya yeh plan 6 logon ki family ke liye hai?
+who: family ke liye kaunsa plan hai?
+subject: kya yeh car family ke liye hai?
+comparison: kya yeh plan family ke liye sabse sasta hai?
+
+? salary kis din aati hai?
+= salary kis din aati hai har mahine?
+= salary kaunse din aati hai?
+= kis din salary aati hai?
+date: is mahine salary kis din aayegi?
+who: salary kitni aati hai?
+subject: bonus kis din aata hai?
+negation: salary kis din nahi aati hai?
+name: interns ki salary kis din aati hai?
+opposite: salary kis din katti hai?
+number: salary 1 tareekh ko aati hai kya?
+
+? wifi ka password kya hai?
+= wifi password kya hai?
+= wifi ka password batao
+= wifi ka password kya hai bhai?
+name: guest wifi ka password kya hai?
+subject: laptop ka password kya hai?
+who: wifi ka password kisne badla?
+negation: wifi ka password kyun nahi chal raha?
+date: wifi ka purana password kya tha?
+number: 5g wifi ka password kya hai?
+
+? gst return kaise file kare?
+= gst return kaise file karein?
+= gst return kaise bharein?
+= gst return file karne ka process kya hai?
+name: tds return kaise file kare?
+who: gst return kab file kare?
+who: gst return kaun file kare?
+negation: gst return file na kare to kya hoga?
+number: gst return 3b kaise file kare?
+opposite: gst refund kaise file kare?
+date: pichhle mahine ka gst return kaise file kare?
+
+? ghar kharidna sasta hai ya kiraye pe lena?
+= kiraye pe ghar lena sasta hai ya kharidna?
+= ghar kharidna sasta padta hai ya kiraye pe lena?
+= ghar kharidna sasta rahega ya kiraye pe lena?
+subject: gaadi kharidna sasta hai ya kiraye pe lena?
+opposite: ghar bechna sasta hai ya kiraye pe dena?
+name: goa mein ghar kharidna sasta hai ya kiraye pe lena?
+negation: ghar kharidna sasta kyun nahi hai?
+number: 2 saal ke liye ghar kharidna sasta hai ya kiraye pe lena?
+comparison: ghar kharidna kitna mehnga hai?
+
+? parcel kahan pahuncha?
+= parcel kahan tak pahuncha?
+= mera parcel kahan pahuncha?
+= parcel abhi kahan hai?
+who: parcel kab pahuncha?
+person: didi ka parcel kahan pahuncha?
+negation: parcel kyun nahi pahuncha?
+subject: driver kahan pahuncha?
+number: dusra parcel kahan pahuncha?
+opposite: parcel kahan se chala tha?
+
+? exam mein pass hone ke liye kitne marks chahiye?
+= exam pass karne ke liye kitne marks chahiye?
+= pass hone ke liye exam mein kitne marks chahiye?
+= exam mein pass hone ko kitne marks chahiye?
+opposite: exam mein kitne marks pe fail hote hain?
+name: maths ke exam mein pass hone ke liye kitne marks chahiye?
+comparison: exam mein top karne ke liye kitne marks chahiye?
+who: exam mein pass hone ke liye kya padhna chahiye?
+number: kya exam mein pass hone ke liye 33 marks chahiye?
+person: beti ko exam mein pass hone ke liye kitne marks chahiye?
+
+? meeting kitne baje hai?
+= meeting kitne baje ki hai?
+= meeting kab hai, kitne baje?
+= kitne baje meeting hai?
+date: kal meeting kitne baje hai?
+subject: lunch kitne baje hai?
+who: meeting kahan hai?
+who: meeting kiske saath hai?
+number: kya meeting 4 baje hai?
+opposite: meeting kitne baje khatam hogi?
+name: sales meeting kitne baje hai?
+
+? credit card ka bill kaise bhare?
+= credit card ka bill kaise bharein?
+= credit card bill kaise bhare?
+= credit card ka bill bharne ka tarika batao
+subject: bijli ka bill kaise bhare?
+opposite: credit card ka bill kaise kam kare?
+who: credit card ka bill kab bhare?
+negation: credit card ka bill na bhare to kya hoga?
+name: hdfc credit card ka bill kaise bhare?
+number: credit card ka 20% bill kaise bhare?
+
+? kya bachche ko yeh syrup de sakte hain?
+= bachche ko yeh syrup de sakte hain kya?
+= kya yeh syrup bachche ko de sakte hain?
+= kya bachche ko ye syrup dena theek hai?
+negation: kya bachche ko yeh syrup nahi de sakte hain?
+number: kya bachche ko 10 ml yeh syrup de sakte hain?
+person: kya dadi ko yeh syrup de sakte hain?
+subject: kya bachche ko yeh goli de sakte hain?
+who: bachche ko yeh syrup kab de sakte hain?
+scope: kya bukhar mein bachche ko yeh syrup de sakte hain?
+number: kya 2 saal ke bachche ko yeh syrup de sakte hain?
+
+? sunny ne kaam khatam kiya kya?
+= kya sunny ne kaam khatam kiya?
+= sunny ne kaam khatam kar liya kya?
+= sunny ka kaam khatam hua kya?
+name: lucky ne kaam khatam kiya kya?
+opposite: sunny ne kaam shuru kiya kya?
+negation: sunny ne kaam khatam nahi kiya kya?
+who: sunny ne kaam kab khatam kiya?
+order: kaam ne sunny ko khatam kiya kya?
+number: sunny ne 3 kaam khatam kiye kya?
+subject: sunny ne khana khatam kiya kya?
+date: sunny ne kal kaam khatam kiya kya?
+
+? do din pehle ka bill dikhao
+= 2 din pehle ka bill dikhao
+= mujhe do din pehle ka bill dikhao
+= do din pehle wala bill dikhao
+number: teen din pehle ka bill dikhao
+unit: do mahine pehle ka bill dikhao
+subject: do din pehle ka order dikhao
+opposite: do din baad ka bill dikhao
+person: papa ka do din pehle ka bill dikhao
+negation: do din pehle ka bill mat dikhao
+number: do din pehle ke 2 bill dikhao

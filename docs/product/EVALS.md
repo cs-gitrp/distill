@@ -294,13 +294,13 @@ read; the outcome is in `frontend/web/data/drill.json`. At 5%, 10% and 20% every
 what is allowed, 875 of 1,000 were caught within 5,000 replies; the rest were still undecided. Answers that read well and
 are wrong are caught only when they break a must-pass case, which the live model is asked on every step
 ([a test](../../backend/control/tests/test_whole_path.py) over real sockets, with a made-up model).
-**Not measured yet:** everything else.
+**Not measured yet:** everything else, apart from what the table says.
 
 | Metric | Ground truth | Pass bar |
 |---|---|---|
 | Router risk control | Held-out shadow pairs | Observed failure rate among student-routed requests ≤ α (default 3%), with CI reported |
 | Router vs baselines | Same held-out pairs | Report cost-quality curves for: always-student, slice rule, RouteLLM (MF, BERT), Arch-Router (prototype only), ours |
-| Semantic cache false hits | Paraphrase / near-miss set (500 pairs, numbers and entities changed) | < 1% |
+| False hits of the cache for other words | 489 near-misses and 229 rewordings, made up, in three languages; the half that was scored once | The one-sided 95% interval ends under 1%. **26 Dec 2026:** [met](../../results/2026-12-26-l1-cache.json): 0 of 489, interval to 0.61%, with 14% of the rewordings found. One person wrote the pairs and the rules, so a second set comes first |
 | Canary detection | Planted regressions (sabotage adapters at 5%, 10%, 20% failure) | Detected and rolled back every time; detection time reported |
 | Rollback time | Drill in kind (CI) and live demo | < 30 s from breach to 0% student traffic |
 | Shadow isolation | Latency of user responses with shadow on vs off | No measurable difference (p95 within noise, paired). **25 Dec 2026:** [met](../../results/2026-12-25-s6-shadow-isolation.json): p95 differs by 0.2 ms, 95% interval −7.3 to +3.0 ms, over 2,000 pairs with stand-in models |

@@ -1,0 +1,15 @@
+{
+  "chosen": "2026-12-26",
+  "bar": "evals/bars/2026-12-26-phase4-l1-cache.json",
+  "deviation": "evals/bars/2026-12-26-phase4-l1-cache-deviation-1.json",
+  "choice": "words, no model: two questions share an answer when their plain form (backend/gateway/src/distill_gateway/wording.py) is the same",
+  "model": null,
+  "threshold": null,
+  "rules": "sha256:7f0ea00f87b3527da64a1cec21908a490f8cd8e3d430faec2df2704047761f3d",
+  "pairs": "sha256:c0a35cb32dcee00a087e62f5182f5b00256a99581f0d723054520f262036bdce",
+  "practice": {
+    "false_hits": "0/483",
+    "other_wordings_hit": "40/222"
+  },
+  "note": "Written before any pair of the test half was scored. `backend/tools/score_cache.py test` refuses other rules or other pairs."
+}

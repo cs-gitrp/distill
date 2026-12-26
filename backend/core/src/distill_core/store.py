@@ -293,7 +293,8 @@ class TraceStore:
     def training_rows(self, tenant: str, task: str | None = None) -> list[dict[str, Any]]:
         """Scrubbed text of the records that may still be used, oldest first.
 
-        Only what the original model wrote: a student must not learn from its own answers.
+        Only what the original model wrote for this very request: a student must not learn from its own answers, and one
+        from the cache is a copy, perhaps of the answer to other words. A new route stays out until it is named here.
         """
         sql = """
             SELECT r.request_id, r.run_id, r.task, r.started_at, r.model, r.source, r.user_code,
@@ -301,7 +302,8 @@ class TraceStore:
             FROM requests r
             JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
             JOIN texts a ON a.request_id = r.request_id AND a.tenant = r.tenant AND a.side = 'reply'
-            WHERE r.tenant = ? AND r.started_at >= ? AND r.shadow_of IS NULL AND r.route NOT LIKE 'student:%'
+            WHERE r.tenant = ? AND r.started_at >= ? AND r.shadow_of IS NULL
+              AND (r.route = 'original' OR r.route LIKE 'escalated:%')
               AND (?::VARCHAR IS NULL OR r.task = ?)
             ORDER BY r.started_at, r.request_id"""
         names = (

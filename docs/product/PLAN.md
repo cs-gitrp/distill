@@ -190,7 +190,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 | Day | Step | Done when |
 |---|---|---|
-| 37 | **L1/S5** exact + semantic cache with number/entity guard; near-miss set | False hits < 1% |
+| 37 | **L1/S5** exact cache, and one for other words; near-miss set | False hits < 1% |
 | 38 | **L2** rung 1 cheaper hosted model; **L3** rung 2 GEPA | Both rungs run on every new slice; results in ledger |
 | 39 | **L6** tutor ladder: Qwen3.5-9B tutor on a DocuMind slice | Tutor card |
 | 40 | **L6** OPD tutor → student (GKD, fully on-policy) | OPD vs SFT at equal GPU budget, published either way |
@@ -198,7 +198,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 42 | **M2** opportunity board: savings estimate, heuristic distillability, "can't tell yet: N more runs" | Board shows N from EVALS §4.4 |
 | 43 | **M1** mining v2: bge-m3, UMAP and HDBSCAN for the calls v1 leaves over, slice ids that stay the same; **C8** embedding check for paraphrases; **M3** LightGBM predictor scaffold (trains once ≥ 30 outcomes; "experimental" label until then) | Purity ≥ 0.85 with those calls included; ids unchanged on a second run; a planted paraphrase of a benchmark question caught; calibration report code ready; label shown |
 
-- [ ] L1/S5 cache + guard + near-miss set
+- [x] L1/S5 answer cache: exact, and reworded by rules (0 of 489 near-misses wrong, 14% of the rewordings found)
+- [ ] L1 a second set of near-misses, written against the rules by somebody else, before `reworded` meets real people
 - [ ] L2 cheaper-model rung
 - [ ] L3 GEPA rung
 - [ ] L6 tutor
