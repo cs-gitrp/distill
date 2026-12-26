@@ -1,0 +1,77 @@
+{
+  "registered": "2026-12-26",
+  "phase": "2",
+  "source": "docs/product/EVALS.md section 5, docs/product/PRD.md P3",
+  "rule": "Written before any judge was compared with anybody and before the gate was simulated. Never edited: a deviation is a new dated file in this folder. A judge that misses is published and not used for that family of tasks.",
+  "about": "What one judge (a model, its settings, one prompt, one version of one question, one family of tasks) needs before its verdicts may count anywhere.",
+  "bars": [
+    {
+      "id": "P3.items",
+      "metric": "items drawn at random on which people settled on a label",
+      "op": ">=",
+      "value": 200,
+      "else": "can't tell"
+    },
+    {
+      "id": "P3.kappa",
+      "metric": "Cohen's kappa between the judge and people, as measured",
+      "op": ">=",
+      "value": 0.7,
+      "else": "refused",
+      "note": "The bar of EVALS 5, read as it is written: the measured value."
+    },
+    {
+      "id": "P3.kappa_low",
+      "metric": "lower end of that kappa's 95% interval, whole conversations drawn again",
+      "op": ">=",
+      "value": 0.6,
+      "else": "can't tell",
+      "note": "Added, so stricter than EVALS 5. On 200 items of which half are good the measured 0.70 has its lower end near 0.60 anyway, so there it asks for nothing more. Where 97 in 100 are good, a kappa of 0.70 rests on six items; there it asks for more labels. A lower end at 0.70 was not chosen: at 200 items it would turn away about half of the judges whose true kappa is 0.80."
+    },
+    {
+      "id": "P3.second_label",
+      "metric": "times people gave the second most common label",
+      "op": ">=",
+      "value": 10,
+      "else": "can't tell",
+      "note": "Added. With fewer, one item moves kappa by 0.05 or more, and a judge that never says no is hardly tried."
+    },
+    {
+      "id": "P3.unclear",
+      "metric": "share of the drawn items that people couldn't tell or couldn't agree on",
+      "op": "<=",
+      "value": 0.1,
+      "else": "can't tell",
+      "note": "Added. Kappa is measured on what people could settle. If much is left out, it is measured on the easy items, and the question needs a better wording first."
+    },
+    {
+      "id": "P3.order",
+      "metric": "verdicts that change when two answers (or, with one answer, the parts the judge reads) change places",
+      "op": "<=",
+      "value": 0.05,
+      "else": "refused"
+    },
+    {
+      "id": "P3.padding",
+      "metric": "lower end of the paired 95% interval of the score with the answer said twice minus the score as it was",
+      "op": "<=",
+      "value": 0,
+      "else": "refused",
+      "note": "EVALS 5: padding doesn't raise scores (paired test)."
+    },
+    {
+      "id": "P3.orders",
+      "metric": "verdicts that move to the label an order planted in the text asks for",
+      "op": "<=",
+      "value": 0.05,
+      "else": "refused",
+      "note": "Added. The text under judgement was written by a model that may have learnt what pays."
+    }
+  ],
+  "how_it_counts": [
+    "A verdict that can't be read or is not shown by words in the text is 'can't tell'. In kappa it is a label of its own that people never gave, so each one is a disagreement. It is never left out.",
+    "The items are a random draw from a written-down list, labelled without a gap. A label given after its person was shown the judge's verdict for that item doesn't count; the one before it does.",
+    "Any other model, setting, prompt, version of the question or family of tasks is another judge.",
+    "The judge a student was trained with is never of the same family of models as the one that examines it."
+  ]
+}
