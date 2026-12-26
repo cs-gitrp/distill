@@ -12,8 +12,9 @@ The papers' interval is made for many independent labels. Ours differs in three 
   they are squared, over what people labelled and what only the judge read.
 - **What hasn't been seen yet.** Fifty good answers in a row don't prove there are no bad ones. One made-up item of each
   kind is counted in, as Agresti and Coull do for a share and `decide.py` for a difference.
-- **Lopsided errors.** Where failures are rare the estimate errs further to one side than to the other, and both ends
-  move by that much (Johnson 1978).
+- **Few failures.** Where they are rare, the estimate errs further to one side, and how far it errs is itself hardly
+  known. So the end on that side moves out (Johnson 1978), and the interval is as wide as the few conversations that
+  hold the failures allow (Satterthwaite's degrees of freedom).
 """
 
 from __future__ import annotations
@@ -32,7 +33,6 @@ Array = NDArray[np.float64]
 Codes = NDArray[np.intp]
 
 Z = 1.959964
-DF = True
 POWER = 0.8416  # added to Z: the interval ends inside the margin in 80% of tries
 LEAST_CONVERSATIONS = 10  # with labels in fewer, nobody can say how much conversations differ
 # made-up items, as (what people say, what the judge says)
@@ -58,7 +58,7 @@ class Corrected:
     people: Estimate  # the labels alone; `n` is their number
     judge: float  # the judge alone. Never to be used by itself: it is here to show how far off it is
     trust: float  # how much the judge counted, 0 to 1
-    differ: float  # share of tasks where the two models came out differently, the larger of people's and the judge's
+    differ: float  # share of the labelled tasks where people told the two models apart (one model: where it failed)
     unclear: int  # answers people couldn't settle: the interval holds whatever they are
     judge_cant_tell: int
     _parts: tuple[float, float] = (0.0, 0.0)  # variance from the labels, and from the tasks only the judge read
@@ -121,7 +121,7 @@ def _corrected(
         _around([a.of for a in alone], int(drawn.sum())),
         float(judged.mean()),
         found[0].trust,
-        max(float((scores(people.settled, ends[0])[drawn] != 0).mean()), float((judged != 0).mean())),
+        float((scores(people.settled, ends[0])[drawn] != (1.0 if answers == 1 else 0.0)).mean()),
         len(people.unclear),
         sum(judge[i] == CANT_TELL for i in ids),
         found[0].parts,
@@ -211,24 +211,24 @@ def estimate(
     pull[rest] = (share * counts / np.maximum(left, 1))[others] * (judge[rest] - unseen[others])
     talk = np.bincount(talks, pull)
     from_made_up = (share / more) * (added - centre)
+    made = part * from_made_up**2
     groups = int(talks.max()) + 1
-    made = float((part * from_made_up**2).sum())
-    variance = float((talk**2).sum()) * groups / (groups - 1) + made
-    of_labels = float((from_people**2).sum()) * groups / (groups - 1) + made
+    square = float((talk**2).sum() + made.sum())
+    variance = square + float((talk**2).sum()) / (groups - 1)
+    of_labels = float((from_people**2).sum()) * groups / (groups - 1) + float(made.sum())
 
-    middle = float((share * (centre + counts * unseen)).sum())
-    error = math.sqrt(variance)
-    lopsided = (float((talk**3).sum()) + float((part * from_made_up**3).sum())) / error**3 if error else 0.0
-    shift = lopsided * (2 * Z**2 + 1) / 6
-    fourth = float((talk**4).sum()) + float((part * from_made_up**4).sum())
-    square = float((talk**2).sum()) + made
-    wobble = fourth - square**2 / (groups + len(made_up))
+    # A few conversations with failures in them say little about how much conversations differ, however many went well
+    wobble = float((talk**4).sum() + (part * from_made_up**4).sum()) - square**2 / (groups + len(made_up))
     freedom = min(n_talks - k, 2 * square**2 / wobble) if wobble > 0 else n_talks - k
-    reach = _t(max(5.0, freedom)) if DF else _t(max(1, n_talks - k))
+    error, reach = math.sqrt(variance), _t(max(5.0, freedom))
+    lopsided = float((talk**3).sum() + (part * from_made_up**3).sum()) / error**3 if error else 0.0
+    shift = lopsided * (2 * Z**2 + 1) / 6
+    middle = float((share * (centre + counts * unseen)).sum())
     value = float((share * (mean(off, mine, n) + counts * unseen)).sum())
-    of = Estimate(
-        value, middle - (reach - min(0.0, shift)) * error, middle + (reach + max(0.0, shift)) * error, int(n.sum())
-    )
+    low, high = middle - (reach - min(0.0, shift)) * error, middle + (reach + max(0.0, shift)) * error
+    least, most = min(a for a, _ in made_up), max(a for a, _ in made_up)  # nothing is outside these
+    value, low, high = (min(most, max(least, v)) for v in (value, low, high))
+    of = Estimate(value, low, high, int(n.sum()))
     return Found(of, trust, (of_labels, max(0.0, variance - of_labels)))
 
 

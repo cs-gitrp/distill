@@ -245,8 +245,9 @@ def agreement(
     groups = int(talks.max()) + 1
     tables = np.zeros((groups, k * k))
     np.add.at(tables, (talks, x * k + y), w)
-    draws = np.random.default_rng(0).multinomial(groups, np.full(groups, 1 / groups), RESAMPLES)
-    low, high = np.quantile(_kappas(draws @ tables, k), [0.025, 0.975])
+    alike, often = np.unique(tables, axis=0, return_counts=True)  # drawing how often each comes up is quicker
+    draws = np.random.default_rng(0).multinomial(groups, often / groups, RESAMPLES)
+    low, high = np.quantile(_kappas(draws @ alike, k), [0.025, 0.975])
     return Estimate(float(_kappas(tables.sum(axis=0)[None], k)[0]), float(low), float(high), len(a))
 
 
