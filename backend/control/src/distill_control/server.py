@@ -9,6 +9,8 @@ DISTILL_KEEP_TEXT=1              also keep scrubbed text. Starts a second proces
                                  stored.
 DISTILL_SLICES                   tasks that have a small model (see distill_control.slices)
 DISTILL_ROOT                     the folder their evidence cards' paths count from; without it, where the server starts
+DISTILL_LEDGER                   the experiment ledger that asks for new ladder runs are written to when a slice's calls
+                                 have changed (distill_control.drift); without it people only get an alert
 DISTILL_ROLLOUTS                 the file every move of a rollout is written to; without it a restart means shadow
 DISTILL_APPROVER_KEY             the key that may start a rollout. Held by a person, never by an app
 DISTILL_READERS                  who may read what was recorded, and which keys they hold (see distill_control.runs)
@@ -39,7 +41,9 @@ from distill_learning.stitch import Stitcher, Stitching
 from fastapi import FastAPI
 
 from distill_control import slices
+from distill_control.alerts import Webhook
 from distill_control.apart import Apart, Jobs
+from distill_control.drift import Drift
 from distill_control.patrol import Patrol
 from distill_control.routing import Routes
 from distill_control.runs import Prices, add_runs, prices_from, readers_from
@@ -63,6 +67,7 @@ def build(
     wait_for_store_s: float = WAIT_FOR_STORE_S,
     readers: Settings | None = None,
     prices: Prices | None = None,
+    watch: Callable[[TraceStore], object] | None = None,
 ) -> FastAPI:
     """`helper` scrubs in a process of its own; `names` alone does it in this one, for tests."""
     routes = routes or Routes({})
@@ -74,6 +79,8 @@ def build(
     stop = partial(put_away, [job for job in last if job])
     if store:
         keep_purging(store.purge, purge_every_s)
+        if watch:
+            watch(store)
         sink = Stitching(store, helper.run_for if helper else Stitcher(settings.code_key).run_for)
         api = create_app(settings, sink, client, routes, store.delete, stop)
     else:
@@ -133,12 +140,22 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
     logging.getLogger("httpx").setLevel(logging.WARNING)  # it writes whole addresses, and the webhook's is a secret
     rollouts, webhook = _set(env, "DISTILL_ROLLOUTS"), _set(env, "DISTILL_WEBHOOK")
     diary = Diary(Path(rollouts) if rollouts else None)
-    routes = routes_for(slices.from_env(env), diary, webhook)
+    found = slices.from_env(env)
+    routes = routes_for(found, diary, webhook)
     if routes.keys():
         Patrol(routes).keep_going(diary.catch_up)
     settings, db = from_env(env), _set(env, "DISTILL_DB")
+    if not db and any(s.learnt for s in found):
+        raise ValueError("whether a slice's calls have changed can only be told from what was recorded: set DISTILL_DB")
     listed = _set(env, "DISTILL_PRICES")
     keep_text = db and env.get("DISTILL_KEEP_TEXT", "").strip() == "1"
+
+    def watch(store: TraceStore) -> None:
+        hooks = {s.name: Webhook(webhook, s.name).say for s in found} if webhook else {}
+        ledger = _set(env, "DISTILL_LEDGER")
+        tell = (lambda name, text: hooks[name](text)) if hooks else None
+        Drift(found, routes, store, Path(ledger) if ledger else None, tell).keep_going()
+
     return build(
         settings,
         db,
@@ -148,6 +165,7 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
         helper=Apart(partial(recorder, settings.code_key)) if keep_text else None,
         readers=readers_from(env, settings),
         prices=prices_from(json.loads(Path(listed).read_text(encoding="utf-8"))) if listed else None,
+        watch=watch if any(s.learnt for s in found) else None,
     )
 
 

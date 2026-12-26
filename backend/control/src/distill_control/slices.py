@@ -6,6 +6,9 @@ DISTILL_SLICES is a JSON list, keys named by variable as in DISTILL_APPS:
       "reads": {"question": {"text": [3, 400]}, "asks_for_opinion": "yes_or_no"}, "card": "results/cards/x.json",
       "student": {"model": "rewrite-0123456789ab", "base_url": "http://...", "key_env": "STUDENT_KEY"}}]
 
+With `"learnt": ["2026-11-01", "2026-11-29"]`, the time its model learnt from and was examined on (UTC, without the last
+day), the server also looks whether its calls still look like those (distill_control.drift).
+
 A slice starts in shadow and stays there without a card. The card must be about this very model (its name holds the
 start of the weights' hash), these requests and this way of reading a reply; it also brings the whole prompt it covers,
 the must-pass cases and what counts as slow. Leaving shadow takes the approver's key and the hash of a card whose answer
@@ -24,8 +27,9 @@ import json
 import logging
 import os
 import threading
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -58,6 +62,7 @@ class Slice:
     slow_s: float | None = None
     cases: tuple[dict[str, Any], ...] = field(default=(), repr=False)  # must-pass, asked of the live model
     ending: str = ""  # how it ends, from the card
+    learnt: tuple[float, float] | None = None  # the time its model learnt from
 
     @property
     def key(self) -> Key:
@@ -88,7 +93,10 @@ def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
     )
     if not str(row["opening"]).strip():
         raise ValueError("a slice needs the words its requests begin with, or it would take every request of the task")
-    out = Slice(row["tenant"], row["app"], row["task"], row["opening"], check_reads(row["reads"]), student)
+    learnt = _time(row["learnt"]) if "learnt" in row else None
+    out = Slice(
+        row["tenant"], row["app"], row["task"], row["opening"], check_reads(row["reads"]), student, learnt=learnt
+    )
     if not row.get("card"):
         return out
     path = root / row["card"]
@@ -99,6 +107,14 @@ def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
         log.error("%s: its card %s can't be read (%s), so it stays in shadow", out.name, path, type(e).__name__)
     return out
+
+
+def _time(span: Sequence[str]) -> tuple[float, float]:
+    start, end = (datetime.fromisoformat(t) for t in span)
+    since, until = (t.replace(tzinfo=t.tzinfo or UTC).timestamp() for t in (start, end))
+    if since >= until:
+        raise ValueError("the time a model learnt from has to begin before it ends")
+    return since, until
 
 
 def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:

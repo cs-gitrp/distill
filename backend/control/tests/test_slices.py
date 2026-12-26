@@ -319,3 +319,19 @@ def test_the_webhook_hears_of_every_move(env, monkeypatch):
         stop(c)
     assert any("1% of the calls" in t and "(approved)" in t for t in said)
     assert any("asked for by hand" in t for t in said)
+
+
+def test_the_time_a_model_learnt_from_is_watched_from_the_servers_own_records(env, tmp_path, monkeypatch):
+    watched = []
+    monkeypatch.setattr("distill_control.drift.Drift.keep_going", lambda self: watched.append(self))
+    learnt = {"learnt": ["2026-11-01", "2026-11-29"]}
+    (s,) = from_env(env(slice_=learnt))
+    assert s.learnt == (1793491200.0, 1793491200.0 + 28 * 86400)
+    with TestClient(from_environment(env(slice_=learnt, DISTILL_DB=str(tmp_path / "t.duckdb")))) as c:
+        assert look(c)[0]["stage"] == "shadow" and len(watched) == 1
+    with TestClient(from_environment(env(DISTILL_DB=str(tmp_path / "t.duckdb")))):
+        assert len(watched) == 1  # nothing to compare with
+    with pytest.raises(ValueError, match="DISTILL_DB"):
+        from_environment(env(slice_=learnt))
+    with pytest.raises(ValueError, match="before it ends"):
+        from_env(env(slice_={"learnt": ["2026-11-29", "2026-11-01"]}))

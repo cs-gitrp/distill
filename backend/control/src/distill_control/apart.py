@@ -46,6 +46,10 @@ class Apart:
         run: str | None = self._ask("run_for", e)
         return run
 
+    def do(self, job: str, *args: Any) -> Any:
+        """Any other job. None when it failed. A helper that was lost starts again, knowing nothing of earlier jobs."""
+        return self._ask(job, *args)
+
     def close(self) -> None:
         with self._lock:
             self._over = True
