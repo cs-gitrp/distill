@@ -14,7 +14,10 @@ from distill_envs.session import Tools
 from grpo_sketch import train
 from trl import GRPOTrainer
 
-MODEL = "trl-internal-testing/tiny-Qwen3ForCausalLM"
+# The model TRL tests its own environments with, at a fixed commit: TRL only reads tool calls of chat templates it knows
+# to the letter, and a newer upload may carry a template this TRL hasn't seen.
+MODEL = "trl-internal-testing/tiny-Qwen3MoeForCausalLM"
+REVISION = {"revision": "c3314bf03b67c8e547516e9c5fda87c08a88d480"}
 EPISODES = made_up.unscrubbed(made_up.runs(7)).episodes[1:3]  # a refund, and a question about shipping
 PRACTICE = ready(EPISODES, Tools(made_up.KINDS, Pool(EPISODES, made_up.KINDS)), Rewards(Recipe()))
 
@@ -55,7 +58,8 @@ def test_a_step_of_the_real_trainer(tmp_path):
     Scripted.seen.clear()
     train(
         PRACTICE, MODEL, tmp_path, Scripted, num_generations=2, per_device_train_batch_size=2, max_steps=2,
-        max_completion_length=2048, report_to=[], use_cpu=True, bf16=False, fp16=False, logging_steps=1,
+        max_completion_length=2048, model_init_kwargs=REVISION, report_to=[], use_cpu=True, bf16=False, fp16=False,
+        logging_steps=1,
     )  # fmt: skip
     assert {e for e, _, _ in Scripted.seen} == {e.id for e in PRACTICE.episodes}
     by_answer = {c[-1]["content"].strip(): r for _, r, c in Scripted.seen}

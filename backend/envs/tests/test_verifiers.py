@@ -1,4 +1,4 @@
-"""A real run of `verifiers`, with a model that is a script. Runs where it is installed: `.github/workflows/envs.yml`."""
+"""A real run of `verifiers` with a script for a model. Runs where it is installed: `.github/workflows/envs.yml`."""
 
 import asyncio
 import json
@@ -48,9 +48,10 @@ async def run(student, folder):
         body = await request.json()
         offered.append(body.get("tools"))
         message = next_message(body)
+        why = "tool_calls" if message.get("tool_calls") else "stop"
         raw = {
             "id": "x", "object": "chat.completion", "created": 0, "model": body["model"],
-            "choices": [{"index": 0, "message": message, "finish_reason": "tool_calls" if message.get("tool_calls") else "stop"}],
+            "choices": [{"index": 0, "message": message, "finish_reason": why}],
             "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
         }  # fmt: skip
         dialect = ChatDialect()
@@ -94,11 +95,8 @@ def test_the_teacher_gets_full_marks_and_the_others_do_not(tmp_path):
     assert all(t.metrics["level/F1"] == t.metrics["usable"] == t.metrics["part/tool_args"] == 1 for t in traces)
     declared = {x["function"]["name"]: x["function"] for x in json.loads(json.dumps(made_up_tools()))}
     for tool in offered[0]:
-        f = tool["function"]
-        assert (f["description"], f["parameters"]) == (
-            declared[f["name"]]["description"],
-            declared[f["name"]]["parameters"],
-        )
+        shown, real = tool["function"], declared[tool["function"]["name"]]
+        assert (shown["description"], shown["parameters"]) == (real["description"], real["parameters"])
     assert {t["function"]["name"] for t in offered[0]} == set(declared)
 
 

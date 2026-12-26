@@ -18,7 +18,7 @@ There are no groups here, so a try the environment couldn't follow isn't compare
 known of its marks, and `usable` says it is no evidence. Without any marks at all it is dropped.
 """
 
-# mypy: disable-error-code="misc,untyped-decorator,import-not-found,no-any-unimported"
+# mypy: disable-error-code="misc,untyped-decorator,import-not-found,import-untyped,no-any-unimported"
 
 from __future__ import annotations
 
