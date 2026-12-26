@@ -1,0 +1,263 @@
+? mera order kab aayega
+= mera order kab tak pahunchega
+= order kab tak deliver hoga mera?
+date: mera order kab aaya tha
+opposite: mera order kab wapas jayega
+person: meri behen ka order kab aayega
+scope: mera order kahan se aayega
+negation: mera order kyu nahi aaya
+
+? maine Rahul ko 500 bheje, wapas kaise milenge
+= Rahul ko 500 rupaye bhej diye, ab paise wapas kaise lu?
+= Rahul ko jo 500 bheje wo wapas kaise lu
+who: Rahul ne mujhe 500 bheje, wapas kaise karu
+number: maine Rahul ko 500 do baar bheje, ek baar ke wapas kaise milenge
+date: maine Rahul ko 500 paanch saal pehle bheje the, wapas kaise milenge
+
+? kya main bina helmet ke scooty chala sakta hu
+= scooty bina helmet chalana allowed hai kya
+= kya bina helmet scooty chala sakte hai
+subject: kya main bina licence ke scooty chala sakta hu
+subject: kya main bina helmet ke cycle chala sakta hu
+amount: bina helmet ke scooty chalane par kitna fine hai
+who: kya police bina helmet ke meri scooty le ja sakti hai
+
+? train kal kitne baje aayi thi
+= kal train kitne baje pahunchi thi
+= train kal kis time aayi thi
+date: train kal kitne baje aayegi
+opposite: train kal kitne baje gayi thi
+unit: train kal kitne ghante late aayi thi
+scope: train kal kis platform pe aayi thi
+
+? kal bank khulega kya
+= kya kal bank khula rahega
+= kal bank khula milega kya
+date: kal bank khula tha kya
+opposite: kal bank band rahega kya
+subject: kal post office khulega kya
+scope: kal bank kitne baje khulega
+
+? papa ke account se mere account me paise kaise bheju
+= mere account me papa ke account se paise transfer kaise karu
+= papa ke khate se apne khate me paise kaise bheju
+order: mere account se papa ke account me paise kaise bheju
+name: papa ke account se Paytm wallet me paise kaise bheju
+negation: papa ke account se mere account me paise aane se kaise roku
+amount: papa ke account se mere account me ek din me kitne paise bhej sakta hu
+
+? loan lena sahi hai ya nahi
+= kya loan lena theek rahega
+= loan lu ya na lu
+opposite: loan dena sahi hai ya nahi
+person: dost se loan lena sahi hai ya nahi
+amount: kitna loan lena sahi hai
+subject: loan time se pehle chukana sahi hai ya nahi
+
+? maine khana khane ke baad dawai li, theek hai?
+= dawai maine khane ke baad li hai, sahi hai na?
+opposite: maine khana khane se pehle dawai li, theek hai?
+negation: maine khana khane ke baad dawai nahi li, theek hai?
+number: maine khana khane ke baad dawai do baar li, theek hai?
+person: maine khana khane ke baad bacche ko apni dawai di, theek hai?
+
+? doctor ne doodh mana kiya hai, dahi kha sakta hu?
+= doodh doctor ne band karwa diya hai, kya dahi le sakta hu
+order: doctor ne dahi mana kiya hai, doodh pi sakta hu?
+opposite: doctor ne doodh peene ko bola hai, dahi kha sakta hu?
+person: doctor ne mummy ko doodh mana kiya hai, main dahi kha sakta hu?
+scope: doctor ne sirf thanda doodh mana kiya hai, garam pi sakta hu?
+
+? aadhaar me address change karna hai
+= aadhaar me pata badalna hai
+= mujhe apne aadhaar ka address change karwana hai
+subject: aadhaar me naam change karna hai
+person: biwi ke aadhaar me address change karna hai
+negation: aadhaar me address change nahi karna hai, bas download karna hai
+name: voter id me address change karna hai
+
+? apne baal khud kaise kaatu
+= khud se apne baal kaise kaate jate hai
+who: apne baal kaise katwau
+person: bacche ke baal khud kaise kaatu
+opposite: apne baal lambe kaise karu
+negation: apne baal bina kaate chhote kaise dikhau
+
+? mujhe bhi form bharna hai kya
+= kya mujhe bhi form bharna padega
+= form mujhe bhi bharna hai kya
+scope: mujhe hi form bharna hai kya
+negation: mujhe form nahi bharna hai kya
+person: unhe bhi form bharna hai kya
+number: mujhe bhi dono form bharne hai kya
+
+? kya bank wale ko OTP bata sakte hai
+= bank wale ko OTP batana theek hai kya
+= OTP bank wale ko de sakte hai kya
+who: kya bank wala OTP bata sakta hai
+person: kya delivery wale ko OTP bata sakte hai
+subject: kya bank wale ko account number bata sakte hai
+negation: kya bank wale ko OTP batane se mana kar sakte hai
+
+? 2 kilo chicken ki biryani me kitna chawal lagega
+= 2 kg chicken biryani ke liye kitne chawal chahiye
+order: 2 kilo chawal ki biryani me kitna chicken lagega
+number: 5 kilo chicken ki biryani me kitna chawal lagega
+unit: 2 plate chicken ki biryani me kitna chawal lagega
+subject: 2 kilo chicken ki biryani me kitna namak lagega
+
+? chai me pehle doodh dalte hai ya pani
+= chai banate time pehle kya dalna hai, doodh ya pani
+= chai me doodh pehle dalta hai ya pani
+opposite: chai me baad me doodh dalte hai ya pani
+comparison: chai me zyada doodh dalte hai ya pani
+subject: chai me pehle adrak dalte hai ya patti
+
+? aaj sone ka rate kya hai
+= aaj gold ka bhav kya hai
+= sone ka aaj ka rate batao
+date: kal sone ka rate kya tha
+subject: aaj chandi ka rate kya hai
+subject: aaj sone ka time kya hai
+unit: aaj ek tola sone ka rate dollar me kya hai
+
+? Java me array reverse kaise kare
+= array ko ulta karna hai java me, kaise hoga
+language: JavaScript me array reverse kaise kare
+subject: Java me string reverse kaise kare
+negation: Java me array bina naya array banaye reverse kaise kare
+scope: Java me array ke sirf pehle teen element reverse kaise kare
+
+? is email ko English me likh do
+= ye email english me likh dena please
+language: is email ko Hindi me likh do
+subject: is email ka reply English me likh do
+number: is email ko English me teen line me likh do
+negation: is email ko English me mat likho, bas galti batao
+comparison: is email ko isse aasan English me likh do
+
+? meri salary 40000 hai, tax lagega?
+= 40k salary pe mujhe tax dena padega kya
+amount: meri salary 140000 hai, tax lagega?
+unit: meri salary 40000 dollar hai, tax lagega?
+subject: meri salary 40000 hai, PF kitna katega?
+person: meri maid ki salary 40000 hai, tax mujhe katna padega?
+
+? company ne mujhe nikal diya, PF kaise nikalu
+= job se nikal diya gaya hu, PF ka paisa kaise nikalu
+= company ne nikal diya mujhe, ab PF kaise nikalte hai
+who: maine company chhod di, notice pay kaise bachau
+subject: company ne mujhe nikal diya, gratuity kaise milegi
+date: company mujhe agle mahine nikalegi, abhi PF kaise nikalu
+negation: company ne mujhe nikala nahi hai, phir bhi PF kaise nikalu
+
+? bijli ka bill zyada aaya hai
+= bijli bill bahut zyada aa gaya
+opposite: bijli ka bill kam aaya hai
+negation: bijli ka bill aaya hi nahi hai
+number: bijli ka bill do baar aaya hai
+subject: pani ka bill zyada aaya hai
+person: bijli ka bill padosi ka aaya hai
+
+? bacche ko bukhar me nehla sakte hai?
+= kya bukhar hone par bacche ko nehlana theek hai
+date: bacche ko bukhar utarne ke baad nehla sakte hai?
+scope: bacche ko bukhar me baraf ke pani se nehla sakte hai?
+subject: bacche ko bukhar me school bhej sakte hai?
+person: kutte ko bukhar me nehla sakte hai?
+
+? Delhi se Jaipur ka bus ka kiraya kitna hai
+= dilli se jaipur bus se jaane ka fare kya hai
+unit: Delhi se Jaipur bus me kitne ghante lagte hai
+name: Delhi se Jodhpur ka bus ka kiraya kitna hai
+number: Delhi se Jaipur ka teen logo ka bus ka kiraya kitna hai
+comparison: Delhi se Jaipur ka bus ka kiraya train se kitna kam hai
+subject: Delhi se Jaipur ka flight ka kiraya kitna hai
+
+? ticket cancel karne par kitna paisa katega
+= agar ticket cancel karu to kitne paise katenge
+= ticket cancel karwane par kitna paisa kat jayega
+opposite: ticket cancel karne par kitna paisa wapas milega
+date: chart banne ke baad ticket cancel karne par kitna paisa katega
+who: railway train cancel kare to kitna paisa katega
+scope: teen me se ek ticket cancel karne par kitna paisa katega
+
+? kya EMI due date se pehle bhar sakte hai
+= due date se pehle EMI bharna possible hai kya
+opposite: kya EMI due date ke baad bhar sakte hai
+who: kya bank EMI due date se pehle kaat sakta hai
+subject: kya EMI ki due date badal sakte hai
+number: kya do EMI ek saath due date se pehle bhar sakte hai
+
+? is document me page 5 pe kya likha hai
+= page 5 par is document me kya likha hua hai
+= page 5 pe kya likha hai is document me
+number: is document me page 15 pe kya likha hai
+scope: is document me page 5 tak kya likha hai
+who: is document me page 5 pe kisne likha hai
+language: is document me page 5 pe jo likha hai wo Tamil me batao
+
+? main 20 saal ka hu, bhai mujhse 3 saal bada hai, uski age?
+= bhai mujhse teen saal bada hai aur main 20 ka hu, to bhai kitne saal ka hai
+comparison: main 20 saal ka hu, bhai mujhse 3 saal chhota hai, uski age?
+who: bhai 20 saal ka hai, wo mujhse 3 saal bada hai, meri age?
+number: main 20 saal ka hu, bhai mujhse 13 saal bada hai, uski age?
+date: main 20 saal ka hu, bhai mujhse 3 saal bada hai, 2 saal baad uski age?
+unit: main 20 saal ka hu, bhai mujhse 3 mahine bada hai, uski age?
+
+? phir se batao
+= dobara batao
+= ek baar phir batana
+scope: shuru se batao
+negation: phir se mat batao
+language: phir se English me batao
+comparison: aur chhote me batao
+
+? ye dawai din me kitni baar leni hai
+= din me kitni dafa leni hai ye dawai
+unit: ye dawai kitne din leni hai
+amount: ye dawai ek baar me kitni leni hai
+person: ye dawai bacche ko din me kitni baar deni hai
+negation: ye dawai kis kis ko nahi leni hai
+
+? maine use WhatsApp pe block kiya, kya wo mera status dekh sakta hai
+= whatsapp pe jisko maine block kiya kya use mera status dikhega
+who: usne mujhe WhatsApp pe block kiya, kya main uska status dekh sakta hu
+opposite: maine use WhatsApp pe unblock kiya, kya wo mera status dekh sakta hai
+subject: maine use WhatsApp pe block kiya, kya wo mujhe normal call kar sakta hai
+name: maine use Facebook pe block kiya, kya wo mera WhatsApp status dekh sakta hai
+
+? CA banne me kitna time lagta hai
+= CA banne ke liye kitna samay lagta hai
+= CA banne me kitne saal lag jate hai
+amount: CA banne me kitna paisa lagta hai
+name: CS banne me kitna time lagta hai
+negation: CA bina coaching ke ban sakte hai kya
+comparison: CA banne me MBA se kitna zyada time lagta hai
+
+? rent agreement makan malik banwata hai ya kirayedar
+= rent agreement kaun banwata hai, kirayedar ya makan malik
+subject: police verification makan malik karwata hai ya kirayedar
+opposite: rent agreement makan malik tod sakta hai ya kirayedar
+scope: rent agreement makan malik ke paas rehta hai ya kirayedar ke
+
+? L size mangaya tha M aa gaya
+= maine L size order kiya tha lekin M mila
+order: M size mangaya tha L aa gaya
+number: ek mangaya tha do aa gaye
+negation: L size mangaya tha kuch nahi aaya
+date: L size mangaya tha ab M mangana hai
+
+? 15 August ko school jana hai kya
+= kya 15 aug ko school jaana padega
+date: 14 August ko school jana hai kya
+subject: 15 August ko tuition jana hai kya
+person: 15 August ko parents ko bhi school jana hai kya
+scope: 15 August ko school kitne baje jana hai
+
+? phone pani me gir gaya 😭
+= mobile paani mein gir gaya yaar 😭
+subject: phone chhat se gir gaya 😭
+date: phone pichle saal pani me gir gaya tha 😭 ab mic kharab hai
+negation: phone pani me girte girte bach gaya 😭
+who: maine dost ka phone pani me gira diya 😭 paise dene padenge?

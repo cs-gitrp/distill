@@ -35,7 +35,7 @@ def card(answer="promote", **serves):
         "tenant": "documind", "app": "web", "task": "rewrite", "opening": OPENING, "reads": READS, "model": MODEL,
         "asks": {"thinking": False}, "slow_s": 1.5, "cases": "cases.json", "ending": ENDING,
     } | serves  # fmt: skip
-    c = {"slice": "documind/rewrite", "serves": s, "answer": answer}
+    c = {"slice": "documind/rewrite", "serves": s, "answer": answer, "learned_from": {"synthetic": 9}}
     c |= {"gates": [{"name": "quality", "ok": answer == "promote"}]}
     c |= {"evidence": {s["cases"]: "sha256:" + hashlib.sha256(json.dumps(CASES).encode()).hexdigest()}}
     return c | {"hash": digest(c)}

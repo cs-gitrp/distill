@@ -101,7 +101,7 @@ flowchart LR
     TMP[Temporal<br/>slice lifecycle workflows]
     ENG[Distill Engineer<br/>agent harness]
     OPA[OPA policies<br/>budgets, approvals]
-    REG[MLflow registry<br/>+ lineage]
+    REG[Registry<br/>+ lineage]
     LED[(Experiment ledger<br/>hash-chained)]
     PG[(Postgres + pgvector)]
     DRIFT[Drift monitor<br/>Evidently]
@@ -341,7 +341,6 @@ flowchart TB
       TW[Temporal workers]
       ENGW[Engineer workers]
       OPAD[OPA]
-      MLF[MLflow]
     end
     subgraph ns-obs["ns: observability"]
       OTC[OTel Collector]
@@ -692,7 +691,7 @@ has carried spike A and the first recording, which recorded nothing ([GPU ledger
   Unsloth for memory-efficient LoRA on T4, PEFT. OpenPipe ART is the alternative GRPO path if TRL's multi-turn tool
   rollouts are weaker on our envs (decide in Phase 3; credited either way).
 - **Job contract:** input = (dataset hash, env id, base model, config, seed, ledger entry id); output = adapter
-  (safetensors), training curves, model card draft, all written to object storage and MLflow.
+  (safetensors), training curves, model card draft, all written to object storage.
 - **Prototype runner:** a Temporal activity renders a Kaggle notebook from a template with the job contract baked in,
   pushes it (`kaggle kernels push` with `--accelerator NvidiaTeslaT4`), heartbeats while polling `kaggle kernels
   status`, then pulls outputs. Idempotent by (ledger id, attempt). Datasets reach Kaggle as private Kaggle datasets
@@ -718,11 +717,26 @@ this section.
 
 ### 7.14 Registry and lineage (K3)
 
-**Planned.**
+**Built and tested with made-up records; no real model is in it yet** (`core/lineage.py`, `control/registry.py`,
+`learning/ask_first.py`; ADR-0022 says why it isn't MLflow).
 
-- MLflow model registry: model = (tenant, slice, base); versions with aliases `candidate`, `shadow`, `canary`,
-  `production`, `archived`. Model card per version.
-- Lineage edges in Postgres: `trace → dataset → experiment → model version → deployment`. Erasure (C7) walks this graph.
+| Call | Whose key | What it does |
+|---|---|---|
+| `POST /v1/registry` | `DISTILL_TRAINERS` | Right before training: name, task, base, dataset, plan (the ledger entry's hash), where the files will be, and the ids of the records. Answers which to leave out, and a ticket. `made_up: true` instead of ids for data nobody real wrote |
+| `POST /v1/registry/{name}/ready` | the same | The weights' hash and the name they are served as. Only with the ticket of the last start |
+| `POST /v1/registry/{name}/end`, `/files-gone` | the same | Out of use (not while it answers), and later: every copy of its files is deleted |
+| `GET /v1/registry` | `DISTILL_READERS` | Every model: what it learned from, its plan, how far it's rolled out, its card, how many deletions reached it, and until when it may answer |
+| `GET /v1/deletions` | the same | For each deletion: records removed, models reached, what is still to do, and when it was done |
+| `POST /v1/learned-from` | the same | Which models learned from this user, conversation, source or run |
+
+- **The way from a record to a rollout:** record → model (with the dataset's hash and the plan) → served name → card →
+  approval and every later move. The person who approved gets a name with accounts (ADR-0023).
+- **Two tables beside the traces,** `models` and `learned_from` (a hash for each person, conversation, source and run,
+  with a salt of the model's own). What a deletion reached is a join with `blocked`, worked out each time.
+- **The watch** looks every minute at the models that answer. One whose time is over, or that learned from people and
+  isn't in the registry, is rolled back and the reason stands in its history. `/v1/slices/start` refuses both.
+- **Not built:** a screen, copying to MLflow, handing out a training set, and training jobs that ask. The rewriter's
+  job refuses real people's records until then.
 
 ### 7.15 Serving (S1-S3)
 
@@ -761,7 +775,7 @@ router below.
 
 ### 7.17 Cache (L1, S5)
 
-**Built, off until an app's setup names the task** (`cache.py`, `answers.py`, `wording.py`,
+**Built, off until an app's setup names the task** (`cache.py`, `answers.py`,
 [ADR-0012](../../adr/0012-the-answer-cache.md)).
 
 - The same person gets the same answer to the same request again, from memory, for up to a day. The key covers the whole
@@ -769,9 +783,8 @@ router below.
 - Only whole answers of the original model that the app can read are kept. A student's never are, so a rollback leaves
   none behind.
 - `/v1/forget` empties the cache before it says 200. A call that a deletion couldn't find again isn't cached.
-- `reworded` also takes a last message in other words, when its plain form is the same. Rules decide that, and no
-  embedding model: two were compared, and neither was safe. The gateway refuses to start with it until the rules pass a
-  second set of pairs, written against them by somebody else.
+- A question in other words goes to the model. Embedding models couldn't tell it from a near-miss, and rules that could
+  found 1% of the rewordings somebody else had written.
 
 **Not there yet:** sharing the cache between gateway processes.
 
@@ -1421,14 +1434,17 @@ other controls.
 - **Purpose limitation:** a tenant's traces train only that tenant's models. Cross-tenant use is limited to opt-in
   metadata features (§7.7), never content.
 - **Retention:** at most 90 days for anything that holds traces of people, training sets made from them included. A
-  tenant can ask for less, never for more. **Built:** the store refuses more, and can say which records of an
-  exported training set may no longer be used (`gone`). **Not built:** a training job that asks. Each one has to, right
-  before it starts, from the first real trace on.
+  tenant can ask for less, never for more. **Built:** the store refuses more. A training job has to ask right before it
+  starts which records it may still use (§7.14), and `ask_first` doesn't let it train without an answer.
 - **Erasure.** **Built:** `/v1/forget` deletes the records of a user, conversation or document, for every call that
-  named them (§7.1), and keeps them out of every training set built later. **Planned:** `deletion_requests` → rebuild
-  affected datasets → retrain or retire affected model versions → report (C7), within 7 days (target). Removing a
-  person's influence from a trained model means retraining without their data; Distill is to do that rather than claim
-  "unlearning".
+  named them (§7.1), and keeps them out of every training set built later. A model that learned from them has 7 days to
+  be replaced, then the original answers again. `/v1/deletions` reports on each deletion until the last file of the last
+  model is gone (§7.14, ADR-0022). Removing a person's influence from a trained model means training again without their
+  records; Distill does that rather than claim "unlearning". **Planned:** deletion by date, and starting the new training
+  by itself.
+- **After the 90 days** a model's list of whom it learned from stays as long as the model or its files exist, as hashes
+  that can only be asked, so that a later deletion still finds it. DocuMind's privacy page has to say so before a model
+  learns from real DocuMind records.
 - **Region:** India region option for data and training (production).
 - **Children's data, consent:** the customer's responsibility as fiduciary; Distill provides tags (`X-Distill-User`)
   so erasure by user works. Verify obligations against the DPDP Rules in force before launch.

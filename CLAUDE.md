@@ -8,11 +8,11 @@ You are building **Distill**, one of Chandan's six portfolio projects. Before an
    `EVALS.md`, `DATA.md`, `DEFENSE.md`, `DESIGN.md`) and `adr/`. The shared platform (Meridian) is in
    `../_shared/PLATFORM.md` and `../_shared/PLATFORM-PLAN.md`; terms in `../_shared/GLOSSARY.md`.
 3. Follow the `chandan-build` skill for building, testing and reporting, `chandan-design` for every frontend task, and
-   `conventional-push` for commits (no Claude attribution). Push in daily batches once
-   tests pass (standing permission, 24 Dec 2026); merge commits only.
+   `conventional-push` for commits (no Claude attribution). Commit locally all the time; one or two
+   finished pieces a day go to `main` once tests pass; merge commits only; never change a commit's date.
 
 Working rules:
-- Build autonomously in plan order (60-second demo slice first, then depth in layers, each with its eval). Pre-register
+- Build autonomously; the whole plan is open, each piece finished with its eval, screen and docs. Pre-register
   pass bars before results; never move a bar; never invent numbers.
 - This PC is weak: no Docker, GT 730, 4 threads, keep 700 MB RAM free; heavy jobs through
   `bash /e/chandan/.tools/heavy.sh <command>`; Docker/Kubernetes work in GitHub Actions or Codespaces; GPU training on

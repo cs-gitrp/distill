@@ -106,9 +106,9 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 ### 5.1 Capture: record every agent run
 
 **Built:** C1 (the first 100 of the 500 test requests come back identical), C4 (what it doesn't find yet: TRD §7.4), C8,
-and of C7 the 90-day limit and deletion by user, conversation or document. **Built, not scored yet:** C3 and C9.
+and C7 but for deletion by date: a deletion reaches the models as well, tried with made-up records only (TRD §7.14). **Built, not scored yet:** C3 and C9.
 C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without spans; C5 for JSON lines, OpenTelemetry
-(JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2, C5 and C7.
+(JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2 and C5, and deletion by date.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -142,7 +142,7 @@ first slice is trained before rungs 0-2 exist, so its card can't answer "why not
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
-| L1 | **Rung 0: cache** | P1 | Gives an earlier answer again for repeated work, also when it is worded differently. | False-hit rate < 1% on a paraphrase / near-miss set. |
+| L1 | **Rung 0: cache** | P1 | Gives an earlier answer again when the same person sends the same request. Not when it is worded differently: what we tried was safe and found 1% of the rewordings, so it was left out (ADR-0012). | False-hit rate < 1% on a paraphrase / near-miss set, for anything that takes other wordings. |
 | L2 | **Rung 1: cheaper existing model** (added in planning) | P0 | Before any training, try the slice on cheaper hosted models. Often the answer to "why not just a cheaper API?" is "we tried it first". | Every ladder run records this rung's result. |
 | L3 | **Rung 2: prompt optimisation (DSPy GEPA)** | P0 | Optimised prompt for a small model, no training. | Runs within a token budget; result in the ledger either way. |
 | L4 | **Rung 3: SFT (LoRA)** | P0 | Fine-tune a small model on good runs (filtered by outcome, deduped, capped per end user). | Reproducible from dataset hash + config; model card generated. |
@@ -188,13 +188,13 @@ answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond a re
 
 ### 5.6 Keep learning
 
-**Planned.**
+**Built:** K3 without its screen; the approver has no name yet, and no real model is in it. **Planned:** the rest.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
 | K1 | **Drift detection (Evidently)** | P1 | Alerts when a slice's inputs or quality signals shift. | Planted drift detected within one day of traffic in a test. |
 | K2 | **Retraining triggers** | P1 | Drift, new slices or falling online scores start a new ladder run (still needs approval to promote). | Trigger → ledger entry → candidate, end to end in a test. |
-| K3 | **Model registry and lineage (MLflow)** | P0 | Every model links to its dataset, its traces, its eval, its approver. | Lineage query answers "which models used this user's data". |
+| K3 | **Model registry and lineage** | P0 | Every model links to its dataset, its traces, its eval, its approver. | Lineage query answers "which models used this user's data". |
 | K4 | **FinOps dashboard** | P0 | Cost per task, per slice, per team; savings vs what it would have cost. | Counterfactual method documented (TRD §14.2). |
 | K5 | **Weekly report** | P1 | Email/Slack: savings, promotions, rollbacks, drift. | Sent from n8n or a webhook. |
 
