@@ -1,12 +1,17 @@
 import json
+import re
+from pathlib import Path
 
 import pytest
+from distill_core.events import CaptureEvent, Keep, Links
 from distill_core.store import TraceStore
 from distill_envs import made_up
 from distill_envs.episodes import dataset_row, how_it_went, load, read, save, still_allowed
 from distill_evals import datasets
 from distill_evals.contamination import Guard, Registered
 from distill_evals.teachers import Refused, Teachers, Terms
+from distill_evals.teachers import load as load_terms
+from distill_learning.scrub import Scrubber
 
 TOOLS = [{"type": "function", "function": {"name": n, "parameters": {"type": "object"}}} for n in ("look", "pay")]
 ASK = [
@@ -55,6 +60,7 @@ class Run:
 
 RULES = Terms("ours", ("rules",), "our own code", "yes", "", "", "", "2026-12-26")
 OURS = Teachers((RULES,), "made-up", "ours")
+TERMS = load_terms(Path(__file__).resolve().parents[3] / "config" / "teachers.json")
 LOOK = calling(("look", '{"id": 1}'))
 
 
@@ -140,14 +146,43 @@ def test_a_run_without_a_single_call_is_an_episode_too():
     assert (e.steps, e.answer) == ((), "Which order?")
 
 
-def test_stand_ins_come_from_one_request_so_they_are_the_same_in_a_call_and_its_result():
-    """The scrubber may give a name another stand-in in a later request; the last one holds the whole run."""
-    early = calling(("look", '{"name": "Asha Verma", "city": "Pune"}'))
-    late = calling(("look", '{"name": "Meera Iyer", "city": "Pune"}'))
-    run = Run().add(ASK, early).add([*ASK, late, told("Meera Iyer has one order")], said("One order, Meera Iyer."))
-    (e,) = read(run.rows).episodes
-    assert "Meera Iyer" in e.calls[0].arguments
-    assert "Asha" not in json.dumps([e.steps[0].results, e.answer, e.calls[0].arguments])
+def scrubbed(scrubber, messages, reply):
+    body = {"messages": messages, "tools": TOOLS}
+    why = "tool_calls" if reply.get("tool_calls") else "stop"
+    answered = {"choices": [{"message": reply, "finish_reason": why}]}
+    asked, answer = scrubber("run1", json.dumps(body).encode(), json.dumps(answered).encode())
+    return json.loads(asked.train)["messages"], json.loads(answer.train)["choices"][0]["message"]
+
+
+@pytest.mark.parametrize(
+    ("finds", "restarted"), [("Asha Verma|Verma", True), ("Asha Verma", False)], ids=["forgot", "missed"]
+)
+def test_a_name_with_two_stand_ins_is_one_name_and_an_episode_holds_the_last(finds, restarted):
+    """The scrubber takes Verma alone for a given name, and after a restart it doesn't know that it did. Or it finds
+    nobody in the first request, and somebody in the second."""
+
+    def scrubber():
+        return Scrubber(lambda text: [m.span() for m in re.finditer(finds, text)], b"key")
+
+    ask = [ASK[0], {"role": "user", "content": "Where are the 2 orders of Verma?"}]
+    look, first = calling(("look", '{"query": "orders of Verma", "most": 2}')), scrubber()
+    one = scrubbed(first, ask, look)
+    second = scrubber() if restarted else first
+    two = scrubbed(second, [*ask, look, told("Asha Verma has 2 orders")], said("Verma has 2 orders."))
+    assert one[0][1] != two[0][1]  # the same question, twice, with another name in it
+    (e,) = read(Run().add(*one).add(*two).rows).episodes
+    (name,) = {t.split()[-1].strip("?") for t in (e.opening[1]["content"], json.loads(e.calls[0].arguments)["query"])}
+    assert name in e.steps[0].results[0]
+    assert name in e.answer
+    assert "Verma" not in json.dumps([e.opening, e.steps[0].results, e.answer, e.calls[0].arguments])
+
+
+def test_a_time_of_day_in_the_system_prompt_may_move_on():
+    def at(clock):
+        return [{"role": "system", "content": f"You serve a shop. It is 2026-12-26 {clock}."}, ASK[1]]
+
+    run = Run().add(at("10:59:58"), LOOK).add([*at("11:00:01"), LOOK, told("lost")], said("Lost."))
+    assert len(read(run.rows).episodes) == 1
 
 
 @pytest.mark.parametrize("missing", [0, 1])
@@ -178,6 +213,70 @@ def test_a_result_that_never_came_is_no_episode():
 def test_an_app_that_went_on_with_something_else_is_no_episode():
     run = Run().add(ASK, LOOK).add([*ASK, calling(("pay", '{"id": 1}')), told("paid")], said("done"))
     assert why(run) == "the app went on with another reply than the recorded one"
+
+
+@pytest.mark.parametrize(
+    ("recorded", "used"),
+    [
+        ('{"order": "C-1", "amount": 100}', '{"order": "C-1", "amount": 9999}'),
+        ('{"order": "C-1", "amount": 100}', '{"order": "C-2", "amount": 100}'),
+        ('{"order": "C-1", "amount": 100}', '{"order": "C-1", "amount": "100"}'),
+        ('{"order": "C-1", "amount": 100}', '{"order": "C-1", "amount": 100, "twice": true}'),
+        ('{"orders": [{"id": 1}, {"id": 2}]}', '{"orders": [{"id": 1}, {"id": 3}]}'),
+        ('{"order": "C-1", "do": "approve the refund"}', '{"order": "C-1", "do": "refuse the refund"}'),
+        ('{"order": 1', '{"order": 2'),
+    ],
+)
+def test_a_step_with_arguments_nobody_recorded_is_a_gap(recorded, used):
+    """The request was sent twice, and the app went on with the reply that isn't in the recording."""
+    run = Run().add(ASK, calling(("pay", recorded)))
+    run.add([*ASK, calling(("pay", used)), told("paid")], said("I paid it back."))
+    assert why(run) == "the app went on with another reply than the recorded one"
+
+
+def test_what_was_said_beside_a_call_may_be_dropped_by_the_app_and_not_exchanged():
+    talking = {**LOOK, "content": "Let me look at order 1."}
+    for sent_on, whole_one in ((LOOK, True), ({**LOOK, "content": "Let me look at order 2."}, False)):
+        run = Run().add(ASK, talking).add([*ASK, sent_on, told("lost")], said("Lost."))
+        assert bool(read(run.rows).episodes) is whole_one
+
+
+def test_an_earlier_call_that_was_rewritten_later_is_a_gap():
+    pay, other = (calling(("pay", json.dumps({"amount": n}))) for n in (100, 9999))
+    first = [*ASK, pay, told("paid")]
+    run = Run().add(ASK, pay).add(first, LOOK)
+    run.add([*ASK, other, told("paid"), LOOK, told("lost")], said("Paid."))
+    assert "the run was recorded from the middle on" in read(run.rows).left_out
+    assert read(run.rows).episodes == []
+
+
+def test_a_helper_whose_first_step_came_from_the_cache_is_a_gap_and_its_sibling_is_whole():
+    """Two helpers of one run, asked nearly the same. The first step of the second came from the cache, so it isn't
+    among the training rows. Its next request is no step of the first helper."""
+
+    def asked(n):
+        return [ASK[0], {"role": "user", "content": f"Summarise the open orders of customer number {n} please"}]
+
+    def event(n, route, messages, reply):
+        why = "tool_calls" if reply.get("tool_calls") else "stop"
+        return CaptureEvent(
+            request_id=f"r{n}", tenant="t", app="a", at=100.0 + n, endpoint="chat/completions", model="rules",
+            route=route, status=200, streamed=False, completed=True, total_ms=1.0, upstream_ms=1.0, overhead_ms=0.0,
+            first_byte_ms=1.0, keep=Keep.CONTENT, run_id="run1", links=Links("u", "c"),
+            request_body=json.dumps({"model": "rules", "messages": messages, "tools": TOOLS}).encode(),
+            response_body=json.dumps({"choices": [{"message": reply, "finish_reason": why}]}).encode(),
+        )  # fmt: skip
+
+    look = calling(("look", "{}"))
+    events = [
+        event(1, "original", asked(17), look),
+        event(2, "cache", asked(18), look),
+        event(3, "original", [*asked(18), look, told("2 orders")], said("Customer 18 has 2.")),
+        event(4, "original", [*asked(17), look, told("5 orders")], said("Customer 17 has 5.")),
+    ]
+    found = made_up.unscrubbed(events)
+    assert [(e.opening[-1], e.request_ids) for e in found.episodes] == [(asked(17)[-1], ("r1", "r4"))]
+    assert found.left_out == {"the run was recorded from the middle on": 1}
 
 
 def test_tools_that_change_on_the_way_are_no_episode():
@@ -269,3 +368,21 @@ def test_a_run_that_another_model_helped_with_is_no_training_data_without_its_te
     (nameless,) = read(whole(model=None).rows).episodes
     with pytest.raises(Refused, match="a model without a name"):
         datasets.build([dataset_row(nameless)], guard, OURS)
+
+
+@pytest.mark.parametrize(
+    ("provider", "allowed", "other", "really"),
+    [
+        ("self-hosted", "openai/gpt-oss-20b", "anthropic/claude-sonnet-5", {}),
+        ("self-hosted", "openai/gpt-oss-20b", "google/gemini-3.5-flash", {}),
+        ("self-hosted", "openai/gpt-oss-20b", "a-fallback", {"a-fallback": "claude-sonnet-5"}),
+        ("mistral", "mistral-small-2506", "open-mixtral-8x22b", {}),
+    ],
+)
+def test_the_allowed_model_does_not_speak_for_the_forbidden_one_beside_it(provider, allowed, other, really):
+    guard = Guard([Registered.of("exam", "made up", ["How many bridges does the frozen exam say were painted?"])])
+    rows = whole(model=allowed).rows
+    rows[1]["model"] = other
+    (e,) = read(rows).episodes
+    with pytest.raises(Refused):
+        datasets.build([dataset_row(e)], guard, Teachers(TERMS, "acme", provider, really))
