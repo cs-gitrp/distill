@@ -9,7 +9,10 @@ what was labelled, and if nobody was led:
 - **A draw counts when all of it is labelled.** Whoever may pass over the hard ones labels an easier list. "Can't tell"
   is an answer; leaving something out isn't one.
 - **Blind.** `next_item` names the item and nothing else. Once somebody was shown the judge's verdict on an item, what
-  they say about it later doesn't count, and what they said before does.
+  they say about it later doesn't count, and what they said before does. So they aren't asked about it again: it waits
+  for somebody else.
+- **Used once.** A judge that was let in because it agrees with these labels agrees with them better than with the next
+  ones, so they can't also show how often it is wrong (`Used`).
 - **Ids, never text.** A changed mind is a new row, and the latest one counts.
 """
 
@@ -57,7 +60,7 @@ class Draw:
     listed: tuple[Task, ...]
     number: Mapping[str, int]
     seed: int
-    twice: int = 0  # the first ones are labelled by two people, to see how far people agree
+    twice: int = 0  # the first ones need labels by two people, to see how far people agree
     drawn: tuple[Task, ...] = field(init=False)
 
     def __post_init__(self) -> None:
@@ -86,14 +89,16 @@ class Draw:
 
     @property
     def frame(self) -> str:
-        """The list, the seed and the number in one hash: another list is another draw."""
+        """The list, the seed and the numbers in one hash: another list is another draw."""
         rows = sorted([*t.answers, t.conversation, t.kind] for t in self.listed)
-        said = json.dumps([self.question, self.seed, sorted(self.number.items()), rows], separators=(",", ":"))
+        numbers = [sorted(self.number.items()), self.twice]
+        said = json.dumps([self.question, self.seed, numbers, rows], separators=(",", ":"))
         return "sha256:" + hashlib.sha256(said.encode()).hexdigest()
 
     def without(self, gone: Collection[str]) -> Draw:
-        """The same draw from what is left of the list: `gone` is what `TraceStore.gone` said. Labels already given
-        stay good, and the next in line are drawn for the lost ones."""
+        """The same draw from what is left of the list: `gone` is what `TraceStore.gone` said, or the answers a judge
+        was compared on. Labels already given stay good, and the next in line are drawn for the lost ones. Where one
+        kind was drawn more often than its share, what is left has another mix of kinds than the whole list had."""
         left = tuple(t for t in self.listed if not set(t.answers) & set(gone))
         there = Counter(t.kind for t in left)
         number = {k: min(n, there[k]) for k, n in self.number.items() if there[k]}
@@ -129,7 +134,19 @@ class Shown:
     at: float
 
 
-Row = Label | Shown
+@dataclass(frozen=True, slots=True)
+class Used:
+    """People's label on an item was held against a judge's verdict, or the judge's prompt quotes the answer as an
+    example."""
+
+    item: str
+    question: str
+    how: Literal["compared", "quoted"]
+    judge: str  # `Judge.key`
+    at: float
+
+
+Row = Label | Shown | Used
 
 
 class LabelBook:
@@ -150,11 +167,17 @@ class LabelBook:
         """`allowed` are the labels of the rubric. "Can't tell" always is one."""
         if label != CANT_TELL and label not in allowed:
             raise Refused(f"{label!r} is no label of {question}: {', '.join(allowed)}")
-        return self._add(Label(item, question, label, by, self._clock()))
+        return self._add([Label(item, question, label, by, self._clock())])[0]
 
     def show(self, item: str, question: str, what: Literal["verdict", "label"], by: str) -> Shown:
         """To be written down before it is shown, so that a crash in between can't leave it unsaid."""
-        return self._add(Shown(item, question, what, by, self._clock()))
+        return self._add([Shown(item, question, what, by, self._clock())])[0]
+
+    def use(self, items: Iterable[str], question: str, how: Literal["compared", "quoted"], judge: str) -> None:
+        """To be written down before anybody learns how the judge did. `calibrate` does so; whoever puts answers from
+        the list into a prompt has to."""
+        at = self._clock()
+        self._add([Used(item, question, how, judge, at) for item in items])
 
     def forget(self, gone: Collection[str]) -> int:
         """Remove every row about these records. Returns how many went."""
@@ -167,16 +190,17 @@ class LabelBook:
             self._rows = kept
             return n
 
-    def _add[R: Row](self, row: R) -> R:
-        if not CODE.fullmatch(row.item) or not CODE.fullmatch(row.by):
-            raise Refused("an item and a person are named by a code, never by text")
+    def _add[R: Row](self, rows: list[R]) -> list[R]:
+        for row in rows:
+            if not all(CODE.fullmatch(name) for name in (row.item, row.judge if isinstance(row, Used) else row.by)):
+                raise Refused("an item, a person and a judge are named by a code, never by text")
         with self._lock:
             with self._path.open("a", encoding="utf-8", newline="\n") as f:
-                f.write(_line(row))
+                f.write("".join(map(_line, rows)))
                 f.flush()
                 os.fsync(f.fileno())
-            self._rows.append(row)
-        return row
+            self._rows.extend(rows)
+        return rows
 
 
 def _line(row: Row) -> str:
@@ -191,7 +215,7 @@ def _read(path: Path) -> list[Row]:
         text = text[: text.rfind("\n") + 1]
         path.write_text(text, encoding="utf-8", newline="\n")
     rows = [json.loads(line) for line in text.splitlines()]
-    return [Shown(**r) if "what" in r else Label(**r) for r in rows]
+    return [Shown(**r) if "what" in r else Used(**r) if "how" in r else Label(**r) for r in rows]
 
 
 # what counts
@@ -204,8 +228,10 @@ class Standing:
     settled: Mapping[str, str]  # item -> the label people came to
     cant_tell: tuple[str, ...]  # a person looked and couldn't
     apart: tuple[str, ...]  # people disagree, and none of the labels has more than half of them
-    open: tuple[str, ...]  # nobody has labelled it yet
+    open: tuple[str, ...]  # still needs a label, or a second one where two people are to say
     too_late: int  # labels by somebody who had been shown the judge's verdict on that item
+    compared: int = 0  # answers in the list on which a judge was held against people
+    quoted: int = 0  # answers in the list that stand in a judge's prompt
 
     @property
     def unclear(self) -> tuple[str, ...]:
@@ -213,11 +239,14 @@ class Standing:
 
 
 def standing(draw: Draw, rows: Iterable[Row]) -> Standing:
+    rows = list(rows)
     said, too_late = _counted(draw, rows)
+    independent, _ = _counted(draw, rows, until=("verdict", "label"))
+    two = {a for t in draw.drawn[: draw.twice] for a in t.answers}
     settled, cant_tell, apart, unseen = {}, [], [], []
     for item in draw.items:
         labels = Counter(said.get(item, {}).values())
-        if not labels:
+        if not labels or (item in two and len(independent.get(item, {})) < 2):
             unseen.append(item)
             continue
         label, n = labels.most_common(1)[0]
@@ -227,21 +256,30 @@ def standing(draw: Draw, rows: Iterable[Row]) -> Standing:
             cant_tell.append(item)
         else:
             settled[item] = label
-    return Standing(settled, tuple(cant_tell), tuple(apart), tuple(unseen), too_late)
+    listed = {a for t in draw.listed for a in t.answers}
+    used = {(r.how, r.item) for r in rows if isinstance(r, Used) and r.item in listed and _same_question(r, draw)}
+    ways = Counter(how for how, _ in used)
+    return Standing(settled, tuple(cant_tell), tuple(apart), tuple(unseen), too_late, ways["compared"], ways["quoted"])
 
 
 def next_item(draw: Draw, rows: Iterable[Row], by: str) -> str | None:
-    """What this person is asked next, or None when nothing is left for them. First what needs a label, then what two
-    others disagree on. It is only an id: whoever shows its text leaves out the model's name and the judge's verdict."""
-    said, _ = _counted(draw, rows)
-    twice = {a for t in draw.drawn[: draw.twice] for a in t.answers}
-    apart = set(standing(draw, rows).apart)
-    for wanted in (lambda i, n: n < (2 if i in twice else 1), lambda i, n: i in apart):
-        for item in draw.items:
-            theirs = said.get(item, {})
-            if by not in theirs and wanted(item, len(theirs)):
+    """What this person is asked next, or None when nothing is left for them; what is still `open` then needs somebody
+    else. First what needs a label, then what two others disagree on. It is only an id: whoever shows its text leaves
+    out the model's name and the judge's verdict."""
+    rows = list(rows)
+    found, (said, _) = standing(draw, rows), _counted(draw, rows)
+    told = {(r.item, r.what) for r in rows if isinstance(r, Shown) and r.by == by and _same_question(r, draw)}
+    # who decides between two others may know what they said; who gives the first or second label may not
+    for items, blind_to in ((found.open, ("verdict", "label")), (found.apart, ("verdict",))):
+        for item in items:
+            if by not in said.get(item, {}) and not any((item, what) in told for what in blind_to):
                 return item
     return None
+
+
+def _same_question(r: Row, draw: Draw) -> bool:
+    """In whatever wording: a verdict somebody saw isn't forgotten because the question got a new version."""
+    return r.question.rsplit("@", 1)[0] == draw.question.rsplit("@", 1)[0]
 
 
 def pairs(draw: Draw, rows: Iterable[Row]) -> list[tuple[str, str, str]]:
@@ -257,11 +295,13 @@ def _counted(
     """Each person's latest label for each drawn item, and how many came too late to count."""
     items, said, told, too_late = set(draw.items), defaultdict[str, dict[str, str]](dict), set[tuple[str, str]](), 0
     for r in rows:
-        if r.question != draw.question or r.item not in items:
+        if isinstance(r, Used) or r.item not in items or not _same_question(r, draw):
             continue
         if isinstance(r, Shown):
             if r.what in until:
                 told.add((r.item, r.by))
+        elif r.question != draw.question:
+            continue
         elif (r.item, r.by) in told:
             too_late += 1
         else:
