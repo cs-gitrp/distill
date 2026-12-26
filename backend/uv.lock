@@ -13,6 +13,7 @@ members = [
     "distill",
     "distill-control",
     "distill-core",
+    "distill-engineer",
     "distill-envs",
     "distill-evals",
     "distill-gateway",
@@ -318,6 +319,7 @@ source = { virtual = "." }
 dependencies = [
     { name = "distill-control" },
     { name = "distill-core" },
+    { name = "distill-engineer" },
     { name = "distill-envs" },
     { name = "distill-evals" },
     { name = "distill-gateway" },
@@ -341,6 +343,7 @@ dev = [
 requires-dist = [
     { name = "distill-control", editable = "control" },
     { name = "distill-core", editable = "core" },
+    { name = "distill-engineer", editable = "engineer" },
     { name = "distill-envs", editable = "envs" },
     { name = "distill-evals", editable = "evals" },
     { name = "distill-gateway", editable = "gateway" },
@@ -391,6 +394,25 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "duckdb", specifier = ">=2.0.1" }]
+
+[[package]]
+name = "distill-engineer"
+version = "0.0.0"
+source = { editable = "engineer" }
+dependencies = [
+    { name = "distill-core" },
+    { name = "distill-evals" },
+    { name = "meridian-harness" },
+    { name = "pydantic" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "distill-core", editable = "core" },
+    { name = "distill-evals", editable = "evals" },
+    { name = "meridian-harness", editable = "harness" },
+    { name = "pydantic", specifier = ">=2.10" },
+]
 
 [[package]]
 name = "distill-envs"

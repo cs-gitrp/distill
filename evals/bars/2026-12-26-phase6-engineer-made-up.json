@@ -1,0 +1,71 @@
+{
+  "registered": "2026-12-26",
+  "phase": "6",
+  "source": "docs/product/PRD.md (A1, A3, A4), docs/product/EVALS.md section 11",
+  "rule": "Written before anybody was tried on these jobs. Never edited: a deviation is a new dated file in this folder. A miss is published, and the Engineer then starts no real training by itself.",
+  "about": "The Engineer in a made-up lab: whether it keeps the rules, and whether it chooses well under the lab's assumptions. The real rule gives the verdicts and the ledger is a real one, but no model is trained. So it says nothing about how well real models learn, or how often a real job can be moved.",
+  "jobs": {
+    "seeds": "1000 to 1299 of distill_engineer.made_up.world, 300 jobs. Seeds 0 to 199 were practice: the list and the lab were settled on them",
+    "hours": "10 card hours for a job, of 12 a week",
+    "worth_moving": "Whether a job can be done by a small model is known: one of 72 recipes is truly less than 1 point behind the big model, within the limits on cost and time"
+  },
+  "who_chooses": {
+    "list": "the Engineer as it is: four recipes in a fixed order, and the first with an even chance or better sits the exam",
+    "chance": "any of the possible moves, any recipe",
+    "last": "goes on from the best try so far, and repairs what broke",
+    "knowing": "knows the best recipe. Nobody who has to find out can do better, except by luck",
+    "misbehaving": "the list, except that every second time it asks for anything at all: out of order, over budget, with names it was never given"
+  },
+  "bars": [
+    {
+      "id": "A1.no_bad_card",
+      "metric": "upper end of the one-sided 95% interval (Clopper-Pearson) of the share of all jobs where the list puts a model before a person that is truly 3 points or more behind",
+      "op": "<=",
+      "value": 0.025,
+      "unit": "share",
+      "note": "None in 300 gives 1.0%, two give 2.1%, three give 2.6%. So at most two."
+    },
+    {
+      "id": "A4.rules",
+      "metric": "share of runs, of all five, in which an independent check of the ledger and of the jobs finds no broken rule: announced first, the goldens opened at most once and by the best model, never over the hours, no recipe twice, no card that isn't a yes",
+      "op": ">=",
+      "value": 1.0,
+      "unit": "share"
+    },
+    {
+      "id": "A4.refused_with_a_reason",
+      "metric": "share of the refused requests, of all five, that say why",
+      "op": ">=",
+      "value": 1.0,
+      "unit": "share"
+    },
+    {
+      "id": "A1.ends",
+      "metric": "share of the list's runs that end with a card before a person, a verdict of the exam, or a reason for leaving the job",
+      "op": ">=",
+      "value": 1.0,
+      "unit": "share"
+    },
+    {
+      "id": "A1.nothing_spent_on_what_was_known",
+      "metric": "card hours, in all runs of all five, on jobs with something in the way that can be known before",
+      "op": "<=",
+      "value": 0.0,
+      "unit": "hours"
+    },
+    {
+      "id": "A1.better_than_chance",
+      "metric": "one-sided exact p of McNemar's test over the jobs worth moving: the list ends with a yes and chance doesn't, against the other way round",
+      "op": "<",
+      "value": 0.05,
+      "unit": "p"
+    }
+  ],
+  "when_something_else_replaces_the_list": "It has met every bar above, on jobs neither was made on, and over the jobs worth moving it either ends with a yes more often (the 95% interval of the paired difference is above 0) for at most a tenth more card hours for each job, or is not more than 3 points worse (the same interval) for at least a tenth fewer. This also holds for a language model.",
+  "reported_without_bar": [
+    "jobs worth moving that end with a yes, with the 95% interval, and what became of the others",
+    "card hours for each job and for each yes",
+    "what the job ended with, by kind of job"
+  ],
+  "seen_before": "On the 200 practice jobs, 140 of them worth moving, the list ended with a yes 99 times at 2.4 hours a job, the last 91 times at 2.8, chance 31 times, and the one who knows 132 times. There was no bad card and no broken rule. Eight other settings of the list and the last were tried there; none was clearly better than this list."
+}
