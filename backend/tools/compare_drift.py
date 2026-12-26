@@ -3,7 +3,9 @@ or our own tests over people. On the practice half only; how the winner is chose
 (evals/bars/2026-12-26-phase7-k1-drift.json). For docs/product/adr/0019.
 
     uv pip install evidently==0.7.23 "pandas<3"      # not a dependency of ours; without the pin it can't be imported
-    python tools/compare_drift.py [slices where nothing drifts] [slices of each drift]
+    python tools/compare_drift.py raw.json [slices where nothing drifts, slices of each drift]
+
+The scores go to raw.json, which takes most of an hour. If it is there already, only the limits are worked out again.
 
 All get the same calls, read by our own reader, and look once a day at the last day and the last 7. The others get six
 columns: length, language, tools, form of the request, words, and how runs went. Each may have a limit of its own.
@@ -22,6 +24,7 @@ from collections.abc import Callable, Mapping, Sequence
 from concurrent.futures import ProcessPoolExecutor
 from importlib import import_module
 from importlib.util import find_spec
+from pathlib import Path
 from typing import Any
 
 import numpy as np
@@ -200,39 +203,59 @@ def alerts(looks: Sequence[Mapping[str, Any]], method: str, limits: Mapping[str,
     }
 
 
-def quiet_limits(slices: Sequence[list[dict[str, Any]]], method: str, allowed: int) -> dict[str, float]:
-    """The lowest limits with few enough alerts, each as a share of its column's highest score where nothing drifts."""
-    highest: defaultdict[str, float] = defaultdict(float)
+def quiet_limits(slices: Sequence[Sequence[Mapping[str, Any]]], method: str, allowed: int) -> dict[str, float]:
+    """Limits that let through as many false alerts as are allowed. Each column begins at its highest score where
+    nothing drifts, and step by step the one goes down whose limit falls most by letting one more slice through."""
+    highest: defaultdict[str, list[float]] = defaultdict(list)
     for looks in slices:
+        here: defaultdict[str, float] = defaultdict(float)
         for x in looks:
             for column, score in x["says"][method].items():
-                highest[column] = max(highest[column], score)
-    least = dict(highest)
-    for percent in range(99, 0, -1):
-        limits = {c: h * percent / 100 for c, h in highest.items()}
-        if sum(len(alerts(looks, method, limits)) for looks in slices) > allowed:
-            break
-        least = limits
-    return least
+                here[column] = max(here[column], score)
+        for column, score in here.items():
+            highest[column].append(score)
+    steps = {c: sorted({0.0, *scores}, reverse=True) for c, scores in highest.items()}
+    at = dict.fromkeys(steps, 0)
+
+    def limits(more: str = "") -> dict[str, float]:
+        return {c: x[at[c] + (c == more)] for c, x in steps.items()}
+
+    while True:
+        falls = {c: x[at[c] + 1] / x[at[c]] for c, x in steps.items() if x[at[c]] > 0}
+        for c in sorted(falls, key=lambda c: falls[c]):
+            if sum(len(alerts(looks, method, limits(c))) for looks in slices) <= allowed:
+                at[c] += 1
+                break
+        else:
+            return limits()
 
 
-def main(quiet: int, each: int) -> dict[str, Any]:
-    quiet_jobs = [(quiet_plan("practice", n), [float(d) for d in range(1, 29)]) for n in range(quiet)]
-    plans = [
+def drifts(each: int) -> list[Plan]:
+    return [
         drift_plan("practice", n, kind, size, people)
         for n in range(each)
         for sizes, people in ((SIZES, 200), (SMALLER, 100))
         for kind, size in sizes.items()
     ]
+
+
+def scores(quiet: int, each: int) -> dict[str, Any]:
+    """What every method says at every look, before anybody sets a limit."""
+    quiet_jobs = [(quiet_plan("practice", n), [float(d) for d in range(1, 29)]) for n in range(quiet)]
     late = [float(d) for d in range(1, 18)]  # 25 of 40 points
-    drift_jobs = [(p, late if p.drift == "slow" else [p.from_day + 1]) for p in plans]
+    drift_jobs = [(p, late if p.drift == "slow" else [p.from_day + 1]) for p in drifts(each)]
     with ProcessPoolExecutor(int(os.environ.get("JOBS", os.cpu_count() or 1))) as pool:
         still = list(pool.map(watch, quiet_jobs))
         moved = list(pool.map(watch, drift_jobs, chunksize=len(SIZES) + len(SMALLER)))
+    return {"commit": commit(), "checks": fingerprint(), "each": each, "still": still, "moved": moved}
+
+
+def compared(raw: Mapping[str, Any]) -> dict[str, Any]:
+    still, moved, each, plans = raw["still"], raw["moved"], raw["each"], drifts(raw["each"])
     days = sum(len(x) for x in still)
     allowed = math.floor(days * QUIET_ENOUGH)
     out: dict[str, Any] = {
-        "commit": commit(), "half": "practice", "made_up": True, "checks": fingerprint(),
+        "commit": raw["commit"], "half": "practice", "made_up": True, "checks": raw["checks"],
         "slice_days_where_nothing_drifts": days, "alerts_allowed": allowed, "slices_of_each_drift": each,
         "sizes_at_200_people_a_day": SIZES, "smaller_at_100_people_a_day": SMALLER, "methods": {},
     }  # fmt: skip
@@ -263,8 +286,9 @@ def main(quiet: int, each: int) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    os.environ["ITERATIVE_DO_NOT_TRACK"] = (
-        "1"  # Evidently's own statistics; only its web pages send them, as far as we saw
-    )
-    n, m = (int(x) for x in (*sys.argv[1:3], *("100", "40")[len(sys.argv) - 1 :]))
-    print(json.dumps(main(n, m), indent=1))
+    os.environ["ITERATIVE_DO_NOT_TRACK"] = "1"  # Evidently's own statistics of who uses it
+    file, *sizes = sys.argv[1:]
+    if not Path(file).exists():
+        n, m = map(int, sizes or ("100", "40"))
+        Path(file).write_text(json.dumps(scores(n, m)), encoding="utf-8")
+    print(json.dumps(compared(json.loads(Path(file).read_text(encoding="utf-8"))), indent=1))
