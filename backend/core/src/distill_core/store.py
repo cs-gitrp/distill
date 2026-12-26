@@ -370,6 +370,67 @@ class TraceStore:
         with self._held():
             return self._rows(sql, [tenant, app, self._clock() - self._keep_s])
 
+    def asked(
+        self, tenant: str, app: str, task: str, since: float, until: float, *, most: int = 5_000, each: int = 20
+    ) -> tuple[list[dict[str, Any]], int, int]:
+        """What a task's models were asked after `since` and up to `until`, whichever answered, to compare one time with
+        another. Oldest first and without the text (`requests_of`). Also how many calls there were, and how many of
+        them have a text: only those are in the list.
+
+        More than `most` calls make a sample: a person's day is in it (up to `each` calls) or it isn't. Single calls
+        drawn at random would bring more of the busy days, and look like other people."""
+        sql = """
+            WITH those AS (
+                SELECT r.request_id AS id, r.started_at AS asked_at, r.user_code AS person,
+                    r.conversation_code AS conversation, r.run_id AS run, r.route,
+                    r.request_id IN (SELECT request_id FROM texts WHERE tenant = ? AND side = 'request') AS has_text,
+                    md5(coalesce(r.user_code, r.conversation_code, r.run_id, r.request_id) || '|'
+                        || floor((? - r.started_at) / 86400)::BIGINT) AS their_day
+                FROM requests r
+                WHERE r.tenant = ? AND r.app = ? AND r.task = ? AND r.started_at > ? AND r.started_at <= ?
+                    AND r.started_at >= ? AND r.shadow_of IS NULL AND r.endpoint = 'chat/completions'
+                    AND r.route <> 'cache'),
+            few AS (
+                SELECT *, row_number() OVER (PARTITION BY their_day ORDER BY md5(id)) AS nth FROM those WHERE has_text),
+            counted AS (
+                SELECT *, row_number() OVER (ORDER BY their_day, nth) AS so_far FROM few WHERE nth <= ?)
+            SELECT id, asked_at AS at, person, conversation, run, route, (SELECT count(*) FROM those) AS calls,
+                (SELECT count(*) FROM few) AS with_text
+            FROM counted WHERE so_far <= ? ORDER BY asked_at, id"""
+        oldest = self._clock() - self._keep_s
+        with self._held():
+            rows = self._rows(sql, [tenant, until, tenant, app, task, since, until, oldest, each, most])
+            if not rows:
+                count = """SELECT count(*) FROM requests WHERE tenant = ? AND app = ? AND task = ? AND started_at > ?
+                    AND started_at <= ? AND started_at >= ? AND shadow_of IS NULL AND endpoint = 'chat/completions'
+                    AND route <> 'cache'"""
+                found = self._db.execute(count, [tenant, app, task, since, until, oldest]).fetchone()
+                return [], found[0] if found else 0, 0
+        return rows, rows[0]["calls"], rows[0]["with_text"]
+
+    def requests_of(self, tenant: str, request_ids: list[str]) -> dict[str, str]:
+        """The scrubbed requests that are still there."""
+        sql = """SELECT request_id, train FROM texts
+            WHERE tenant = ? AND side = 'request' AND request_id IN (SELECT unnest(?::VARCHAR[]))"""
+        with self._held():
+            return dict(self._db.execute(sql, [tenant, request_ids]).fetchall())
+
+    def outcomes_between(
+        self, tenant: str, app: str, task: str, since: float, until: float, most: int = 20_000
+    ) -> list[dict[str, Any]]:
+        """What the app told, in that time, of runs with a call of this task."""
+        sql = """
+            SELECT o.run_id AS run, o.kind, o.value, o.told_at AS at, r.person
+            FROM outcomes o JOIN (
+                SELECT run_id, max(user_code) AS person FROM requests
+                WHERE tenant = ? AND app = ? AND task = ? AND shadow_of IS NULL AND started_at >= ? GROUP BY run_id
+            ) r ON r.run_id = o.run_id
+            WHERE o.tenant = ? AND o.app = ? AND o.told_at > ? AND o.told_at <= ? AND o.told_at >= ?
+            ORDER BY md5(coalesce(r.person, o.run_id)), o.run_id, o.kind LIMIT ?"""
+        oldest = self._clock() - self._keep_s
+        with self._held():
+            return self._rows(sql, [tenant, app, task, oldest, tenant, app, since, until, oldest, most])
+
     def outcome(self, tenant: str, app: str, run_id: str) -> dict[str, str]:
         with self._held():
             return self._outcomes(tenant, app, [run_id]).get(run_id, {})

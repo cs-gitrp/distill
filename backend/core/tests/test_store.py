@@ -261,3 +261,74 @@ def test_an_exported_copy_can_ask_what_it_may_no_longer_use(make, clock):
     store.delete("documind", "conversation", "c1")
     clock[0] += 2 * DAY
     assert store.gone("documind", ["r1", "r2", "r3", "r4", "never"]) == {"r1", "r3", "r4", "never"}
+
+
+def test_what_a_task_was_asked_in_a_time_leaves_out_copies_and_other_apps(make, clock):
+    store = make()
+    for e in (
+        event(1, at=NOW - 3 * DAY),
+        event(2, at=NOW - 2 * DAY, route="student:s1"),
+        event(3, at=NOW - 2 * DAY, route="shadow:s1", shadow_of="r1"),
+        event(4, at=NOW - 2 * DAY, route="cache", upstream_ms=None),
+        event(5, at=NOW - 2 * DAY, route="escalated:s1", keep=Keep.METADATA),
+        event(6, at=NOW - 2 * DAY, tenant="other"),
+        event(7, at=NOW - 2 * DAY, app="phone"),
+        event(8, at=NOW - 2 * DAY, task="title"),
+        event(9, at=NOW),
+    ):
+        store.write([e])
+    rows, calls, with_text = store.asked("documind", "web", "rewrite", NOW - 3 * DAY, NOW - DAY)
+    assert ([r["id"] for r in rows], calls, with_text) == (["r2"], 2, 1)  # r1 came at the very start of it: not after
+    assert (rows[0]["route"], rows[0]["at"], rows[0]["run"]) == ("student:s1", NOW - 2 * DAY, "run2")
+    assert store.requests_of("documind", ["r2", "r5", "r6"]) == {"r2": "fake request"}
+    clock[0] += 88.5 * DAY  # past its keeping time, purged or not
+    assert store.asked("documind", "web", "rewrite", NOW - 3 * DAY, NOW - DAY) == ([], 0, 0)
+
+
+def test_only_counts_are_known_when_no_text_was_kept(make):
+    store = make(None)
+    store.write([event(1), event(2)])
+    assert store.asked("documind", "web", "rewrite", NOW - DAY, NOW) == ([], 2, 0)
+
+
+def test_a_sample_takes_whole_days_of_people_or_none_of_them(make):
+    """Drawn call by call, people with many calls would be in it more often than they were there."""
+    store = make()
+    store.write(
+        [
+            event(100 * person + n, at=NOW - DAY / 2 - n, links=Links(f"p{person}", None, ()))
+            for person in range(30)
+            for n in range(1 + person % 7)
+        ]
+    )
+    store.write([event(9000 + n, at=NOW - DAY / 2 - n, links=Links("busy", None, ())) for n in range(50)])
+
+    def per_person(**most):
+        rows, calls, with_text = store.asked("documind", "web", "rewrite", NOW - DAY, NOW, **most)
+        assert calls == with_text == 50 + sum(1 + p % 7 for p in range(30))
+        assert [r["at"] for r in rows] == sorted(r["at"] for r in rows)
+        people = [r["person"] for r in rows]
+        return {p: people.count(p) for p in people}
+
+    assert per_person()["busy"] == 20 and len(per_person()) == 31
+    some = per_person(most=60, each=3)
+    whole = [p for p, n in some.items() if n == (3 if p == "busy" else min(3, 1 + int(p[1:]) % 7))]
+    assert sum(some.values()) == 60 and len(some) - len(whole) <= 1  # the last one may be cut
+    assert per_person(most=60, each=3) == some
+
+
+def test_what_was_told_of_a_task_comes_with_its_time_and_its_person(make, clock):
+    store = make()
+    store.write([event(1), event(2, links=Links("u2", None, ())), event(3, task="title"), event(4, tenant="other")])
+    for run in ("run1", "run2", "run3"):
+        assert store.note_outcome("documind", "web", run, {"success": "true"})
+    clock[0] += 10
+    store.note_outcome("documind", "web", "run2", {"success": "false"})
+    got = store.outcomes_between("documind", "web", "rewrite", NOW - DAY, NOW + 10)
+    assert sorted((o["run"], o["kind"], o["value"], o["at"], o["person"]) for o in got) == [
+        ("run1", "success", "true", NOW, "u1"),
+        ("run2", "success", "false", NOW + 10, "u2"),
+    ]
+    assert store.outcomes_between("documind", "web", "rewrite", NOW, NOW + 5) == []
+    store.delete("documind", "user", "u2")
+    assert [o["run"] for o in store.outcomes_between("documind", "web", "rewrite", 0, NOW + 99)] == ["run1"]
