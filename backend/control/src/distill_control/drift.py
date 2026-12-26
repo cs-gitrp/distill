@@ -41,6 +41,7 @@ FIRST_LOOK_S = 600.0
 LOOK_EVERY_S = 6 * 3600.0
 BLIND_S = 7 * DAY
 ASK_AGAIN_S = 28 * DAY
+COUNTING_S = 900.0  # 10,000 long texts take a minute, on a free server maybe some more
 BATCH = 100  # texts read at a time, so that nobody waits for the store
 Tell = Callable[[str, str], object]  # the slice, and what to say of it
 
@@ -57,7 +58,7 @@ class Drift:
     ) -> None:
         self._slices = [s for s in slices if s.learnt]
         self._routes, self._store, self._ledger, self._tell = routes, store, ledger, tell
-        self._helper = helper or (lambda: Apart(jobs))
+        self._helper = helper or (lambda: Apart(jobs, limit_s=COUNTING_S))
         self._asked: dict[tuple[str, str, str], float] = {}  # when a run was asked for: slice, model, check
         self._owed: list[dict[str, Any]] = []  # requests that aren't in the ledger yet
         self._blind: dict[str, float] = {}  # since when nobody can tell

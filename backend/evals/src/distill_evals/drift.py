@@ -27,6 +27,7 @@ import math
 import re
 import unicodedata
 import zlib
+from array import array
 from collections import Counter, defaultdict
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
@@ -318,15 +319,17 @@ class Bags:
         return Bags(self.word[mine], renamed[self.of[mine]], self.fold[keep], kept)
 
 
-def bags(calls: Sequence[Call], said: Sequence[frozenset[str]], units: Units, vocabulary: dict[str, int]) -> Bags:
+def bags(calls: Sequence[Call], said: Sequence[tuple[str, ...]], units: Units, vocabulary: dict[str, int]) -> Bags:
     whole: defaultdict[int, set[str]] = defaultdict(set)
     fold = np.zeros(len(units.who), dtype=np.int64)
     for c, words, u in zip(calls, said, units.of.tolist(), strict=True):
-        whole[u] |= words
+        whole[u].update(words)
         fold[u] = zlib.crc32(c.who.encode()) % FOLDS
-    pairs = [(vocabulary.setdefault(w, len(vocabulary)), u) for u, words in whole.items() for w in sorted(words)]
-    flat = np.array(pairs, dtype=np.int64).reshape(-1, 2)
-    return Bags(flat[:, 0], flat[:, 1], fold, units)
+    word, of = array("q"), array("q")
+    for u, theirs in whole.items():
+        word.extend(vocabulary.setdefault(w, len(vocabulary)) for w in sorted(theirs))
+        of.extend([u] * len(theirs))
+    return Bags(np.array(word, dtype=np.int64), np.array(of, dtype=np.int64), fold, units)
 
 
 def unlike(old: Bags, new: Bags, size: int) -> tuple[Floats, Floats]:
@@ -369,6 +372,8 @@ def _above(others: Floats, mine: Floats) -> Floats:
 
 # the time the model learnt from
 
+Said = tuple[str, tuple[str, ...]]  # the language of a call, and its different words
+
 
 class Learnt:
     """The slice's calls the model learnt from and was examined on, made ready to compare with.
@@ -394,6 +399,7 @@ class Learnt:
         self.seen = frozenset().union(*pieces)
         self.always = self._always(pieces)
         self.units = Units.of_calls(self.calls, until)
+        self._same: dict[str, str] = {}
         self.said = [self.own_words(c) for c in self.calls]
         self.sizes = np.sort(np.array([c.size for c in self.calls], dtype=np.float64))
         self.vocabulary: dict[str, int] = {}
@@ -435,7 +441,7 @@ class Learnt:
         on = Counter(p for day in days for p in frozenset().union(*day))
         return any(sum(on[p] == 1 for p in _shared(day)) >= FEW for day in days if len(day) >= LEAST_PEOPLE)
 
-    def own_words(self, c: Call) -> tuple[str, frozenset[str]]:
+    def own_words(self, c: Call) -> Said:
         """The language and the words of a call, without what the app writes around every question."""
         w = _plain(c.text)
         if self.always:
@@ -444,7 +450,8 @@ class Learnt:
                 if " ".join(w[i : i + PIECE]) in self.always:
                     app[i : i + PIECE] = [True] * PIECE
             w = [x for x, theirs in zip(w, app, strict=True) if not theirs]
-        return language(" ".join(w)), frozenset(w) - {"0"}
+        # one string for each word, however many calls it is in: long texts would fill the memory otherwise
+        return language(" ".join(w)), tuple(self._same.setdefault(x, x) for x in set(w) - {"0"})
 
     def _unlike(self) -> tuple[Floats, Floats]:
         """Each of the model's own days read as if it were today, to know what an ordinary day looks like."""
@@ -475,8 +482,6 @@ def _shared(pieces: Sequence[frozenset[str]]) -> list[str]:
 
 
 # looking
-
-Said = tuple[str, frozenset[str]]
 
 
 @dataclass(frozen=True, slots=True)
