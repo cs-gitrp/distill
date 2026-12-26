@@ -11,7 +11,7 @@ from distill_control.routing import Route, Routes
 from distill_core.events import Keep
 from distill_gateway.app import create_app
 from distill_gateway.config import App, Settings, key_digest
-from distill_gateway.students import Student
+from distill_gateway.students import Ask, Student
 from fastapi.testclient import TestClient
 
 CARD = "sha256:card"
@@ -99,3 +99,15 @@ def test_another_prompt_under_the_same_name_is_left_alone(messages):
     w = World()
     with w.client:
         assert w.ask(1, messages=messages)[0] == "original"
+
+
+@pytest.mark.parametrize("stage", list(Stage))
+def test_at_every_stage_the_plan_says_what_the_app_can_read(stage):
+    """The cache keeps an answer by it, also one of the original while no student is live."""
+    rollout = Rollout("rewrite", "s1", CARD, Limits(least_s=0), (1.0,))
+    rollout.stage = stage
+    student = Student("s1", "http://student/v1", "tiny")
+    routes = Routes({("t", "a", "rewrite"): Route(rollout, student, "Rewrite", {"question": {"text": [3, 400]}})})
+    app = App("t", "a", "http://up/v1", "k")
+    plan = routes(Ask(app, "rewrite", "c1", {"messages": [{"role": "user", "content": "Rewrite this"}]}))
+    assert plan.readable('{"question": "what is owed?"}') and not plan.readable("Sure! What is owed?")

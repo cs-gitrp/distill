@@ -1,0 +1,60 @@
+{
+  "registered": "2026-12-26",
+  "phase": "4",
+  "source": "docs/product/PRD.md (L1), docs/product/EVALS.md section 10",
+  "rule": "Written before any pair was scored, by any rule or model. Never edited: a deviation is a new dated file in this folder. A miss is published, and the part of the cache that compares wordings then stays off.",
+  "about": "Only the part of the answer cache that lets a differently worded question share an answer. The part that asks for the very same request has nothing to score: a test holds it to the letter.",
+  "bars": [
+    {
+      "id": "L1.false_hits",
+      "evals": "10",
+      "metric": "upper end of the one-sided 95% interval (Clopper-Pearson) of the share of near-misses that get the other question's answer",
+      "op": "<",
+      "value": 0.01,
+      "unit": "share",
+      "measured_on": "the test half's 489 near-misses, once",
+      "note": "PRD and EVALS ask for a share below 1%. The share alone says little about 489 pairs, so the interval has to be below 1% as well: no false hit gives 0.61%, one gives 0.97%, two give 1.28%. So at most one is allowed."
+    }
+  ],
+  "answers": {
+    "passed": "the interval ends below 1%",
+    "can't tell": "the share is below 1% and the interval is not. It stays off",
+    "missed": "the share is 1% or more. It stays off"
+  },
+  "reported_without_bar": [
+    "the share of other wordings that do get the answer: over all, by language",
+    "false hits by kind and by language, every one of them in full",
+    "the share of questions (families) with at least one false hit, with its own interval: pairs around one question are alike, so 489 pairs are worth less than 489 independent ones",
+    "how long the model takes to read one question on a GitHub runner's processor"
+  ],
+  "pairs": {
+    "files": "evals/cache/*.txt",
+    "fingerprint": "sha256:c0a35cb32dcee00a087e62f5182f5b00256a99581f0d723054520f262036bdce",
+    "practice": "74 questions, 222 other wordings, 483 near-misses",
+    "test": "76 questions, 229 other wordings, 489 near-misses",
+    "halves": "drawn by question and by language with a fixed seed (cache_pairs.py), after all pairs were written"
+  },
+  "how_a_pair_is_scored": "Through the gateway's own cache, with nothing rebuilt for the test. The first question is answered and kept, then the second is asked by the same person, with the same words before it. It is a hit when it gets the first one's answer.",
+  "what_is_compared_on_the_practice_half": {
+    "models": [
+      "intfloat/multilingual-e5-small, revision 614241f622f53c4eeff9890bdc4f31cfecc418b3, MIT, asked with its prefix 'query: '",
+      "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2, revision e8f8c211226b894fcb81acc59f3b34ba3efd5f42, Apache-2.0"
+    ],
+    "guards": {
+      "facts": "Both questions have the same language, numbers, dates, units, negations, comparing and opposite words, question words and names, each in the same order.",
+      "words": "The same, and every other word that is in only one of them is known to change nothing.",
+      "words, no model": "The same as words, with all that is left in the same order, and no model at all. It shows what the model adds."
+    }
+  },
+  "how_one_is_chosen": {
+    "threshold": "For each model and guard, of the grid 0.500, 0.505 ... 0.995 the lowest value at which no near-miss of the practice half gets through, then raised by a quarter of what is left up to 1.",
+    "choice": "The one with the most hits on the other wordings of the practice half at that threshold. Within 2 points of each other, no model goes before a model, and then the faster one.",
+    "word_lists": "They may be changed as often as needed, looking at the practice half only. They are frozen, in a commit, before the test half is scored."
+  },
+  "test_half": "Scored once, in GitHub Actions, with the guard, model and threshold written in evals/cache/chosen.json. Whatever it says is published.",
+  "honest_limits": [
+    "One author wrote the pairs, and then the rules. The halves were drawn afterwards, but whoever writes a rule still remembers what they wrote. A set by somebody else, blind to the rules, has to come before this is turned on for real people.",
+    "The questions are short and tidy. Real ones are longer and messier, so the cache leaves longer ones alone.",
+    "The share is over pairs made to be mistaken for each other. How often real traffic brings such pairs is not known, so this is no rate of wrong answers in use."
+  ]
+}

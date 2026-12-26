@@ -77,6 +77,20 @@ def test_no_text_without_a_clean_scrub_of_a_whole_answer(make, scrubber, changes
     assert store.training_rows("documind") == []
 
 
+def test_an_imported_call_that_was_only_counted_gets_its_text_the_next_time(make):
+    store = make()
+    half = {"route": "import", "keep": Keep.METADATA, "request_body": None, "response_body": None}
+    store.write([event(1, **half), event(2, route="import")])
+    assert store.training_rows("documind") != [] and store.found("documind", ["r1", "r2", "r3"]).keys() == {"r1", "r2"}
+    assert (
+        store.found("documind", ["r2"]) == {"r2": None} and store.found("other", ["r1"]) == store.found("x", []) == {}
+    )
+    store.write([event(1, route="import", links=Links("u1", "c1", ("d1", "d2")), total_ms=None)])
+    assert store.found("documind", ["r1", "r2"]) == {"r1": None, "r2": None}
+    assert len(store.training_rows("documind")) == 2
+    assert store.delete("documind", "source", "d2") == 1  # its new links are the ones that count
+
+
 def test_private_mode_leaves_no_row_at_all(make):
     store = make()
     store.write([event(keep=Keep.OFF)])
@@ -163,6 +177,14 @@ def test_a_students_own_answers_never_train_the_next_one(make):
     store.write([event(5, route="escalated:s1")])  # here the original answered after all
     assert [r["request_id"] for r in store.training_rows("documind")] == ["r1", "r4", "r5"]
     assert store.count("documind") == 5
+
+
+def test_an_answer_from_the_cache_is_counted_and_never_trains_anybody(make):
+    """It was written for an earlier request, maybe one in other words. Nor does a route nobody thought of."""
+    store = make()
+    store.write([event(1), event(2, route="cache", upstream_ms=None), event(3, route="something-new")])
+    assert [r["request_id"] for r in store.training_rows("documind")] == ["r1"]
+    assert store.count("documind") == 3
 
 
 def test_a_deletion_that_could_not_rewrite_the_file_is_finished_by_the_next_try(make, tmp_path, monkeypatch):

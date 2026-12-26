@@ -41,8 +41,8 @@ written and off by default. CardioSense and a public result on tau2-bench come l
   `npm run dev`.
 
 **Next:** record DocuMind rewriting follow-up questions, train Qwen3.5-2B on it, give it the exam once, and publish the
-answer whatever it is. The cheaper steps (cache, cheaper model, better prompt) aren't built yet, so this first job goes
-straight to training.
+answer whatever it is. Of the cheaper steps only the cache is built, not a cheaper model or a better prompt,
+so this first job goes straight to training.
 
 ## The 60-second demo (the goal)
 
@@ -89,8 +89,8 @@ They describe the whole product; "Built" and "Planned" lines say which part exis
 Kaggle T4 jobs · Qwen3.5-2B as the student, gpt-oss-20b as the teacher · Next.js 16 / React 19 and plain WebGL · GitHub
 Actions · one free Hugging Face Space. It costs ₹0 to run.
 
-**Planned:** Temporal · OPA · ClickHouse · Postgres + pgvector · Redis/RedisVL · Redpanda · bge-m3 + HDBSCAN · Unsloth,
-GRPO, GKD · Prime Intellect `verifiers` · DSPy GEPA · Inspect AI · multi-LoRA serving, XGrammar, EAGLE-3, AWQ · MLflow ·
+**Planned:** Temporal · OPA · ClickHouse · Postgres + pgvector · Redis · Redpanda · bge-m3 + HDBSCAN · Unsloth,
+GRPO, GKD · DSPy GEPA · Inspect AI · multi-LoRA serving, XGrammar, EAGLE-3, AWQ · MLflow ·
 Evidently · tau2-bench + BFCL · MCP, A2A, AG-UI · OpenTelemetry → Prometheus/Grafana/Tempo/Loki, Langfuse · Kubernetes,
 Helm, Terraform, ArgoCD, Argo Rollouts, Chaos Mesh, k6 · Stripe · Slack, n8n, webhooks.
 

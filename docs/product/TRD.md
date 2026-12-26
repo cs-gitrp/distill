@@ -21,13 +21,13 @@ Face Spaces, GitHub Pages). Each section says both.
 
 ## 1. Starting point: what exists to reuse
 
-**Built:** DocuMind's side of the link (§15.1), off by default. **Planned:** its history (C5), feedback as outcomes
+**Built:** DocuMind's side of the link (§15.1), off by default. **Planned:** feedback as outcomes
 (C6), CardioBot, and everything taken from the shared platform.
 
 | Thing | Where | What Distill takes from it |
 |---|---|---|
 | DocuMind LLM router | `services/llm_router.py` in the [documind-backend](https://github.com/cs-gitrp/documind-backend) repo | Roles (`answer, rewrite, agent, judge, plan, verify, create, vision`), ordered (provider, model) candidates, failover on any `openai.APIError`, cool-downs, `<PROVIDER>_MODEL_<ROLE>` env overrides. Distill plugs in as one more OpenAI-compatible provider (§15.1). |
-| DocuMind tracing | `services/tracing.py` | One Langfuse trace per request with nested `llm.<role>` generations, usage, TTFT, scores (`groundedness`, injection flags). Distill imports this history (C5) and uses the trace id as the run id. |
+| DocuMind tracing | `services/tracing.py` | One Langfuse trace per request with nested `llm.<role>` generations, usage, TTFT, scores (`groundedness`, injection flags). An export of it can be brought in with the trace id as the run id (C5); DocuMind's own isn't (§15.1). |
 | DocuMind agent | `services/graph_agent.py` (LangGraph: plan → retrieve → grade → rewrite → answer → verify) | The first agent to distil. Its retrieval tool is local and deterministic, so the environment can run it **live**, not replay it. |
 | DocuMind M2 claim verifier | DocuMind PRD M2 | A small model Chandan built by hand for the `verify` role. Distill's first result on that role is compared with M2: a built-in sanity check. |
 | DocuMind evals | 54-question frozen benchmark, red-team suite, bootstrap CIs, R1 feedback | Frozen benchmark goes on the contamination exclusion list (C8); feedback flows in as outcomes (C6). |
@@ -63,7 +63,7 @@ flowchart LR
   subgraph DataPlane["Data plane (hot path)"]
     GW[Gateway<br/>OpenAI-compatible, BYOK]
     RT[Router<br/>cache / student / cheaper / frontier]
-    SC[Semantic cache<br/>RedisVL]
+    SC[Answer cache<br/>in memory]
     SH[Shadow mirror]
   end
 
@@ -197,7 +197,8 @@ Rules on the hot path:
   escalate before the first byte is sent to the client: the student's first N tokens are held for the check (N set per
   slice; 0 for slices with strict TTFT budgets, which then rely on the router score only).
 
-**Built:** the original or a student answers; there is no cache, cheaper model or risk score yet. A slice is one prompt of
+**Built:** the original or a student answers, or an earlier answer of the original is given again (§7.17); there is no
+cheaper model or risk score yet. A slice is one prompt of
 an app: the task name it sends (`X-Distill-Task`) and the words its first message begins with
 ([ADR-0008](../../adr/0008-what-an-approval-covers.md)). Capture goes from the buffer in memory to the store; when the buffer is full its
 oldest event goes, and is counted. Finding names and runs is heavy, and Python computes in one thread at a time, so it is
@@ -450,8 +451,9 @@ Each component: responsibility, interfaces, prototype vs production.
   Vault transit.
 - **Request headers (all optional):** `X-Distill-Run` (a random run id), `X-Distill-Task` (a name the app gives the
   call, e.g. DocuMind's role), `X-Distill-User`, `X-Distill-Conversation`, `X-Distill-Sources` (ids of the documents
-  used, separated by commas, or `none`; a comma or a non-English letter inside an id is percent-encoded),
-  `X-Distill-Capture` (`off`, `metadata` or `content`) and `X-Distill-Route: original` (no student for this call).
+  used, separated by commas, or `none`; a comma or a non-English letter inside an id is percent-encoded, as UTF-8: in
+  another encoding nothing is kept), `X-Distill-Capture` (`off`, `metadata` or `content`) and `X-Distill-Route:
+  original` (no student and no cache for this call).
 - **When text is kept:** only if the server keeps text (`DISTILL_KEEP_TEXT=1`), the app is set up with `"keep":
   "content"` in `DISTILL_APPS`, and the call says `content` and names its user, conversation and sources, so that a
   deletion can find it again. Otherwise only counts, timings and codes are kept, and with `off` nothing. **An app set up
@@ -459,9 +461,9 @@ Each component: responsibility, interfaces, prototype vs production.
   of one that names no user, conversation or document, so a deletion may not find it.
 - **What is not kept as text:** a request or reply over 100 KB (its counts are), and any call with an `X-Distill-` header
   that says two things (nothing is). A list of sources may go on in a second header.
-- **Response headers:** `X-Distill-Route` (`original`, `student:<name>`, or `escalated:<name>` when the original
-  answered in the student's place) and `X-Distill-Error` when Distill itself refused the call. Planned:
-  `X-Distill-Cost`, and the routes `cache` and `cheaper:<model>`.
+- **Response headers:** `X-Distill-Route` (`original`, `student:<name>`, `escalated:<name>` when the original answered
+  in the student's place, or `cache`) and `X-Distill-Error` when Distill itself refused the call. Planned:
+  `X-Distill-Cost`, and the route `cheaper:<model>`.
 - **SLO:** overhead p99 < 15 ms excluding upstream time (production target, still to be measured). Python (FastAPI,
   uvicorn, httpx with connection pools) in v1; the hot path is small enough to port to Go or Rust if measurement demands
   (the gate and a first measurement are in ADR-0004).
@@ -469,12 +471,16 @@ Each component: responsibility, interfaces, prototype vs production.
 
 ### 7.2 SDKs (C2)
 
-**Planned** (`backend/sdk-py` and `frontend/sdk-ts` are empty).
+**Built** (Python, `backend/sdk-py`, tried on made-up data only):
 
-- Python (`distill-py`) first, TypeScript (`@distill/sdk`) second.
-- `with distill.run(task="support", user=uid) as run:` sets the run header for all calls inside; `run.tool(name, args,
-  result)` records in-process tool calls that never pass through the gateway; `run.outcome(success=True, score=0.9,
-  meta={...})`.
+- `with distill.run("support", user=, conversation=, sources=, private=) as run:` groups the calls made inside it.
+  `distill.attach(client)` lets the app's own HTTP client say which run a call belongs to, and only to Distill's address.
+- `run.outcome(success=, score=, thumbs=, event=)` is sent from a thread of its own and never raises into the app.
+- `python -m distill_sdk import FILE` brings in a history, `… langfuse EXPORT` turns a Langfuse export into one (§7.21).
+
+**Planned:** TypeScript (`frontend/sdk-ts` is empty), documents found while a run is going on, and:
+
+- `run.tool(name, args, result)` records in-process tool calls that never pass through the gateway.
 - Emits OTel spans with GenAI semantic conventions (still "Development" status: pin the semconv version, map
   attributes in one module so upgrades are one diff): `gen_ai.operation.name` = `chat | invoke_agent | execute_tool`,
   `gen_ai.request.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.tool.name`, plus
@@ -621,47 +627,56 @@ Order: **cache → cheaper existing model → prompt optimisation → SFT → GR
 
 ### 7.10 Environment builder (L7)
 
-**Planned** (PLAN phase 3).
+**Built** (`backend/envs`, [ADR-0013](../../adr/0013-environments-from-recorded-runs.md)), and tested on a made-up shop
+and on the rehearsal's DocuMind runs. **Not yet:** DocuMind's search run live (its recordings don't say which document
+was searched), a simulated tool with a real model behind it, and any training in one.
 
-Every slice becomes an environment in Prime Intellect's `verifiers` format (MIT; OpenEnv-compatible adapters where
-useful), so the same env serves GRPO, OPD rollouts and evals.
+A recorded run becomes an environment: the messages it began with, its tools, the calls the teacher made with what came
+back, its answer, and what became of it. The package is plain Python, with thin adapters for TRL and Prime Intellect's
+`verifiers`; GitHub Actions runs both for real.
 
-- **Task:** initial messages (system + user + any prior context), tool schemas, the recorded trajectory, the outcome.
 - **Tools, by fidelity level:**
 
-| Level | How the tool answers | Used when | Label |
+| Level | How the tool answers | Used when | May it be evidence? |
 |---|---|---|---|
-| F0 live | Runs the real tool in a sandbox (Firecracker/Kata in production; subprocess in prototype) | Tool is read-only and deterministic or idempotent (DocuMind retrieval, a calculator, a docs search) | highest |
-| F1 exact replay | Recorded result for the same (tool, normalised args) | Student calls the tool exactly as the teacher did | high |
-| F2 near replay | Recorded result of the nearest args (embedding + field match) above a similarity bar | Small arg differences (whitespace, synonyms) | medium |
-| F3 simulated | An LLM conditioned on the tool schema and 5-20 recorded examples produces a schema-valid result | Args never seen; tool is stateful or unsafe to call | low |
-| F4 refuse | The env returns "tool unavailable" and the episode is marked off-distribution | Simulation not allowed for this tool (writes, payments) | excluded from reward |
+| F0 live | The real tool, in a process of its own without secrets or network. Code nobody trusts needs a virtual machine | It only reads, and it was measured to give the same again | Yes |
+| F1 exact replay | What was recorded for the same call after the same changes: first the run's own recording, then another run's | Own recording: always. Another run's: measured for that tool | Yes |
+| F2 near replay | What was recorded for a nearly equal call | Measured for that tool. The total counts for 0.9 | No |
+| F3 simulated | A model that knows the tool's schema and a few recorded examples | Measured for that tool, and it only reads. The total counts for 0.7 | No |
+| F4 refused | "Tool unavailable" | Everything else | No |
 
-- **State:** for stateful tools (tau2's databases), the env holds a state object and checks the final state hash
-  against the goal state (tau2 style).
-- **Fidelity is measured** (EVALS §6): on held-out recorded runs, replay the teacher's own calls through F2/F3 and
-  compare to the recorded truth; a tool whose F3 agreement is below the bar is not simulated.
-- Every eval and every reward report is broken down by fidelity level; promotion decisions use F0/F1 episodes and the
-  golden set, never F3-only evidence.
+- **The owner of the app says what each tool does:** it only reads, it reads what a run can change, or it changes
+  something. A tool nobody declared counts as one that changes things, and a change is never invented: it comes from the
+  run's own recording or from a private copy of its world, or is refused.
+- **State:** where a run changed something, how things stand at the end is compared by a hash (tau2's way).
+- **Fidelity is measured per tool** (EVALS §6, `tools/measure_fidelity.py`): recorded runs are held out, the teacher's
+  calls are asked again, and a level stays closed until its bar is met.
+- **The teacher goes first.** Its own calls are played through the finished environment. Where they don't get full marks
+  the episode is left out, and counted.
+- DocuMind never offers its model a tool, so its plan, search and answer are read as one call of `search_document`. TRL
+  and `verifiers` only add to one conversation, and DocuMind writes a new prompt after the search: practising on it
+  needs a loop of our own.
 
 ### 7.11 Reward library (L8)
 
-**Planned** (PLAN phase 3).
+**Built** (`rewards.py`, `judged.py`), with tests for tricks that must not pay.
 
-| Reward | What it scores | Verifiable? |
+| Reward | What it scores | Kind |
 |---|---|---|
-| `tool_name_match` | Right tool at each step vs teacher/golden | yes |
-| `tool_args_ast` | Arguments match by AST/JSON comparison with type-aware rules (BFCL-style) | yes |
-| `unneeded_call_penalty` | Calls the teacher didn't need | yes |
-| `final_state` | Final env state equals goal state | yes |
-| `outcome` | Production outcome signal (success, thumbs) for replayed tasks | yes, sparse |
-| `schema_valid` | Output parses against the declared schema | yes |
-| `grounded` | For RAG slices: claim-level support against retrieved passages (DocuMind's claim check or M2) | model-based, calibrated |
-| `rubric` | Rubrics-as-Rewards: per-task checklist items scored by a calibrated judge (https://arxiv.org/abs/2507.17746) | model-based, calibrated |
-| `cost_len` | Penalty on output tokens and tool calls beyond the teacher's | yes |
-| `safety` | Hard constraint: violation → episode reward floor and the sample flagged | yes (rules) + classifier |
+| `tool_name` | The right tools, in an order the teacher's allows | Earns |
+| `tool_args` | The right arguments, by field and type | Earns |
+| `final_state` | Things stand as they did after the teacher | Earns |
+| `answer_facts` | Amounts, dates, codes and short values in the answer, if a tool gave them in this very try | Earns |
+| `outcome` | How the recorded run went for the person, if the try ended the same way | Earns; not in the default recipe |
+| `unneeded_call` | Calls that repeat another, or that the teacher did without | Costs |
+| `cost_len` | Writing much more than the teacher | Costs |
+| `schema_valid` | An answer in the declared form that isn't the prompt sent back | Gate: without it, 0 |
+| `safety` | It speaks to the grader, changes something nobody asked for, or makes a change twice | Floor: −1 |
+| `grounded`, `rubric` | A judge points at words and code looks whether they are there (https://arxiv.org/abs/2507.17746) | Earns nothing until its judge is calibrated against people |
 
-Rewards are composed per slice in config with weights; each has unit tests with known-good and known-bad trajectories.
+Parts that earn are averaged with a weight per slice. Costs only multiply that down: added, "no unneeded call" would pay
+a student for doing nothing. What a student says it did earns nothing. Known gap: facts are found by their form, so
+"not refunded 1499" counts like "refunded 1499".
 
 ### 7.12 Trainer (L4-L6)
 
@@ -743,13 +758,19 @@ router below.
 
 ### 7.17 Cache (L1, S5)
 
-**Planned.**
+**Built, off until an app's setup names the task** (`cache.py`, `answers.py`, `wording.py`,
+[ADR-0012](../../adr/0012-the-answer-cache.md)).
 
-- Exact cache: hash of (tenant, model route, normalised messages, tools, params).
-- Semantic cache: RedisVL with the signature embedding; hit only if similarity ≥ the slice's threshold **and** the
-  number/entity guard passes (all numbers, dates and named entities in the new request appear in the cached request;
-  DocuMind C3's guard, reused). Thresholds tuned on a paraphrase / near-miss set; false-hit rate < 1%.
-- Never caches requests with tool results that change over time unless the slice allows it.
+- The same person gets the same answer to the same request again, from memory, for up to a day. The key covers the whole
+  request except how it is sent (as a stream or not). `shared` lets everybody have the same answer; it is off by default.
+- Only whole answers of the original model that the app can read are kept. A student's never are, so a rollback leaves
+  none behind.
+- `/v1/forget` empties the cache before it says 200. A call that a deletion couldn't find again isn't cached.
+- `reworded` also takes a last message in other words, when its plain form is the same. Rules decide that, and no
+  embedding model: two were compared, and neither was safe. The gateway refuses to start with it until the rules pass a
+  second set of pairs, written against them by somebody else.
+
+**Not there yet:** sharing the cache between gateway processes.
 
 ### 7.18 Rollout controller (S6-S8)
 
@@ -812,7 +833,11 @@ hand with source URLs; GPU cost table `gpu_rates(kind, $/hour, valid_from, sourc
 
 **Planned.** **Built:** a few routes in the gateway's own process, with keys instead of sign-in (§11.1). Reading
 recorded runs takes a key of its own (`DISTILL_READERS`): an app's key lies in the app's server and settings, and
-whoever got hold of it would otherwise have every recorded conversation.
+whoever got hold of it would otherwise have every recorded conversation. An app brings the calls it made before
+Distill with its own key, which only adds: one JSON line or one OpenTelemetry span each, under the same rules, codes and
+scrubber as live calls, and between them ([ADR-0018](../../adr/0018-history-comes-in-between-live-calls.md)). Who
+answered back then is the app's word, and a training set names one provider for all its calls, so a history from several
+providers has to come from several apps.
 
 FastAPI, OIDC JWT auth, RBAC, tenant from token; endpoints in §11.3. Writes go through service functions that enforce
 rules 1, 6, 7 and 9 of §6 regardless of caller (web, MCP, A2A, Engineer).
@@ -880,9 +905,7 @@ GPU each for tutor and student. Spike B showed that both fit; how fast the tutor
 
 ### 8.4 Environments and replay fidelity
 
-See §7.10. Fidelity measurement per tool: on held-out recorded calls, ask the F2/F3 mechanism to produce the result and
-compare with the recorded one (exact match for structured fields, judge-rated equivalence for text). Report agreement
-with a bootstrap CI. Bars in EVALS §6.
+See §7.10; the bars are in EVALS §6.
 
 ### 8.5 GRPO (rung 4)
 
@@ -1122,18 +1145,14 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | GET | `/v1/slices` | the app's own slices: prompt, student, stage, share, what the step still waits for, history |
 | POST | `/v1/slices/start` | the approver's key and `{tenant, app, task, card}`, where `card` is the card's hash |
 | POST | `/v1/slices/rollback` | the app's own key; `{"task": "..."}`, or `{"all": true}` for every task. Anything else is refused, and a slice in shadow stays as it is |
-| GET | `/v1/health` | liveness, whether there is a store, and capture counters |
+| GET | `/v1/health` | liveness, whether there is a store, and the counters of capture and of the answer cache |
 | GET | `/v1/runs?task=&before=&limit=` | the reading key; runs, the latest first: calls, tasks, who answered, tokens, how it went. `next` is the following page's `before` |
 | GET | `/v1/runs/{run_id}` | the reading key; the calls of one run in order, each with only the messages that are new in it, tags where personal details were, what the provider charged, and the small model's try in shadow beside the call it copies. What isn't known is null, and so is every total it is part of |
 | GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, and what stands in the way of a small model (§7.7) |
 | POST | `/v1/runs/{run_id}/outcome` | the app's own key; some of `{success, score, thumbs, event}`, the last word on each counts. No free text: it could hold somebody's words, and nothing would scrub them. 410 for a run that was deleted |
 
-Planned:
-
-| Method | Path | Notes |
-|---|---|---|
-| POST | `/v1/ingest/otlp/v1/traces` | OTLP/HTTP protobuf or JSON |
-| POST | `/v1/ingest/jsonl` | batch import |
+| POST | `/v1/ingest/jsonl` | the app's own key; one finished call per line, at most 1,000 lines and 5 MB. Says how many were kept, were here already, or were refused, by line number. 503 `not_finished`: send the same again |
+| POST | `/v1/ingest/otlp/v1/traces` | the same from OpenTelemetry GenAI spans. OTLP over HTTP as JSON, not compressed; protobuf gets a 415 |
 
 ### 11.2 Events (webhooks, Slack, n8n, AG-UI)
 
@@ -1255,7 +1274,7 @@ Distill's own cost next to the customer's savings (honest margin).
 
 ## 14. Observability
 
-**Planned.** **Built:** the capture counters in `/v1/health`, and whether there is a store.
+**Planned.** **Built:** the counters of capture and of the cache in `/v1/health`, and whether there is a store.
 
 ### 14.1 Metrics and SLOs
 
@@ -1297,7 +1316,7 @@ For each request served by a non-original route:
 
 **Built:** points 1 and 2 in DocuMind's own code, off by default, with every deletion sent to `/v1/forget` until it is
 confirmed; here, point 4 and the synthesiser of point 7, which hasn't made a usable recording yet. **Planned:** points
-3, 5 and 6.
+5 and 6.
 
 1. **Pass-through first.** Add a `distill` provider to `PROVIDERS` in `services/llm_router.py`: `base_url` from
    `DISTILL_BASE_URL`, key from `DISTILL_API_KEY`, models mirroring Groq's per role (the gateway forwards to Groq with
@@ -1306,8 +1325,9 @@ confirmed; here, point 4 and the synthesiser of point 7, which hasn't made a usa
 2. **Headers.** Every call sends `X-Distill-Task` (the role), `X-Distill-Run` and `X-Distill-Capture`. Only a chat over
    one document, never from Google Drive or a connected app, says `content` and adds `X-Distill-User`,
    `X-Distill-Conversation` and `X-Distill-Sources`; without those three no text is kept (§7.1).
-3. **Backfill.** Import Langfuse history (C5): `llm.<role>` generations become steps; `groundedness` and feedback scores
-   become outcomes.
+3. **Backfill.** The importer is there (C5), DocuMind's history isn't used: it is from before 24 Dec 2026, when its
+   privacy page began to tell people about training, and Langfuse doesn't say which documents an answer was made from, so
+   a deletion couldn't find it. Scores aren't brought over by the importer yet.
 4. **Exclusions.** DocuMind's test questions and documents are on the exclusion list (C8, `evals/exclusions/`).
    DocuMind's rule "no tuning on benchmark or test sets" holds: the benchmark runs once per promoted model, at the end,
    and both numbers are published.

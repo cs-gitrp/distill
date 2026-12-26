@@ -35,8 +35,8 @@ class CaptureEvent:
     status: int
     streamed: bool
     completed: bool  # False when the client left or the upstream broke off
-    total_ms: float
-    upstream_ms: float  # until the upstream's headers arrived
+    total_ms: float | None  # None for an imported call that didn't say
+    upstream_ms: float | None  # until the upstream's headers arrived; None when nobody was asked (route `cache`)
     overhead_ms: float  # Distill's own work before the request was sent on
     first_byte_ms: float | None
     keep: Keep
@@ -47,4 +47,5 @@ class CaptureEvent:
     response_body: bytes | None = None
     usage_tail: bytes = b""  # end of the reply, where token counts are; parsed for numbers only
     shadow_of: str | None = None  # a student's try at that request; nobody saw it
+    host: str | None = None  # where the app's own model is, whoever answered; None when the app only told us later
     first_word_ms: float | None = None  # when a streamed reply began to say something, after any thinking

@@ -55,7 +55,8 @@ async function visit(size, theme, waits) {
   const go = async (id) => {
     await page.evaluate((i) => {
       const e = document.getElementById(i);
-      scrollTo({ top: e.offsetTop + (e.offsetHeight - innerHeight) / 2, behavior: "instant" });
+      // where words scroll like paper, a link lands on the top of a chapter
+      scrollTo({ top: e.offsetTop + (innerHeight <= 560 ? 0 : (e.offsetHeight - innerHeight) / 2), behavior: "instant" });
     }, id);
     await sleep(1300);
   };

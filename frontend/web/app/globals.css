@@ -50,13 +50,13 @@ button, input { font: inherit; color: inherit; }
 
 .head { position: fixed; inset: 0 0 auto; z-index: 5; pointer-events: none; }
 /* while the big one hangs over the page, the menu lies on its forehead */
-html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .head { --ink: #ffffff; --ground: #101a8f; color: #ffffff; }
+@media (min-height: 561px) { html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .head { --ink: #ffffff; --ground: #101a8f; color: #ffffff; } }
 .head { transition: color 0.35s; }
 /* pages that scroll like paper pass under it */
 html:is([data-chapter="receipt"], [data-chapter="sheet"], [data-chapter="beads"]) .head { background: var(--ground); }
 .head .wrap { transition: padding 0.7s var(--spring); }
 .head .wrap { display: flex; align-items: center; gap: 1rem; padding: 0.9rem var(--side); }
-html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .head .wrap { padding-inline: max(var(--side), 50vw - var(--brow, 50vw)); }
+@media (min-height: 561px) { html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .head .wrap { padding-inline: max(var(--side), 50vw - var(--brow, 50vw)); } }
 .head a, .head button { pointer-events: auto; }
 .mark { font: 900 1.55rem/1 var(--loud); font-stretch: 130%; letter-spacing: -0.05em; text-decoration: none; margin-right: auto; }
 .head nav { display: flex; gap: 0.15rem; }

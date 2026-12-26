@@ -12,6 +12,7 @@ dependencies = [
     "distill-sdk",
     "distill-mcp",
     "distill-evals",
+    "distill-envs",
     "meridian-harness",
 ]
 
@@ -19,7 +20,7 @@ dependencies = [
 package = false
 
 [tool.uv.workspace]
-members = ["core", "gateway", "control", "learning", "serving", "sdk-py", "mcp", "evals", "harness"]
+members = ["core", "gateway", "control", "learning", "serving", "sdk-py", "mcp", "evals", "envs", "harness"]
 
 [tool.uv.sources]
 distill-core = { workspace = true }
@@ -30,6 +31,7 @@ distill-serving = { workspace = true }
 distill-sdk = { workspace = true }
 distill-mcp = { workspace = true }
 distill-evals = { workspace = true }
+distill-envs = { workspace = true }
 meridian-harness = { workspace = true }
 
 [dependency-groups]
@@ -38,6 +40,7 @@ dev = [
     "openai>=3.76.1",
     "pytest>=8.3",
     "ruff>=0.8",
+    "types-jsonschema>=4.23",
 ]
 
 [tool.ruff]
@@ -59,9 +62,9 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 [tool.mypy]
 strict = true
 exclude = ["/tests/", "/spikes/"]
-files = ["core/src", "gateway/src", "control/src", "learning/src", "serving/src", "sdk-py/src", "mcp/src", "evals/src", "harness/src", "tools"]
+files = ["core/src", "gateway/src", "control/src", "learning/src", "serving/src", "sdk-py/src", "mcp/src", "evals/src", "envs/src", "harness/src", "tools"]
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"
-pythonpath = ["gateway/tests", "harness/tests", "control/tests", "tools"]
-testpaths = ["core/tests", "gateway/tests", "control/tests", "learning/tests", "serving/tests", "sdk-py/tests", "mcp/tests", "evals/tests", "harness/tests", "tools/tests"]
+pythonpath = ["gateway/tests", "harness/tests", "control/tests", "envs/tests", "tools"]
+testpaths = ["core/tests", "gateway/tests", "control/tests", "learning/tests", "serving/tests", "sdk-py/tests", "mcp/tests", "evals/tests", "envs/tests", "harness/tests", "tools/tests"]

@@ -1,0 +1,9 @@
+{
+  "registered": "2026-12-26",
+  "phase": "4",
+  "deviates_from": "2026-12-26-phase4-l1-cache.json",
+  "what": "No embedding model is used, and the rules are fewer and stricter than the registered guard 'words, no model': two questions share an answer only when their plain form is the same. The plain form is part of the cache's one key, so there is no second search and no threshold. Capitals, 'the', 'is' and the order of the words now count. The bar, the pairs, the halves and the way a pair is scored stay the same.",
+  "why": "On the practice half neither model got a threshold by the registered rule: with every guard, some near-miss was as close as 0.995 or closer, so both had no hits at all, and by the registered way of choosing no model wins. Then, before the test half was opened, the author went through the rules themselves and asked which ordinary question each would get wrong. 27 of 31 such pairs shared an answer, though not one of the 483 near-misses of the practice half did. Rules that failed were removed or narrowed, and a second round did the same. All of those pairs are now tests (backend/gateway/tests/test_wording.py).",
+  "known_before_this_was_written": "Only scores of the practice half: 0 of 483 false hits and 40 of 222 other wordings with these rules (59 of 222 and 0 of 483 with the first version of 'words, no model'). Nothing of the test half has been scored.",
+  "consequence": "Fewer hits. And a warning about this whole set: the near-misses were written before the rules, by the same person, so they do not aim at what the rules do. A pass on the test half says the rules hold against questions people mix up, and not that nobody can find a question they get wrong. A blind second set, written by somebody else who has read the rules, comes before this is turned on for real people."
+}

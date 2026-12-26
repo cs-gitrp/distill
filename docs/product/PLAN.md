@@ -26,7 +26,7 @@ requests) have no date yet.
 ## Branching and release flow
 
 - Monorepo `distill` (public) in two halves (Chandan, 24 Dec 2026): `backend/` (`core/`, `gateway/`, `control/`,
-  `learning/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `harness/`, `tools/`) and `frontend/` (`web/`, `sdk-ts/`). Shared at the top:
+  `learning/`, `envs/`, `serving/`, `mcp/`, `sdk-py/`, `evals/`, `harness/`, `tools/`) and `frontend/` (`web/`, `sdk-ts/`). Shared at the top:
   `evals/bars/` (pre-registered pass bars), `results/`, `deploy/` (the Space; Helm, kind and Terraform in phase 7),
   `docs/`, `adr/`.
 - One short-lived branch per feature (`feat/gateway`, `feat/ladder-sft` ...), daily commits; a PR per feature titled with
@@ -80,7 +80,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 |---|---|---|
 | 5 | **C1** gateway pass-through: chat completions, streaming, tools, JSON; BYOK upstream; response headers | Conformance subset (100 requests) identical |
 | 6 | **C1** capture ring buffer → prototype store; run/task/user headers; fail-open on store errors | Killing the store loses capture only; requests succeed |
-| 7 | **D1** DocuMind branch: `distill` provider + headers in `llm_router.py`; frozen-prompt test green; **C5** Langfuse history import (DocuMind) | DocuMind runs through Distill locally; history imported |
+| 7 | **D1** DocuMind branch: `distill` provider + headers in `llm_router.py`; frozen-prompt test green; **C5** import of an app's history | DocuMind runs through Distill locally; a made-up history imported |
 | 8 | **C4** scrubber v1: our own patterns + a name model, surrogates vs tags; seeded PII set | Recall bars of EVALS §2 met, or misses listed and fixed |
 | 9 | **C3** stitcher (header + prefix match); **C9** traffic synthesiser v1 on non-benchmark DocuMind documents | Stitch ≥ 98% on 300 runs; synthetic runs labelled |
 | 10 | **M1** mining v1 (by the app's own wording) + quarantined labeller | Purity ≥ 0.85 vs DocuMind roles |
@@ -97,7 +97,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [x] C1 capture + fail-open
 - [ ] D1 DocuMind provider + headers: written in DocuMind (PR #70) and off by default; a run through it is still to be
       shown
-- [ ] C5 Langfuse import (DocuMind history)
+- [x] C5 import of JSON lines, OpenTelemetry (JSON) and Langfuse exports, on made-up data. DocuMind's own history stays
+      out: it is from before its privacy page told people about training
+- [ ] C5 scores of an export as outcomes (which score means success is the app's to say)
 - [x] C4 scrubber v1 + seeded PII set: 98.3% of the kinds it looked for, 100% of Aadhaar/PAN/card numbers, scored once
       on 24 Dec on sentences we made up (`results/2026-12-24-c4-scrubber.json`). Home addresses and birth dates in a
       sentence aren't looked for. It has changed since and that test half is used up: a second, blind test set comes
@@ -163,7 +165,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 | Day | Step | Done when |
 |---|---|---|
-| 27 | **L7** env builder in `verifiers` format: F0 live (DocuMind retrieval), F1 exact replay | DocuMind agent episodes replay deterministically |
+| 27 | **L7** env builder: F0 live (DocuMind retrieval), F1 exact replay | DocuMind agent episodes replay deterministically |
 | 28 | **L7** F2 near replay, F3 simulated tools, fidelity measurement | EVALS §6 table; tools below bar disabled |
 | 29 | **L8** reward library with known-good/known-bad unit tests | All rewards tested |
 | 30 | DocuMind agent-trajectory SFT (multi-turn, masked tool turns) | Card for SFT-only agent student |
@@ -174,9 +176,10 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 35 | tau2 SFT student; test-split eval (pass^1, pass^4, cost) | First tau2 numbers vs teacher |
 | 36 | tau2 GRPO student; eval; start Chandan's human-played set (30 tasks × 2 agents, blind) | **Milestone M3:** tau2 result card (human set may finish later) |
 
-- [ ] L7 env builder F0/F1
-- [ ] L7 F2/F3 + fidelity measurement
-- [ ] L8 reward library + tests
+- [ ] L7 env builder F0/F1 (exact replay done: 8 of 8 rehearsal runs replay the same. Live tools work in the made-up shop;
+  DocuMind's search is open)
+- [ ] L7 F2/F3 + fidelity measurement (built; F2 measured on the made-up shop, F3 not measured)
+- [x] L8 reward library + tests (rewards by a judge wait for its calibration)
 - [ ] DocuMind agent SFT card
 - [ ] L5 GRPO run 1
 - [ ] L5 GRPO run 2 + stop rule + paired result
@@ -190,7 +193,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 | Day | Step | Done when |
 |---|---|---|
-| 37 | **L1/S5** exact + semantic cache with number/entity guard; near-miss set | False hits < 1% |
+| 37 | **L1/S5** exact cache, and one for other words; near-miss set | False hits < 1% |
 | 38 | **L2** rung 1 cheaper hosted model; **L3** rung 2 GEPA | Both rungs run on every new slice; results in ledger |
 | 39 | **L6** tutor ladder: Qwen3.5-9B tutor on a DocuMind slice | Tutor card |
 | 40 | **L6** OPD tutor → student (GKD, fully on-policy) | OPD vs SFT at equal GPU budget, published either way |
@@ -198,7 +201,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 42 | **M2** opportunity board: savings estimate, heuristic distillability, "can't tell yet: N more runs" | Board shows N from EVALS §4.4 |
 | 43 | **M1** mining v2: bge-m3, UMAP and HDBSCAN for the calls v1 leaves over, slice ids that stay the same; **C8** embedding check for paraphrases; **M3** LightGBM predictor scaffold (trains once ≥ 30 outcomes; "experimental" label until then) | Purity ≥ 0.85 with those calls included; ids unchanged on a second run; a planted paraphrase of a benchmark question caught; calibration report code ready; label shown |
 
-- [ ] L1/S5 cache + guard + near-miss set
+- [x] L1/S5 answer cache: exact, and reworded by rules (0 of 489 near-misses wrong, 14% of the rewordings found)
+- [ ] L1 a second set of near-misses, written against the rules by somebody else. `reworded` is closed until it passes
 - [ ] L2 cheaper-model rung
 - [ ] L3 GEPA rung
 - [ ] L6 tutor
@@ -289,7 +293,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] B4 webhooks + Slack + n8n
 - [ ] K5 weekly report
 - [ ] C7/B5 retention + deletion + privacy page
-- [ ] C2 Python and TS SDKs + OTLP/JSONL ingest
+- [ ] C2 TypeScript SDK, spans and `run.tool` (Python SDK and OTLP/JSONL ingest done 26 Dec 2026)
 - [ ] B6 Agent Skill + docs
 - [ ] U2 trace explorer
 - [ ] U5 opportunity board

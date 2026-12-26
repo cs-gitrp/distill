@@ -107,7 +107,8 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 
 **Built:** C1 (the first 100 of the 500 test requests come back identical), C4 (what it doesn't find yet: TRD §7.4), C8,
 and of C7 the 90-day limit and deletion by user, conversation or document. **Built, not scored yet:** C3 and C9.
-C6 is there on Distill's side; no app sends outcomes yet. **Planned:** C2, C5 and the rest of C7.
+C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without spans; C5 for JSON lines, OpenTelemetry
+(JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2, C5 and C7.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -141,7 +142,7 @@ first slice is trained before rungs 0-2 exist, so its card can't answer "why not
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
-| L1 | **Rung 0: cache** | P1 | Exact and semantic cache for repeated work. | False-hit rate < 1% on a paraphrase / near-miss set with number and entity guard. |
+| L1 | **Rung 0: cache** | P1 | Gives an earlier answer again for repeated work, also when it is worded differently. | False-hit rate < 1% on a paraphrase / near-miss set. |
 | L2 | **Rung 1: cheaper existing model** (added in planning) | P0 | Before any training, try the slice on cheaper hosted models. Often the answer to "why not just a cheaper API?" is "we tried it first". | Every ladder run records this rung's result. |
 | L3 | **Rung 2: prompt optimisation (DSPy GEPA)** | P0 | Optimised prompt for a small model, no training. | Runs within a token budget; result in the ledger either way. |
 | L4 | **Rung 3: SFT (LoRA)** | P0 | Fine-tune a small model on good runs (filtered by outcome, deduped, capped per end user). | Reproducible from dataset hash + config; model card generated. |
@@ -180,7 +181,7 @@ answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond a re
 | S2 | **Serving (vLLM multi-LoRA)** | P0 (design) / P1 (prototype on Kaggle bench) | One base model serves many adapters; prefix caching; per-tenant cache salt. | Throughput and latency published from a Kaggle T4 benchmark; production design in TRD. |
 | S3 | **Speculative decoding and structured output** | P1 | EAGLE-3 where it helps; XGrammar so tool-call JSON is always valid. | Schema validity 100%; speed-up measured, and dropped where it doesn't help. |
 | S4 | **Learned router with escalation** | P0 | Per request: cache, student, cheaper API, or frontier. Low-confidence requests escalate. Compared with RouteLLM and Arch-Router. | Router keeps risk ≤ α on held-out data (conformal risk control, added in planning). |
-| S5 | **Semantic cache (RedisVL)** | P1 | Instant answers for repeats, with guards. | See L1. |
+| S5 | **Answer cache** | P1 | Instant answers for repeats, with guards. | See L1. |
 | S6 | **Shadow traffic** | P0 | The student answers a copy of real traffic; users see the original; outputs are compared. | Shadow never affects the user's response or latency (tested). |
 | S7 | **Canary with automatic rollback** | P0 | 1% → 5% → 25% → 50% → 100%, each step gated by online checks; rollback in seconds on regression. | Rollback within 30 s of a breached rule in the drill (target). |
 | S8 | **Sabotage drill** (added in planning) | P0 | A button that swaps in a deliberately broken adapter to prove rollback works, live. | Drill passes in CI and in the demo. |

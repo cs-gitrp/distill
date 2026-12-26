@@ -16,6 +16,7 @@ BOOK = [Entry.after(None, "preregister", PLAN, "2026-12-24T12:00:00Z")]
 PRICES = json.loads((make_card.ROOT / "config" / "prices.json").read_text(encoding="utf-8"))
 MODEL = {"name": "rewrite-abc", "weights": "sha256:abc", "trained_from": "Qwen/Qwen3.5-2B", "dataset": "sha256:d"}
 MODEL |= {"dev_answers": "sha256:dev"}
+TEACHER = {"model": "gpt-oss-20b", "provider": "self-hosted", "policy": "yes", "calls": 200}
 BARS = make_card.ROOT / "evals" / "bars"
 
 
@@ -75,7 +76,7 @@ def folders(tmp_path: Path):
         answers = {"golden-student": "sha256:g"}
         answers |= {"must-pass-student": sha(lines(said)), "must-pass-untrained": sha(lines(said[:3]))}
         files = {
-            "dataset.json": {"id": "sha256:d", "teacher": "gpt-oss-20b-Q8_0.gguf"},
+            "dataset.json": {"id": "sha256:d", "teacher": "gpt-oss-20b-Q8_0.gguf", "teachers": [TEACHER]},
             "speed.json": {"student": {"loads": steps}, "model": MODEL},
             "exam.json": {
                 "goldens_opened": "2026-12-26T01:00:00Z", "goldens": 1001, "model": MODEL, "dataset": "sha256:d",
@@ -243,11 +244,16 @@ def test_the_card_covers_the_whole_prompt_and_says_how_many_documents(card):
     assert any("from 3 documents" in x for x in c["caveats"])
 
 
+@pytest.mark.parametrize("taught", [None, [], [TEACHER, TEACHER | {"model": "claude-sonnet-5", "policy": "no"}]])
+def test_no_card_for_what_nobody_may_have_taught(card, taught):
+    with pytest.raises(NotReady, match="nothing says that this was allowed"):
+        card(**{"dataset.json": {"teachers": taught}})
+
+
 def test_only_a_signature_for_a_teacher_is_on_the_card(card):
     signed = {"signed_by": "A. Person", "signed_at": "2026-12-26", "legal_basis": "it stays inside our own app."}
-    allowed = {"model": "gpt-oss-20b", "provider": "self-hosted", "calls": 200}
-    asked = {"model": "gpt-oss-20b", "provider": "groq", "calls": 1800, "signed": signed}
-    c = card(**{"dataset.json": {"teachers": [allowed, asked]}})
+    asked = TEACHER | {"provider": "groq", "policy": "ask", "calls": 1800, "signed": signed}
+    c = card(**{"dataset.json": {"teachers": [TEACHER, asked]}})
     (said,) = (x for x in c["caveats"] if "learned from" in x)
     assert "gpt-oss-20b (groq) answered 1800" in said and "A. Person signed for it on 2026-12-26" in said
     assert said.endswith("it stays inside our own app.")

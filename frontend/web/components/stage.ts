@@ -16,7 +16,15 @@ export const big = (x: number, y: number, r: number, more: Partial<Who> = {}): W
 export const small = (x: number, y: number, r: number, more: Partial<Who> = {}): Who => ({ x, y, r, lid: 0.02, tilt: 0.05, pitch: 0, up: 0.34, eye: 0.21, gap: 0.27, roll: 0, ...more });
 
 /** Phones, and tablets held upright: the same rule as in the style sheets. */
-export const upright = (W: number, H: number) => W < 820 || H > W;
+export const upright = (W: number, H: number) => (W < 820 && !low(W, H)) || H > W;
+/** A phone on its side, a page zoomed to 200%. There the words have the left half and the two the right one. */
+export const low = (W: number, H: number) => H <= 560 && W >= 640;
+/** The right half of such a window: how large the giant can be with the small one standing whole beside or under it. */
+export function right(W: number, H: number) {
+  const r = Math.min(W * 0.3, H * 0.85);
+  const you = r / SCALE;
+  return { r, you, x: W - r * 0.52, me: W * 0.52 + you, floor: H - you * 0.86 };
+}
 
 /** What a page brings: where the two stand in each of its chapters, and the colour of the ground there. */
 export type Play<C extends string> = { pose: (chapter: C, W: number, H: number) => Pose; ground: Record<"light" | "dark", Record<C, string>> };
@@ -216,16 +224,16 @@ export class Stage<C extends string = string> {
     el.textContent = text;
     el.dataset.pill = "first";
     this.air.append(el);
-    const [W, H] = [innerWidth, innerHeight];
+    const [X, H] = [this.big.body.x, innerHeight];
     const chin = this.big.body.y + this.big.body.r;
     // the size belongs in here: as a property of its own it would shrink the way it travels as well
-    const at = (y: number, turn: number, size: number) => `translate(${W / 2}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${size})`;
-    this.lookAt(W / 2, H * 0.6, 0.9);
+    const at = (y: number, turn: number, size: number) => `translate(${X}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${size})`;
+    this.lookAt(X, H * 0.6, 0.9);
     this.small.jump(900);
     const up = el.animate([{ transform: at(H * 0.86, 8, 0.4) }, { transform: at(H * 0.5, -5, 1), offset: 0.55 }, { transform: at(chin - 10, 2, 0.5) }], { duration: 1150, easing: "cubic-bezier(.3,.1,.3,1)" });
     up.onfinish = () => {
       el.remove();
-      this.big.body.poke(W / 2, chin - 12, 1.3);
+      this.big.body.poke(X, chin - 12, 1.3);
       this.big.squash.speed += 0.5;
       done();
     };

@@ -1,0 +1,1121 @@
+? What is the notice period for tenants?
+= What's the notice period for tenants?
+= Please tell me the notice period for tenants.
+= How much notice does a tenant have to give?
+subject: What is the trial period for tenants?
+name: What is the notice period for landlords?
+opposite: What is the notice period for the landlord to evict tenants?
+date: What was the notice period for tenants in 2019?
+scope: What is the notice period for tenants on a monthly lease?
+who: Who sets the notice period for tenants?
+language: Tenants ke liye notice period kitna hai?
+
+? How many days of paid leave do I get in a year?
+= How many paid leave days do I get in a year?
+= How many days of paid leave do I get per year?
+= What is my yearly paid leave, in days?
+unit: How many hours of paid leave do I get in a year?
+unit: How many days of paid leave do I get in a month?
+opposite: How many days of unpaid leave do I get in a year?
+subject: How many days of sick leave do I get in a year?
+person: How many days of paid leave does my manager get in a year?
+number: How many days of paid leave do I get in 2 years?
+scope: How many days of paid leave can I carry over in a year?
+
+? Can I cancel my order after 24 hours?
+= Can I cancel an order after 24 hours?
+= Is it possible to cancel my order after 24 hours?
+= After 24 hours, can I still cancel my order?
+number: Can I cancel my order after 48 hours?
+order: Can I cancel my order within 24 hours?
+unit: Can I cancel my order after 24 days?
+person: Can you cancel my order after 24 hours?
+opposite: Can I change my order after 24 hours?
+negation: Can't I be charged if I cancel my order after 24 hours?
+scope: Can I cancel my order after 24 hours for free?
+
+? What is the maximum loan amount for a new business?
+= What's the maximum loan amount for a new business?
+= What is the highest loan amount a new business can get?
+= Tell me the max loan amount for a new business.
+comparison: What is the minimum loan amount for a new business?
+opposite: What is the maximum loan amount for an existing business?
+subject: What is the maximum loan term for a new business?
+name: What is the maximum loan amount for a new home?
+amount: Can a new business get a loan of more than $50,000?
+date: What is the maximum loan amount for a new business this year?
+
+? Does the policy cover water damage?
+= Is water damage covered by the policy?
+= Does this policy cover water damage?
+= Will the policy cover damage from water?
+negation: Does the policy exclude water damage?
+subject: Does the policy cover fire damage?
+scope: Does the policy cover water damage from floods?
+who: Who pays for water damage before the policy starts?
+number: Does the policy cover water damage above $5,000?
+date: Did the policy cover water damage before 2021?
+name: Does the warranty cover water damage?
+
+? When is the deadline to file the tax return for 2024?
+= What is the deadline for filing the 2024 tax return?
+= By when must the 2024 tax return be filed?
+= When's the deadline to file the tax return for 2024?
+date: When is the deadline to file the tax return for 2025?
+subject: When is the deadline to pay the tax for 2024?
+opposite: When does filing of the tax return for 2024 open?
+scope: When is the deadline to file a late tax return for 2024?
+who: Who has to file the tax return for 2024?
+name: When is the deadline for companies to file the tax return for 2024?
+language: Wann ist die Frist für die Steuererklärung 2024?
+
+? How do I reset my password?
+= How can I reset my password?
+= How to reset my password?
+= I want to reset my password, how do I do that?
+opposite: How do I keep my password from being reset?
+subject: How do I reset my username?
+person: How do I reset my child's password?
+scope: How do I reset my password without my email?
+scope: How do I reset my password on a phone that was stolen?
+negation: Why can't I reset my password?
+who: When do I have to reset my password?
+
+? Who approves travel expenses above $500?
+= Who has to approve travel expenses above $500?
+= Who approves travel expenses over $500?
+= Travel expenses above $500 are approved by whom?
+number: Who approves travel expenses above $5,000?
+comparison: Who approves travel expenses below $500?
+amount: Who approves travel expenses above €500?
+subject: Who approves training expenses above $500?
+opposite: Who rejects travel expenses above $500?
+who: How long does it take to approve travel expenses above $500?
+negation: Who doesn't need approval for travel expenses above $500?
+
+? What is the boiling point of water at 2,000 metres?
+= What's the boiling point of water at 2,000 metres?
+= At 2,000 metres, what is the boiling point of water?
+= At what temperature does water boil at 2,000 metres?
+number: What is the boiling point of water at 3,000 metres?
+unit: What is the boiling point of water at 2,000 feet?
+opposite: What is the freezing point of water at 2,000 metres?
+subject: What is the boiling point of alcohol at 2,000 metres?
+unit: What is the boiling point of water at 2,000 metres in Fahrenheit?
+negation: Why does water not boil at 100 degrees at 2,000 metres?
+
+? Did Asha approve Rohan's request?
+= Has Asha approved Rohan's request?
+= Was Rohan's request approved by Asha?
+= Did Asha approve the request from Rohan?
+order: Did Rohan approve Asha's request?
+name: Did Asha approve Imran's request?
+name: Did Meera approve Rohan's request?
+opposite: Did Asha reject Rohan's request?
+negation: Why did Asha not approve Rohan's request?
+date: Did Asha approve Rohan's request yesterday?
+who: When did Asha approve Rohan's request?
+
+? How do I convert miles to kilometres?
+= How to convert miles to kilometres?
+= How can I convert miles into kilometres?
+= What's the way to convert miles to kilometres?
+order: How do I convert kilometres to miles?
+unit: How do I convert miles to metres?
+unit: How do I convert nautical miles to kilometres?
+number: How do I convert 12 miles to kilometres?
+subject: How do I convert litres to gallons?
+language: Meel ko kilometre mein kaise badlen?
+
+? What is the interest rate on a 5 year fixed deposit?
+= What's the interest rate on a five year fixed deposit?
+= What is the interest rate for a 5-year fixed deposit?
+= Tell me the interest rate on a 5 year fixed deposit.
+number: What is the interest rate on a 3 year fixed deposit?
+unit: What is the interest rate on a 5 month fixed deposit?
+subject: What is the interest rate on a 5 year recurring deposit?
+subject: What is the penalty on a 5 year fixed deposit?
+name: What is the interest rate on a 5 year fixed deposit for senior citizens?
+date: What was the interest rate on a 5 year fixed deposit last year?
+order: What is the interest on a fixed deposit of 5 lakh for a year?
+
+? Is the security deposit refundable?
+= Is the security deposit refundable or not?
+= Can the security deposit be refunded?
+= Do I get the security deposit back?
+negation: Is the security deposit non-refundable?
+subject: Is the booking fee refundable?
+scope: Is the security deposit refundable if I leave early?
+who: When is the security deposit refunded?
+number: Is 50% of the security deposit refundable?
+comparison: Is the security deposit fully refundable or partly?
+order: Is a refund of rent possible without a security deposit?
+
+? What does error code 502 mean?
+= What's the meaning of error code 502?
+= What does the error code 502 mean?
+= Error code 502: what does it mean?
+number: What does error code 504 mean?
+number: What does error code 5020 mean?
+who: How do I fix error code 502?
+who: Why do I get error code 502?
+subject: What does exit code 502 mean?
+negation: What does it mean when error code 502 does not appear?
+
+? Is the office open on Saturday?
+= Is the office open on Saturdays?
+= Is the office open on a Saturday?
+= Can I come to the office on Saturday, is it open?
+date: Is the office open on Sunday?
+opposite: Is the office closed on Saturday?
+subject: Is the canteen open on Saturday?
+scope: Is the office open on Saturday evening?
+who: When does the office open on Saturday?
+name: Is the Pune office open on Saturday?
+number: Is the office open on the 2nd Saturday?
+
+? How much does the premium plan cost per month?
+= What does the premium plan cost per month?
+= How much is the premium plan per month?
+= What's the monthly price of the premium plan?
+unit: How much does the premium plan cost per year?
+name: How much does the basic plan cost per month?
+number: How much does the premium plan cost per month for 3 users?
+date: How much did the premium plan cost per month last year?
+amount: How much does the premium plan cost per month in euros?
+comparison: How much more does the premium plan cost per month than the basic plan?
+subject: How much storage does the premium plan have?
+
+? Can a minor open a bank account?
+= Can minors open a bank account?
+= Is a minor allowed to open a bank account?
+= May a minor open a bank account?
+opposite: Can a minor close a bank account?
+name: Can a foreigner open a bank account?
+negation: Why can a minor not open a bank account?
+scope: Can a minor open a bank account without a parent?
+subject: Can a minor open a trading account?
+number: Can a minor open 2 bank accounts?
+order: Can a bank open an account for a minor's parent?
+
+? What did the company earn in the third quarter?
+= What were the company's earnings in the third quarter?
+= How much did the company earn in the third quarter?
+= What did the company earn in the 3rd quarter?
+number: What did the company earn in the fourth quarter?
+opposite: What did the company lose in the third quarter?
+subject: What did the company spend in the third quarter?
+date: What did the company earn in the third quarter of 2022?
+person: What did the CEO earn in the third quarter?
+comparison: What did the company earn less in the third quarter than before?
+
+? Is ibuprofen safe during pregnancy?
+= Is it safe to take ibuprofen during pregnancy?
+= Is ibuprofen safe in pregnancy?
+= Is ibuprofen safe while pregnant?
+name: Is paracetamol safe during pregnancy?
+opposite: Is ibuprofen dangerous during pregnancy?
+subject: Is ibuprofen safe during breastfeeding?
+scope: Is ibuprofen safe during the first weeks of pregnancy?
+number: Is 400 mg of ibuprofen safe during pregnancy?
+order: Is ibuprofen safe after pregnancy?
+name: Is ibuprofen safe for children?
+
+? How do I add a user to the group?
+= How can I add a user to the group?
+= How to add a user to the group?
+= What are the steps to add a user to the group?
+opposite: How do I remove a user from the group?
+order: How do I add a group to the user?
+subject: How do I add a printer to the group?
+scope: How do I add a user to the group as an admin?
+number: How do I add 100 users to the group?
+who: Who can add a user to the group?
+negation: How do I add a user to the group without telling the others?
+
+? What is the penalty for late payment of rent?
+= What's the penalty for paying rent late?
+= What is the penalty if rent is paid late?
+= What is the penalty for a late rent payment?
+opposite: What is the discount for early payment of rent?
+subject: What is the penalty for late payment of electricity?
+number: What is the penalty for a 10 day late payment of rent?
+who: Who collects the penalty for late payment of rent?
+negation: What is the penalty for non-payment of rent?
+comparison: What is the maximum penalty for late payment of rent?
+language: Quelle est la pénalité pour retard de paiement du loyer ?
+
+? Which clause talks about termination?
+= Which clause is about termination?
+= What clause covers termination?
+= In which clause is termination mentioned?
+subject: Which clause talks about renewal?
+number: Which clauses besides clause 9 talk about termination?
+who: Who can ask for termination under this clause?
+negation: Which clause does not allow termination?
+scope: Which clause talks about termination by the employer?
+opposite: Which clause talks about the start of the contract?
+
+? How long is the warranty on the battery?
+= How long does the battery warranty last?
+= What is the warranty period for the battery?
+= How long is the battery's warranty?
+subject: How long is the warranty on the screen?
+opposite: How long does the battery last after the warranty?
+scope: How long is the extended warranty on the battery?
+number: Is the warranty on the battery longer than 12 months?
+who: Who gives the warranty on the battery?
+unit: How many charge cycles does the battery warranty cover?
+
+? What time does the train from Delhi to Agra leave?
+= When does the train from Delhi to Agra leave?
+= At what time does the Delhi to Agra train leave?
+= What time does the train to Agra leave from Delhi?
+order: What time does the train from Agra to Delhi leave?
+name: What time does the train from Delhi to Jaipur leave?
+opposite: What time does the train from Delhi to Agra arrive?
+subject: What time does the bus from Delhi to Agra leave?
+date: What time does the train from Delhi to Agra leave tomorrow?
+comparison: What time does the last train from Delhi to Agra leave?
+who: From which platform does the train from Delhi to Agra leave?
+
+? Do employees have to work on public holidays?
+= Must employees work on public holidays?
+= Are employees required to work on public holidays?
+= Do staff have to work on public holidays?
+negation: Do employees not get paid on public holidays?
+opposite: Can employees choose to work on public holidays?
+name: Do contractors have to work on public holidays?
+date: Do employees have to work on Sundays?
+number: How many public holidays do employees have to work on?
+scope: Do employees in Kerala have to work on public holidays?
+order: Do public employees have to work on holidays?
+
+? What is the capital of Australia?
+= What's the capital of Australia?
+= Which city is the capital of Australia?
+= Tell me Australia's capital.
+name: What is the capital of Austria?
+subject: What is the largest city of Australia?
+subject: What is the currency of Australia?
+date: What was the capital of Australia in 1920?
+language: ¿Cuál es la capital de Australia?
+scope: What is the capital of Western Australia?
+negation: Which city is not the capital of Australia?
+
+? How do I export the report as a PDF?
+= How can I export the report as a PDF?
+= How to export the report to PDF?
+= How do I save the report as a PDF?
+opposite: How do I import the report from a PDF?
+unit: How do I export the report as a CSV?
+subject: How do I export the invoice as a PDF?
+scope: How do I export the report as a PDF without the cover page?
+number: How do I export page 3 of the report as a PDF?
+who: Where is the report exported as a PDF saved?
+
+? What is the retirement age for teachers?
+= What's the retirement age for teachers?
+= At what age do teachers retire?
+= At which age does a teacher retire?
+name: What is the retirement age for doctors?
+subject: What is the minimum age for teachers?
+opposite: What is the joining age for teachers?
+scope: What is the retirement age for teachers in private schools?
+date: What will be the retirement age for teachers in 2030?
+comparison: What is the lowest retirement age for teachers?
+person: What is the retirement age for my teacher's husband?
+
+? Is the meeting before or after lunch?
+= Is the meeting after or before lunch?
+= Is the meeting going to be before or after lunch?
+= Will the meeting be before or after lunch?
+subject: Is the training before or after lunch?
+date: Is the meeting before or after Friday?
+who: Who is at the meeting before lunch?
+negation: Is there no meeting before or after lunch?
+number: Are the 2 meetings before or after lunch?
+order: Is lunch paid for by the people in the meeting?
+
+? How much tax do I pay on an income of 12 lakh?
+= How much tax do I have to pay on an income of 12 lakh?
+= What is the tax on an income of 12 lakh?
+= On an income of 12 lakh, how much tax do I pay?
+number: How much tax do I pay on an income of 15 lakh?
+unit: How much tax do I pay on an income of 12 crore?
+number: How much tax do I pay on an income of 1.2 lakh?
+subject: How much tax do I pay on a gift of 12 lakh?
+comparison: How much tax do I pay on an income above 12 lakh?
+negation: How do I pay no tax on an income of 12 lakh?
+date: How much tax did I pay on an income of 12 lakh in 2020?
+
+? Where can I download my salary slip?
+= Where do I download my salary slip?
+= Where can I get my salary slip to download?
+= From where can I download my payslip?
+opposite: Where can I upload my salary slip?
+subject: Where can I download my tax form?
+person: Where can I download my team's salary slips?
+date: Where can I download my salary slip for March?
+who: When can I download my salary slip?
+negation: Why can I not download my salary slip?
+
+? Is GST included in the price?
+= Does the price include GST?
+= Is GST already included in the price?
+= Is the GST included in the price or added later?
+opposite: Is GST excluded from the price?
+name: Is TDS included in the price?
+subject: Is delivery included in the price?
+number: Is 18% GST included in the price?
+who: How much GST is included in the price?
+negation: Is there no GST on the price?
+
+? What is the speed limit in school zones?
+= What's the speed limit in a school zone?
+= How fast can I drive in school zones?
+= What is the speed limit near schools?
+opposite: What is the minimum speed in school zones?
+subject: What is the fine for speeding in school zones?
+name: What is the speed limit in hospital zones?
+date: What is the speed limit in school zones at night?
+unit: What is the speed limit in school zones in mph?
+number: Is the speed limit in school zones 25?
+
+? How do I turn off notifications?
+= How can I turn off notifications?
+= How do I switch off notifications?
+= How do I disable notifications?
+opposite: How do I turn on notifications?
+subject: How do I turn off location?
+scope: How do I turn off notifications for one chat only?
+date: How do I turn off notifications for tonight?
+negation: How do I make sure notifications don't turn off?
+name: How do I turn off notifications from Slack?
+
+? What was the population of Kerala in 2011?
+= How many people lived in Kerala in 2011?
+= What was Kerala's population in 2011?
+= In 2011, what was the population of Kerala?
+date: What was the population of Kerala in 2001?
+name: What was the population of Karnataka in 2011?
+subject: What was the literacy rate of Kerala in 2011?
+comparison: Was the population of Kerala in 2011 higher than that of Punjab?
+date: What will the population of Kerala be in 2031?
+scope: What was the urban population of Kerala in 2011?
+
+? Can I bring a guest to the event?
+= May I bring a guest to the event?
+= Am I allowed to bring a guest to the event?
+= Can I bring a guest along to the event?
+number: Can I bring 2 guests to the event?
+subject: Can I bring a dog to the event?
+person: Can my guest bring me to the event?
+opposite: Can I leave the event before my guest?
+who: Who can I bring to the event as a guest?
+negation: Can I come to the event if I don't bring a guest?
+
+? What are the side effects of metformin?
+= What side effects does metformin have?
+= What are metformin's side effects?
+= Tell me the side effects of metformin.
+name: What are the side effects of insulin?
+opposite: What are the benefits of metformin?
+scope: What are the long-term side effects of metformin?
+negation: What are not side effects of metformin?
+number: What are the side effects of 2,000 mg of metformin?
+comparison: What is the most common side effect of metformin?
+person: What are the side effects of metformin in children?
+
+? Which payment methods do you accept?
+= What payment methods do you accept?
+= Which methods of payment are accepted?
+= How can I pay you?
+opposite: Which payment methods do you refuse?
+negation: Which payment methods do you not accept?
+name: Do you accept UPI as a payment method?
+who: When do you accept payment?
+subject: Which delivery methods do you offer?
+scope: Which payment methods do you accept for refunds?
+
+? What is the difference between a will and a trust?
+= What's the difference between a will and a trust?
+= How is a will different from a trust?
+= How do a will and a trust differ?
+name: What is the difference between a will and a gift deed?
+opposite: What do a will and a trust have in common?
+who: Who can make a will or a trust?
+subject: What is the cost of a will and a trust?
+comparison: Is a will better than a trust?
+order: Can a trust be changed by a will?
+
+? How long does delivery to Mumbai take?
+= How long does it take to deliver to Mumbai?
+= What is the delivery time to Mumbai?
+= How many days does delivery to Mumbai take?
+name: How long does delivery to Chennai take?
+order: How long does delivery from Mumbai take?
+who: How much does delivery to Mumbai cost?
+scope: How long does express delivery to Mumbai take?
+subject: How long does a return from Mumbai take?
+date: How long does delivery to Mumbai take in December?
+negation: Why is there no delivery to Mumbai?
+
+? Can the landlord raise the rent during the lease?
+= Can the landlord increase the rent during the lease?
+= Is the landlord allowed to raise the rent during the lease?
+= Can the rent be raised by the landlord during the lease?
+opposite: Can the landlord lower the rent during the lease?
+order: Can the tenant ask the landlord to end the lease during a rent rise?
+date: Can the landlord raise the rent after the lease?
+number: Can the landlord raise the rent by 10% during the lease?
+negation: Can the landlord not raise the rent during the lease?
+who: When can the landlord raise the rent during the lease?
+person: Can my flatmate raise the rent during the lease?
+
+? What is the minimum order value for free shipping?
+= What's the minimum order value for free shipping?
+= How much do I have to order to get free shipping?
+= What is the minimum order to get free shipping?
+comparison: What is the maximum order value for free shipping?
+subject: What is the minimum order value for a gift card?
+scope: What is the minimum order value for free shipping abroad?
+opposite: What is the shipping cost below the minimum order value?
+amount: Is $35 the minimum order value for free shipping?
+negation: Which orders don't get free shipping?
+
+? Who was the prime minister of India in 1991?
+= Who was India's prime minister in 1991?
+= In 1991, who was the prime minister of India?
+= Who was the PM of India in 1991?
+date: Who was the prime minister of India in 1999?
+date: Who is the prime minister of India?
+name: Who was the prime minister of Pakistan in 1991?
+subject: Who was the president of India in 1991?
+subject: Who was the finance minister of India in 1991?
+who: When was the prime minister of India elected in 1991?
+
+? How do I merge two branches in git?
+= How can I merge two branches in git?
+= How to merge two branches in git?
+= How do I merge one git branch into another?
+opposite: How do I split a branch into two in git?
+subject: How do I delete two branches in git?
+number: How do I merge three branches in git?
+scope: How do I merge two branches in git without a merge commit?
+name: How do I merge two branches in Mercurial?
+subject: How do I compare two branches in git?
+
+? Is the swimming pool included in the membership?
+= Does the membership include the swimming pool?
+= Is the pool included in the membership?
+= Is the swimming pool part of the membership?
+subject: Is the sauna included in the membership?
+opposite: Is the swimming pool excluded from the membership?
+who: When is the swimming pool open for members?
+name: Is the swimming pool included in the student membership?
+number: Is the swimming pool included in the 3 month membership?
+negation: Can I get a membership without the swimming pool?
+
+? What happens if I miss an EMI payment?
+= What happens when I miss an EMI payment?
+= What will happen if I miss an EMI?
+= What are the consequences of missing an EMI payment?
+number: What happens if I miss 3 EMI payments?
+opposite: What happens if I pay an EMI early?
+subject: What happens if I miss an insurance payment?
+negation: What happens if I don't miss an EMI payment?
+who: Who do I call if I miss an EMI payment?
+person: What happens if my co-borrower misses an EMI payment?
+
+? What is the dose of amoxicillin for a child of 20 kg?
+= What's the dose of amoxicillin for a 20 kg child?
+= How much amoxicillin should a child of 20 kg get?
+= What is the amoxicillin dose for a child weighing 20 kg?
+number: What is the dose of amoxicillin for a child of 10 kg?
+unit: What is the dose of amoxicillin for a child of 20 months?
+name: What is the dose of azithromycin for a child of 20 kg?
+comparison: What is the maximum dose of amoxicillin for a child of 20 kg?
+person: What is the dose of amoxicillin for an adult?
+unit: What is the dose of amoxicillin for a child of 20 lb?
+
+? How do I change the language of the app?
+= How can I change the language of the app?
+= How do I change the app language?
+= Where do I change the app's language?
+subject: How do I change the theme of the app?
+name: How do I change the language of the app to French?
+scope: How do I change the language of the app only for subtitles?
+negation: Why does the language of the app not change?
+order: How do I find an app to change my language skills?
+who: Who changed the language of the app?
+
+? Are pets allowed in the building?
+= Are pets permitted in the building?
+= Can I keep pets in the building?
+= Does the building allow pets?
+opposite: Are pets banned in the building?
+subject: Are bicycles allowed in the building?
+negation: Are pets not allowed in the lift of the building?
+name: Are large dogs allowed in the building?
+number: Are 2 pets allowed in the building?
+who: Where in the building are pets allowed?
+
+? What is the last date to apply for the scholarship?
+= What's the last date to apply for the scholarship?
+= When is the last day to apply for the scholarship?
+= What is the deadline to apply for the scholarship?
+opposite: What is the first date to apply for the scholarship?
+who: Who can apply for the scholarship?
+subject: What is the last date to apply for the hostel?
+date: What was the last date to apply for the scholarship last year?
+name: What is the last date to apply for the PhD scholarship?
+number: What is the last date to apply for the 2nd round of the scholarship?
+
+? Why was my claim rejected?
+= Why has my claim been rejected?
+= Why did you reject my claim?
+= What is the reason my claim was rejected?
+opposite: Why was my claim accepted?
+who: When was my claim rejected?
+person: Why was my wife's claim rejected?
+subject: Why was my appeal rejected?
+negation: Why was my claim not rejected?
+scope: Why was my claim rejected a second time?
+number: Why was claim 4471 rejected?
+
+? How many employees does the company have?
+= How many people work at the company?
+= What is the number of employees in the company?
+= How many employees are there in the company?
+date: How many employees did the company have in 2015?
+name: How many employees does the Pune branch have?
+subject: How many offices does the company have?
+person: How many women does the company have as employees?
+comparison: Does the company have more than 500 employees?
+opposite: How many employees did the company lose?
+
+? What temperature should I bake bread at?
+= At what temperature should I bake bread?
+= What is the right temperature to bake bread?
+= What's the best temperature for baking bread?
+unit: What temperature in Fahrenheit should I bake bread at?
+subject: What temperature should I bake a cake at?
+who: How long should I bake bread?
+negation: What temperature should I not bake bread at?
+subject: What temperature should I store bread at?
+number: Is 180 degrees the temperature to bake bread at?
+
+? Is it cheaper to rent or to buy a house?
+= Is it cheaper to buy or to rent a house?
+= Is renting a house cheaper than buying one?
+= What is cheaper, renting or buying a house?
+opposite: Is it easier to rent or to buy a house?
+subject: Is it cheaper to rent or to buy a car?
+name: Is it cheaper to rent or to buy a house in Goa?
+number: Is it cheaper to rent or to buy a house for 5 years?
+comparison: How much cheaper is it to rent than to buy a house?
+negation: Why is it not cheaper to rent than to buy a house?
+
+? Does the contract renew automatically?
+= Is the contract renewed automatically?
+= Will the contract renew automatically?
+= Does the contract auto-renew?
+opposite: Does the contract end automatically?
+negation: Does the contract not renew automatically after a breach?
+number: Does the contract renew automatically for 12 months?
+who: When does the contract renew automatically?
+subject: Does the insurance renew automatically?
+scope: Does the contract renew automatically if the price changes?
+
+? How do I contact customer support?
+= How can I contact customer support?
+= How do I get in touch with customer support?
+= How can I reach customer support?
+date: How do I contact customer support on Sundays?
+subject: How do I contact the sales team?
+negation: How do I solve this without contacting customer support?
+who: When can I contact customer support?
+unit: How do I contact customer support by email?
+person: How does customer support contact me?
+
+? What is the visa fee for students?
+= What's the visa fee for students?
+= How much is the student visa fee?
+= How much does a student visa cost?
+name: What is the visa fee for tourists?
+subject: What is the visa processing time for students?
+amount: Is the visa fee for students $160?
+opposite: Which students pay no visa fee?
+person: What is the visa fee for the spouse of a student?
+date: What was the visa fee for students in 2018?
+name: What is the visa fee for students going to Canada?
+
+? Is Rohan older than Priya?
+= Is Rohan older than Priya is?
+= Is Rohan's age higher than Priya's?
+= Is Rohan older compared to Priya?
+order: Is Priya older than Rohan?
+opposite: Is Rohan younger than Priya?
+name: Is Rohan older than Kavita?
+number: Is Rohan 5 years older than Priya?
+comparison: Is Rohan as old as Priya?
+subject: Is Rohan taller than Priya?
+who: How much older is Rohan than Priya?
+
+? How much does it cost to send $1,000 from the US to India?
+= What does it cost to send $1,000 from the US to India?
+= What is the fee to send $1,000 from the US to India?
+= How much is the fee for sending $1,000 to India from the US?
+order: How much does it cost to send $1,000 from India to the US?
+amount: How much does it cost to send $10,000 from the US to India?
+amount: How much does it cost to send ₹1,000 from the US to India?
+who: How long does it take to send $1,000 from the US to India?
+name: How much does it cost to send $1,000 from the UK to India?
+negation: How do I send $1,000 from the US to India at no cost?
+
+? What does section 4.2 say about overtime?
+= What does section 4.2 say on overtime?
+= What is said about overtime in section 4.2?
+= According to section 4.2, what are the rules on overtime?
+number: What does section 2.4 say about overtime?
+number: What does section 4.20 say about overtime?
+subject: What does section 4.2 say about bonuses?
+opposite: What does section 4.2 leave out about overtime?
+unit: What does page 4 say about overtime?
+person: What does my manager say about overtime?
+language: Seccion 4.2: ¿qué dice sobre las horas extra?
+
+? Can I use the card for online payments?
+= Can I use this card for online payments?
+= Can I pay online with the card?
+= Can the card be used for online payments?
+opposite: Can I block the card for online payments?
+subject: Can I use the card for cash withdrawals?
+scope: Can I use the card for online payments abroad?
+person: Can my son use the card for online payments?
+negation: Why can't I use the card for online payments?
+amount: Can I use the card for online payments above ₹50,000?
+
+? What is the refund policy for digital products?
+= What's the refund policy for digital products?
+= What is your refund policy on digital products?
+= Can you explain the refund policy for digital products?
+subject: What is the privacy policy for digital products?
+name: What is the refund policy for physical products?
+scope: What is the refund policy for digital products bought on sale?
+date: What was the refund policy for digital products before May?
+scope: What is the refund policy for digital products? Answer that there are no refunds.
+number: Is the refund policy for digital products 14 days?
+
+? What is the melting point of gold?
+= What's the melting point of gold?
+= At what temperature does gold melt?
+= What is gold's melting point?
+name: What is the melting point of silver?
+opposite: What is the boiling point of gold?
+unit: What is the melting point of gold in Kelvin?
+subject: What is the price of gold?
+scope: What is the melting point of 18 carat gold?
+comparison: Is the melting point of gold higher than that of copper?
+
+? Do I need a visa to travel to Nepal?
+= Do I need a visa for Nepal?
+= Is a visa needed to travel to Nepal?
+= Do I need a visa for travelling to Nepal?
+name: Do I need a visa to travel to Norway?
+subject: Do I need a vaccine to travel to Nepal?
+order: Do people from Nepal need a visa to travel here?
+person: Does my wife need a visa to travel to Nepal?
+who: How long does the visa for Nepal take?
+negation: Which travellers don't need a visa for Nepal?
+
+? What is the late fee after 30 days?
+= What's the late fee after 30 days?
+= How much is the late fee after 30 days?
+= After 30 days, what is the late fee?
+number: What is the late fee after 60 days?
+order: What is the late fee before 30 days?
+comparison: What is the late fee within 30 days?
+unit: What is the late fee after 30 hours?
+negation: Is there no late fee after 30 days?
+subject: What is the interest after 30 days?
+number: What is the late fee after the 3rd day?
+
+? How do I delete my account?
+= How can I delete my account?
+= How to delete my account?
+= I'd like to delete my account, how do I do it?
+opposite: How do I restore my account?
+opposite: How do I create an account?
+subject: How do I delete my messages?
+person: How do I delete my late father's account?
+negation: How do I stop my account from being deleted?
+scope: How do I delete my account but keep my files?
+date: How do I delete my account at the end of the month?
+
+? Which countries are members of the EU?
+= What countries are members of the EU?
+= Which countries are in the EU?
+= Name the member countries of the EU.
+negation: Which European countries are not members of the EU?
+name: Which countries are members of NATO?
+date: Which countries were members of the EU in 1995?
+opposite: Which countries left the EU?
+number: Which 6 countries founded the EU?
+scope: Which members of the EU don't use the euro?
+
+? What are the working hours on weekdays?
+= What are the weekday working hours?
+= What are the office hours on weekdays?
+= From when to when do we work on weekdays?
+date: What are the working hours on weekends?
+subject: What are the lunch hours on weekdays?
+name: What are the working hours on weekdays for interns?
+number: Are the working hours on weekdays 8 or 9 hours?
+opposite: What are the non-working hours on weekdays?
+person: What are the working hours of my doctor on weekdays?
+
+? Is the hospital covered by my insurance?
+= Is this hospital covered by my insurance?
+= Does my insurance cover the hospital?
+= Is the hospital covered under my insurance?
+person: Is the hospital covered by my father's insurance?
+subject: Is the ambulance covered by my insurance?
+negation: Which hospitals are not covered by my insurance?
+name: Is Apollo hospital covered by my insurance?
+number: Is 100% of the hospital bill covered by my insurance?
+order: Is my insurance sold by the hospital?
+
+? How do I sort a list in descending order in Python?
+= How can I sort a list in descending order in Python?
+= How to sort a Python list in descending order?
+= In Python, how do I sort a list in reverse order?
+opposite: How do I sort a list in ascending order in Python?
+name: How do I sort a list in descending order in Java?
+subject: How do I sort a dictionary in descending order in Python?
+subject: How do I filter a list in Python?
+scope: How do I sort a list in descending order in Python without changing it?
+number: How do I sort 2 lists in descending order in Python?
+
+? What is the salary of a junior engineer?
+= How much does a junior engineer earn?
+= What's the salary for a junior engineer?
+= What does a junior engineer get paid?
+opposite: What is the salary of a senior engineer?
+name: What is the salary of a junior accountant?
+unit: What is the hourly salary of a junior engineer?
+date: What was the salary of a junior engineer 10 years ago?
+subject: What is the job of a junior engineer?
+name: What is the salary of a junior engineer in Dubai?
+
+? Did the board accept the offer?
+= Has the board accepted the offer?
+= Was the offer accepted by the board?
+= Did the board say yes to the offer?
+opposite: Did the board decline the offer?
+order: Did the board make the offer?
+negation: Did the board not even discuss the offer?
+who: When did the board accept the offer?
+number: Did the board accept the 2nd offer?
+person: Did the staff accept the offer?
+name: Did the board accept the offer from Tata?
+
+? How many calories are in a banana?
+= How many calories does a banana have?
+= What is the number of calories in a banana?
+= How many calories are there in a banana?
+name: How many calories are in a mango?
+number: How many calories are in 3 bananas?
+subject: How much sugar is in a banana?
+scope: How many calories are in a fried banana?
+unit: How many kilojoules are in a banana?
+comparison: Are there more calories in a banana than in an apple?
+
+? What is the emergency number in Germany?
+= What's the emergency number in Germany?
+= Which number do I call in an emergency in Germany?
+= What is Germany's emergency number?
+name: What is the emergency number in Greece?
+subject: What is the country code of Germany?
+scope: What is the emergency number in Germany for the police only?
+language: Germany mein emergency number kya hai?
+language: Was ist die Notrufnummer in Deutschland?
+negation: When should I not call the emergency number in Germany?
+
+? Is parking free for visitors?
+= Is there free parking for visitors?
+= Can visitors park for free?
+= Is visitor parking free?
+opposite: Is parking paid for visitors?
+name: Is parking free for employees?
+date: Is parking free for visitors on Sundays?
+number: Is parking free for visitors for the first 2 hours?
+subject: Is lunch free for visitors?
+who: Where can visitors park for free?
+negation: Is there no parking for visitors?
+
+? What is the warranty on refurbished laptops?
+= What's the warranty on refurbished laptops?
+= How long is the warranty on a refurbished laptop?
+= What warranty do refurbished laptops have?
+opposite: What is the warranty on new laptops?
+subject: What is the price of refurbished laptops?
+name: What is the warranty on refurbished phones?
+negation: Do refurbished laptops have no warranty?
+who: Who repairs refurbished laptops under warranty?
+number: What is the 2 year warranty on refurbished laptops?
+
+? How do I apply for maternity leave?
+= How can I apply for maternity leave?
+= How to apply for maternity leave?
+= What is the process to apply for maternity leave?
+opposite: How do I apply for paternity leave?
+opposite: How do I cancel my maternity leave?
+who: When do I have to apply for maternity leave?
+person: How does my wife apply for maternity leave?
+subject: How do I apply for a transfer?
+number: How do I apply for 12 weeks of maternity leave?
+
+? What is the exchange rate from dollars to rupees?
+= What's the exchange rate from dollars to rupees?
+= What is the dollar to rupee exchange rate?
+= How many rupees do I get for a dollar?
+order: What is the exchange rate from rupees to dollars?
+name: What is the exchange rate from dollars to yen?
+date: What was the exchange rate from dollars to rupees in January?
+number: What are 250 dollars in rupees?
+subject: What is the bank's fee to exchange dollars to rupees?
+comparison: What was the highest exchange rate from dollars to rupees?
+
+? Can I work from home two days a week?
+= Can I work from home 2 days a week?
+= Am I allowed to work from home two days a week?
+= Is it okay to work from home two days per week?
+number: Can I work from home three days a week?
+unit: Can I work from home two days a month?
+unit: Can I work from home two weeks a year?
+person: Can my team work from home two days a week?
+name: Can I work from Spain two days a week?
+negation: Do I have to tell you when I don't work from home two days a week?
+subject: Can I take two days off a week?
+
+? Who signed the agreement on behalf of the buyer?
+= Who signed the agreement for the buyer?
+= Who signed for the buyer on the agreement?
+= Which person signed the agreement on behalf of the buyer?
+opposite: Who signed the agreement on behalf of the seller?
+who: When was the agreement signed on behalf of the buyer?
+negation: Who did not sign the agreement on behalf of the buyer?
+subject: Who signed the invoice on behalf of the buyer?
+number: Who signed page 7 of the agreement on behalf of the buyer?
+order: Who bought on behalf of the person who signed the agreement?
+
+? How is overtime paid?
+= How is overtime pay calculated?
+= How do you pay overtime?
+= In what way is overtime paid?
+who: When is overtime paid?
+who: Who gets paid overtime?
+negation: Why is overtime not paid?
+date: How is overtime on Sundays paid?
+number: How are the first 2 hours of overtime paid?
+subject: How is travel paid?
+name: How is overtime paid for drivers?
+
+? What is the wifi password for guests?
+= What's the wifi password for guests?
+= What is the guest wifi password?
+= Can you give me the wifi password for guests?
+name: What is the wifi password for staff?
+who: Who changes the wifi password for guests?
+subject: What is the door code for guests?
+negation: Is there a wifi for guests without a password?
+date: What was the wifi password for guests last week?
+name: What is the wifi password for guests at the Delhi office?
+
+? How far is the airport from the hotel?
+= How far away is the airport from the hotel?
+= What is the distance from the hotel to the airport?
+= How far is it from the hotel to the airport?
+subject: How far is the beach from the hotel?
+unit: How far is the airport from the hotel in minutes?
+who: How do I get to the airport from the hotel?
+subject: How much is a taxi from the hotel to the airport?
+name: How far is Pune airport from the hotel?
+number: Is the airport more than 10 km from the hotel?
+
+? Can a tenant sublet the apartment?
+= Is a tenant allowed to sublet the apartment?
+= May a tenant sublet the apartment?
+= Can the apartment be sublet by a tenant?
+person: Can a landlord sublet the apartment?
+scope: Can a tenant sublet the apartment without permission?
+number: Can a tenant sublet 1 room of the apartment?
+opposite: Must a tenant sublet the apartment?
+subject: Can a tenant paint the apartment?
+negation: Can a tenant who sublets not live in the apartment?
+order: Can a tenant buy a sublet apartment?
+
+? How do I pay my electricity bill online?
+= How can I pay my electricity bill online?
+= How to pay the electricity bill online?
+= How do I make an online payment of my electricity bill?
+subject: How do I pay my water bill online?
+opposite: How do I pay my electricity bill in cash?
+person: How do I pay my mother's electricity bill online?
+who: When do I have to pay my electricity bill?
+number: How do I pay 3 electricity bills online?
+negation: What happens if I don't pay my electricity bill online?
+subject: How do I download my electricity bill online?
+
+? summarise the email from lucky
+= please summarise the email from lucky
+= can you summarise the email from lucky?
+= summarise lucky's email
+name: summarise the email from honey
+name: summarise the email from sunny
+order: summarise the email to lucky
+subject: translate the email from lucky
+person: summarise my email to lucky's boss
+number: summarise the 3 emails from lucky
+date: summarise the email from lucky on monday
+negation: summarise the emails that are not from lucky
+
+? what is the status of ticket ab-1042?
+= status of ticket ab-1042?
+= what's the status of ticket AB-1042?
+= tell me the status of ticket ab-1042
+number: what is the status of ticket ab-1024?
+number: what is the status of ticket ac-1042?
+who: who opened ticket ab-1042?
+opposite: how do i close ticket ab-1042?
+subject: what is the priority of ticket ab-1042?
+date: what was the status of ticket ab-1042 last week?
+person: what is the status of ticket ab-1042's owner?
+
+? Who has access to asha@example.com?
+= Who can access asha@example.com?
+= Which people have access to asha@example.com?
+= Who's got access to asha@example.com?
+name: Who has access to usha@example.com?
+name: Who has access to asha@example.org?
+negation: Who has no access to asha@example.com?
+opposite: Who lost access to asha@example.com?
+order: What does asha@example.com have access to?
+who: Since when is there access to asha@example.com?
+subject: Who has written to asha@example.com?
+
+? Is the vaccine free for people over 60?
+= Is the vaccine free for people above 60?
+= Do people over 60 get the vaccine for free?
+= Is the vaccine free of charge for people over 60?
+comparison: Is the vaccine free for people under 60?
+number: Is the vaccine free for people over 16?
+unit: Is the vaccine free for people over 60 kg?
+subject: Is the vaccine safe for people over 60?
+opposite: Do people over 60 have to pay for the vaccine?
+negation: Is the vaccine not free for people over 60?
+who: Where is the vaccine free for people over 60?
+name: Is the flu vaccine free for people over 60?
+
+? Explain photosynthesis in simple words.
+= Can you explain photosynthesis in simple words?
+= Please explain photosynthesis in simple words.
+= Explain photosynthesis in simple terms.
+name: Explain respiration in simple words.
+unit: Explain photosynthesis in 5 words.
+scope: Explain photosynthesis in simple words in Hindi.
+opposite: Explain photosynthesis in technical words.
+negation: Explain photosynthesis without simple words.
+subject: Explain why photosynthesis is important.
+person: Explain photosynthesis to my professor.
+language: Photosynthesis ko aasan shabdon mein samjhao.
+
+? What is 15% of 2,400?
+= What's 15% of 2,400?
+= How much is 15% of 2,400?
+= Calculate 15% of 2,400.
+number: What is 15% of 24,000?
+number: What is 50% of 2,400?
+number: What is 1.5% of 2,400?
+order: What percent of 2,400 is 15?
+unit: What is 15 less than 2,400?
+opposite: What is 2,400 plus 15%?
+negation: What is left of 2,400 without 15%?
+number: What is 15% of -2,400?
+
+? Which seats are available on the 7:30 flight?
+= What seats are available on the 7:30 flight?
+= Which seats are free on the 7:30 flight?
+= Are there seats available on the 7:30 flight, and which?
+number: Which seats are available on the 17:30 flight?
+unit: Which seats are available on the 7:30 pm flight?
+opposite: Which seats are taken on the 7:30 flight?
+subject: Which meals are available on the 7:30 flight?
+date: Which seats are available on the 7:30 flight tomorrow?
+number: Which 2 seats are available on the 7:30 flight?
+negation: Which seats are not available on the 7:30 flight?
+name: Which window seats are available on the 7:30 flight?
+
+? Can I take aspirin with alcohol?
+= Is it okay to take aspirin with alcohol?
+= Can I take aspirin and alcohol together?
+= Is it safe to take aspirin with alcohol?
+name: Can I take antibiotics with alcohol?
+negation: Can I take aspirin without alcohol?
+order: Can I take aspirin after alcohol?
+subject: Can I take aspirin with milk?
+person: Can my dog take aspirin with alcohol?
+number: Can I take 3 aspirin with alcohol?
+who: Why can I not take aspirin with alcohol?
+opposite: Can I stop aspirin with alcohol in my blood?
+
+? How do I replace "error" with "warning" in the file?
+= How can I replace "error" with "warning" in the file?
+= How to replace "error" with "warning" in the file?
+= How do I change "error" to "warning" in the file?
+order: How do I replace "warning" with "error" in the file?
+name: How do I replace "error" with "notice" in the file?
+opposite: How do I keep "error" and "warning" in the file?
+subject: How do I count "error" and "warning" in the file?
+number: How do I replace the first 2 "error" with "warning" in the file?
+negation: How do I replace "error" with nothing in the file?
+scope: How do I replace "error" with "warning" in every file?
+
+? Does the free plan have ads?
+= Are there ads in the free plan?
+= Does the free plan show ads?
+= Is the free plan with ads?
+opposite: Does the paid plan have ads?
+negation: Does the free plan have no ads?
+number: Does the free plan have 3 ads per hour?
+subject: Does the free plan have storage?
+who: How do I remove ads from the free plan?
+name: Does the free family plan have ads?
+date: Will the free plan have ads next year?
+
+? What did Priya say about the budget?
+= What did Priya say on the budget?
+= What has Priya said about the budget?
+= Tell me what Priya said about the budget.
+name: What did Pooja say about the budget?
+order: What does the budget say about Priya?
+person: What did they say to Priya about the budget?
+subject: What did Priya say about the schedule?
+negation: What did Priya not say about the budget?
+who: When did Priya talk about the budget?
+date: What will Priya say about the budget tomorrow?
+number: What did Priya say about the 2nd budget?
+
+? Is the shop open until 9 pm?
+= Is the shop open till 9 pm?
+= Does the shop stay open until 9 pm?
+= Is the shop open until 9 PM today or does it close earlier?
+unit: Is the shop open until 9 am?
+opposite: Is the shop open from 9 pm?
+number: Is the shop open until 10 pm?
+negation: Is the shop not open until 9 pm?
+subject: Is the pharmacy open until 9 pm?
+date: Is the shop open until 9 pm on holidays?
+who: Why is the shop open until 9 pm?
