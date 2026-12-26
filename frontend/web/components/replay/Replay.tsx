@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, type CSSProperties } from "react";
+import { flushSync } from "react-dom";
 import data from "@/data/runs.json";
 import { clock, counted, given, length, lines, number, said, spent, stage as look, type Recording, type Run, type Step } from "@/lib/replay";
 import { count, day, tongue } from "@/lib/format";
@@ -136,7 +137,7 @@ export function Replay() {
     const s = stage.current;
     if (!s || chapter !== "receipt") return;
     const see = new IntersectionObserver(([e]) => {
-      s.act = e!.boundingClientRect.top < innerHeight * 0.62 ? 1 : 0;
+      s.act = e!.boundingClientRect.bottom < innerHeight * 0.625 ? 1 : 0; // only when the last of its words is out of their way
       s.redraw();
     }, { rootMargin: "0px 0px -38% 0px", threshold: [0, 0.5, 1] });
     see.observe(mine.current!);
@@ -149,11 +150,11 @@ export function Replay() {
     setNow(at.current);
   };
   const choose = (i: number) => {
-    setPick(i);
+    // at once, and the clock last: the run before must not tick once more and feed the giant its own tokens
+    const from = calm() ? length(RUNS[i]!) : 0;
+    flushSync(() => (setPick(i), setNow(from), setPlaying(!calm())));
     rain.current?.clear();
-    at.current = calm() ? length(RUNS[i]!) : 0;
-    setNow(at.current);
-    setPlaying(!calm());
+    at.current = from;
     stage.current?.drop(RUNS[i]!.question, stage.current.big, "");
   };
   const ends = run.steps.map((s) => s.at + s.took).sort((a, b) => a - b);

@@ -81,7 +81,7 @@ export class Rain {
       s.x += s.vx * dt;
       s.y += s.vy * dt;
       s.life -= dt;
-      if (s.out) return s.life > 0;
+      if (s.out) return s.life > 0 && (from < 0 || s.y > from); // on a phone the words hang over it: there it ends, not among them
       const off = Math.abs(s.x - giant.x) / (giant.r * 1.08);
       if (off < 1 && s.y > giant.y - Math.sqrt(1 - off * off) * giant.r) {
         landed++;

@@ -72,6 +72,11 @@ Every chapter has its own composition, and the camera stays the same:
 | Break me | The only near and far. The small one alone with the lens, the giant asleep a long way back; after the fall the other way round |
 | The end | The small one asleep on the giant's head |
 
+**Tried in the browser and left**, with the real words and the jump: the two side by side in the practice (the jump covered the
+giant's eyes; kept for "Watch me first" and the exam), the small one on the giant's head (whoever is still learning doesn't sit on
+top; kept for the end), one word through both at full size (the reading text ended up on the giant; kept smaller, once). As pass
+marks: a strap round the giant (a headband that measures nothing) and a beam on two rods (a shop sign, no reason to jump).
+
 **Light** comes from the upper left, in front. Whoever stands in front throws a shadow on the one behind, made of darker
 beads; both throw one on the ground, which shrinks when they jump. Each gives the other a little of its colour. The small
 one is **pearl, not white**: pure white is only where the light falls, so its beads and its eyes keep their edge.
@@ -105,6 +110,9 @@ stripe, dash or badge that only fills space goes.
   belong together, `--next` two thoughts, `--apart` two parts. Both follow the height of the window as well as its width.
 - Lines of at most 36 em. No word alone on a last line, no name broken in two (`components/Keep.tsx`), a full stop stays
   with its word. Hindi gets more line height and `lang="hi"`.
+- **A long record says its point first.** An entry in the Logbook shows its sentences in the order one would ask for them; its
+  numbers and names are folded under "The small print" and stay in the fingerprint. Proof tells the cheaper steps that came
+  before training ("First, without training") in the same way.
 - Words are short and spoken: "Nobody has jumped yet.", "All yours. Wake me if it hurts." No exclamation marks.
 
 ## 6. Colour
@@ -130,7 +138,9 @@ The grounds are written twice, in `app/globals.css` and in each page's own poses
   answers for them, and in the exam it gives no help.
 - **The aim is 60 frames a second on a GT 730**; `checks/home.mjs` and `checks/pages.mjs` print the rate. One WebGL draw call for each creature, no 3D library; it lowers its own sharpness when
   frames come late. Without WebGL `lib/flat.ts` draws the same two as smooth bodies, with the bar, and everything still works.
-- **Less motion:** no film, nothing falls or swings; each step shows its end state and every control still works.
+- **Less motion:** no film, nothing falls or swings; each step shows its end state and every control still works. The words change
+  at once with the bodies between two chapters that stand still, and next to one that scrolls they go first, as with motion.
+- On a phone, where bodies share the height with words that scroll, the two come up only when the last word is out of their way.
 
 ## 8. How it is put together
 
