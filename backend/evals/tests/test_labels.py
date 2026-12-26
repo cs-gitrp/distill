@@ -7,6 +7,7 @@ from distill_evals.labels import (
     LabelBook,
     Refused,
     Task,
+    Used,
     draw,
     next_item,
     pairs,
@@ -126,6 +127,53 @@ def test_the_queue_asks_in_the_order_drawn_and_never_the_same_person_twice(book)
     assert standing(d, book.rows).settled == {a: "no", c: "yes"}
 
 
+def test_who_has_seen_the_verdict_is_asked_something_else_and_the_item_waits_for_somebody_else(book):
+    d = draw(TASKS, Q, 3, 0)
+    a, b, c = d.items
+    book.show(a, Q, "verdict", "ana")
+    asked = []
+    while item := next_item(d, book.rows, "ana"):
+        asked.append(item)
+        book.say(item, Q, "yes", "ana", YES_NO)
+    assert asked == [b, c]
+    found = standing(d, book.rows)
+    assert (found.open, found.too_late) == ((a,), 0)
+    assert next_item(d, book.rows, "ben") == a
+    reworded = draw(TASKS, "right@2-abd", 3, 0)  # what ana saw is no secret again
+    assert next_item(reworded, book.rows, "ana") == b
+
+
+def test_a_draw_with_two_labels_each_is_not_done_with_one(book):
+    d = draw(TASKS, Q, 3, 0, twice=2)
+    a, b, _ = d.items
+    for item in d.items:
+        book.say(item, Q, "yes", "ana", YES_NO)
+    assert standing(d, book.rows).open == (a, b) and next_item(d, book.rows, "ana") is None
+    book.show(a, Q, "label", "ben")  # then what ben says is no second opinion
+    assert next_item(d, book.rows, "ben") == b
+    book.say(a, Q, "yes", "ben", YES_NO)
+    book.say(b, Q, "yes", "ben", YES_NO)
+    assert standing(d, book.rows).open == (a,)
+    book.say(a, Q, "yes", "cem", YES_NO)
+    assert standing(d, book.rows).open == () and [i for i, _, _ in pairs(d, book.rows)] == [a, b]
+
+
+def test_what_labels_were_used_for_is_kept_with_them_and_goes_with_them(book):
+    d = draw(TASKS, Q, 3, 0)
+    a, b, _ = d.items
+    book.say(a, Q, "yes", "ana", YES_NO)
+    book.use([a, b], Q, "compared", "sha256:1f")
+    book.use([a], Q, "quoted", "sha256:1f")
+    again = LabelBook(book._path)
+    assert again.rows == book.rows and again.rows[-1] == Used(a, Q, "quoted", "sha256:1f", again.rows[-1].at)
+    found = standing(d, again.rows)
+    assert (found.compared, found.quoted, found.settled) == (2, 1, {a: "yes"})
+    again.forget({a})
+    assert standing(d, again.rows).compared == 1 and a not in book._path.read_text(encoding="utf-8")
+    with pytest.raises(Refused):
+        book.use([a], Q, "compared", "the lenient one")
+
+
 def test_two_people_who_talked_it_over_agree_only_from_then_on(book):
     d = draw(TASKS, Q, 1, 0, twice=1)
     (a,) = d.items
@@ -155,5 +203,6 @@ def test_a_draw_reads_back_and_a_changed_list_does_not():
 def test_the_list_the_seed_and_the_number_make_the_draw_another_one():
     d = draw(TASKS, Q, 20, 3)
     others = [draw(TASKS[1:], Q, 20, 3), draw(TASKS, Q, 21, 3), draw(TASKS, Q, 20, 4), draw(TASKS, "x", 20, 3)]
+    others.append(draw(TASKS, Q, 20, 3, twice=5))  # so nobody drops the second labels on the way
     assert d.frame not in {o.frame for o in others}
     assert isinstance(d, Draw)

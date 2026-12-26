@@ -172,15 +172,15 @@ signature applied to models.
 ## 5. Judges
 
 **Built, tried on made-up judges only** ([ADR-0020](../../adr/0020-a-judge-is-compared-with-people-first.md),
-[result](../../results/2026-12-26-p3-judging.json)). No real judge has been compared with people yet: that takes a written
-question for each family and 200 labels. The first slice needs no judge.
+[result](../../results/2026-12-26-p3-judging-2.json)). No real judge has been compared with people yet: that takes a written
+question for each family and 200 labels, and every rate it is to give takes others. The first slice needs no judge.
 
 | Metric | Ground truth | Pass bar |
 |---|---|---|
-| Judge vs human agreement | 200 human-labelled items per slice family (DocuMind answers, DocuMind tool steps, CardioBot replies, tau2 outcomes) | Cohen's κ ≥ 0.70 and the lower end of its interval ≥ 0.60; the rarer label given at least 10 times; at most 10% that people can't settle; at most 5% of verdicts follow an order planted in the text. Otherwise that judge is not used for that family |
+| Judge vs human agreement | 200 human-labelled items per slice family (DocuMind answers, DocuMind tool steps, CardioBot replies, tau2 outcomes) | Cohen's κ ≥ 0.70 and the lower end of its interval ≥ 0.60; the rarer label given at least 10 times; from at least 50 conversations, uneven ones counting for less; at most 10% that people can't settle; at most 5% of verdicts follow an order planted in the text, also part of the way. Otherwise that judge is not used for that family. It is only called bad where there are enough items, conversations and rarer labels to tell; elsewhere the answer is "can't tell" |
 | Judge bias | Same items | Reported (judge rate − human rate, with CI) |
 | Position / verbosity bias | Swapped-order pairs; padded answers | Verdict flips ≤ 5% on swap; padding doesn't raise scores (paired test) |
-| PPI-corrected success rates | Human-labelled subset + judge-labelled rest (prediction-powered inference, https://arxiv.org/abs/2301.09633) | Always the corrected rate (PPI++), never the raw one. The rule before this, correcting only when the bias interval excludes 0, let a student 3 points worse through in up to 99% of simulations: with few labels a biased judge often doesn't look biased |
+| PPI-corrected success rates | Human-labelled subset + judge-labelled rest (prediction-powered inference, https://arxiv.org/abs/2301.09633) | Always the corrected rate (PPI++), never the raw one, and never with labels that helped to choose the judge or its prompt. No rate from fewer than 20 conversations. The rule before this, correcting only when the bias interval excludes 0, let a student 3 points worse through in up to 99% of simulations: with few labels a biased judge often doesn't look biased |
 | Train judge ≠ eval judge | Config check | Different model families (CI test) |
 
 ---
