@@ -151,7 +151,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] M5 safety tags + must-pass suites
 - [ ] D2 CardioBot through the gateway (CardioSense branch)
 - [ ] D2 CardioBot slice with hard gates
-- [ ] L10 licence gate + teacher policy table
+- [x] L10 licence gate + teacher policy table: 19 rows with quote, source and date (`config/teachers.json`), and no set
+      without a `yes` or a signature. Groq's terms came out as "ask", so training on DocuMind's own Groq answers waits
+      for a signed file; the self-hosted teacher doesn't (ADR-0016)
 - [ ] BFCL forgetting harness
 - [ ] P8 red-team on students
 - [ ] `plan` slice card
