@@ -533,8 +533,9 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
 
 ### 7.5 Trace store
 
-**Built:** one DuckDB file with its own small schema (`requests`, `sources`, `texts`, `blocked`). It refuses to keep a
-record longer than 90 days, and a deletion removes the text from the file too. There is no Parquet, and no backup until
+**Built:** one DuckDB file with its own small schema (`requests`, `sources`, `texts`, `outcomes`, `blocked`). It refuses
+to keep a record longer than 90 days, and a deletion removes the text from the file too, with what became of those runs.
+A call without text says why it has none: counts only, no whole answer, or not safely scrubbed. There is no Parquet, and no backup until
 a copy can learn of deletions made after it ([ADR-0007](../../adr/0007-prototype-host.md)), so a lost disk loses the
 store. **Planned:** ClickHouse, which will need a mapping from this schema.
 
@@ -563,9 +564,14 @@ here:
 - **Labeller:** a quarantined LLM (no tools) gets 10 scrubbed samples and writes a plain name ("rewrite a follow-up into a
   stand-alone question") and a one-line description; schema-checked.
 
-### 7.7 Distillability predictor (M3)
+### 7.7 Opportunity board (M2) and distillability predictor (M3)
 
-**Planned.**
+**Built:** the board's engine (`evals/board.py`, `GET /v1/board`). It says only what was counted, and what stands in the
+way of each job: no text kept, too few conversations to prove anything (and how many are missing), many repeated
+requests (a cache comes first), or a bill smaller than a machine of its own. The last one is common: a T4 around the
+clock is $67 a week, and DocuMind's rewriter costs about $0.06 for a thousand calls, so on its own it would pay from
+about a million calls a week. It gives no chance of success before there are outcomes to learn one from.
+**Planned:** the board's screen, and the predictor below.
 
 - **Question:** for a slice, the probability that some rung reaches non-inferiority at ≥ 3x lower cost, and the
   expected savings.
@@ -802,7 +808,9 @@ hand with source URLs; GPU cost table `gpu_rates(kind, $/hour, valid_from, sourc
 
 ### 7.21 Control API
 
-**Planned.** **Built:** a few routes in the gateway's own process, with keys instead of sign-in (§11.1).
+**Planned.** **Built:** a few routes in the gateway's own process, with keys instead of sign-in (§11.1). Reading
+recorded runs takes a key of its own (`DISTILL_READERS`): an app's key lies in the app's server and settings, and
+whoever got hold of it would otherwise have every recorded conversation.
 
 FastAPI, OIDC JWT auth, RBAC, tenant from token; endpoints in §11.3. Writes go through service functions that enforce
 rules 1, 6, 7 and 9 of §6 regardless of caller (web, MCP, A2A, Engineer).
@@ -1113,12 +1121,15 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | POST | `/v1/slices/start` | the approver's key and `{tenant, app, task, card}`, where `card` is the card's hash |
 | POST | `/v1/slices/rollback` | the app's own key; `{"task": "..."}`, or `{"all": true}` for every task. Anything else is refused, and a slice in shadow stays as it is |
 | GET | `/v1/health` | liveness, whether there is a store, and capture counters |
+| GET | `/v1/runs?task=&before=&limit=` | the reading key; runs, the latest first: calls, tasks, who answered, tokens, how it went. `next` is the following page's `before` |
+| GET | `/v1/runs/{run_id}` | the reading key; the calls of one run in order, each with only the messages that are new in it, tags where personal details were, what the provider charged, and the small model's try in shadow beside the call it copies. What isn't known is null, and so is every total it is part of |
+| GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, and what stands in the way of a small model (§7.7) |
+| POST | `/v1/runs/{run_id}/outcome` | the app's own key; some of `{success, score, thumbs, event}`, the last word on each counts. No free text: it could hold somebody's words, and nothing would scrub them. 410 for a run that was deleted |
 
 Planned:
 
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/v1/runs/{run_id}/outcome` | `{success?, score?, thumbs?, event?, meta?}` |
 | POST | `/v1/ingest/otlp/v1/traces` | OTLP/HTTP protobuf or JSON |
 | POST | `/v1/ingest/jsonl` | batch import |
 

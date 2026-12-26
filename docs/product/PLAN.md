@@ -143,7 +143,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 26 | DocuMind `plan` and `verify` slices end to end; `verify` compared with DocuMind's M2 | **Milestone M2:** two more slices with cards; M2 comparison published |
 
 - [ ] P2 step-level grading + pass^k
-- [ ] C6 outcome signals
+- [ ] C6 outcome signals: an app can say how a run went and it joins its run; DocuMind doesn't send its thumbs yet
 - [ ] Review queue UI
 - [ ] 200 DocuMind human labels (Chandan)
 - [ ] P3 judge calibration + PPI
@@ -202,7 +202,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] L6 tutor
 - [ ] L6 OPD result
 - [ ] OPD on tau2 or second slice
-- [ ] M2 opportunity board + can't-tell
+- [ ] M2 opportunity board + can't-tell: the engine is built (`GET /v1/board`); no screen yet, and no job promoted to
+      check its costs against
 - [ ] M1 mining v2 (embeddings, clusters, stable ids)
 - [ ] C8 paraphrase check
 - [ ] M3 predictor scaffold
