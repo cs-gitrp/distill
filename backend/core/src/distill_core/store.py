@@ -173,7 +173,11 @@ class TraceStore:
             e.completed, e.total_ms, e.upstream_ms, e.overhead_ms, e.first_byte_ms, used_in, used_out, self._source,
             e.links.user, e.links.conversation, e.shadow_of, e.first_word_ms, why_not,
         ]  # fmt: skip
-        self._db.execute(f"INSERT INTO requests VALUES ({', '.join('?' * len(row))})", row)  # noqa: S608
+        insert = "INSERT"
+        if e.route == "import":  # it may bring the text of a call of which only counts were kept before
+            insert = "INSERT OR REPLACE"
+            self._db.execute("DELETE FROM sources WHERE tenant = ? AND request_id = ?", [e.tenant, e.request_id])
+        self._db.execute(f"{insert} INTO requests VALUES ({', '.join('?' * len(row))})", row)
         for code in e.links.sources:
             self._db.execute("INSERT INTO sources VALUES (?, ?, ?)", [e.tenant, e.request_id, code])
         for side, text in zip(("request", "reply"), sides, strict=False):
@@ -239,6 +243,14 @@ class TraceStore:
             kept = self._db.execute(sql, [tenant, self._clock() - self._keep_s]).fetchall()
         return asked - {r[0] for r in kept}
 
+    def found(self, tenant: str, request_ids: Iterable[str]) -> dict[str, str | None]:
+        """Which of these records are here, each with the reason why it has no text, or None when it has."""
+        sql = (
+            "SELECT request_id, no_text FROM requests WHERE tenant = ? AND request_id IN (SELECT unnest(?::VARCHAR[]))"
+        )
+        with self._held():
+            return dict(self._db.execute(sql, [tenant, list(request_ids)]).fetchall())
+
     def _remove(self, where: str, args: list[Any]) -> int:
         found = self._db.execute(f"SELECT request_id FROM requests WHERE {where}", args).fetchall()  # noqa: S608
         ids = [r[0] for r in found]
@@ -295,6 +307,7 @@ class TraceStore:
 
         Only what the original model wrote for this very request: a student must not learn from its own answers, and one
         from the cache is a copy, perhaps of the answer to other words. A new route stays out until it is named here.
+        `import` is what the app's model answered before Distill was there; that is the app's word.
         """
         sql = """
             SELECT r.request_id, r.run_id, r.task, r.started_at, r.model, r.source, r.user_code,
@@ -303,7 +316,7 @@ class TraceStore:
             JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
             JOIN texts a ON a.request_id = r.request_id AND a.tenant = r.tenant AND a.side = 'reply'
             WHERE r.tenant = ? AND r.started_at >= ? AND r.shadow_of IS NULL
-              AND (r.route = 'original' OR r.route LIKE 'escalated:%')
+              AND (r.route IN ('original', 'import') OR r.route LIKE 'escalated:%')
               AND (?::VARCHAR IS NULL OR r.task = ?)
             ORDER BY r.started_at, r.request_id"""
         names = (
@@ -322,7 +335,8 @@ class TraceStore:
         having = "HAVING (began, id) < (?, ?)" if before else ""
         sql = f"""
             SELECT coalesce(run_id, request_id) AS id, min(started_at) AS began,
-                max(started_at + total_ms / 1000) - min(started_at) AS took_s, count(*) AS calls,
+                CASE WHEN count(total_ms) = count(*)
+                    THEN max(started_at + total_ms / 1000) - min(started_at) END AS took_s, count(*) AS calls,
                 count(*) FILTER (NOT completed OR status <> 200) AS failed,
                 list(task ORDER BY started_at, request_id) FILTER (task IS NOT NULL) AS tasks,
                 list(route ORDER BY started_at, request_id) AS routes,
@@ -364,7 +378,7 @@ class TraceStore:
             FROM requests r
             LEFT JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
             WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ? AND r.shadow_of IS NULL AND r.status = 200
-                AND r.completed AND (r.route = 'original' OR r.route LIKE 'escalated:%')
+                AND r.completed AND (r.route IN ('original', 'import') OR r.route LIKE 'escalated:%')
                 AND r.endpoint = 'chat/completions'
             ORDER BY r.started_at, r.request_id"""
         with self._held():

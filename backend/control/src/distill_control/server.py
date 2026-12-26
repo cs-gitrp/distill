@@ -37,13 +37,14 @@ from distill_gateway.app import create_app
 from distill_gateway.config import Settings, from_env
 from distill_learning.names import NameFinder
 from distill_learning.scrub import Names, Scrubber
-from distill_learning.stitch import Stitcher, Stitching
+from distill_learning.stitch import Stitching
 from fastapi import FastAPI
 
 from distill_control import slices
 from distill_control.alerts import Webhook
 from distill_control.apart import Apart, Jobs
 from distill_control.drift import Drift
+from distill_control.ingest import Stitchers, add_ingest
 from distill_control.patrol import Patrol
 from distill_control.routing import Routes
 from distill_control.runs import Prices, add_runs, prices_from, readers_from
@@ -77,16 +78,18 @@ def build(
     store = open_store(db, scrub, wait_for_store_s) if db else None
     last = [diary.catch_up if diary else None, store.close if store else None, helper.close if helper else None]
     stop = partial(put_away, [job for job in last if job])
+    run_for = helper.run_for if helper else Stitchers(settings.code_key).run_for
     if store:
         keep_purging(store.purge, purge_every_s)
         if watch:
             watch(store)
-        sink = Stitching(store, helper.run_for if helper else Stitcher(settings.code_key).run_for)
+        sink = Stitching(store, run_for)
         api = create_app(settings, sink, client, routes, store.delete, stop)
     else:
         api = create_app(settings, client=client, router=routes, on_stop=stop)
     add_controls(api, settings, routes, approver_key, diary)
     add_runs(api, settings, readers or Settings({}, settings.code_key), store, prices)
+    add_ingest(api, settings, store, run_for)
     return api
 
 
@@ -115,7 +118,7 @@ def put_away(jobs: list[Callable[[], None]]) -> None:
 
 def recorder(key: bytes) -> Jobs:
     """What the helper process does."""
-    return {"scrub": Scrubber(NameFinder(), key), "run_for": Stitcher(key).run_for}
+    return {"scrub": Scrubber(NameFinder(), key), "run_for": Stitchers(key).run_for}
 
 
 def keep_purging(purge: Callable[[], int], every_s: float) -> threading.Thread:

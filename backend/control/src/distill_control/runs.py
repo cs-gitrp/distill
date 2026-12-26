@@ -164,14 +164,15 @@ def _cursor(text: str) -> tuple[float, str]:
 
 def by(route: str) -> str:
     """Who answered: the original model, a small one, the cache, or the original after a small one's try was no use."""
-    return {"student": "small", "escalated": "handed back", "shadow": "small"}.get(route.partition(":")[0], route)
+    who = {"student": "small", "escalated": "handed back", "shadow": "small", "import": "original"}
+    return who.get(route.partition(":")[0], route)
 
 
 def _summary(r: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "id": r["id"],
         "at": when(r["began"]),
-        "took_s": round(r["took_s"], 3),
+        "took_s": None if r["took_s"] is None else round(r["took_s"], 3),
         "calls": r["calls"],
         "failed": r["failed"],
         "tasks": list(dict.fromkeys(r["tasks"] or ())),
@@ -207,11 +208,11 @@ def told(run_id: str, rows: Iterable[Mapping[str, Any]], prices: Prices) -> dict
             del call["request"]  # the same as above
             calls[r["shadow_of"]]["copies"].append(call)
     steps = list(calls.values())
-    over = max((r["at"] + r["total_ms"] / 1000 for r in rows if not r["shadow_of"]), default=start)
+    ends = [r["at"] + r["total_ms"] / 1000 for r in rows if not r["shadow_of"] and r["total_ms"] is not None]
     return {
         "id": run_id,
         "at": when(start),
-        "took_s": round(over - start, 3),
+        "took_s": round(max(ends, default=start) - start, 3) if len(ends) == len(steps) else None,
         "put_together": put_together(run_id),
         "input_tokens": _sum(s["input_tokens"] for s in steps),
         "output_tokens": _sum(s["output_tokens"] for s in steps),
@@ -226,6 +227,10 @@ def _sum(numbers: Iterable[Any]) -> Any:
     return None if None in known else round(sum(known), 10)
 
 
+def _seconds(ms: float | None) -> float | None:
+    return None if ms is None else round(ms / 1000, 3)
+
+
 def _call(r: Mapping[str, Any], start: float, prices: Prices, earlier: list[list[str]]) -> dict[str, Any]:
     price, used_in, used_out = prices.models.get(r["model"] or ""), r["input_tokens"], r["output_tokens"]
     usd: float | None = 0.0  # a small model costs its machine and the cache nothing: neither is on the provider's bill
@@ -235,8 +240,8 @@ def _call(r: Mapping[str, Any], start: float, prices: Prices, earlier: list[list
     out = {
         "id": r["id"],
         "after_s": round(r["at"] - start, 3),
-        "took_s": round(r["total_ms"] / 1000, 3),
-        "first_word_s": None if r["first_word_ms"] is None else round(r["first_word_ms"] / 1000, 3),
+        "took_s": _seconds(r["total_ms"]),
+        "first_word_s": _seconds(r["first_word_ms"]),
         "task": r["task"],
         "asked_of": r["model"],
         "by": by(r["route"]),
