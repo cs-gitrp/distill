@@ -1,0 +1,187 @@
+{
+  "eval": "L7.fidelity",
+  "date": "2026-12-26",
+  "commit": "7196f005d81c5bc800b62b245d43764c51f11c8d",
+  "rule": "evals/bars/2026-12-26-phase3-env-fidelity.json",
+  "by": "backend/tools/measure_fidelity.py",
+  "about": "1400 runs of the made-up shop. Everything in it is invented: a check of the machinery, not of an app.",
+  "not_measured": [
+    "F3: no model has been chosen to play a tool"
+  ],
+  "episodes": 1400,
+  "left_out": {},
+  "calls_beside": 280,
+  "tool_calls": 2000,
+  "replayed_from_their_own_recording": {
+    "tried": 1400,
+    "the_same": 1400
+  },
+  "tools": {
+    "convert": {
+      "F0": {
+        "asked": 200,
+        "answered": 200,
+        "runs": 200,
+        "fields": 1.0,
+        "fields_95": [
+          1.0,
+          1.0
+        ],
+        "text": null,
+        "text_95": null,
+        "whole": 1.0,
+        "whole_95": [
+          1.0,
+          1.0
+        ],
+        "steady": true,
+        "open": true
+      },
+      "F1": {
+        "asked": 200,
+        "answered": 200,
+        "runs": 200,
+        "fields": 1.0,
+        "fields_95": [
+          1.0,
+          1.0
+        ],
+        "text": null,
+        "text_95": null,
+        "whole": 1.0,
+        "whole_95": [
+          1.0,
+          1.0
+        ],
+        "steady": null,
+        "open": true
+      },
+      "F2": {
+        "asked": 0,
+        "answered": 0,
+        "runs": 0,
+        "fields": null,
+        "fields_95": null,
+        "text": null,
+        "text_95": null,
+        "whole": null,
+        "whole_95": null,
+        "steady": null,
+        "open": false
+      }
+    },
+    "get_order": {},
+    "search_help": {
+      "F0": {
+        "asked": 400,
+        "answered": 400,
+        "runs": 400,
+        "fields": null,
+        "fields_95": null,
+        "text": 1.0,
+        "text_95": [
+          1.0,
+          1.0
+        ],
+        "whole": 1.0,
+        "whole_95": [
+          1.0,
+          1.0
+        ],
+        "steady": true,
+        "open": true
+      },
+      "F1": {
+        "asked": 400,
+        "answered": 377,
+        "runs": 377,
+        "fields": null,
+        "fields_95": null,
+        "text": 1.0,
+        "text_95": [
+          1.0,
+          1.0
+        ],
+        "whole": 1.0,
+        "whole_95": [
+          1.0,
+          1.0
+        ],
+        "steady": null,
+        "open": true
+      },
+      "F2": {
+        "asked": 337,
+        "answered": 337,
+        "runs": 318,
+        "fields": null,
+        "fields_95": null,
+        "text": 1.0,
+        "text_95": [
+          1.0,
+          1.0
+        ],
+        "whole": 1.0,
+        "whole_95": [
+          1.0,
+          1.0
+        ],
+        "steady": null,
+        "open": true
+      }
+    },
+    "stock": {
+      "F0": {
+        "asked": 200,
+        "answered": 200,
+        "runs": 200,
+        "fields": 0.5125,
+        "fields_95": [
+          0.5025,
+          0.525
+        ],
+        "text": null,
+        "text_95": null,
+        "whole": 0.025,
+        "whole_95": [
+          0.005,
+          0.05
+        ],
+        "steady": true,
+        "open": false
+      },
+      "F1": {
+        "asked": 200,
+        "answered": 200,
+        "runs": 200,
+        "fields": 0.5,
+        "fields_95": [
+          0.5,
+          0.5
+        ],
+        "text": null,
+        "text_95": null,
+        "whole": 0.0,
+        "whole_95": [
+          0.0,
+          0.0
+        ],
+        "steady": null,
+        "open": false
+      },
+      "F2": {
+        "asked": 0,
+        "answered": 0,
+        "runs": 0,
+        "fields": null,
+        "fields_95": null,
+        "text": null,
+        "text_95": null,
+        "whole": null,
+        "whole_95": null,
+        "steady": null,
+        "open": false
+      }
+    }
+  }
+}

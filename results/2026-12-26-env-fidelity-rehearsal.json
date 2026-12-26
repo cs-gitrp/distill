@@ -1,0 +1,52 @@
+{
+  "eval": "L7.fidelity",
+  "date": "2026-12-26",
+  "commit": "7196f005d81c5bc800b62b245d43764c51f11c8d",
+  "rule": "evals/bars/2026-12-26-phase3-env-fidelity.json",
+  "by": "backend/tools/measure_fidelity.py",
+  "about": "A rehearsal: DocuMind's agent with a very small model in the teacher's place, and made-up questions about public documents. Far too few runs to open anything; it shows that the recordings can be read and played again.",
+  "not_measured": [
+    "F3: no model has been chosen to play a tool",
+    "F0: DocuMind's search needs its models and the documents"
+  ],
+  "episodes": 8,
+  "left_out": {
+    "the run has no loop with tools": 2
+  },
+  "calls_beside": 2,
+  "tool_calls": 8,
+  "replayed_from_their_own_recording": {
+    "tried": 8,
+    "the_same": 8
+  },
+  "tools": {
+    "search_document": {
+      "F1": {
+        "asked": 8,
+        "answered": 0,
+        "runs": 0,
+        "fields": null,
+        "fields_95": null,
+        "text": null,
+        "text_95": null,
+        "whole": null,
+        "whole_95": null,
+        "steady": null,
+        "open": false
+      },
+      "F2": {
+        "asked": 16,
+        "answered": 0,
+        "runs": 0,
+        "fields": null,
+        "fields_95": null,
+        "text": null,
+        "text_95": null,
+        "whole": null,
+        "whole_95": null,
+        "steady": null,
+        "open": false
+      }
+    }
+  }
+}
