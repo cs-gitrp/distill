@@ -19,6 +19,9 @@ a delay it could have seen.
 `2026-12-26-l1-cache.json`: whether the answer cache ever takes another question for the same one. `-practice.json` is the
 half the rules were made on, with the two embedding models that were compared.
 
+`2026-12-26-teacher-opinion-cases.json`: the teacher itself, asked the four must-pass cases on which people may disagree. It
+passes all four, 12 times of 12, so they count for a student as well.
+
 `2026-12-26-env-fidelity-*.json`: how often a practice environment's tools answer as they did in the recording, per tool
 and per way of answering. One file is a made-up shop, the other the rehearsal's runs; neither is evidence about real ones.
 
