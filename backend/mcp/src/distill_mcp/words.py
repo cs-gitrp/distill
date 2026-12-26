@@ -173,11 +173,12 @@ def board(found: dict[str, Any]) -> str:
         return "Nothing is recorded that the original model answered, so there are no jobs to show."
     jobs = [_job(j) for j in found["jobs"]]
     shown = fitting(jobs, ROOM)
+    days = found["seen_for_s"] / 86_400
     words = (
-        f"Jobs: {len(jobs)}, the biggest bill first ({len(shown)} shown), in {int(found['calls'])} calls that the "
-        f"original model answered over {found['seen_for_s'] / 86_400:.1f} days. Calls that belong "
-        f"to no job: {int(found['without_a_job'])}. Money is what the provider charged; nothing here is a saving or a chance of success, which "
-        f"Distill doesn't know. {IN_THE_WAY}"
+        f"Jobs: {len(jobs)}, the biggest bill first ({len(shown)} shown). Counted from what the original model "
+        f"answered, over {f'{days:.1f} days' if days >= 1 else 'less than a day'}: calls {int(found['calls'])}, of "
+        f"them in no job {int(found['without_a_job'])}. Money is what the provider charged; nothing here is a saving "
+        f"or a chance of success, which Distill doesn't know. {IN_THE_WAY}"
     )
     return fenced(words, shown)
 
