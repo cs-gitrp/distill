@@ -18,12 +18,13 @@ import json
 from collections import Counter
 from collections.abc import Hashable, Mapping, Sequence
 from dataclasses import asdict, dataclass, fields
+from statistics import NormalDist
 from typing import Any, Literal
 
 import numpy as np
 from distill_envs.judged import ITEMS, KAPPA, Checked
 
-from distill_evals.corrected import A_DIFFERENCE, Estimate, codes, sampled
+from distill_evals.corrected import A_DIFFERENCE, Estimate, Z, codes, sampled
 from distill_evals.decide import Gate
 from distill_evals.judge import Tried, apart
 from distill_evals.labels import CANT_TELL, Draw, Refused, Row, pairs, standing
@@ -33,6 +34,7 @@ SECOND_LABEL = 10
 UNCLEAR = 0.10
 MOVED = 0.05  # share of verdicts that may change when the order does, or when the text gives one
 RESAMPLES = 2_000
+CURVE = NormalDist()
 
 Allowed = Literal["may", "refused", "cant_tell"]
 
@@ -236,7 +238,9 @@ def calibrate(
 def agreement(
     a: Sequence[str], b: Sequence[str], conversations: Sequence[Hashable], weights: Sequence[float] | None = None
 ) -> Estimate:
-    """Cohen's kappa with a 95% interval, whole conversations drawn again."""
+    """Cohen's kappa with a 95% interval: whole conversations drawn again, and the ends corrected for how lopsided what
+    comes out is (Efron's BCa). Two raters who never differed yet may differ on the next item, so the lower end is
+    never above the kappa they would have with one more of every kind of mistake."""
     if len(a) != len(b) or not a:
         raise ValueError("two raters, the same items, at least one")
     names = {name: n for n, name in enumerate(sorted({*a, *b}))}
@@ -245,10 +249,23 @@ def agreement(
     groups = int(talks.max()) + 1
     tables = np.zeros((groups, k * k))
     np.add.at(tables, (talks, x * k + y), w)
+    whole = tables.sum(axis=0)
+    value = float(_kappas(whole[None], k)[0])
+    if k == 1:
+        return Estimate(value, value, value, len(a))
+
     alike, often = np.unique(tables, axis=0, return_counts=True)  # drawing how often each comes up is quicker
     draws = np.random.default_rng(0).multinomial(groups, often / groups, RESAMPLES)
-    low, high = np.quantile(_kappas(draws @ alike, k), [0.025, 0.975])
-    return Estimate(float(_kappas(tables.sum(axis=0)[None], k)[0]), float(low), float(high), len(a))
+    again = _kappas(draws @ alike, k)
+    pull = tables @ _pulls(whole / whole.sum(), k, value)
+    square = float((pull**2).sum())
+    lean = float((pull**3).sum()) / (6 * square**1.5) if square > 0 else 0.0
+    below = float((again < value - 1e-12).mean() + (again <= value + 1e-12).mean()) / 2
+    middle = CURVE.inv_cdf(min(1 - 1 / RESAMPLES, max(1 / RESAMPLES, below)))
+    ends = (middle + z for z in (-Z, Z))
+    low, high = np.quantile(again, [CURVE.cdf(middle + e / (1 - lean * e)) for e in ends])
+    mistakes = (1 - np.eye(k)).ravel() * 2 / (k * (k - 1)) * w.mean()
+    return Estimate(value, float(min(low, _kappas((whole + mistakes)[None], k)[0])), float(high), len(a))
 
 
 def _kappas(tables: Any, k: int) -> Any:
@@ -256,3 +273,13 @@ def _kappas(tables: Any, k: int) -> Any:
     same, chance = np.trace(t, axis1=1, axis2=2), (t.sum(axis=2) * t.sum(axis=1)).sum(axis=1)
     with np.errstate(divide="ignore", invalid="ignore"):
         return np.where(chance < 1 - 1e-12, (same - chance) / (1 - chance), 0.0)
+
+
+def _pulls(share: Any, k: int, kappa: float) -> Any:
+    """How far one more item in each cell of the table moves kappa (Fleiss, Cohen and Everitt 1969)."""
+    t = share.reshape(k, k)
+    a, b = t.sum(axis=1), t.sum(axis=0)
+    same, chance = float(np.trace(t)), float(a @ b)
+    if chance >= 1 - 1e-12:
+        return np.zeros(k * k)
+    return ((np.eye(k) - same - (1 - kappa) * (b[:, None] + a[None, :] - 2 * chance)) / (1 - chance)).ravel()

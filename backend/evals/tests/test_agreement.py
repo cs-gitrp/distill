@@ -65,6 +65,25 @@ def test_kappa_is_the_one_the_rewards_use():
     assert agreement(["yes"] * 9 + ["no"], ["yes"] * 10, range(10)).mean == 0
 
 
+def test_its_interval_is_as_wide_as_the_published_formula_says():
+    a, b = list(TRUTH.values()), list(wrong(TRUTH, 0.15).values())
+    found = agreement(a, b, range(210))
+    t = np.array([[sum((p, q) == (x, y) for p, q in zip(a, b, strict=True)) for y in WORTH] for x in WORTH]) / 210
+    row, col, k = t.sum(axis=1), t.sum(axis=0), found.mean
+    chance = float(row @ col)
+    same = sum(t[i, i] * (1 - (row[i] + col[i]) * (1 - k)) ** 2 for i in range(2))
+    apart = (1 - k) ** 2 * sum(t[i, j] * (col[i] + row[j]) ** 2 for i, j in ((0, 1), (1, 0)))
+    error = ((same + apart - (k - chance * (1 - k)) ** 2) / 210) ** 0.5 / (1 - chance)
+    assert found.high - found.low == pytest.approx(2 * 1.96 * error, rel=0.06)
+
+
+def test_no_mistake_so_far_is_no_proof_that_there_are_none():
+    a = ["no"] * 6 + ["yes"] * 194
+    assert agreement(a, a, range(200)).low < 0.87 and agreement(a, a, range(200)).high == 1
+    many = ["no", "yes"] * 1000
+    assert agreement(many, many, range(2000)).low > 0.99
+
+
 def test_conversations_and_weights_count_in_its_interval():
     a, b = list(TRUTH.values()), list(wrong(TRUTH, 0.15).values())
     once = agreement(a, b, range(210))
