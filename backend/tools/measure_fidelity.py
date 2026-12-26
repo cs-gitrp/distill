@@ -1,10 +1,10 @@
 """Measure how far each way of answering a tool can be believed, and write it to a file in results/.
 
-    python tools/measure_fidelity.py made-up <runs> <out.json>
-    python tools/measure_fidelity.py documind <calls.jsonl> <what it is> <out.json>
+    python tools/measure_fidelity.py made-up <out.json> <runs>
+    python tools/measure_fidelity.py documind <out.json> <what it is> <calls.jsonl> ...
 
 `made-up` is the invented shop of `distill_envs.made_up`: it says that the machinery works, and nothing about any app.
-`documind` is a recording of the traffic job. Only one of synthetic traffic is taken, because its texts aren't scrubbed
+`documind` is recordings of the traffic job. Only synthetic traffic is taken, because its texts aren't scrubbed
 here. The bars and how it counts are in evals/bars/2026-12-26-phase3-env-fidelity.json. No recorded text is written.
 
 A simulated tool (F3) isn't measured: it needs a language model, and none has been chosen for it.
@@ -54,8 +54,9 @@ def report(found: Found, kinds: Mapping[str, Kind], ways: Ways) -> dict[str, Any
 
 
 def main(args: Sequence[str]) -> None:
-    if args[0] == "made-up":
-        runs, out = int(args[1]), Path(args[2])
+    what, out = args[0], Path(args[1])
+    if what == "made-up":
+        runs = int(args[2])
         # the shop as it stands at one hour; what depends on the hour can't agree with the recordings
         ways = Ways(live=lambda: Live("distill_envs.made_up:shop", made_up.start_of(0)))
         body = report(made_up.unscrubbed(made_up.runs(runs)), made_up.KINDS, ways)
@@ -63,7 +64,7 @@ def main(args: Sequence[str]) -> None:
             f"{runs} runs of the made-up shop. Everything in it is invented: a check of the machinery, not of an app."
         )
     else:
-        calls, about, out = list(events(Path(args[1]))), args[2], Path(args[3])
+        about, calls = args[2], [c for path in args[3:] for c in events(Path(path))]
         if any(c.tenant != "synthetic" for c in calls):
             raise SystemExit("this recording isn't synthetic, so it has to come through the scrubber first")
         found = made_up.unscrubbed(calls, chains=[documind.read])
@@ -71,7 +72,7 @@ def main(args: Sequence[str]) -> None:
     git = ["git", "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"]
     commit = subprocess.run(git, cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
     unmeasured = ["F3: no model has been chosen to play a tool"]
-    if args[0] != "made-up":
+    if what != "made-up":
         unmeasured.append("F0: DocuMind's search needs its models and the documents")
     head = {
         "eval": "L7.fidelity",
