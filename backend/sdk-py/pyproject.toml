@@ -1,12 +1,9 @@
 [project]
 name = "distill-sdk"
 version = "0.0.0"
-description = "Python SDK: run and outcome headers"
+description = "Groups an app's model calls into runs, says how they went, and brings in the calls it already made"
 requires-python = ">=3.12"
-dependencies = ["distill-core"]
-
-[tool.uv.sources]
-distill-core = { workspace = true }
+dependencies = ["httpx>=0.27"]
 
 [build-system]
 requires = ["hatchling"]

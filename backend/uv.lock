@@ -282,11 +282,11 @@ name = "distill-sdk"
 version = "0.0.0"
 source = { editable = "sdk-py" }
 dependencies = [
-    { name = "distill-core" },
+    { name = "httpx" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "distill-core", editable = "core" }]
+requires-dist = [{ name = "httpx", specifier = ">=0.27" }]
 
 [[package]]
 name = "distill-serving"
