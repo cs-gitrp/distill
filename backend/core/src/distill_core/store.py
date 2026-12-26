@@ -9,6 +9,7 @@ What it guarantees, whoever calls it:
   still on its way) is refused. The blocks are in the same file: an old copy of the file knows nothing of deletions made
   since, so backups of it are not made.
 - **Copies can be checked.** `gone` says which records of an exported set may no longer be used.
+- **People read tags.** `runs` and `run` hand out the display text only, never the stand-ins made for training.
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import json
 import logging
 import re
 import threading
-from collections.abc import Callable, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -41,10 +42,14 @@ CREATE TABLE IF NOT EXISTS requests (
     user_code VARCHAR, conversation_code VARCHAR, shadow_of VARCHAR, first_word_ms DOUBLE);
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS shadow_of VARCHAR;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS first_word_ms DOUBLE;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS no_text VARCHAR;
 CREATE TABLE IF NOT EXISTS sources (tenant VARCHAR NOT NULL, request_id VARCHAR NOT NULL, source_code VARCHAR NOT NULL);
 CREATE TABLE IF NOT EXISTS texts (
     tenant VARCHAR NOT NULL, request_id VARCHAR NOT NULL, side VARCHAR NOT NULL,
     display VARCHAR NOT NULL, train VARCHAR NOT NULL, tags VARCHAR NOT NULL);
+CREATE TABLE IF NOT EXISTS outcomes (
+    tenant VARCHAR NOT NULL, app VARCHAR NOT NULL, run_id VARCHAR NOT NULL, kind VARCHAR NOT NULL,
+    value VARCHAR NOT NULL, told_at DOUBLE NOT NULL, PRIMARY KEY (tenant, app, run_id, kind));
 CREATE TABLE IF NOT EXISTS blocked (
     tenant VARCHAR NOT NULL, kind VARCHAR NOT NULL, code VARCHAR NOT NULL, deleted_at DOUBLE NOT NULL);
 CREATE TABLE IF NOT EXISTS unclean (since DOUBLE NOT NULL);
@@ -98,6 +103,14 @@ class TraceStore:
         except (duckdb.Error, OSError) as e:  # recording goes on; the regular purge tries again
             log.error("store: the file still holds deleted text and could not be rewritten (%s)", type(e).__name__)
 
+    @property
+    def kept_for_days(self) -> float:
+        return self._keep_s / DAY
+
+    @property
+    def keeps_text(self) -> bool:
+        return self._scrub is not None
+
     def close(self) -> None:
         with self._lock:  # not in the middle of a deletion
             self._over = True
@@ -123,8 +136,8 @@ class TraceStore:
         for it; one that arrives in between is still seen, because blocks are looked up after."""
         ready = [(e, self._sides(e)) for e in events if e.keep is not Keep.OFF]
         with self._held(), self._together():
-            for e, sides in ready:
-                self._write_one(e, sides)
+            for e, (sides, why_not) in ready:
+                self._write_one(e, sides, why_not)
 
     @contextlib.contextmanager
     def _together(self) -> Iterator[None]:
@@ -140,20 +153,25 @@ class TraceStore:
                 self._reopen()
             raise
 
-    def _sides(self, e: CaptureEvent) -> tuple[Scrubbed, ...]:
-        whole = e.request_body is not None and e.response_body is not None and e.completed
-        if e.keep is not Keep.CONTENT or self._scrub is None or not whole or e.status != 200:
-            return ()
-        return self._scrub(e.run_id or e.request_id, e.request_body or b"", e.response_body or b"") or ()
+    def _sides(self, e: CaptureEvent) -> tuple[tuple[Scrubbed, ...], str | None]:
+        """The scrubbed text, or why there is none."""
+        if e.keep is not Keep.CONTENT:
+            return (), "counts only"
+        if not e.completed or e.status != 200:
+            return (), "no whole answer"
+        if self._scrub is None or e.request_body is None or e.response_body is None:
+            return (), "counts only"
+        sides = self._scrub(e.run_id or e.request_id, e.request_body, e.response_body)
+        return (sides, None) if sides else ((), "not safely scrubbed")
 
-    def _write_one(self, e: CaptureEvent, sides: tuple[Scrubbed, ...]) -> None:
+    def _write_one(self, e: CaptureEvent, sides: tuple[Scrubbed, ...], why_not: str | None) -> None:
         if self._is_blocked(e):
             return
         used_in, used_out = token_counts(e.usage_tail)
         row = [
             e.request_id, e.tenant, e.app, e.at, e.run_id, e.task, e.endpoint, e.model, e.route, e.status, e.streamed,
             e.completed, e.total_ms, e.upstream_ms, e.overhead_ms, e.first_byte_ms, used_in, used_out, self._source,
-            e.links.user, e.links.conversation, e.shadow_of, e.first_word_ms,
+            e.links.user, e.links.conversation, e.shadow_of, e.first_word_ms, why_not,
         ]  # fmt: skip
         self._db.execute(f"INSERT INTO requests VALUES ({', '.join('?' * len(row))})", row)  # noqa: S608
         for code in e.links.sources:
@@ -175,18 +193,41 @@ class TraceStore:
                 return True
         return False
 
+    def note_outcome(self, tenant: str, app: str, run_id: str, said: Mapping[str, str]) -> bool:
+        """How a run went, as the app tells it. The last word on each kind counts. False if the run was deleted.
+
+        The run itself may still be on its way here, so one nobody has seen yet is no mistake."""
+        with self._held(), self._together():
+            sql = "SELECT 1 FROM blocked WHERE tenant = ? AND kind IN ('run', 'outcome') AND code = ? LIMIT 1"
+            if self._db.execute(sql, [tenant, run_id]).fetchone():
+                return False
+            for kind, value in said.items():
+                row = [tenant, app, run_id, kind, value, self._clock()]
+                self._db.execute("INSERT OR REPLACE INTO outcomes VALUES (?, ?, ?, ?, ?, ?)", row)
+        return True
+
     # forgetting
 
     def delete(self, tenant: str, kind: str, code: str) -> int:
         """Remove every record of a user, conversation, source or run, and block it. Returns how many went."""
         where = FIND[kind]
         with self._held():
-            self._db.execute("INSERT INTO blocked VALUES (?, ?, ?, ?)", [tenant, kind, code, self._clock()])
+            blocked = [tenant, kind, code, self._clock()]
+            self._db.execute("INSERT INTO blocked VALUES (?, ?, ?, ?)", blocked)
+            # what became of these runs goes too, and word of it that is still on its way is refused
+            theirs = f"SELECT DISTINCT run_id FROM requests WHERE tenant = ? AND {where} AND run_id IS NOT NULL"  # noqa: S608
+            runs = [r[0] for r in self._db.execute(theirs, [tenant, code]).fetchall()] + [code] * (kind == "run")
+            if runs:
+                late = "INSERT INTO blocked SELECT ?, 'outcome', unnest(?::VARCHAR[]), ?"
+                self._db.execute(late, [tenant, runs, self._clock()])
+                of_these = "tenant = ? AND run_id IN (SELECT unnest(?::VARCHAR[]))"
+                self._db.execute(f"DELETE FROM outcomes WHERE {of_these}", [tenant, runs])  # noqa: S608
             return self._remove(f"tenant = ? AND {where}", [tenant, code])
 
     def purge(self) -> int:
         """Remove everything past its keeping time."""
         with self._held():
+            self._db.execute("DELETE FROM outcomes WHERE told_at < ?", [self._clock() - self._keep_s])
             return self._remove("started_at < ?", [self._clock() - self._keep_s])
 
     def gone(self, tenant: str, request_ids: Iterable[str]) -> set[str]:
@@ -270,6 +311,63 @@ class TraceStore:
         with self._held():
             rows = self._db.execute(sql, [tenant, self._clock() - self._keep_s, task, task]).fetchall()
         return [dict(zip(names, r, strict=True)) for r in rows]
+
+    def runs(
+        self, tenant: str, app: str, *, task: str | None = None, before: tuple[float, str] | None = None, most: int = 50
+    ) -> list[dict[str, Any]]:
+        """Runs that began before `before` (its start and id), the latest first. Copies made for a small model in
+        shadow are no steps of a run: nobody saw them."""
+        having = "HAVING (began, id) < (?, ?)" if before else ""
+        sql = f"""
+            SELECT coalesce(run_id, request_id) AS id, min(started_at) AS began,
+                max(started_at + total_ms / 1000) - min(started_at) AS took_s, count(*) AS calls,
+                count(*) FILTER (NOT completed OR status <> 200) AS failed,
+                list(task ORDER BY started_at, request_id) FILTER (task IS NOT NULL) AS tasks,
+                list(route ORDER BY started_at, request_id) AS routes,
+                CASE WHEN count(input_tokens) = count(*) THEN sum(input_tokens) END::BIGINT AS input_tokens,
+                CASE WHEN count(output_tokens) = count(*) THEN sum(output_tokens) END::BIGINT AS output_tokens,
+                count(*) FILTER (request_id IN (SELECT request_id FROM texts)) AS with_text
+            FROM requests
+            WHERE tenant = ? AND app = ? AND started_at >= ? AND shadow_of IS NULL
+            GROUP BY ALL {having} {"AND" if having else "HAVING"} (?::VARCHAR IS NULL OR list_contains(tasks, ?))
+            ORDER BY began DESC, id DESC LIMIT ?"""  # noqa: S608 - no value of a caller's is in it
+        args = [tenant, app, self._clock() - self._keep_s, *(before or ()), task, task, most]
+        with self._held():
+            found = self._rows(sql, args)
+            said = self._outcomes(tenant, app, [r["id"] for r in found])
+        return [r | {"outcome": said.get(r["id"], {})} for r in found]
+
+    def run(self, tenant: str, app: str, run_id: str) -> list[dict[str, Any]]:
+        """Every call of a run in the order they were made, with copies made in shadow. Empty when there is none."""
+        sql = """
+            SELECT r.request_id AS id, r.started_at AS at, r.task, r.endpoint, r.model, r.route, r.status, r.completed,
+                r.streamed, r.total_ms, r.first_word_ms, r.overhead_ms, r.input_tokens, r.output_tokens, r.shadow_of,
+                r.no_text, q.display AS request, a.display AS reply, q.tags AS request_tags, a.tags AS reply_tags
+            FROM requests r
+            LEFT JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
+            LEFT JOIN texts a ON a.request_id = r.request_id AND a.tenant = r.tenant AND a.side = 'reply'
+            WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ?
+                AND (r.run_id = ? OR (r.run_id IS NULL AND r.request_id = ?))
+            ORDER BY r.started_at, r.shadow_of IS NOT NULL, r.request_id"""
+        with self._held():
+            return self._rows(sql, [tenant, app, self._clock() - self._keep_s, run_id, run_id])
+
+    def outcome(self, tenant: str, app: str, run_id: str) -> dict[str, str]:
+        with self._held():
+            return self._outcomes(tenant, app, [run_id]).get(run_id, {})
+
+    def _outcomes(self, tenant: str, app: str, runs: list[str]) -> dict[str, dict[str, str]]:
+        sql = """SELECT run_id, kind, value FROM outcomes
+            WHERE tenant = ? AND app = ? AND run_id IN (SELECT unnest(?::VARCHAR[])) ORDER BY kind"""
+        out: dict[str, dict[str, str]] = {}
+        for run, kind, value in self._db.execute(sql, [tenant, app, runs]).fetchall():
+            out.setdefault(run, {})[kind] = value
+        return out
+
+    def _rows(self, sql: str, args: list[Any]) -> list[dict[str, Any]]:
+        found = self._db.execute(sql, args)
+        names = [d[0] for d in found.description]
+        return [dict(zip(names, r, strict=True)) for r in found.fetchall()]
 
     def count(self, tenant: str) -> int:
         with self._held():

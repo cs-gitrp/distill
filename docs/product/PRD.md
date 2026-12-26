@@ -107,7 +107,7 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 
 **Built:** C1 (the first 100 of the 500 test requests come back identical), C4 (what it doesn't find yet: TRD §7.4), C8,
 and of C7 the 90-day limit and deletion by user, conversation or document. **Built, not scored yet:** C3 and C9.
-**Planned:** C2, C5, C6 and the rest of C7.
+C6 is there on Distill's side; no app sends outcomes yet. **Planned:** C2, C5 and the rest of C7.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
