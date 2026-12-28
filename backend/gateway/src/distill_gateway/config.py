@@ -20,9 +20,6 @@ UPSTREAMS = {
 
 
 DAY_MINUTES = 24 * 60
-# The rules for questions in other words were changed after they were scored, and the set they were scored on is used
-# up. No setup may use them until they pass a set nobody has seen (ADR-0012; tools/tests/test_score_cache.py).
-REWORDED_MAY_BE_USED = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,7 +28,6 @@ class Reuse:
 
     seconds: float = 3600.0
     shared: bool = False  # the answers are the same for everybody, so one person may get what another was told
-    reworded: bool = False  # the last message may be worded differently (distill_gateway.wording)
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,7 +80,7 @@ def from_env(env: Mapping[str, str]) -> Settings:
     """`DISTILL_APPS` is a JSON list; keys and upstream keys are named by variable, never written in it.
 
     An app may name tasks whose answers can be given again, each with its own terms; `{}` stands for these:
-    `"cache": {"faq": {"minutes": 60, "shared": false, "reworded": false}}`.
+    `"cache": {"faq": {"minutes": 60, "shared": false}}`.
     """
     apps: dict[str, App] = {}
     for row in json.loads(env.get("DISTILL_APPS", "[]")):
@@ -110,17 +106,15 @@ def _app(row: Mapping[str, Any], env: Mapping[str, str]) -> App:
 
 def _reuse(task: str, terms: Any) -> Reuse:
     """A typing mistake here could show one person's answer to another, so nothing unclear is let through."""
-    known = {"minutes": 60, "shared": False, "reworded": False}
+    known = {"minutes": 60, "shared": False}
     if not task or not isinstance(terms, dict) or terms.keys() - known.keys():
         raise ValueError(f"cache for {task!r}: only {', '.join(known)} can be set, for a task with a name")
-    minutes, shared, reworded = (known | terms).values()
-    if not isinstance(shared, bool) or not isinstance(reworded, bool):
-        raise ValueError(f"cache for {task!r}: shared and reworded are true or false")
-    if reworded and not REWORDED_MAY_BE_USED:
-        raise ValueError(f"cache for {task!r}: reworded is closed until its rules pass a second set of questions")
+    minutes, shared = (known | terms).values()
+    if not isinstance(shared, bool):
+        raise ValueError(f"cache for {task!r}: shared is true or false")
     if isinstance(minutes, bool) or not isinstance(minutes, int | float) or not 0 < minutes <= DAY_MINUTES:
         raise ValueError(f"cache for {task!r}: minutes go up to {DAY_MINUTES}, a day")
-    return Reuse(minutes * 60.0, shared, reworded)
+    return Reuse(minutes * 60.0, shared)
 
 
 def need(env: Mapping[str, str], name: str) -> str:

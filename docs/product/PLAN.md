@@ -201,8 +201,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 | 42 | **M2** opportunity board: savings estimate, heuristic distillability, "can't tell yet: N more runs" | Board shows N from EVALS §4.4 |
 | 43 | **M1** mining v2: bge-m3, UMAP and HDBSCAN for the calls v1 leaves over, slice ids that stay the same; **C8** embedding check for paraphrases; **M3** LightGBM predictor scaffold (trains once ≥ 30 outcomes; "experimental" label until then) | Purity ≥ 0.85 with those calls included; ids unchanged on a second run; a planted paraphrase of a benchmark question caught; calibration report code ready; label shown |
 
-- [x] L1/S5 answer cache: exact, and reworded by rules (0 of 489 near-misses wrong, 14% of the rewordings found)
-- [ ] L1 a second set of near-misses, written against the rules by somebody else. `reworded` is closed until it passes
+- [x] L1/S5 answer cache for the same request. For other wordings, rules were tried, passed their bar (0 of 771 near-misses
+      wrong) and found 3 of 337 rewordings somebody else had written, so they were taken out (ADR-0012)
 - [ ] L2 cheaper-model rung
 - [ ] L3 GEPA rung
 - [ ] L6 tutor

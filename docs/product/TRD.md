@@ -761,7 +761,7 @@ router below.
 
 ### 7.17 Cache (L1, S5)
 
-**Built, off until an app's setup names the task** (`cache.py`, `answers.py`, `wording.py`,
+**Built, off until an app's setup names the task** (`cache.py`, `answers.py`,
 [ADR-0012](../../adr/0012-the-answer-cache.md)).
 
 - The same person gets the same answer to the same request again, from memory, for up to a day. The key covers the whole
@@ -769,9 +769,8 @@ router below.
 - Only whole answers of the original model that the app can read are kept. A student's never are, so a rollback leaves
   none behind.
 - `/v1/forget` empties the cache before it says 200. A call that a deletion couldn't find again isn't cached.
-- `reworded` also takes a last message in other words, when its plain form is the same. Rules decide that, and no
-  embedding model: two were compared, and neither was safe. The gateway refuses to start with it until the rules pass a
-  second set of pairs, written against them by somebody else.
+- A question in other words goes to the model. Embedding models couldn't tell it from a near-miss, and rules that could
+  found 1% of the rewordings somebody else had written.
 
 **Not there yet:** sharing the cache between gateway processes.
 

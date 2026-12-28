@@ -142,7 +142,7 @@ first slice is trained before rungs 0-2 exist, so its card can't answer "why not
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
-| L1 | **Rung 0: cache** | P1 | Gives an earlier answer again for repeated work, also when it is worded differently. | False-hit rate < 1% on a paraphrase / near-miss set. |
+| L1 | **Rung 0: cache** | P1 | Gives an earlier answer again when the same person sends the same request. Not when it is worded differently: what we tried was safe and found 1% of the rewordings, so it was left out (ADR-0012). | False-hit rate < 1% on a paraphrase / near-miss set, for anything that takes other wordings. |
 | L2 | **Rung 1: cheaper existing model** (added in planning) | P0 | Before any training, try the slice on cheaper hosted models. Often the answer to "why not just a cheaper API?" is "we tried it first". | Every ladder run records this rung's result. |
 | L3 | **Rung 2: prompt optimisation (DSPy GEPA)** | P0 | Optimised prompt for a small model, no training. | Runs within a token budget; result in the ledger either way. |
 | L4 | **Rung 3: SFT (LoRA)** | P0 | Fine-tune a small model on good runs (filtered by outcome, deduped, capped per end user). | Reproducible from dataset hash + config; model card generated. |

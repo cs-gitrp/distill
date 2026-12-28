@@ -16,9 +16,10 @@ test set.
 `2026-12-25-s6-shadow-isolation.json`: whether a shadow copy makes anyone wait. The widths of its intervals say how small
 a delay it could have seen.
 
-`2026-12-26-l1-cache.json`: whether the answer cache ever takes another question for the same one. `-practice.json` is the
-half the rules were made on, with the two embedding models that were compared. Both are of the first version of the
-rules; they are stricter since (ADR-0012).
+`2026-12-26-l1-cache*.json`: whether rules can tell a question in other words from one that only looks like it. `-practice` is
+the half they were made on, with the two embedding models that were compared; `l1-cache` the author's own test half, with
+the first rules; `-second-set` somebody else's questions, with the stricter last ones. They were safe and found almost
+nothing, so they aren't in the product any more (ADR-0012).
 
 `2026-12-26-engineer-made-up.json`: whether the Engineer keeps the rules and chooses well, on 300 invented jobs in an invented
 lab. No model was trained, so it is no evidence about real ones.
