@@ -1,6 +1,7 @@
 """What may be kept. These rules carry DocuMind's privacy promises, so the default is always to keep less."""
 
 import asyncio
+import threading
 import time
 from types import SimpleNamespace
 
@@ -8,7 +9,7 @@ import httpx
 import pytest
 from conftest import KEY, MemorySink, serve
 from distill_core.codes import Coder
-from distill_core.events import Keep
+from distill_core.events import CaptureEvent, Keep
 from distill_gateway.capture import Capture, keep_for, links_for
 from distill_gateway.config import App, from_env
 from fastapi import FastAPI
@@ -23,8 +24,32 @@ FULL = {
 }
 
 
-def waiting(size=0, **more):
-    return SimpleNamespace(keep=Keep.CONTENT, request_body=None, response_body=b"x" * size, **more)
+def waiting(size=0, name="r"):
+    values = (name, "t", "a", 0.0, "chat/completions", "m", "original", 200, False, True, 1.0, 1.0, 1.0, 1.0)
+    return CaptureEvent(*values, keep=Keep.CONTENT, response_body=b"x" * size)
+
+
+async def until(done):
+    for _ in range(5_000):
+        if done():
+            return
+        await asyncio.sleep(0.001)
+    raise AssertionError("timed out")
+
+
+class InTwoSteps:
+    """A store that takes the counts at once, and long for a text."""
+
+    def __init__(self, slow=lambda: None):
+        self.counts, self.texts, self.slow = [], [], slow
+
+    def write(self, events):
+        self.counts += [e.request_id for e in events]
+        return [e for e in events if e.response_body]
+
+    def add_text(self, event):
+        self.slow()
+        self.texts.append(event.request_id)
 
 
 def app(keep=Keep.CONTENT, explicit=True):
@@ -77,7 +102,7 @@ def test_an_event_the_store_can_not_take_costs_only_itself():
 
         def write(self, events):
             self.calls += 1
-            if any(e.name in self.bad for e in events):
+            if any(e.request_id in self.bad for e in events):
                 raise ValueError("this one")
             self.kept += events
 
@@ -128,9 +153,10 @@ def test_other_work_waits_for_what_has_just_happened_and_never_runs_beside_it():
         return name
 
     async def day():
-        capture = Capture(SimpleNamespace(write=lambda events: work(f"{len(events)} live")), 1000)
+        sink = InTwoSteps(lambda: work("live"))
+        capture = Capture(sink, 1000)
         await capture.start()
-        live = waiting()
+        live = waiting(1)
         first = asyncio.create_task(capture.in_between(lambda: work("first"), 0.01))  # it has begun by then
         await asyncio.sleep(0)
         late = asyncio.create_task(capture.in_between(lambda: work("late"), 0.02))
@@ -138,6 +164,8 @@ def test_other_work_waits_for_what_has_just_happened_and_never_runs_beside_it():
         await asyncio.sleep(0.02)
         capture.put(live)
         capture.put(live)
+        await asyncio.sleep(0.01)
+        assert len(sink.counts) == 2 and not done  # that they happened is stored at once
         assert (await first, await second) == ("first", "second")
         with pytest.raises(TimeoutError):
             await late
@@ -151,7 +179,7 @@ def test_other_work_waits_for_what_has_just_happened_and_never_runs_beside_it():
             await last
 
     asyncio.run(day())
-    assert done == ["first", "2 live", "second", "1 live"]
+    assert done == ["first", "live", "live", "second", "live"]
 
 
 def test_other_work_can_run_out_of_time_at_any_moment_and_the_recorder_goes_on():
@@ -248,14 +276,76 @@ def test_settings_name_keys_and_never_show_them():
 
 def test_long_records_leave_the_oldest_behind_and_go_out_in_small_batches():
     batches = []
-    capture = Capture(SimpleNamespace(write=lambda events: batches.append([e.name for e in events])), 100, 30_000_000)
+
+    def write(events):
+        batches.append([(e.request_id, bool(e.response_body)) for e in events])
+
+    capture = Capture(SimpleNamespace(write=write), 100, 30_000_000)
     for name in "abcdefg":
         capture.put(waiting(6_000_000, name=name))
-    assert (capture.dropped, capture._waiting) == (2, 30_000_000)
+    assert (capture.texts_dropped, capture._waiting) == (2, 30_000_000)
     assert capture.lift(15_000_000) and not capture.lift(1)  # replies that come in may take half of the room
     capture.put(waiting(6_000_000, name="h"))
-    assert (capture.dropped, capture._waiting) == (6, 12_000_000)
+    assert (capture.texts_dropped, capture._waiting) == (6, 12_000_000)
     capture.put_down(15_000_000)
     capture.put(waiting(6_000_000, name="i"))
     asyncio.run(capture.stop())
-    assert batches == [["g", "h"], ["i"]] and (capture._waiting, capture._coming) == (0, 0)
+    assert batches == [[*((n, False) for n in "abcdef"), ("g", True), ("h", True)], [("i", True)]]
+    assert (capture.dropped, capture._waiting, capture._coming) == (0, 0, 0)
+
+
+def test_no_call_waits_for_the_text_of_another():
+    async def day():
+        go = threading.Event()
+        sink = InTwoSteps(lambda: go.wait(10))
+        capture = Capture(sink, 50)
+        await capture.start()
+        capture.put(waiting(5, "first"))
+        await until(lambda: capture.stats()["texts_waiting"])
+        for n in range(200):
+            capture.put(waiting(n % 2, str(n)))
+            await asyncio.sleep(0.001)
+        await until(lambda: capture.written == 201)
+        assert len(sink.counts) == 201 and capture.dropped == 0 and sink.texts == []
+        # there is room for 50 texts beside the one in hand: the last ones, as the oldest go first
+        assert (capture.texts_dropped, capture.stats()["texts_waiting"], capture._waiting) == (50, 51, 55)
+        go.set()
+        await capture.stop()
+        assert sink.texts == ["first", *map(str, range(101, 200, 2))]
+        assert (capture.stats()["texts_done"], capture._waiting) == (51, 0)
+
+    asyncio.run(day())
+
+
+def test_a_stop_writes_all_counts_and_only_the_texts_there_is_time_for(caplog):
+    async def day():
+        sink = InTwoSteps(lambda: time.sleep(0.1))
+        capture = Capture(sink, 1000)
+        await capture.start()
+        for n in range(300):
+            capture.put(waiting(1, str(n)))
+        await capture.stop(texts_s=0.35)
+        return sink
+
+    sink = asyncio.run(day())
+    assert len(sink.counts) == 300 and 2 <= len(sink.texts) <= 5
+    assert "texts were not scrubbed before the end" in caplog.text
+
+
+def test_a_text_the_store_can_not_take_costs_only_itself():
+    def third():
+        count.append(1)
+        if len(count) == 3:
+            raise OSError("Asha")
+
+    async def day(sink):
+        capture = Capture(sink, 100)
+        for n in range(5):
+            capture.put(waiting(1, str(n)))
+        await capture.stop()
+        assert (capture.written, capture.failed, capture.texts, capture.texts_dropped) == (5, 0, 4, 1)
+        assert capture._waiting == 0
+
+    count, sink = [], InTwoSteps(third)
+    asyncio.run(day(sink))
+    assert sink.texts == ["0", "1", "3", "4"]

@@ -77,7 +77,7 @@ class MemorySink:
         self.events = []
 
     def write(self, events):
-        self.events += events
+        self.events += events  # with their text, so nothing is left for `add_text`
 
 
 @pytest.fixture

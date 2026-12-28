@@ -156,7 +156,7 @@ def test_whatever_the_distill_server_answers_the_model_gets_a_plain_sentence(too
 
 @pytest.mark.parametrize("number", [b"NaN", b"Infinity", b"-1e999"])
 def test_what_is_no_number_is_never_shown_as_a_count(number):
-    counts = b'{"written":1,"waiting":0,"dropped":0,"failed":0}'
+    counts = b'{"written":1,"waiting":0,"dropped":0,"failed":0,"texts_waiting":0,"texts_dropped":0}'
     body = b'{"store":true,"capture":%b,"cache":{"hits":%b,"misses":0},"shadows_skipped":0,"too_many_open":0}'
 
     async def look():

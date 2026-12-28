@@ -100,7 +100,8 @@ def measure(rate: int, seconds: int, turns: str, takes: float, key: str) -> dict
         added = {k: round(found[way][k] - found["direct"][k], 2) for k in ("p50", "p95", "p99")}
         found[f"added_by_{way}"] = added | {"p99_of_each_round": [round(x, 2) for x in rounds]}
     found["processors_busy"] = {part: round((used[part] - before[part]) / took, 2) for part in used}
-    found["records"] = {k: have[k] - had[k] for k in ("written", "dropped", "failed")}  # with the ten seconds before
+    ends = "written", "dropped", "failed", "texts_done", "texts_dropped"
+    found["records"] = {k: have[k] - had[k] for k in ends}  # with the ten seconds before
     found["passed"] = found["not_sent"] == 0 and all(
         found[way]["failed"] == 0 and found[f"added_by_{way}"]["p99"] < BAR["value"] for way in ours
     )

@@ -105,9 +105,15 @@ def until(done, seconds=20):
         time.sleep(0.02)
 
 
+def recorded(http, url):
+    """How many calls, once their text is there too."""
+    now = http.get(f"{url}/v1/health").json()["capture"]
+    return None if now["texts_waiting"] else now["written"]
+
+
 def test_the_whole_story(env, models, tmp_path, monkeypatch):
     world, _ = models
-    monkeypatch.setattr(server, "recorder", helper_jobs.recorder)
+    monkeypatch.setattr(server, "scrubbing", helper_jobs.scrubbing)
     monkeypatch.setattr(patrol, "LOOK_EVERY_S", 0.05)
     http = httpx.Client(headers={"Authorization": "Bearer dk"}, timeout=20)
 
@@ -129,7 +135,7 @@ def test_the_whole_story(env, models, tmp_path, monkeypatch):
         # watching: people get the original, and the small model a copy, but not of prompts it never learnt
         assert ask(url, "c0") == "original"
         assert ask(url, "c0", "Translate this") == "original"
-        until(lambda: http.get(f"{url}/v1/health").json()["capture"]["written"] == 3)
+        until(lambda: recorded(http, url) == 3)
         assert sorted(who for who, _ in world.asked) == ["big", "big", "small"]
         # let in by the person with the key, for this card
         body = {"tenant": "documind", "app": "web", "task": "rewrite", "card": env["hash"]}
@@ -140,7 +146,7 @@ def test_the_whole_story(env, models, tmp_path, monkeypatch):
         routes = [ask(url, f"c{n}") for n in range(300)]
         mine = [f"c{n}" for n, r in enumerate(routes) if r == f"student:{MODEL}"]
         assert 0 < len(mine) < 15 and set(routes) == {"original", f"student:{MODEL}"}
-        until(lambda: http.get(f"{url}/v1/health").json()["capture"]["written"] == 303)
+        until(lambda: recorded(http, url) == 303)
 
     world.right = False  # readable, quick and wrong, from now on
     with serve(server.from_environment(env)) as url:  # after a restart it goes on, and is checked first
@@ -148,7 +154,7 @@ def test_the_whole_story(env, models, tmp_path, monkeypatch):
         assert "pets-1" in look(url)["history"][-1]["why"]
         assert ask(url, mine[0]) == "original"
         until(lambda: any("Rolled back" in a and "pets-1" in a for a in world.alerts))
-        until(lambda: http.get(f"{url}/v1/health").json()["capture"]["written"] == 1)
+        until(lambda: recorded(http, url) == 1)
 
     with serve(server.from_environment(env)) as url:  # and stays out
         assert look(url)["stage"] == "rolled_back"
@@ -164,7 +170,7 @@ def test_a_model_with_its_own_instructions_gets_only_what_they_were_made_for(env
     """Its answers are judged, its must-pass cases asked and its slips made good as for any other model. The app's own
     request is what the original answers, before and after."""
     world, _ = models
-    monkeypatch.setattr(server, "recorder", helper_jobs.recorder)
+    monkeypatch.setattr(server, "scrubbing", helper_jobs.scrubbing)
     monkeypatch.setattr(patrol, "LOOK_EVERY_S", 0.05)
     card = json.loads((tmp_path / "card.json").read_text())
     card["serves"]["words"] = {"opening": "Say the last message in full", "ending": "\nJSON only"}

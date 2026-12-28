@@ -284,7 +284,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] Argo Rollouts
 - [ ] Redpanda + ClickHouse + driver tests
 - [x] Chaos + k6 (26 Dec 2026: every chaos bar met; overhead met at 50 a second, 6 of 9 times at 200, missed at 1,000)
-- [ ] Records written many at a time, then the recorder as a process of its own (what the 1,000 a second need first: ADR-0014)
+- [x] Records written many at a time, and before their text is scrubbed (28 Dec 2026, ADR-0014: under half of the processor time at 150 calls a second, and four long texts a second no longer hold up the counts)
+- [ ] The recorder as a process of its own (what 1,000 a second need next: ADR-0014)
 - [ ] K1/K2 drift + triggers
 - [ ] K3 registry + lineage (engine done 26 Dec 2026, in the trace store instead of MLflow: ADR-0022; its screen and the first real model are left)
 - [ ] K4 FinOps + dashboards + SLO alerts

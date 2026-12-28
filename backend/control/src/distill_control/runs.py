@@ -18,7 +18,7 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import Any
 
-from distill_core.store import TraceStore
+from distill_core.store import LATER, TraceStore
 from distill_core.tools import offered
 from distill_evals.board import board
 from distill_gateway.app import SMALL, error, read_within
@@ -28,6 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 PAGE, MOST = 50, 200
+LATEST_S = 3600.0  # the longest line of texts that the server lets wait is scrubbed in half of that
 SETTINGS = ("temperature", "max_tokens", "max_completion_tokens", "reasoning_effort", "response_format", "tool_choice")
 
 
@@ -115,7 +116,7 @@ def add_runs(
         if not rows:
             return error(404, "No such run. It may have been deleted, or be past its keeping time.", "unknown_run")
         outcome = await run_in_threadpool(store.outcome, app.tenant, app.name, run_id)
-        return JSONResponse(told(run_id, rows, prices) | {"outcome": _read_outcome(outcome)})
+        return JSONResponse(told(run_id, rows, prices, store.now()) | {"outcome": _read_outcome(outcome)})
 
     @api.post("/v1/runs/{run_id:path}/outcome", response_model=None)
     async def outcome(request: Request, run_id: str) -> Response:
@@ -201,14 +202,14 @@ def when(at: float) -> str:
     return datetime.fromtimestamp(at, UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
-def told(run_id: str, rows: Iterable[Mapping[str, Any]], prices: Prices) -> dict[str, Any]:
+def told(run_id: str, rows: Iterable[Mapping[str, Any]], prices: Prices, now: float) -> dict[str, Any]:
     """One run as a story: its calls in order, each with only what is new in it."""
     rows = list(rows)
     start = min(r["at"] for r in rows)
     calls: dict[str, dict[str, Any]] = {}
     earlier: list[list[str]] = []  # every conversation so far, to say what a call repeats
     for r in rows:
-        call = _call(r, start, prices, earlier)
+        call = _call(r, start, now, prices, earlier)
         if r["shadow_of"] is None:
             calls[r["id"]] = call | {"copies": []}
         elif r["shadow_of"] in calls:
@@ -234,11 +235,17 @@ def _sum(numbers: Iterable[Any]) -> Any:
     return None if None in known else round(sum(known), 10)
 
 
+def _why_not(r: Mapping[str, Any], now: float) -> str:
+    """The text of a call follows its counts, unless the server was stopped or had no room for it any more."""
+    why: str = r["no_text"] or "counts only"
+    return "not scrubbed in time" if why == LATER and now - r["at"] > LATEST_S else why
+
+
 def _seconds(ms: float | None) -> float | None:
     return None if ms is None else round(ms / 1000, 3)
 
 
-def _call(r: Mapping[str, Any], start: float, prices: Prices, earlier: list[list[str]]) -> dict[str, Any]:
+def _call(r: Mapping[str, Any], start: float, now: float, prices: Prices, earlier: list[list[str]]) -> dict[str, Any]:
     price, used_in, used_out = prices.models.get(r["model"] or ""), r["input_tokens"], r["output_tokens"]
     usd: float | None = 0.0  # a small model costs its machine and the cache nothing: neither is on the provider's bill
     if by(r["route"]) in ("original", "handed back"):
@@ -258,7 +265,7 @@ def _call(r: Mapping[str, Any], start: float, prices: Prices, earlier: list[list
         "input_tokens": used_in,
         "output_tokens": used_out,
         "provider_usd": usd,
-        "no_text": None if r["request"] else r["no_text"] or "counts only",
+        "no_text": None if r["request"] else _why_not(r, now),
         "request": None,
         "reply": None,
         "tags": [],

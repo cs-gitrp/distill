@@ -88,6 +88,8 @@ class Scrubbed:
 Row = tuple[Any, ...]
 Ready = tuple[CaptureEvent, tuple[Scrubbed, ...], str | None]  # its scrubbed text, or why there is none
 
+LATER = "not scrubbed yet"  # what a record says of its text until `add_text`, and for good if that never comes
+
 # Given a run id (or request id), the request body and the reply. Returns None if it could not be scrubbed safely.
 Scrubber = Callable[[str, bytes, bytes], tuple[Scrubbed, Scrubbed] | None]
 
@@ -171,7 +173,29 @@ class TraceStore:
     def write(self, events: list[CaptureEvent]) -> None:
         """All or none. Scrubbing is the slow part and happens before the store is locked, so a deletion never waits
         for it; one that arrives in between is still seen, because blocks are looked up after."""
-        ready = [(e, *self._sides(e)) for e in events if e.keep is not Keep.OFF]
+        self._keep([(e, *self._sides(e)) for e in events if e.keep is not Keep.OFF])
+
+    def write_counts(self, events: list[CaptureEvent]) -> list[CaptureEvent]:
+        """All or none, and at once: neither a slow scrubber nor a crash costs the record of a call. Gives back those
+        whose text is still to come, by `add_text`."""
+        ready: list[Ready] = [(e, (), self._why_not(e) or LATER) for e in events if e.keep is not Keep.OFF]
+        return [e for e, _, why_not in self._keep(ready) if why_not is LATER]
+
+    def add_text(self, e: CaptureEvent) -> None:
+        """Only to a record that is there and still waits for it, so one that was deleted meanwhile stays gone."""
+        waits = "tenant = ? AND request_id = ? AND no_text = ?"
+        it = [e.tenant, e.request_id, LATER]
+        with self._held():
+            if not self._db.execute(f"SELECT 1 FROM requests WHERE {waits}", it).fetchone():  # noqa: S608
+                return
+        sides, why_not = self._sides(e)
+        with self._held(), self._together():
+            sql = f"UPDATE requests SET no_text = ? WHERE {waits} RETURNING 1"  # noqa: S608
+            if self._db.execute(sql, [why_not, *it]).fetchone():
+                self._insert("texts", _texts(e, sides))
+
+    def _keep(self, ready: Sequence[Ready]) -> list[Ready]:
+        """Gives back what nobody had deleted before it came."""
         with self._held(), self._together():
             blocked = self._blocked([e for e, _, _ in ready])
             for e in blocked:
@@ -183,6 +207,7 @@ class TraceStore:
             for imported, rows in itertools.groupby(kept, lambda r: r[0].route == "import"):
                 for batch in _no_id_twice(rows) if imported else [list(rows)]:
                     self._write_all(batch, imported)
+            return kept
 
     @contextlib.contextmanager
     def _together(self) -> Iterator[None]:
@@ -198,14 +223,21 @@ class TraceStore:
                 self._reopen()
             raise
 
+    def _why_not(self, e: CaptureEvent) -> str | None:
+        """Why there is no text to scrub."""
+        if e.keep is not Keep.CONTENT:
+            return "counts only"
+        if not e.completed or e.status != 200:
+            return "no whole answer"
+        if self._scrub is None or e.request_body is None or e.response_body is None:
+            return "counts only"
+        return None
+
     def _sides(self, e: CaptureEvent) -> tuple[tuple[Scrubbed, ...], str | None]:
         """The scrubbed text, or why there is none."""
-        if e.keep is not Keep.CONTENT:
-            return (), "counts only"
-        if not e.completed or e.status != 200:
-            return (), "no whole answer"
-        if self._scrub is None or e.request_body is None or e.response_body is None:
-            return (), "counts only"
+        if why_not := self._why_not(e):
+            return (), why_not
+        assert self._scrub and e.request_body is not None and e.response_body is not None  # noqa: S101
         sides = self._scrub(e.run_id or e.request_id, e.request_body, e.response_body)
         return (sides, None) if sides else ((), "not safely scrubbed")
 
@@ -220,8 +252,7 @@ class TraceStore:
                 self._source, e.links.user, e.links.conversation, e.shadow_of, e.first_word_ms, why_not, e.host,
             ))  # fmt: skip
             sources += [(e.tenant, e.request_id, code) for code in e.links.sources]
-            for side, text in zip(("request", "reply"), sides, strict=False):
-                texts.append((e.tenant, e.request_id, side, text.display, text.train, json.dumps(text.tags)))
+            texts += _texts(e, sides)
         if imported:  # it may bring the text of a call of which only counts were kept before
             again = "tenant = ? AND request_id IN (SELECT unnest(?::VARCHAR[]))"
             for tenant, of in itertools.groupby(sorted((r[1], r[0]) for r in requests), lambda r: r[0]):
@@ -556,6 +587,11 @@ class TraceStore:
         return int(row[0]) if row else 0
 
 
+def _texts(e: CaptureEvent, sides: tuple[Scrubbed, ...]) -> list[Row]:
+    named = zip(("request", "reply"), sides, strict=False)
+    return [(e.tenant, e.request_id, side, t.display, t.train, json.dumps(t.tags)) for side, t in named]
+
+
 def _codes(e: CaptureEvent) -> list[tuple[str, str]]:
     """What a deletion could name to reach this record."""
     whose = [("user", e.links.user), ("conversation", e.links.conversation), ("run", e.run_id)]
@@ -586,3 +622,10 @@ def token_counts(tail: bytes) -> tuple[int | None, int | None]:
     """Token counts from the end of a reply, streamed or not. The last mention wins."""
     found = {kind: int(n) for kind, n in COUNTS.findall(tail)}
     return found.get(b"prompt"), found.get(b"completion")
+
+
+class CountsFirst:
+    """The store as the gateway's recorder uses it: what is known of a call at once, its text when scrubbed."""
+
+    def __init__(self, store: TraceStore) -> None:
+        self.write, self.add_text = store.write_counts, store.add_text

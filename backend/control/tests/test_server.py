@@ -52,6 +52,7 @@ def ask(client, *prompts):
         r = client.post("/v1/chat/completions", headers=HEADERS, json={"messages": [{"role": "user", "content": p}]})
         assert r.status_code == 200
         until(lambda before=before: client.app.state.capture.written > before)
+    until(lambda: not client.app.state.capture.stats()["texts_waiting"])
 
 
 def until(done, seconds=5):

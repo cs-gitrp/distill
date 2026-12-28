@@ -16,14 +16,15 @@ import httpx
 import pytest
 from distill_control import ingest
 from distill_control.apart import Apart
-from distill_control.ingest import MOST_BYTES, MOST_CALLS, Stitchers
+from distill_control.ingest import MOST_BYTES, MOST_CALLS
 from distill_control.runs import Prices
 from distill_control.server import build
+from distill_control.stitchers import Stitchers, stitching
 from distill_core.events import CaptureEvent, Keep, Links
 from distill_core.store import TraceStore
 from distill_gateway.config import App, Settings, key_digest
 from fastapi.testclient import TestClient
-from helper_jobs import recorder
+from helper_jobs import scrubbing
 from test_whole_path import serve
 
 PEOPLE = re.compile("Asha Kulkarni|Rohan Mehta")
@@ -73,13 +74,13 @@ def db(tmp_path):
     return tmp_path / "t.duckdb"
 
 
-def whole_server(db, helper=None):
+def whole_server(db, helper=None, sorter=None):
     """The gateway, the scrubber and the store, with a stand-in provider."""
     said = json.dumps(call(0)["response"]).encode()
     upstream = httpx.MockTransport(lambda r: httpx.Response(200, stream=httpx.ByteStream(said)))
     prices = Prices({"big": (1.0, 2.0)}, 0.4)
     client = httpx.AsyncClient(transport=upstream)
-    return build(SETTINGS, str(db), names, client, helper=helper, readers=READERS, prices=prices)
+    return build(SETTINGS, str(db), names, client, helper=helper, sorter=sorter, readers=READERS, prices=prices)
 
 
 @contextmanager
@@ -151,7 +152,7 @@ def test_a_forgotten_name_can_be_filled_in_later(db):
             "kept": 1, "without_text": 0, "already_here": 1, "refused": [], "more_refused": 0,
         }  # fmt: skip
         assert server.add(call(1, "another text")).json()["already_here"] == 1  # what has a text keeps it
-        assert [(r["calls"], r["with_text"]) for r in server.read("/v1/runs")["runs"]] == [(1, 0), (1, 1)]
+        assert sorted((r["calls"], r["with_text"]) for r in server.read("/v1/runs")["runs"]) == [(1, 0), (1, 1)]
         gone = server.post("/v1/forget", headers=key("dk_web"), json={"kind": "source", "id": "d2"})
         assert gone.json() == {"removed": 1}
     assert not on_disk(db, b"peculiar hamster")
@@ -626,8 +627,9 @@ def test_an_exporter_is_asked_to_send_again_what_there_was_no_time_for(server, m
 
 @contextmanager
 def for_real(db, each_s=0.0):
-    """On a port, with the scrubber in a process of its own, as it runs for an app."""
-    with serve(whole_server(db, Apart(partial(recorder, b"k" * 32, PEOPLE.pattern, each_s)))) as url:
+    """On a port, with the scrubber and the stitcher in processes of their own, as it runs for an app."""
+    helper = Apart(partial(scrubbing, b"k" * 32, PEOPLE.pattern, each_s))
+    with serve(whole_server(db, helper, Apart(partial(stitching, b"k" * 32), name="sorter"))) as url:
         yield url
 
 
@@ -718,10 +720,10 @@ def test_live_calls_stay_fast_and_none_is_lost_while_a_history_comes_in(db, tmp_
             beside.append(ask(30 + len(beside)))
         assert "100 taken in now" in finished(command)
         end = time.monotonic() + 30
-        while (at := app.get("/v1/health").json()["capture"])["written"] < 30 + len(beside):
+        while (at := app.get("/v1/health").json()["capture"])["texts_done"] < 30 + len(beside):
             assert time.monotonic() < end, at
             time.sleep(0.05)
-        assert (at["dropped"], at["failed"]) == (0, 0) and len(beside) > 20
+        assert (at["dropped"], at["failed"], at["texts_dropped"]) == (0, 0, 0) and len(beside) > 20
         beside.sort()
         half, most = beside[len(beside) // 2], beside[len(beside) * 95 // 100]
         print(f"alone {alone[15]:.0f} ms, 95% within {alone[28]:.0f}; {len(beside)} calls beside an import "

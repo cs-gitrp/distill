@@ -1,8 +1,9 @@
-"""Does the recorder's thinking (which run a call belongs to, whose details are in it) in a process of its own.
+"""Does the recorder's thinking (which run a call belongs to, whose details are in it) in processes of their own.
 
-Python computes in one thread at a time, so next to the gateway a long prompt would hold up everybody's requests. The
-helper only gets texts and gives texts back. When it dies, hangs or fails, that call's text isn't kept, and the next one
-gets a new helper.
+Python computes in one thread at a time, so next to the gateway a long prompt would hold up everybody's requests. There
+are two, because a name for the run is needed at once and scrubbing takes long. A helper only gets texts and gives texts
+back. When it dies, hangs or fails, that call's text isn't kept or its run isn't known, and the next one gets a new
+helper.
 """
 
 from __future__ import annotations
@@ -31,10 +32,12 @@ class Pipe(Protocol):
 
 
 class Apart:
-    """`make` is called in the helper and gives it its jobs, `scrub` and `run_for`. Raises when that fails."""
+    """`make` is called in the helper and gives it its jobs, such as `scrub` or `run_for`. Raises when that fails."""
 
-    def __init__(self, make: Callable[[], Jobs], limit_s: float = 180.0, start_s: float = 900.0) -> None:
-        self._make, self._limit_s, self._start_s = make, limit_s, start_s
+    def __init__(
+        self, make: Callable[[], Jobs], limit_s: float = 180.0, start_s: float = 900.0, name: str = "scrubber"
+    ) -> None:
+        self._make, self._limit_s, self._start_s, self._name = make, limit_s, start_s, name
         self._lock = threading.Lock()
         self._over = False
         self._helper, self._pipe = self._new()
@@ -67,9 +70,9 @@ class Apart:
                 self._pipe.send((job, args))
                 return _answer(self._pipe, self._helper, self._limit_s)
             except Failed as e:  # it said so itself, and goes on
-                log.warning("not kept: %s failed (%s)", job, e)
+                log.warning("%s: not kept, as %s failed (%s)", self._name, job, e)
             except (OSError, EOFError, RuntimeError) as e:
-                log.error("not kept: the helper that scrubs was lost during %s (%s)", job, type(e).__name__)
+                log.error("%s: not kept, as it was lost during %s (%s)", self._name, job, type(e).__name__)
                 self._end()
             return None
 
@@ -77,7 +80,7 @@ class Apart:
         ours, theirs = multiprocessing.Pipe()
         # started afresh, not copied: a copy of a process with threads can hang
         helper = multiprocessing.get_context("spawn").Process(
-            target=_work, args=(theirs, self._make), name="scrubber", daemon=True
+            target=_work, args=(theirs, self._make), name=self._name, daemon=True
         )
         helper.start()
         theirs.close()
@@ -86,7 +89,7 @@ class Apart:
         except (OSError, EOFError, RuntimeError) as e:
             helper.kill()
             ours.close()
-            raise RuntimeError(f"the scrubber could not be started: {e or type(e).__name__}") from e
+            raise RuntimeError(f"the {self._name} could not be started: {e or type(e).__name__}") from e
         return helper, ours
 
     def _end(self) -> None:

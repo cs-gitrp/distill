@@ -18,7 +18,7 @@ import contextlib
 import json
 import logging
 import time
-from collections import OrderedDict, deque
+from collections import deque
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import replace
 from datetime import datetime
@@ -29,11 +29,10 @@ import duckdb
 from distill_core import clock
 from distill_core.codes import Coder
 from distill_core.events import CaptureEvent, Keep
-from distill_core.store import DAY, TraceStore
+from distill_core.store import DAY, LATER, TraceStore
 from distill_gateway.app import UNREAD, error, read_within
 from distill_gateway.capture import GIVE_UP, Capture, Unclear, keep_for, links_for, plain_id
 from distill_gateway.config import App, Settings
-from distill_learning.stitch import GAP_S, Stitcher
 from fastapi import FastAPI, Request, Response
 from fastapi.responses import JSONResponse
 from starlette.requests import ClientDisconnect
@@ -51,7 +50,6 @@ READ_S = 60.0  # for a request to arrive
 WORK_S = 20.0  # before it is answered, finished or not: a connection that is silent for long gets cut
 OTLP_WORK_S = 8.0  # exporters of spans give up after 10 s
 TURN_S = 0.1  # of calls in a row, before live ones get a chance
-REMEMBERED_APPS = 20
 NEEDED = {"id", "at", "request", "response"}
 FIELDS = NEEDED | {"run", "task", "user", "conversation", "sources", "total_ms", "first_word_ms", "status", "private"}
 NOT_FINISHED = "Not all of it was dealt with. Send the same again: nothing is taken in twice."
@@ -226,7 +224,11 @@ class Batch:
         try:
             # one that is here already is looked at too: the later calls of its run are found by it
             run = e.run_id or self._run_for(e)
-            mends = e.keep is Keep.CONTENT and self._store.keeps_text and self._here.get(e.request_id) == "counts only"
+            mends = (
+                e.keep is Keep.CONTENT
+                and self._store.keeps_text
+                and self._here.get(e.request_id) in ("counts only", LATER)
+            )
             if e.request_id in self._here and not mends:
                 self.already_here += 1
                 return
@@ -432,24 +434,3 @@ def _usage(response: Mapping[str, Any]) -> bytes:
     known = usage if isinstance(usage, dict) else {}
     counts = {k: known.get(k) for k in ("prompt_tokens", "completion_tokens")}
     return json.dumps({k: n for k, n in counts.items() if type(n) is int and 0 <= n < 2**31}).encode()
-
-
-class Stitchers:
-    """Live calls and the history of each app have a stitcher of their own. It forgets a run by the time of the calls
-    after it, so a call from last month and one from today would end each other's runs."""
-
-    def __init__(self, key: bytes) -> None:
-        self._key = key
-        self._live = Stitcher(key)
-        self._old: OrderedDict[tuple[str, str], tuple[Stitcher, float]] = OrderedDict()
-
-    def run_for(self, e: CaptureEvent) -> str | None:
-        if e.route != ROUTE:
-            return self._live.run_for(e)
-        stitcher, newest = self._old.pop((e.tenant, e.app), (None, e.at))
-        if stitcher is None or e.at < newest - GAP_S:  # another file, or the same one from its beginning
-            stitcher, newest = Stitcher(self._key), e.at
-        self._old[e.tenant, e.app] = stitcher, max(newest, e.at)
-        while len(self._old) > REMEMBERED_APPS:
-            self._old.popitem(last=False)
-        return stitcher.run_for(e)

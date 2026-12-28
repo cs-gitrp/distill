@@ -113,6 +113,11 @@ def health() -> dict[str, Any]:
     return about
 
 
+def nothing_waits() -> bool:
+    now = health()["capture"]
+    return not (now["waiting"] or now["texts_waiting"])
+
+
 def counts() -> str:
     try:
         return str(health()["capture"])
@@ -240,7 +245,8 @@ def phase(name: str, focus: str = "") -> Iterator[Phase]:
         ask(settled := f"settled-{len(phases)}", settled)
         until(lambda: recorded(settled), 120, "written")
         kept = in_the_store()
-        p.facts["waiting_in_memory"] = health()["capture"]["waiting"]
+        now = health()["capture"]
+        p.facts |= {"waiting_in_memory": now["waiting"], "texts_waiting_in_memory": now["texts_waiting"]}
     except (AssertionError, httpx.HTTPError) as e:
         kept = set()
         p.holds(f"the phase before was over ({type(e).__name__}: {e})", False)
@@ -352,11 +358,11 @@ def whole_path(facts: dict[str, Any]) -> None:
     )
     print(f"   {len(small)} of {len(routes)} answered by the small model, then none", flush=True)
 
-    until(lambda: health()["capture"]["waiting"] == 0, 60, "everything is written")
-    began, had = time.monotonic(), health()["capture"]["written"]
+    until(nothing_waits, 60, "everything is written")
+    began, had = time.monotonic(), health()["capture"]["texts_done"]
     with ThreadPoolExecutor(20) as many:
         list(many.map(lambda n: ask(f"r{n}", "pat3", "I moved in on the fourth and the heating is broken."), range(60)))
-    until(lambda: health()["capture"]["written"] - had >= 60, 120, "all of them are written")
+    until(lambda: health()["capture"]["texts_done"] - had >= 60, 120, "all of them are written")
     facts["records_with_text_a_second"] = round(60 / (time.monotonic() - began), 1)
     print(f"   {facts['records_with_text_a_second']} records with text a second", flush=True)
 
@@ -808,7 +814,7 @@ if __name__ == "__main__":
         fault()
     phases[-1].ended = time.time()
     crowd.stop()
-    until(lambda: health()["capture"]["waiting"] == 0, 60, "everything is written")
+    until(nothing_waits, 60, "everything is written")
     time.sleep(1)
     codes = in_the_store()
     stored = {g.ask for g in crowd.got if CODER.code("conversation", "shop", g.ask) in codes}

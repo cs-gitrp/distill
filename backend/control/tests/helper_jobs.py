@@ -4,11 +4,10 @@ import os
 import re
 import time
 
-from distill_control.ingest import Stitchers
 from distill_learning.scrub import Scrubber
 
 
-def recorder(key, people="(?!)", each_s=0.0):
+def scrubbing(key, people="(?!)", each_s=0.0):
     """The real one, with a name finder that only knows `people` and is as busy with each text as a model would be."""
 
     def names(text):
@@ -17,7 +16,7 @@ def recorder(key, people="(?!)", each_s=0.0):
             pass
         return [m.span() for m in re.finditer(people, text)]
 
-    return {"scrub": Scrubber(names, key), "run_for": Stitchers(key).run_for}
+    return {"scrub": Scrubber(names, key)}
 
 
 def jobs():

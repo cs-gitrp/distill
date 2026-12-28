@@ -43,8 +43,8 @@ else is asynchronous and can fail without affecting a request.
 
 **Built:**
 
-- One server (`distill_control.server`): gateway, capture buffer in memory, DuckDB store, the stitcher and scrubber in a
-  process of their own (`apart.py`), a route for each slice (one prompt of a named task) with shadow, canary and rollback, must-pass cases asked of the live
+- One server (`distill_control.server`): gateway, capture buffer in memory, DuckDB store, the stitcher and the scrubber
+  each in a process of its own (`apart.py`), a route for each slice (one prompt of a named task) with shadow, canary and rollback, must-pass cases asked of the live
   model, and a webhook.
 - Run by hand: miner, dataset builder, contamination guard, decision rule, evidence card, ledger, and the Kaggle jobs
   that record, train, serve and score the first slice. The recording job has run once for real and recorded nothing
@@ -200,9 +200,11 @@ Rules on the hot path:
 **Built:** the original or a student answers, or an earlier answer of the original is given again (§7.17); there is no
 cheaper model or risk score yet. A slice is one prompt of
 an app: the task name it sends (`X-Distill-Task`) and the words its first message begins with
-([ADR-0008](../../adr/0008-what-an-approval-covers.md)). Capture goes from the buffer in memory to the store; when the buffer is full its
-oldest event goes, and is counted. Finding names and runs is heavy, and Python computes in one thread at a time, so it is
-done in a second process: with 95 KB prompts being scrubbed, the longest wait of any other request fell from 433-903 ms
+([ADR-0008](../../adr/0008-what-an-approval-covers.md)). Capture goes from the buffer in memory to the store in two steps: the
+counts of a call at once, up to 100 calls in one statement, and its text when it has been scrubbed. So no call waits for
+the text of another, and a crash costs texts, not records. When there is too much, the oldest texts go first and their
+calls keep their counts. Finding names and runs is heavy, and Python computes in one thread at a time, so each is
+done in a process of its own: with 95 KB prompts being scrubbed, the longest wait of any other request fell from 433-903 ms
 to 24 ms (this PC, 25 Dec 2026, name finder left out). Deletions queue in a thread of their own. A store that can't be
 opened at the start stops the recording, not the requests, and `/v1/health` says so. The original answers after all when the student is late, fails or gives a reply the
 app can't read. That counts against the student unless the original can do no better with the same request (both refuse
@@ -469,8 +471,9 @@ Each component: responsibility, interfaces, prototype vs production.
   the wire, since its wrapping is ten times and more what it says; put together, the 100 KB hold for it too.
 - **When a reply is whole:** when the provider closes it, or when a stream has sent `[DONE]`: client libraries leave at
   that mark, often before the provider has hung up.
-- **What capture holds in memory:** 400 MB of records that wait to be written and replies that are still coming in (these
-  at most half). Beyond that the oldest records go, and are counted as `dropped`.
+- **What capture holds in memory:** 400 MB of records and texts that wait to be written and replies that are still coming
+  in (these at most half), and 2,000 of each. Beyond that the oldest texts go, their calls keep their counts, and
+  `texts_dropped` counts them. A whole record goes (`dropped`) only when 2,000 calls wait for a store that stands still.
 - **What one app may hold:** 1,000 open calls, and 200 MB of requests out of 400 MB for all apps together. Beyond that
   it gets a 503 at once (`too_many_open`): nobody stands in line, because a line slowed every other app down (ADR-0014).
   A request over 2 MB goes on without being read into objects, so it can't go to a small model.
@@ -580,7 +583,8 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
 
 **Built:** one DuckDB file with its own small schema (`requests`, `sources`, `texts`, `outcomes`, `blocked`). It refuses
 to keep a record longer than 90 days, and a deletion removes the text from the file too, with what became of those runs.
-A call without text says why it has none: counts only, no whole answer, or not safely scrubbed. There is no Parquet, and no backup until
+A call without text says why it has none: counts only, no whole answer, not safely scrubbed, or not scrubbed yet, which
+after an hour reads "not scrubbed in time" (the server was stopped, or had no room for it). There is no Parquet, and no backup until
 a copy can learn of deletions made after it ([ADR-0007](../../adr/0007-prototype-host.md)), so a lost disk loses the
 store. **Planned:** ClickHouse, which will need a mapping from this schema.
 

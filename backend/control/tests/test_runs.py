@@ -96,7 +96,7 @@ def test_an_agents_loop_shows_each_message_once():
                 "reply": e.response_body.decode(), "request_tags": "[]", "reply_tags": "[]",
             }
         )  # fmt: skip
-    steps = told("run1", rows, PRICES)["calls"]
+    steps = told("run1", rows, PRICES, NOW)["calls"]
     assert [s["request"]["repeats"] for s in steps] == [0, 2, 0]
     assert steps[1]["request"]["messages"] == [found]
 
@@ -141,6 +141,20 @@ def test_a_call_without_text_says_why(server, changes, scrubber, why):
     assert (step["no_text"], step["request"], step["reply"]) == (why, None, None)
     (run,) = c.get("/v1/runs", headers=READ).json()["runs"]
     assert run["with_text"] == 0 and run["failed"] == (why == "no whole answer")
+
+
+def test_a_text_that_is_not_scrubbed_yet_says_so_and_one_that_never_will_be_too(server, clock):
+    c, store = server()
+
+    def why():
+        return c.get("/v1/runs/run1", headers=READ).json()["calls"][0]["no_text"]
+
+    (later,) = store.write_counts([call(1)])
+    assert why() == "not scrubbed yet"
+    clock[0] += 3700  # the server was stopped meanwhile, or had no room for it any more
+    assert why() == "not scrubbed in time"
+    store.add_text(later)
+    assert why() is None
 
 
 def test_only_the_reading_key_reads_and_only_its_own_app(server):

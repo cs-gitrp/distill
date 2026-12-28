@@ -39,7 +39,7 @@ import httpx
 from distill_core.codes import Coder
 from distill_core.events import Kind
 from distill_core.lineage import REPLACE_WITHIN_DAYS, Lineage
-from distill_core.store import MAX_RETENTION_DAYS, TraceStore
+from distill_core.store import MAX_RETENTION_DAYS, CountsFirst, TraceStore
 from distill_core.store import Scrubber as Scrub
 from distill_gateway.app import create_app
 from distill_gateway.config import Settings, from_env
@@ -52,12 +52,13 @@ from distill_control import slices
 from distill_control.alerts import Webhook
 from distill_control.apart import Apart, Jobs
 from distill_control.drift import Drift
-from distill_control.ingest import Stitchers, add_ingest
+from distill_control.ingest import add_ingest
 from distill_control.patrol import Patrol
 from distill_control.registry import Watch, add_registry
 from distill_control.routing import Key, Routes
 from distill_control.runs import Prices, add_runs, prices_from, readers_from
 from distill_control.slices import Diary, Slice, add_controls, routes_for
+from distill_control.stitchers import Stitchers, stitching
 
 log = logging.getLogger(__name__)
 PURGE_EVERY_S = 6 * 3600.0
@@ -74,6 +75,7 @@ def build(
     approver_key: str | None = None,
     diary: Diary | None = None,
     helper: Apart | None = None,
+    sorter: Apart | None = None,
     wait_for_store_s: float = WAIT_FOR_STORE_S,
     keep_days: float = MAX_RETENTION_DAYS,
     readers: Settings | None = None,
@@ -82,21 +84,23 @@ def build(
     replace_days: float = REPLACE_WITHIN_DAYS,
     watch: Callable[[TraceStore], object] | None = None,
 ) -> FastAPI:
-    """`helper` scrubs in a process of its own; `names` alone does it in this one, for tests."""
+    """`helper` scrubs and `sorter` puts calls into runs, each in a process of its own; `names` alone scrubs in this
+    one, for tests."""
     routes = routes or Routes({})
     nobody = Settings({}, settings.code_key)
     readers, trainers = readers or nobody, trainers or nobody
     _keys_apart(settings, readers, trainers, approver_key, routes)
     scrub = helper.scrub if helper else Scrubber(names, settings.code_key) if names else None
     store = open_store(db, scrub, wait_for_store_s, keep_days) if db else None
-    last = [diary.catch_up if diary else None, store.close if store else None, helper.close if helper else None]
+    last = [diary.catch_up if diary else None, store.close if store else None]
+    last += [apart.close for apart in (helper, sorter) if apart]
     stop = partial(put_away, [job for job in last if job])
-    run_for = helper.run_for if helper else Stitchers(settings.code_key).run_for
+    run_for = sorter.run_for if sorter else Stitchers(settings.code_key).run_for
     if store:
         keep_purging(store.purge, purge_every_s)
         if watch:
             watch(store)
-        sink = Stitching(store, run_for)
+        sink = Stitching(CountsFirst(store), run_for)
         api = create_app(settings, sink, client, routes, store.delete, stop)
     else:
         api = create_app(settings, client=client, router=routes, on_stop=stop)
@@ -153,9 +157,9 @@ def put_away(jobs: list[Callable[[], None]]) -> None:
             log.error("while stopping: %s failed (%s)", getattr(job, "__qualname__", job), type(e).__name__)
 
 
-def recorder(key: bytes) -> Jobs:
+def scrubbing(key: bytes) -> Jobs:
     """What the helper process does."""
-    return {"scrub": Scrubber(NameFinder(), key), "run_for": Stitchers(key).run_for}
+    return {"scrub": Scrubber(NameFinder(), key)}
 
 
 def keep_purging(purge: Callable[[], int], every_s: float) -> threading.Thread:
@@ -216,7 +220,8 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
         routes=routes,
         approver_key=_set(env, "DISTILL_APPROVER_KEY"),
         diary=diary,
-        helper=Apart(partial(recorder, settings.code_key)) if keep_text else None,
+        helper=Apart(partial(scrubbing, settings.code_key)) if keep_text else None,
+        sorter=Apart(partial(stitching, settings.code_key), name="sorter") if keep_text else None,
         keep_days=float(_set(env, "DISTILL_KEEP_DAYS") or MAX_RETENTION_DAYS),
         readers=readers_from(env, settings),
         trainers=readers_from(env, settings, "DISTILL_TRAINERS"),

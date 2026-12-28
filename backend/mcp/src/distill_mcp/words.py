@@ -128,6 +128,8 @@ def health(found: dict[str, Any]) -> str:
             "calls_waiting_to_be_written": kept["waiting"],
             "calls_dropped_because_too_many_waited": kept["dropped"],
             "calls_that_failed_to_be_written": kept["failed"],
+            "texts_waiting_to_be_scrubbed": kept["texts_waiting"],
+            "texts_given_up_so_only_counts_are_kept": kept["texts_dropped"],
             "answers_given_from_the_cache": cache["hits"],
             "questions_the_cache_had_no_answer_for": cache["misses"],
             "shadow_tries_skipped": found["shadows_skipped"],

@@ -31,7 +31,7 @@ import hmac
 import json
 import re
 from collections import Counter, OrderedDict
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from typing import Any, Protocol
 
@@ -412,7 +412,8 @@ def _leaves(node: Any) -> Iterable[str]:
 
 
 class Sink(Protocol):
-    def write(self, events: list[CaptureEvent]) -> None: ...
+    def write(self, events: list[CaptureEvent]) -> Sequence[CaptureEvent] | None: ...
+    def add_text(self, event: CaptureEvent) -> None: ...
 
 
 class Stitching:
@@ -423,8 +424,11 @@ class Stitching:
         self._run_for = run_for
         self._runs: OrderedDict[str, str] = OrderedDict()  # request -> run, to find a shadow copy's run
 
-    def write(self, events: list[CaptureEvent]) -> None:
-        self._sink.write([replace(e, run_id=self._run(e)) for e in events])
+    def write(self, events: list[CaptureEvent]) -> Sequence[CaptureEvent] | None:
+        return self._sink.write([replace(e, run_id=self._run(e)) for e in events])
+
+    def add_text(self, event: CaptureEvent) -> None:  # one of those that `write` gave back, so its run is known
+        self._sink.add_text(event)
 
     def _run(self, e: CaptureEvent) -> str | None:
         if e.shadow_of:  # it belongs where the request it copies is, and is no step of its own

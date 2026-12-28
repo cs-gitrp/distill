@@ -1,4 +1,5 @@
-"""Capture runs beside the request, never in front of it: a bounded buffer and a background writer."""
+"""Capture runs beside the request, never in front of it: a bounded buffer, and two writers in the background. One
+stores the counts of a call as soon as it is over. The other adds the text, which is scrubbed first and takes long."""
 
 from __future__ import annotations
 
@@ -7,7 +8,8 @@ import contextlib
 import logging
 import unicodedata
 from collections import deque
-from collections.abc import Callable, Iterable, Mapping
+from collections.abc import Callable, Coroutine, Iterable, Mapping, Sequence
+from dataclasses import replace
 from typing import Any, Protocol
 from urllib.parse import unquote
 
@@ -18,40 +20,59 @@ from .config import App
 
 log = logging.getLogger(__name__)
 BATCH = 100
-BATCH_BYTES = 10_000_000  # one event more than this, so that a batch of long ones doesn't come on top of the memory
+BATCH_BYTES = 10_000_000  # one event more than this, so that long ones can still make room for each other
 GIVE_UP = 3  # single events that fail one after another: then it is the store, not the events
+LAST_TEXTS_S = 45.0  # what a stop gives the texts that still wait. Whoever stops us waits for a minute
 
 
 class Sink(Protocol):
-    def write(self, events: list[CaptureEvent]) -> None: ...
+    def write(self, events: list[CaptureEvent]) -> Sequence[CaptureEvent] | None:
+        """Gives back those whose text it takes later, one by one, by `add_text`."""
+
+    def add_text(self, event: CaptureEvent) -> None: ...
 
 
 class Capture:
-    """`put` never blocks and never raises. When the buffer is full, by number or by weight, the oldest events go, and
-    are counted. Replies that are still coming in weigh too, and may take half of it."""
+    """`put` never blocks and never raises. When there is too much, by number or by weight, the oldest texts go first:
+    their calls keep their counts. Whole records go last. Both are counted. Replies that are still coming in weigh too,
+    and may take half of the room."""
 
     def __init__(self, sink: Sink | None, size: int, memory: int = 400_000_000) -> None:
         self._sink = sink
         self._buffer: deque[CaptureEvent] = deque()
+        self._texts: deque[CaptureEvent] = deque()  # their counts are stored
         self._size, self._memory = size, memory
-        self._waiting = self._coming = 0  # bytes
-        self._wake = asyncio.Event()
-        self._task: asyncio.Task[None] | None = None
-        self._writing: asyncio.Future[None] | None = None
+        self._waiting = self._coming = 0  # bytes, with those that are being written
+        self._wake, self._wake_texts = asyncio.Event(), asyncio.Event()
+        self._tasks: list[asyncio.Task[None]] = []
+        self._going: dict[asyncio.Event, asyncio.Future[None]] = {}  # what each of the two is at
         self._others: deque[tuple[Callable[[], Any], asyncio.Future[Any]]] = deque()
-        self.written = self.dropped = self.failed = 0
+        self._scrubbing = 0
+        self.written = self.dropped = self.failed = self.texts = self.texts_dropped = 0
 
     def put(self, event: CaptureEvent) -> None:
         if self._sink is None or event.keep is Keep.OFF:
             return
-        while self._buffer and (
-            len(self._buffer) >= self._size or self._waiting + self._coming + _weight(event) > self._memory
-        ):
-            self._next()
-            self.dropped += 1
         self._buffer.append(event)
         self._waiting += _weight(event)
+        while self._waiting + self._coming > self._memory and self._let_a_text_go():
+            pass
+        if len(self._buffer) > self._size:
+            self._waiting -= _weight(self._buffer.popleft())
+            self.dropped += 1
         self._wake.set()
+
+    def _let_a_text_go(self) -> bool:
+        if self._texts:
+            self._waiting -= _weight(self._texts.popleft())
+        else:  # the store is slow, or stands still
+            i = next((i for i, e in enumerate(self._buffer) if _weight(e)), None)
+            if i is None:
+                return False
+            self._waiting -= _weight(self._buffer[i])
+            self._buffer[i] = replace(self._buffer[i], request_body=None, response_body=None)
+        self.texts_dropped += 1
+        return True
 
     def lift(self, n: int) -> bool:
         """Whether there is room for so many more bytes of a reply that is coming in. Who gets it puts it down again."""
@@ -63,18 +84,13 @@ class Capture:
     def put_down(self, n: int) -> None:
         self._coming -= n
 
-    def _next(self) -> CaptureEvent:
-        event = self._buffer.popleft()
-        self._waiting -= _weight(event)
-        return event
-
     async def in_between[T](self, job: Callable[[], T], wait_s: float) -> T:
-        """Do other slow work, such as an import, in the writer's own place while no request waits to be written. So the
-        two never run side by side, and what has just happened goes first. Raises TimeoutError when its turn did not
-        come in time: then it never will. A job that has begun is waited for."""
+        """Do other slow work, such as an import, in the place of the one who scrubs, while no text waits there. So
+        there is one who scrubs at a time, and what has just happened goes first. Raises TimeoutError when its turn did
+        not come in time: then it never will. A job that has begun is waited for."""
         done: asyncio.Future[T] = asyncio.get_running_loop().create_future()
         self._others.append(mine := (job, done))
-        self._wake.set()
+        self._wake_texts.set()
         await asyncio.wait({done}, timeout=wait_s)
         if mine in self._others:
             self._others.remove(mine)
@@ -82,30 +98,45 @@ class Capture:
         return await done
 
     async def start(self) -> None:
-        self._task = asyncio.create_task(self._run())
+        lanes = (self._wake, self._next_batch), (self._wake_texts, self._next_text)
+        self._tasks = [asyncio.create_task(self._work(*lane)) for lane in lanes]
 
-    async def stop(self) -> None:
-        if self._task:
-            self._task.cancel()
-            with contextlib.suppress(asyncio.CancelledError):
-                await self._task
-        if self._writing:  # the batch it was writing when it was told to stop
-            await self._writing
-        while self._buffer:
-            await self._flush()
+    async def stop(self, texts_s: float = LAST_TEXTS_S) -> None:
+        """All counts are written, however many they are, and then as many texts as there is time for."""
+        end = asyncio.get_running_loop().time() + texts_s
+        for task in self._tasks:
+            task.cancel()
+        await asyncio.gather(*self._tasks, return_exceptions=True)
         for _, done in self._others:
             done.set_exception(TimeoutError())
         self._others.clear()
+        if counting := self._going.get(self._wake):  # the batch it was writing when it was told to stop
+            await counting
+        while self._buffer:
+            await self._flush()
+        begun = {f for f in [self._going.get(self._wake_texts)] if f and not f.done()}
+        while (begun or self._texts) and (left := end - asyncio.get_running_loop().time()) > 0:
+            begun = begun or {asyncio.ensure_future(self._text(self._texts.popleft()))}
+            _, begun = await asyncio.wait(begun, timeout=left)
+        if lost := len(self._texts) + len(begun):
+            log.warning("capture: %d texts were not scrubbed before the end; their counts are kept", lost)
 
-    async def _run(self) -> None:
+    async def _work(self, wake: asyncio.Event, following: Callable[[], Coroutine[Any, Any, None] | None]) -> None:
         while True:
-            await self._wake.wait()
-            self._wake.clear()
-            while self._buffer or self._others:
-                # taken out here, not when it starts: until then its caller may still take it back
-                now = self._flush() if self._buffer else self._other(*self._others.popleft())
-                self._writing = asyncio.ensure_future(now)
-                await asyncio.shield(self._writing)  # `stop` ends the waiting, not the writing
+            await wake.wait()
+            wake.clear()
+            while (job := following()) is not None:
+                self._going[wake] = asyncio.ensure_future(job)
+                await asyncio.shield(self._going[wake])  # `stop` ends the waiting, not the writing
+
+    def _next_batch(self) -> Coroutine[Any, Any, None] | None:
+        return self._flush() if self._buffer else None
+
+    def _next_text(self) -> Coroutine[Any, Any, None] | None:
+        # taken out here, not when it starts: until then its caller may still take it back
+        if self._texts:
+            return self._text(self._texts.popleft())
+        return self._other(*self._others.popleft()) if self._others else None
 
     async def _other(self, job: Callable[[], Any], done: asyncio.Future[Any]) -> None:
         try:
@@ -118,36 +149,54 @@ class Capture:
                 done.set_result(result)
 
     async def _flush(self) -> None:
-        assert self._sink is not None  # noqa: S101 - put() keeps the buffer empty without a sink
         batch: list[CaptureEvent] = []
         weight = 0
         while self._buffer and len(batch) < BATCH and weight < BATCH_BYTES:
-            batch.append(event := self._next())
+            batch.append(event := self._buffer.popleft())
             weight += _weight(event)
-        if await self._write(batch):
-            return
-        lost = failures = 0
-        for i, event in enumerate(batch):  # one event the store can't take must not cost the others
-            if failures == GIVE_UP:
-                lost += len(batch) - i
-                break
-            stored = len(batch) > 1 and await self._write([event])
-            failures = 0 if stored else failures + 1
-            lost += not stored
-        self.failed += lost
-        if lost:
-            log.error("capture: could not store %d of %d events", lost, len(batch))
+        if not await self._write(batch):
+            lost = failures = 0
+            for i, event in enumerate(batch):  # one event the store can't take must not cost the others
+                if failures == GIVE_UP:
+                    lost += len(batch) - i
+                    break
+                stored = len(batch) > 1 and await self._write([event])
+                failures = 0 if stored else failures + 1
+                lost += not stored
+            self.failed += lost
+            if lost:
+                log.error("capture: could not store %d of %d events", lost, len(batch))
+        self._waiting -= weight
 
     async def _write(self, events: list[CaptureEvent]) -> bool:
-        assert self._sink is not None  # noqa: S101
+        assert self._sink is not None  # noqa: S101 - put() keeps the buffer empty without a sink
         try:
-            await asyncio.to_thread(self._sink.write, events)
+            later = await asyncio.to_thread(self._sink.write, events)
         except Exception as e:
             # losing capture is allowed, failing a request is not. Only the kind: the text could quote a request.
             log.warning("capture: a write failed (%s)", type(e).__name__)
             return False
         self.written += len(events)
+        for event in later or ():
+            self._texts.append(event)
+            self._waiting += _weight(event)
+            if len(self._texts) > self._size:
+                self._let_a_text_go()
+            self._wake_texts.set()
         return True
+
+    async def _text(self, event: CaptureEvent) -> None:
+        assert self._sink is not None  # noqa: S101
+        self._scrubbing += 1
+        try:
+            await asyncio.to_thread(self._sink.add_text, event)
+            self.texts += 1
+        except Exception as e:
+            self.texts_dropped += 1
+            log.warning("capture: a text could not be stored (%s)", type(e).__name__)
+        finally:
+            self._scrubbing -= 1
+            self._waiting -= _weight(event)
 
     def stats(self) -> dict[str, int]:
         return {
@@ -155,6 +204,9 @@ class Capture:
             "written": self.written,
             "dropped": self.dropped,
             "failed": self.failed,
+            "texts_waiting": len(self._texts) + self._scrubbing,
+            "texts_done": self.texts,
+            "texts_dropped": self.texts_dropped,
         }
 
 

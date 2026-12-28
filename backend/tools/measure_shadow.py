@@ -33,7 +33,8 @@ import uvicorn
 from distill_control.apart import Apart
 from distill_control.rollout import Rollout
 from distill_control.routing import Route, Routes
-from distill_control.server import build, recorder
+from distill_control.server import build, scrubbing
+from distill_control.stitchers import stitching
 from distill_core.events import Keep
 from distill_gateway.config import App, Settings, key_digest
 from distill_gateway.students import Student
@@ -103,8 +104,11 @@ def server(folder: str, with_names: bool) -> FastAPI:
     )
     settings = Settings(apps={key_digest(KEY): app}, code_key=b"k" * 32)
     routes = Routes({("documind", "web", "shadowed"): route})
-    helper = Apart(partial(recorder, settings.code_key)) if with_names else None  # as the real server does it
-    return build(settings, f"{folder}/traces.duckdb", routes=routes, helper=helper)
+    helper = sorter = None
+    if with_names:  # as the real server does it
+        helper = Apart(partial(scrubbing, settings.code_key))
+        sorter = Apart(partial(stitching, settings.code_key), name="sorter")
+    return build(settings, f"{folder}/traces.duckdb", routes=routes, helper=helper, sorter=sorter)
 
 
 async def turn(http: httpx.AsyncClient, task: str, first: int, requests: int, rate: float) -> list[tuple[float, float]]:

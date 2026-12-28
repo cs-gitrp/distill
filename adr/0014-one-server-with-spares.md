@@ -101,8 +101,9 @@ Added at the front, against the same calls straight to the provider. The bar is 
   and even the provider's own answers come late. ADR-0004 asks for profiling and fixes before the gateway is written in
   another language. What the profile says, on our own PC: the store writes each record with statements of its own (2.1
   ms of processor time each; one statement for a hundred records took 0.3), and the HTTP client's connection pool goes
-  through every open connection for each request (0.2 ms with 10 open, 4.4 ms with 200, under the profiler). The first
-  isn't fixed here, the second only in part (next section).
+  through every open connection for each request (0.2 ms with 10 open, 4.4 ms with 200, under the profiler). The second
+  is fixed only in part ([below](#one-app-may-not-hold-up-the-others)), the first since 28 Dec
+  ([below](#a-call-is-recorded-before-its-text-is-scrubbed)).
 - **With models that take 5 s the bar is missed as well,** because hundreds of requests are open. So the front gives the
   server only 100 at once (`front.serverTakes`), and the rest to the spares. Why so few: with 300, the last in line on
   the slowest machine waited over 5 s at 200 a second, and on our own PC a full server let them wait 8.4 s with 300 open
@@ -112,7 +113,7 @@ Added at the front, against the same calls straight to the provider. The bar is 
   not recorded. Raise it by 100 for every second the models take. Each request a spare answers leaves a line in its log,
   so they can be counted.
 - One scrubber takes 1.6 to 2.9 records with text a second, depending on the machine. More than that waits, up to 2,000
-  records, and those without text wait behind them; then the oldest go.
+  texts; then the oldest go, and their calls keep their counts.
 
 ## One app may not hold up the others
 
@@ -131,6 +132,32 @@ the times of the same scripts on our own PC (they are not a results file):
 Calls that end with a 499, 502 or 504 are recorded now, so a provider's bad hour can be seen. The rows of overhead and
 chaos above are from before this change; both are measured again before it is released, and the chaos suite then has a
 second app whose provider hangs ([bars](../evals/bars/2026-12-26-phase7-neighbour.json)).
+
+## A call is recorded before its text is scrubbed
+
+**Added 28 Dec 2026.** A record used to be written once, when its text had been scrubbed, and all records stood in one
+line. So four long texts a second were enough to hold up the counts of everybody, and a server that was killed took all
+that waited with it. Now there are two writers:
+
+- **The counts of a call are written as soon as it is over,** with the reason "not scrubbed yet" where its text belongs.
+  Up to 100 calls go in at once, with one statement for each table. The name of the run is needed for that, so the
+  stitcher has a process of its own and doesn't wait for the scrubber either.
+- **The text follows when it is scrubbed,** and only into a record that is still there and still waits for it. So one
+  that was deleted meanwhile stays gone, and its text isn't even looked at.
+- **When there is too much, texts go first,** the oldest before the others. A whole record is lost only when the store
+  itself stands still.
+- **A stop** writes all counts and gives the texts 45 s. What is left says "not scrubbed in time" from an hour on.
+
+The same script against both versions, on our own PC (it is not a results file; two runs each):
+
+| Load | | Before | Now |
+|---|---|---|---|
+| 50 calls a second, counts only | processor time of the server for each | 7.7 and 8.5 ms | 3.8 and 6.2 ms |
+| 150 calls a second, counts only | the same | 6.3 and 6.8 ms | 2.4 and 3.1 ms |
+| 50 a second with counts, 4 with text that takes 0.4 s to scrub, for 30 s | records not written yet at the end, of 1,620 | 822 and 870 | 0 and 3 |
+
+The texts themselves are no faster: there is one scrubber. They can't wait on a disk, because nothing raw is ever
+written there. The numbers of the cluster above are from before this change and are measured again before its release.
 
 ## Options for the layout
 
@@ -158,8 +185,8 @@ cluster. Chaos Mesh would earn its place with many nodes or a schedule of random
   that hand records to one recorder through a queue on disk, and read who answers what from a file the control part
   publishes. An update of the gateway then costs nothing, records wait instead of being lost, and more than one
   processor can work. This is the proposal for the next phase.
-- **What waits in memory dies with the server.** Nothing that was written was ever lost, but a record waits behind the
-  texts in front of it: on a slow machine a server that was killed took 71 records of its last three seconds along.
+- **Texts that wait in memory die with the server.** Before 28 Dec whole records did: on a slow machine a server that was
+  killed took 71 of its last three seconds along. Now their counts are in the file, and what is lost is the text.
 - **The first seconds of a hanging server.** Nobody can tell it from a model that thinks for long.
 - **A server that answers wrongly is not noticed.** The front sends a request on when the server is silent or gone, not
   when it says 500: a provider may say that too.

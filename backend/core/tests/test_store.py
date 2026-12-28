@@ -9,7 +9,7 @@ from pathlib import Path
 import duckdb
 import pytest
 from distill_core.events import CaptureEvent, Keep, Links
-from distill_core.store import DAY, Scrubbed, TraceStore, token_counts
+from distill_core.store import DAY, LATER, Scrubbed, TraceStore, token_counts
 
 NOW = 1_800_000_000.0
 SECRET = "asha-phone-9876543210"
@@ -427,7 +427,7 @@ def everything(store):
 
 
 @pytest.mark.parametrize("seed", range(6))
-def test_a_batch_leaves_what_one_after_the_other_would(tmp_path, seed):
+def test_a_batch_leaves_what_one_after_the_other_would(seed):
     """Deletions that came before their records, imports that come twice, two customers with the same names."""
     r = random.Random(seed)
     events = []
@@ -441,17 +441,21 @@ def test_a_batch_leaves_what_one_after_the_other_would(tmp_path, seed):
         again = r.random() < 0.3
         events.append(event(r.randint(1, 4) if again else 100 + n, route="import" if again else "original", **what))
     gone = [("a", "user", "u1"), ("a", "conversation", "c1"), ("b", "source", "d2"), ("b", "run", "run7")]
-    stores = [TraceStore(tmp_path / f"{i}.duckdb", scrub, clock=lambda: NOW - 5) for i in range(2)]
+    stores = [TraceStore(":memory:", scrub, clock=lambda: NOW - 5) for _ in range(3)]
     for store in stores:
         for n in range(1, 41):
             assert store.note_outcome("a", "web", f"run{n}", {"success": "true"})
         for tenant, kind, code in gone:
             store.delete(tenant, kind, code)
-    together, one_by_one = stores
+    together, one_by_one, in_two_steps = stores
     together.write(events)
     for e in events:
         one_by_one.write([e])
     assert everything(together) == everything(one_by_one)
+    in_two_steps.write([e for e in events if e.route == "import"])
+    for e in in_two_steps.write_counts([e for e in events if e.route != "import"]):
+        in_two_steps.add_text(e)
+    assert everything(together) == everything(in_two_steps)
     assert 0 < together.count("a") + together.count("b") < len(events)
     for store in stores:
         store.close()
@@ -465,3 +469,46 @@ def test_a_batch_with_one_bad_record_keeps_none_of_it(make):
     assert store.count("documind") == 1
     store.write([event(2), event(3)])
     assert store.count("documind") == 3
+
+
+def test_counts_are_there_at_once_and_the_text_follows(make):
+    store = make()
+    private, cut_off = event(2, keep=Keep.OFF), event(3, completed=False)
+    later = store.write_counts([event(1), private, cut_off, event(4, keep=Keep.METADATA)])
+    assert [e.request_id for e in later] == ["r1"]
+    assert store.found("documind", ["r1", "r2", "r3", "r4"]) == {
+        "r1": LATER,
+        "r3": "no whole answer",
+        "r4": "counts only",
+    }
+    assert everything(store)[3] == []
+    store.add_text(later[0])
+    assert store.found("documind", ["r1"]) == {"r1": None}
+    assert [r["request"] for r in store.training_rows("documind")] == ["fake request"]
+
+
+@pytest.mark.parametrize("when", ["before", "during"])
+def test_a_text_never_comes_back_to_a_record_that_was_deleted(make, when):
+    scrubbed = []
+
+    def slowly(run, request, reply):
+        scrubbed.append(run)
+        store.delete("documind", "conversation", "c1")
+        return scrub(run, request, reply)
+
+    store = make(slowly)
+    (later,) = store.write_counts([event(1)])
+    if when == "before":
+        store.delete("documind", "conversation", "c1")
+    store.add_text(later)
+    assert len(scrubbed) == (when == "during")  # what nobody keeps is not looked at either
+    assert store.count("documind") == 0 and everything(store)[3] == []
+
+
+def test_a_text_is_added_once_and_only_when_it_is_clean(make):
+    says = [None, scrub("", b"", b"")]
+    store = make(lambda *_: says.pop(0))
+    (later,) = store.write_counts([event(1)])
+    store.add_text(later)
+    store.add_text(later)  # asked again, it doesn't get a second look
+    assert store.found("documind", ["r1"]) == {"r1": "not safely scrubbed"} and len(says) == 1
