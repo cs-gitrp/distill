@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createServer, type IncomingHttpHeaders } from "node:http";
 import type { AddressInfo } from "node:net";
 import { createInterface } from "node:readline";
+import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
 
 export const HERE = new URL("../", import.meta.url); // the package's folder, seen from build/
@@ -13,27 +14,61 @@ export interface Asked {
   body: string;
 }
 
-/** Stands in for Distill and remembers what it was told. */
-export async function fakeServer(answer: { status?: number; takesMs?: number; headers?: Record<string, string> } = {}) {
+export interface Answer {
+  status?: number;
+  takesMs?: number;
+  headers?: Record<string, string>;
+  body?: string;
+}
+
+/** Stands in for Distill, or for the model's provider, and remembers what it was told. */
+export async function fakeServer(answer: Answer = {}, at = 0) {
   const asked: Asked[] = [];
+  const open: string[] = []; // the paths it is at work on
+  const most = { open: 0, forOne: 0 };
   const http = createServer((request, response) => {
+    const path = request.url!;
     let body = "";
+    open.push(path);
+    most.open = Math.max(most.open, open.length);
+    most.forOne = Math.max(most.forOne, open.filter((one) => one === path).length);
+    response.on("close", () => open.splice(open.indexOf(path), 1));
     request.setEncoding("utf8").on("data", (more) => (body += more));
     request.on("end", () => {
-      asked.push({ method: request.method!, path: request.url!, headers: request.headers, body });
-      const reply = () => response.writeHead(answer.status ?? 200, answer.headers).end("{}");
+      asked.push({ method: request.method!, path, headers: request.headers, body });
+      const reply = () => response.writeHead(answer.status ?? 200, answer.headers).end(answer.body ?? "{}");
       if (answer.takesMs) setTimeout(reply, answer.takesMs).unref();
       else reply();
     });
   });
-  await new Promise<void>((ready) => http.listen(0, "127.0.0.1", ready));
+  await new Promise<void>((ready) => http.listen(at, "127.0.0.1", ready));
   http.unref(); // a test that fails doesn't get to close it
   const { port } = http.address() as AddressInfo;
   const close = () => {
     http.closeAllConnections();
     http.close();
   };
-  return { url: `http://127.0.0.1:${port}`, asked, answer, close };
+  return { url: `http://127.0.0.1:${port}`, port, asked, most, answer, close };
+}
+
+/** An address where nobody is. */
+export async function nobody() {
+  const server = await fakeServer();
+  server.close();
+  return server;
+}
+
+/** Makes the pauses before another try fifty times shorter, and says how long they would have been. */
+export function hurry(t: TestContext): number[] {
+  const { setTimeout: real } = globalThis;
+  const pauses: number[] = [];
+  globalThis.setTimeout = ((then: () => void, ms: number, ...more: []) => {
+    if (ms !== 500 && ms !== 2_000) return real(then, ms, ...more);
+    pauses.push(ms);
+    return real(then, ms / 50);
+  }) as never;
+  t.after(() => (globalThis.setTimeout = real));
+  return pauses;
 }
 
 export interface Stored {
@@ -76,6 +111,8 @@ export async function realGateway() {
       const found = () => ask(`stored?run=${run}`) as Promise<Stored>;
       return until(found, (s) => s.calls.length >= calls && Object.keys(s.outcome).length >= outcomes);
     },
+    /** How many calls are in the store that belong to no run of an app. */
+    nameless: () => ask("nameless") as Promise<number>,
     codes: (ids: [kind: string, id: string][]) => ask("codes", ids) as Promise<string[]>,
     asPython: (runs: object[]) => ask("python", runs) as Promise<Record<string, string>[]>,
     asked: () => ask("asked") as Promise<{ headers: Record<string, string>; body: unknown }[]>,

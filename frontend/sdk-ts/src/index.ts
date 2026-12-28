@@ -1,23 +1,27 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { type Around, type Fetch, labelled, send } from "./fetch.js";
+import { Fallback, type Provider } from "./fallback.js";
+import { type Around, type Asked, type Call, type Fetch, labelled, read, send } from "./fetch.js";
+import { follow } from "./follow.js";
 import { type About, type Id, saidOf } from "./headers.js";
 import { Outcomes } from "./outcomes.js";
 
-export type { About, Id };
+export type { About, Id, Provider };
 
 export interface Outcome {
   success?: boolean | null | undefined;
   /** From 0 to 1. */
   score?: number | null | undefined;
   thumbs?: "up" | "down" | null | undefined;
-  /** A short code, such as "ticket_reopened". */
+  /** A short code, such as "ticket_reopened": up to 40 letters without accents, digits and _, and no digit first. */
   event?: string | null | undefined;
 }
 
 export interface Options {
+  /** Where calls to the model go while Distill can't be reached. Without it they fail then. */
+  fallback?: Provider | undefined;
   /** For an app that has a `fetch` of its own, with a proxy for instance. */
   fetch?: Fetch | undefined;
-  /** The longest an outcome may take to be sent, in milliseconds. */
+  /** The longest one try to send an outcome may take, in milliseconds. */
   timeoutMs?: number | undefined;
   /** Told about every outcome that is on its way, so that a serverless platform stays up until it has been sent:
    * `waitUntil` of `@vercel/functions` or `cloudflare:workers`, or `after` of `next/server`. */
@@ -39,6 +43,17 @@ export interface Run {
 
 const PRIVATE = "private_"; // how the id of a private run begins, so that later nobody sends how it went
 
+/** What the server takes. It refuses an outcome as a whole, so what doesn't fit stays here and the rest is sent. */
+const KINDS: Record<keyof Outcome, [fits: (value: unknown) => boolean, words: string]> = {
+  success: [(it) => typeof it === "boolean", "true or false"],
+  score: [(it) => typeof it === "number" && it >= 0 && it <= 1, "a number from 0 to 1"],
+  thumbs: [(it) => it === "up" || it === "down", '"up" or "down"'],
+  event: [
+    (it) => typeof it === "string" && /^[A-Za-z_][A-Za-z0-9_]{0,39}$/.test(it),
+    'a short code such as "ticket_reopened": up to 40 letters without accents, digits and _, and no digit first',
+  ],
+};
+
 // One for all copies of this package: a bundler or a mix of `import` and `require` easily makes two
 const shared = globalThis as { [key: symbol]: AsyncLocalStorage<Around> | undefined };
 const current = (shared[Symbol.for("distill.run")] ??= new AsyncLocalStorage<Around>());
@@ -54,7 +69,8 @@ const current = (shared[Symbol.for("distill.run")] ??= new AsyncLocalStorage<Aro
  *       run.outcome({ success: true });
  *     });
  *
- * It never breaks the app: what goes wrong in here is a warning, and the app's own call goes on.
+ * It never breaks the app: what goes wrong in here is a warning, and the app's own call goes on. But the calls go through
+ * Distill's server, and when that can't be reached they fail, unless there is a `fallback`.
  */
 export class Distill {
   /** What a client takes as its `baseURL`. */
@@ -62,6 +78,7 @@ export class Distill {
   /** Makes every request to Distill say which run it belongs to. Requests to anywhere else don't: whose conversation it
    * is, is nobody else's business. */
   readonly fetch: typeof globalThis.fetch;
+  readonly #same: string;
   readonly #outcomes: Outcomes;
   readonly #warn: (message: string) => void;
   readonly #waitUntil: Options["waitUntil"];
@@ -72,6 +89,7 @@ export class Distill {
     const root = address(baseURL);
     if (!key) throw new TypeError("Distill needs the app's key");
     this.baseURL = `${root.href.replace(/\/$/, "")}/v1`;
+    this.#same = `${this.baseURL} ${key}`;
     const warn = options.warn ?? ((message) => console.warn(message));
     this.#warn = (message) => {
       try {
@@ -79,30 +97,41 @@ export class Distill {
       } catch {} // the app's logger is not worth a request
     };
     const own = options.fetch ?? globalThis.fetch;
+    const fallback = options.fallback && new Fallback(root, key, options.fallback, own, this.#warn);
     this.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      let call;
+      let asked: Asked | undefined;
+      let call: Call | undefined;
       try {
-        call = labelled(root, this, current.getStore(), input, init);
+        asked = read(input, init);
+        call = labelled(root, this.#same, current.getStore(), asked);
       } catch (e) {
         this.#warn(`distill: a call does not say which run it belongs to (${(e as Error)?.name})`);
       }
-      return call ? send(own, call) : own(input, init);
+      const go = () => (call ? send(own, call) : own(asked?.input ?? input, asked ? asked.init : init));
+      return asked && fallback ? fallback.send(asked, go) : go();
     }) as typeof globalThis.fetch;
     this.#outcomes = new Outcomes(this.baseURL, key, own, options.timeoutMs ?? 5_000, this.#warn);
     this.#waitUntil = options.waitUntil;
   }
 
   /** One piece of work, such as answering a question, however many calls it takes. The calls made inside `work` belong to
-   * it, at any depth and after any `await`. Gives back what `work` gives back. */
+   * it, at any depth and after any `await`. Gives back what `work` gives back. When that is a generator, a
+   * `ReadableStream` or a `Response` made of one, the calls made while somebody reads it belong to the run too.
+   *
+   * What else is still at work after that is not followed, such as a stream of Node, a queue, or a stream inside another
+   * object. Its calls need `run.headers`. Without them a private run doesn't reach them, and they are recorded. */
   run<T>(task: string, work: (run: Run) => T): T;
   run<T>(task: string, who: About, work: (run: Run) => T): T;
   run<T>(task: string, a: About | ((run: Run) => T), b?: (run: Run) => T): T {
     const [who, work] = typeof a === "function" ? [{}, a] : [a, b!];
-    const hidden = Boolean(who?.private) || (current.getStore()?.private ?? false);
+    let hidden = current.getStore()?.private ?? false;
+    try {
+      hidden ||= Boolean(who?.private);
+    } catch {
+      hidden = true; // nobody can say that it isn't
+    }
     const id = (hidden ? PRIVATE : "") + crypto.randomUUID().replaceAll("-", "");
-    const [said, trouble] = saidOf(task, who ?? {});
-    if (trouble) this.#warn(`distill: the ids of a run ${trouble}, so the server keeps no text of it`);
-    const headers: Record<string, string> = { "X-Distill-Run": id, ...said };
+    const headers: Record<string, string> = { "X-Distill-Run": id, ...saidOf(task, who ?? {}, this.#warn) };
     if (hidden) headers["X-Distill-Capture"] = "off";
     const run: Run = {
       id,
@@ -112,24 +141,32 @@ export class Distill {
       },
       outcome: (said) => this.outcome(id, said),
     };
-    return current.run({ of: this, id, private: hidden, headers }, () => work(run));
+    const around: Around = { of: this.#same, id, private: hidden, headers };
+    const inside = <U>(step: () => U): U => current.run(around, step);
+    return follow(inside(() => work(run)), inside, this.#warn);
   }
 
   /** The same as `run.outcome`, for when only the run's id is left, such as a thumbs-up on yesterday's answer. */
   outcome(run: string, said: Outcome): void {
     try {
-      const { success, score, thumbs, event } = said;
-      const told = Object.entries({ success, score, thumbs, event }).filter(([, value]) => value != null);
       if (!run) throw new TypeError("no run");
-      if (!told.length || run.startsWith(PRIVATE)) return;
-      const sent = this.#outcomes.add(run, Object.fromEntries(told));
+      if (run.startsWith(PRIVATE)) return;
+      const told: Record<string, unknown> = {};
+      for (const [kind, [fits, words]] of Object.entries(KINDS)) {
+        const value = said[kind as keyof Outcome];
+        if (value == null) continue;
+        if (fits(value)) told[kind] = value;
+        else this.#warn(`distill: the ${kind} of an outcome was left out, as it has to be ${words}`);
+      }
+      if (!Object.keys(told).length) return;
+      const sent = this.#outcomes.add(run, told);
       this.#waitUntil?.(sent);
     } catch (e) {
       this.#warn(`distill: an outcome could not be sent (${(e as Error)?.name})`);
     }
   }
 
-  /** Waits until the outcomes so far have been sent, or the time is up. For the end of a serverless request. */
+  /** Waits until no outcome is left to send, or the time is up. For the end of a serverless request. */
   flush(timeoutMs = 5_000): Promise<void> {
     return this.#outcomes.flush(timeoutMs);
   }

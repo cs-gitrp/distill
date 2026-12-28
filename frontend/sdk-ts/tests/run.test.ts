@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Distill, type Run } from "distill-sdk";
+import { Readable } from "node:stream";
 import { fakeServer } from "./helpers.js";
 
 const URL_ = "https://distill.example.com";
@@ -200,7 +201,7 @@ test("a redirect is followed as fetch does it", async () => {
     for (const how of [
       { method: "GET" }, { method: "POST", body: "{}" }, { method: "PUT", body: "{}" }, { method: "HEAD" },
       { method: "POST", body: "{}", redirect: "manual" }, { method: "POST", body: "{}", redirect: "error" },
-      { method: "POST", body: stream, duplex: "half" },
+      { method: "POST", body: stream, duplex: "half" }, { method: "POST", body: () => Readable.from([Buffer.from("{}")]), duplex: "half" },
     ]) {
       Object.assign(way.answer, { status, headers: { Location: `${target.url}/v1/there?x=1` } });
       const once = async (fetch: typeof globalThis.fetch) => {
@@ -255,6 +256,17 @@ test("in a private run nothing asks to be kept", async () => {
   server.close();
 });
 
+test("two Distills with the same address and key are the same one", async () => {
+  const server = await fakeServer();
+  const [one, same, otherKey] = [["", "dk"], ["/v1/", "dk"], ["", "dk2"]].map(([end, key]) => new Distill(`${server.url}${end}`, key!)) as [Distill, Distill, Distill];
+  const id = await one.run("t", { user: "u" }, async (run) => {
+    for (const distill of [one, same, otherKey]) await distill.fetch(`${distill.baseURL}/x`);
+    return run.id;
+  });
+  assert.deepEqual(server.asked.map(({ headers }) => headers["x-distill-run"]), [id, id, undefined]);
+  server.close();
+});
+
 test("text is only offered when it can be found again", () => {
   const { distill, warned } = make();
   const capture = (who: object) => distill.run("t", who, (run) => run.headers["X-Distill-Capture"]);
@@ -263,8 +275,10 @@ test("text is only offered when it can be found again", () => {
     assert.equal(capture({ ...whole, ...good }), "content");
   }
   assert.deepEqual(warned, []);
-  const oid = { toString: () => "65a1" }; // such as an id of MongoDB
-  assert.equal(distill.run("t", { user: oid as never }, (run) => run.headers["X-Distill-User"]), "65a1");
+  class ObjectId { toString() { return "65a1"; } } // as MongoDB has it
+  for (const oid of [{ toString: () => "65a1" }, new ObjectId()]) {
+    assert.equal(distill.run("t", { user: oid as never }, (run) => run.headers["X-Distill-User"]), "65a1");
+  }
   for (const bad of [
     { user: undefined }, { conversation: null }, { sources: undefined }, { user: " " }, { sources: [""] },
     { sources: ["d", null] }, { sources: ["none"] }, // the word for no documents at all
@@ -272,19 +286,42 @@ test("text is only offered when it can be found again", () => {
     assert.equal(capture({ ...whole, ...bad }), undefined, JSON.stringify(bad));
   }
   assert.deepEqual(warned, []);
-  for (const bad of [
-    { user: Promise.resolve("u") }, { user: {} }, { user: NaN }, { user: true }, { user: Symbol("u") },
-    { user: Object.create(null) }, { sources: [{ id: "d" }] }, { sources: 1.5 as never, user: () => "u" },
-    { sources: Array.from({ length: 5000 }, (_, n) => `document-${n}`) }, { user: "é".repeat(700) },
-  ]) {
+  class Person { name = "Asha"; }
+  const number = "a number that isn't whole, or too long to be exact";
+  for (const [bad, why] of [
+    [{ user: Promise.resolve("Asha") }, "user: Promise"], [{ user: { id: "Asha" } }, "user: Object"], [{ user: new Person() }, "user: Person"],
+    [{ user: ["Asha"] }, "user: Array"], [{ user: Buffer.from("Asha") }, "user: Buffer"], [{ user: new TypeError("Asha") }, "user: TypeError"],
+    [{ user: true }, "user: boolean"], [{ user: Symbol("Asha") }, "user: symbol"], [{ user: () => "Asha" }, "user: function"],
+    [{ user: NaN }, `user: ${number}`], [{ user: 1.5 }, `user: ${number}`], [{ user: 2 ** 53 }, `user: ${number}`],
+    [{ user: Object.create(null) }, "user: object"], [{ conversation: new Map([["Asha", 1]]) }, "conversation: Map"],
+    [{ sources: [{ id: "Asha" }] }, "sources: Object"], [{ sources: ["d", ["Asha"]] }, "sources: Array"], [{ sources: 1.5 }, `sources: ${number}`],
+    [{ sources: Array.from({ length: 5000 }, (_, n) => `document-${n}`) }, ""], [{ user: "é".repeat(700) }, ""],
+  ] as [object, string][]) {
     const headers = distill.run("t", { ...whole, ...bad } as object, (run) => run.headers);
-    assert.deepEqual(Object.keys(headers), ["X-Distill-Run", "X-Distill-Task"]);
-    assert.match(warned.pop()!, /the ids of a run .*keeps no text of it/);
+    assert.deepEqual(Object.keys(headers), ["X-Distill-Run", "X-Distill-Task"], why);
+    const what = why ? `include something that is no id (${why})` : "are too long to send";
+    assert.deepEqual(warned.splice(0), [`distill: the ids of a run ${what}, so the server keeps no text of it`]); // and not whose
   }
   const broken = { get user() { throw new Error("the database is gone"); } };
-  assert.equal(distill.run(Object.create(null), broken as object, () => 7), 7); // the app's work goes on
-  assert.equal(warned.length, 1);
+  assert.equal(distill.run("t", broken as object, () => 7), 7); // the app's work goes on
+  assert.equal(warned.splice(0).length, 1);
   assert.equal(distill.run("t", { sources: [] }, (run) => run.headers["X-Distill-Sources"]), "none");
+  const unsure = { get private() { throw new Error("the database is gone"); } };
+  assert.equal(distill.run("t", unsure as object, (run) => run.private), true); // then nothing is kept
+});
+
+test("a task that can't be read costs the run its name, and nothing else", () => {
+  const { distill, warned } = make();
+  class Task { toString(): string { throw new Error("Asha"); } }
+  const refuses = new Proxy({}, { get() { throw new Error("Asha"); } });
+  for (const [task, kind] of [[new Task(), "Task"], [Object.create(null), "object"], [refuses, "object"]]) {
+    const { "X-Distill-Run": _, ...headers } = distill.run(task, { user: "u", conversation: "c", sources: ["d"] }, (run) => run.headers);
+    assert.deepEqual(headers, { "X-Distill-User": "u", "X-Distill-Conversation": "c", "X-Distill-Sources": "d", "X-Distill-Capture": "content" });
+    assert.deepEqual(warned.splice(0), [`distill: the task of a run can't be read (${kind}), so it has none`]);
+  }
+  // each has its own warning when both are wrong
+  assert.deepEqual(Object.keys(distill.run(new Task() as never, { user: true as never }, (run) => run.headers)), ["X-Distill-Run"]);
+  assert.equal(warned.length, 2);
 });
 
 test("no name can break the app's call", async () => {
@@ -314,7 +351,7 @@ test("when the SDK itself fails, the app's call goes out as it was", async (t) =
 test("an answer is handed over untouched, and a broken one is the app's to see", async () => {
   const answer = new Response(new ReadableStream({ start() {} })); // one that never ends
   const { distill } = make(() => answer);
-  assert.equal(await distill.run("t", () => distill.fetch(`${distill.baseURL}/x`)), answer);
+  await distill.run("t", async () => assert.equal(await distill.fetch(`${distill.baseURL}/x`), answer));
   assert.equal(answer.bodyUsed, false);
   const mine = new Error("no network");
   const broken = make(() => { throw mine; });

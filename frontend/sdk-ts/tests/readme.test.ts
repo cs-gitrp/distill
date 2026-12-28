@@ -6,9 +6,9 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { HERE, realGateway } from "./helpers.js";
+import { HERE, nobody, realGateway } from "./helpers.js";
 
-test("the examples of the README work", async () => {
+test("the examples of the README work", async (t) => {
   const folder = new URL("build/readme/", HERE);
   rmSync(folder, { recursive: true, force: true });
   mkdirSync(folder, { recursive: true });
@@ -36,6 +36,16 @@ test("the examples of the README work", async () => {
     const stored = await gateway.stored(run, 1, 2);
     assert.deepEqual([stored.calls[0]!.task, stored.calls[0]!.texts, stored.outcome], ["support", 2, { success: true, thumbs: "up" }]);
 
+    assert.equal(await (await example("stream")).stream("asha", "c1", "Hello").text(), "You said: Hello ");
+
+    const down = { DISTILL_URL: (await nobody()).url, PROVIDER_URL: `${gateway.model}/v1`, PROVIDER_API_KEY: "pk" };
+    Object.assign(process.env, down);
+    t.mock.method(console, "warn", () => {});
+    const { distill: safe } = await example("safe");
+    const messages = [{ role: "user", content: "Anybody?" }];
+    const reply = await safe.fetch(`${safe.baseURL}/chat/completions`, { method: "POST", body: JSON.stringify({ model: "big", messages }) });
+    assert.match(await reply.text(), /You said: Anybody\?/);
+
     const answered = (await example("chat")).chat("asha", "c1", "Hello");
     assert.equal(await answered.text, "You said: Hello ");
     assert.equal(await (await example("by-hand")).models(), 404); // of the made-up provider, which has no list
@@ -54,7 +64,7 @@ test("the examples of the README work", async () => {
     const { runs } = (await listed.json()) as { runs: { tasks: string[]; outcome: object | null }[] };
     assert.deepEqual(
       runs.map(({ tasks, outcome }) => [tasks[0], outcome]).sort(),
-      [["chat", { success: true }], ["look around", null], ["proxy", { success: true }], ["support", { success: true, thumbs: "up" }]],
+      [["chat", { success: true }], ["look around", null], ["proxy", { success: true }], ["stream", null], ["support", { success: true, thumbs: "up" }]],
     );
     assert.deepEqual(used.sort(), examples.map(([, name]) => name).sort());
   } finally {

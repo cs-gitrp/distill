@@ -50,12 +50,35 @@ export async function answer(user: string, chat: string, question: string) {
 ```
 
 `user`, `conversation` and `sources` (the ids of the documents that were used, `[]` for none) let a deletion find the text
-again. Without one of them Distill keeps counts only. With `private: true` it keeps nothing.
+again. Without one of them Distill keeps counts only. With `private: true` it keeps nothing. An id is a text or a whole number
+(`String(id)` makes one of an object). With anything else, such as a forgotten `await`, there is a warning and no text is kept.
+
+## When Distill can't be reached
+
+Your calls go through Distill's server, so when it is down **they fail**. Unless you say where they should go meanwhile: to
+your model provider, with your own key there.
+
+```ts
+// safe.ts
+import { Distill } from "distill-sdk";
+
+export const distill = new Distill(process.env.DISTILL_URL!, process.env.DISTILL_API_KEY!, {
+  // such as https://api.groq.com/openai/v1
+  fallback: { baseURL: process.env.PROVIDER_URL!, apiKey: process.env.PROVIDER_API_KEY! },
+});
+```
+
+- It is for calls through `distill.fetch` that got no answer at all. After one of those, calls go straight to the provider
+  for 30 seconds, and then one tries Distill again. You get one warning when that begins and one when it is over.
+- The provider gets its own key and nothing of Distill's. What it answers meanwhile is not recorded.
+- A call that your app gave up is not repeated, nor one whose body is a stream. Node takes 10 seconds to notice a server
+  that says nothing at all: a call that may not take that long fails.
 
 ## How it went
 
-`run.outcome` takes any of `success`, `score` (0 to 1), `thumbs` (`"up"` or `"down"`) and `event` (a short code such as
-`"ticket_reopened"`). The last word on each counts. When you hear it later, the run's id is enough:
+`run.outcome` takes any of `success` (true or false), `score` (0 to 1), `thumbs` (`"up"` or `"down"`) and `event`, a short
+code such as `"ticket_reopened"`: up to 40 letters without accents, digits and `_`, and no digit first. What doesn't fit is
+left out with a warning. The last word on each counts. When you hear it later, the run's id is enough:
 
 ```ts
 // thumbs.ts
@@ -66,8 +89,31 @@ export function thumbsUp(run: string) {
 }
 ```
 
-It is sent in the background and never throws. What goes wrong is a `console.warn`, or goes to your own `warn` option.
-Call `await distill.close()` before `process.exit()`.
+It is sent in the background and never throws. What doesn't get through is tried twice more, up to 10,000 can wait, and
+what is lost is a `console.warn`, or goes to your own `warn` option. A program that is done waits a few seconds for them at
+the most. Call `await distill.close()` before `process.exit()`.
+
+## Streaming
+
+A run also follows what its work gives back: a generator, a `ReadableStream`, or a `Response` made of one. The calls made
+while somebody reads it belong to the run.
+
+```ts
+// stream.ts
+import { distill, openai } from "./distill.js";
+
+export function stream(user: string, chat: string, question: string) {
+  const words = distill.run("stream", { user, conversation: chat, sources: [] }, async function* () {
+    const reply = await openai.chat.completions.create({
+      model: "llama-3.3-70b-versatile",
+      messages: [{ role: "user", content: question }],
+      stream: true,
+    });
+    for await (const chunk of reply) yield chunk.choices[0]?.delta.content ?? "";
+  });
+  return new Response(ReadableStream.from(words).pipeThrough(new TextEncoderStream()));
+}
+```
 
 ## The AI SDK
 
@@ -97,7 +143,12 @@ export function chat(user: string, conversation: string, prompt: string) {
 
 ## Where a run can't follow
 
-A queue, or a client without a `fetch` option, doesn't know which run it works for. Give the call the run's headers:
+- **A stream of Node** (`Readable.from`), a stream of `type: "bytes"`, a class made from `Response` or `ReadableStream`, such
+  as `NextResponse`, a `Response` made of a generator without `ReadableStream.from`, or a generator inside another object.
+  Give back the generator itself, as above, and make the rest of it outside.
+- **A queue, an event, or a client without a `fetch` option.** Give the call the run's headers, as below.
+
+**A private run doesn't reach there either:** a call without its headers is recorded like any other.
 
 ```ts
 // by-hand.ts

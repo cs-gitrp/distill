@@ -3,7 +3,7 @@
 
 import type * as real from "./index.js";
 
-export type { About, Id, Options, Outcome, Run } from "./index.js";
+export type { About, Id, Options, Outcome, Provider, Run } from "./index.js";
 
 export type Distill = real.Distill;
 export const Distill = class {
