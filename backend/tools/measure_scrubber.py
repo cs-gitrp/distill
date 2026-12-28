@@ -13,10 +13,11 @@ from __future__ import annotations
 import json
 import sys
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from distill_evals import pii_set, word_names
+from distill_evals import pii_set, quiet_names, word_names
 from distill_learning.exchange import read_reply, read_request
 from distill_learning.must_pass import frame
 from distill_learning.names import NameFinder
@@ -64,9 +65,9 @@ def practice(scrubber: Scrubber) -> dict[str, Any]:
     return shares(hit, total) | {"precision": round(right / pieces, 4)}
 
 
-def words_and_names(scrubber: Scrubber, split: str, count: int, seed: int) -> dict[str, Any]:
+def words_and_names(scrubber: Scrubber, talks: Iterable[word_names.Talk]) -> dict[str, Any]:
     hit, total, lost = Counter[str](), Counter[str](), Counter[str]()
-    for t in word_names.build(split, count, seed):
+    for t in talks:
         spans = scrubber.look([read_request(ask(list(t.messages)))])
         hidden_in = [covered(spans[m, "content"]) for m in t.messages]
         for n, a, b in t.people:
@@ -114,11 +115,12 @@ def recording(scrubber: Scrubber, calls: list[Any]) -> dict[str, Any]:
 def main() -> None:
     key = b"measured" * 4
     if sys.argv[1] == "test":
-        print(json.dumps(words_and_names(Scrubber(NameFinder(), key), "test", 600, 2026), indent=1))
+        print(json.dumps(words_and_names(Scrubber(NameFinder(), key), word_names.build("test", 600, 2026)), indent=1))
         return
     model = Saved(Path(sys.argv[1]))
     scrubber = Scrubber(NameFinder(model), key)
-    print(json.dumps(practice(scrubber) | words_and_names(scrubber, "dev", 600, 1), indent=1))
+    print(json.dumps(practice(scrubber) | words_and_names(scrubber, word_names.build("dev", 600, 1)), indent=1))
+    print("words as names:", json.dumps(words_and_names(scrubber, quiet_names.build(400, 1)), indent=1))
     for path in map(Path, sys.argv[2:]):
         sides = [
             (read_request(e.request_body), read_reply(e.response_body))

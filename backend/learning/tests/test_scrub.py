@@ -384,14 +384,46 @@ def test_a_name_found_once_is_hidden_in_any_capitals(written):
 
 def test_ordinary_words_that_match_a_name_stay():
     kept = [
-        "Will you mark the page where the price rose?",
+        "Will you mark the page where it rose?",
         "Mark the date. The rose is red.",
         "LAST WILL AND TESTAMENT",
-        "It will be a question mark.",
+        "It will leave a mark.",
         "- Will the tenant pay in May 2024?",
     ]
     text, _, _ = said("Mark Rose met Will May.\n" + "\n".join(kept), "Mark Rose", "Will May")
     assert text.splitlines()[1:] == kept
+
+
+def test_a_name_that_is_also_a_word_is_hidden_in_small_letters_unless_it_is_clearly_the_word():
+    here = "is mark here? i can ask mark. mark the date, and i will. what does it say about will"
+    text, _, _ = said(f"Mark Rose met Will May.\n{here}", "Mark Rose", "Will May")
+    assert re.fullmatch(
+        r"is (\w+) here\? i can ask \1\. mark the date, and i will\. what does it say about (?!will)\w+",
+        text.splitlines()[1],
+    )
+
+
+def test_a_word_that_few_are_called_needs_more_than_one_finding():
+    """The model takes a heading for a person now and then."""
+    unclear, clear = "that is a success. is success here", "ask success"
+    for told, hidden in (
+        ("Success came.", False),
+        ("Success Story came.", False),
+        ("Success Moyo came.", True),
+        ("my name is Success.", True),
+    ):
+        text, _, _ = said(f"{told}\n{unclear}\n{clear}", told.removeprefix("my name is ").split(" came")[0].rstrip("."))
+        lines = text.splitlines()
+        assert (lines[1] == unclear) is not hidden and lines[1].startswith("that is a success.")
+        assert "success" not in lines[2]
+
+
+def test_a_month_and_a_word_nobody_is_called():
+    text, _, _ = said(
+        "May Okoro and Trust Moyo.\nask may. ask trust. in may. i trust it, may stay", "May Okoro", "Trust Moyo"
+    )
+    line = text.splitlines()[1]
+    assert re.fullmatch(r"ask (?!may)\w+\. ask (?!trust)\w+\. in may\. i trust it, may stay", line)
 
 
 def test_a_name_that_is_also_a_word_is_hidden_where_it_is_written_like_a_name():
@@ -823,9 +855,9 @@ def test_a_person_with_such_a_word_in_their_name_is_hidden():
 
 
 def test_a_word_that_is_a_name_of_few_is_hidden_where_it_is_written_like_one():
-    said = "Asha Found signed. If it is found, return it. Ask Found about it."
+    said = "Asha Found signed. If they found it, return it. Ask Found about it."
     asked, _ = Scrubber(NameFinder(Sees("Asha Found")), KEY)("r", request(user(said)), reply())
-    assert "If it is found, return it. Ask " in content(asked) and "Found" not in content(asked)
+    assert "If they found it, return it. Ask " in content(asked) and "Found" not in content(asked)
 
 
 def test_the_chat_formats_own_fields_are_never_somebody():

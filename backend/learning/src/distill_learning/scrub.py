@@ -16,9 +16,10 @@ from typing import Any
 from distill_core.store import Scrubbed
 
 from distill_learning.exchange import Unreadable, mended, read_reply, read_request
-from distill_learning.names import LITTLE, NO_NAME, RARELY, is_nobody
+from distill_learning.names import LITTLE, NO_NAME, NOBODY, RARELY, introduced, is_nobody
 from distill_learning.pii_rules import MONTHS, UNLOCKS, Span, find, mentioned, ordinary, rare, without_overlaps
 from distill_learning.stand_ins import JOINED_ON, TITLES, Known, StandIns, plain, split_name
+from distill_learning.word_or_name import is_person
 
 log = logging.getLogger(__name__)
 Names = Callable[[str], list[tuple[int, int]]]
@@ -112,6 +113,7 @@ ALSO_WORDS = frozenset(
     """.split()
 )
 NEVER_ALONE = NO_NAME | TITLES | MONTHS | set("january february march april may june july august".split())
+MAY = frozenset("april august june may".split())
 # "the deposit is", but not "the sharma lease"
 USED_AS_A_WORD = re.compile(
     r"\b(?i:a|an|the|each|every|any) ([a-z]{3,})"
@@ -281,7 +283,8 @@ def _find_again(spans: Found, finder: Names) -> None:
     """What was recognised in one place is hidden everywhere, also where nothing next to it says what it is."""
     values = _values(spans)
     words = {w for text, _ in spans for w in USED_AS_A_WORD.findall(text)}
-    names, details = _names_again(values, words, finder), _details_again(values)
+    said = {w.lower() for text, _ in spans for a, b in introduced(text) for w in WORD.findall(text[a:b])}
+    names, details = _names_again(values, words, said, finder), _details_again(values)
     kinds = {kind for text, field in spans for kind in mentioned(f"{field or ''}: {text}")}
     for (text, field), found in spans.items():
         flat = _Flat(text)
@@ -343,23 +346,29 @@ def _details_again(values: set[tuple[str | None, str, str]]) -> Again:
     return places
 
 
-def _names_again(values: set[tuple[str | None, str, str]], words_here: set[str], finder: Names) -> Again:
+def _names_again(
+    values: set[tuple[str | None, str, str]], words_here: set[str], introduced_as: set[str], finder: Names
+) -> Again:
     """A name found once is hidden wherever it appears, in full or by one of its words.
 
     - In full ("Rohan Sharma") it is hidden in any capitals and spacing: ROHAN SHARMA, rohan_sharma, rohansharma99.
     - One word of it is hidden in any capitals too (Sharma, SHARMA, sharma), unless it is an ordinary word as well.
       What is written onto its end stays: "Sharmaji", "रोहनने".
     - Ordinary words are those in `ALSO_WORDS` (Rose, Mark, Will), in `RARELY` (Found, Return: a name of few people) and
-      any this request itself uses after "a" or "the". They are hidden only where they are written like a name: with a
+      any this request itself uses after "a" or "the". They are hidden where they are written like a name: with a
       capital in the middle of a sentence ("ask Mark"), or at its start when no little word follows ("Mark said", but
-      not "Mark the page" or "Will you"). In small letters or in capitals throughout ("LAST WILL") they stay.
-    - Months, titles, little words and words nobody is called (May, Dr, van, provider) are never hidden alone.
+      not "Mark the page" or "Will you"). In small letters `word_or_name.py` decides by what stands around them.
+    - That can be unclear ("is mark here"). Then they are hidden as well if somebody surely has that name: people often
+      do, or it was found with a family name or behind "my name is".
+    - A month ("May") is hidden only where it is clear. So is a word that nobody is known to be called ("Trust Moyo") in
+      small letters. Titles and little words (Dr, van) are never hidden alone.
     - A tool's "name" field is as often the name of a file or a product. Unless the name model sees a person in it, its
       words count as ordinary ones, and those in small letters are left out.
-    So a person called only "will", "MARK" or "May" can be missed here; the name model may still find them.
     """
     full, alone = dict[str, set[tuple[str, ...]]](), set[str]()
     careful = {*words_here, *ALSO_WORDS, *RARELY}
+    no_name = careful | NO_NAME
+    people, surely, only_if_clear = set[str](), set[str](), set[str]()
     for field, kind, value in values:
         if kind != "PERSON":
             continue
@@ -369,19 +378,30 @@ def _names_again(values: set[tuple[str | None, str, str]], words_here: set[str],
             parts = tuple(map(plain, words))
             full.setdefault("".join(parts), set()).add(parts)
         unsure = field is not None and _holds(field) == "PERSON" and not finder(value)
+        lows = {w.lower() for w in words}
         for w in {*words, *WORD.findall(" ".join(words))}:
             low = w.lower()
-            if len(w) > 2 and low not in NEVER_ALONE and not (unsure and w.islower()):
-                alone.add(plain(w))
-                if unsure:
-                    careful.add(low)
+            if len(w) < 3 or (unsure and w.islower()):
+                continue
+            named = low in introduced_as or not lows - {low} <= no_name  # "Bright Moyo", but not "Bright Star"
+            if low in NEVER_ALONE:
+                if unsure or not (low in MAY or (low in NOBODY and named)):
+                    continue
+                (only_if_clear if low in MAY else careful).add(low)
+            alone.add(plain(w))
+            (careful if unsure else people).add(low)
+            if not unsure and (low in ALSO_WORDS or (named and low not in NOBODY) or low not in RARELY | NOBODY):
+                surely.add(low)
 
     def is_name(text: str, start: int, end: int) -> bool:
         word = text[start:end]
-        if word.lower() not in careful:
+        low = word.lower()
+        if low in only_if_clear:
+            return is_person(text, start, end, surely=False)
+        if low not in careful:
             return True
         if word.islower() or word.isupper():
-            return False
+            return low in people and is_person(text, start, end, surely=low in surely and word.islower())
         begins = re.search(r"(?:^|[.!?:|>\n•*\"“(\[]|\s[-–—])\s*$", text[max(0, start - 9) : start])
         follows = re.match(r"\s+([a-z]+)", text[end : end + 20])
         return not (begins and follows and follows[1] in LITTLE)

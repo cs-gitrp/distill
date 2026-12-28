@@ -16,7 +16,7 @@ import time
 from pathlib import Path
 from typing import Any
 
-from distill_evals import pii_set, word_names
+from distill_evals import pii_set, quiet_names, word_names
 from distill_learning.names import MODEL, NameFinder
 from distill_learning.recorded import events
 from distill_learning.scrub import Scrubber
@@ -37,9 +37,8 @@ def ask(messages: list[str]) -> bytes:
 
 def practice() -> list[bytes]:
     """The same conversations `measure_scrubber.py` asks about."""
-    return [ask([s.text]) for s in pii_set.build("dev", 1000, 1)] + [
-        ask([m]) for t in word_names.build("dev", 600, 1) for m in t.messages
-    ]
+    talks = [*word_names.build("dev", 600, 1), *quiet_names.build(400, 1)]
+    return [ask([s.text]) for s in pii_set.build("dev", 1000, 1)] + [ask([m]) for t in talks for m in t.messages]
 
 
 class Writing:
