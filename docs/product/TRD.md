@@ -487,23 +487,33 @@ Each component: responsibility, interfaces, prototype vs production.
 
 ### 7.2 SDKs (C2)
 
-**Built** (Python, `backend/sdk-py`, tried on made-up data only):
+**Built**, one for Python (`backend/sdk-py`) and one for TypeScript (`frontend/sdk-ts`, not on npm), tried on made-up data
+only. They keep the same rules:
 
-- `with distill.run("support", user=, conversation=, sources=, private=) as run:` groups the calls made inside it.
-  `distill.attach(client)` lets the app's own HTTP client say which run a call belongs to, and only to Distill's address.
-- `run.outcome(success=, score=, thumbs=, event=)` is sent from a thread of its own and never raises into the app.
-- `python -m distill_sdk import FILE` brings in a history, `… langfuse EXPORT` turns a Langfuse export into one (§7.21).
-
-Names (the user, the chat, the documents) go to Distill's own address only, never along with a redirect, and never over
-plain http when Distill's address is https.
-
-**Built** (TypeScript, `frontend/sdk-ts`, tried on made-up data only, not on npm):
-
-- `distill.run("support", { user, conversation, sources, private }, async (run) => …)` groups the calls made through
-  `distill.fetch`, which the OpenAI library and the AI SDK take as their own. `run.headers` is for calls that can't be
-  followed.
-- `run.outcome(…)` and `distill.outcome(id, …)` are sent in the background; `flush`, `close` and `waitUntil` are for
-  servers that stop when the answer is out. It refuses to run in a browser, where anyone could read the key.
+- **A run** groups the calls made inside it: `with distill.run("support", user=, conversation=, sources=, private=) as run:`
+  or `distill.run("support", { user, … }, async (run) => …)`. The app's own HTTP client says which run a call belongs to
+  (`distill.attach(client)`, `distill.fetch`), also through `await`. In Python a generator needs `run.wrap(…)`; TypeScript
+  follows a generator or a stream that the work gives back. Threads, queues and other clients take `run.headers`.
+- **What isn't followed isn't private either.** The calls in there are recorded like any other. The docs of both say so.
+- **Names** (the user, the chat, the documents) go to Distill's own address only, never along with a redirect, and never
+  over plain http when Distill's address is https. An id is a text or a whole number (in Python also a UUID or an object
+  with a `__str__` of its own). With anything else, such as a forgotten `await`, the run is sent without ids, so the
+  server keeps no text.
+- **When Distill can't be reached, calls to the model fail,** because they go through it. An app can give a `fallback`, its
+  provider's address and its own key there. Then a call that got no answer (no connection, or a 502, 503 or 504 that
+  Distill didn't write) goes straight to the provider, and so does everything in the next 30 seconds. After that one call
+  tries Distill again. The provider hears nothing of Distill's, and those calls aren't recorded. Distill's own
+  address is refused as a fallback, an order to Distill itself, such as a deletion, never goes there, and a call that the
+  app gave up isn't repeated, because it would be paid for twice.
+- **An outcome** (`run.outcome(…)`, or `distill.outcome(id, …)` when only the id is left) never raises into the app. It is
+  sent in the background, for 8 runs at once and with two more tries, and up to 10,000 can wait. Several about one run
+  are sent as one. A field the server would refuse is left out with a warning, so the others still count. A private run's
+  id begins with `private_`, and nothing is sent about one. `flush` and `close` wait for the rest; TypeScript also has
+  `waitUntil`, for servers that stop when the answer is out.
+- **A redirect** of an outcome is followed only from http to https on the same host, with the same path.
+- The TypeScript one refuses to run in a browser, where anyone could read the key.
+- **A history:** `python -m distill_sdk import FILE` brings one in, `… langfuse EXPORT` turns a Langfuse export into one
+  (§7.21).
 
 **Planned:** documents found while a run is going on, and:
 
@@ -942,6 +952,11 @@ Distill with its own key, which only adds: one JSON line or one OpenTelemetry sp
 scrubber as live calls, and between them ([ADR-0018](../../adr/0018-history-comes-in-between-live-calls.md)). Who
 answered back then is the app's word, and a training set names one provider for all its calls, so a history from several
 providers has to come from several apps.
+
+The importer sends the lines oldest first and can be run again after any trouble, as no call is taken in twice. When a
+server on the way takes less at a time, it halves what it sends. It names the lines that are damaged or refused and
+ends with an error then. The Langfuse one never writes over the export, and says how many calls came without token
+counts, because those have no price.
 
 FastAPI, OIDC JWT auth, RBAC, tenant from token; endpoints in §11.3. Writes go through service functions that enforce
 rules 1, 6, 7 and 9 of §6 regardless of caller (web, MCP, A2A, Engineer).
