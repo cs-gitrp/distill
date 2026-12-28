@@ -13,10 +13,12 @@ from distill_learning.names import (
     NOBODY,
     RARELY,
     NameFinder,
+    asked_again,
     introduced,
     is_description,
     is_nobody,
     windows,
+    with_first_name,
 )
 from distill_learning.pii_rules import find, iban_check
 from distill_learning.scrub import Scrubber
@@ -909,3 +911,46 @@ def test_somebody_called_baby_and_a_baby():
     assert [said[a:b] for a, b in finder(said)] == ["Baby"]
     asked, _ = Scrubber(finder, KEY)("r", request(user("mera naam baby thomas hai"), user("can baby leave")), reply())
     assert "baby" not in asked.train and "thomas" not in asked.train
+
+
+@pytest.mark.parametrize(
+    ("text", "again"),
+    [
+        ("please look up the claim of gold banda", "please look up the claim of Gold Banda"),
+        ("price mehta here. my sister hope iyer", "Price Mehta here. my sister Hope Iyer"),
+        ("what does the price kitna hai mean", None),
+        ("the price of price can go up", None),
+        ("a claim of price increase", None),
+        ("see hope banda", None),  # nothing says that a name begins here
+        ("mail of hope banda@x.org", None),
+    ],
+)
+def test_two_small_words_that_may_be_a_name_are_asked_about_again_with_capitals(text, again):
+    assert asked_again(text)[0] == (again or text)
+
+
+def test_a_name_in_small_letters_that_the_model_only_knows_with_capitals():
+    said = "please look up the claim of gold banda. gold says it is late. is gold taxed. the gold is mine"
+    asked, _ = Scrubber(NameFinder(Sees("Gold Banda", "Late")), KEY)("r", request(user(said)), reply())
+    first, last = re.match(r"please look up the claim of (\w+) (\w+)\.", content(asked)).groups()
+    assert content(asked) == said.replace("gold says", f"{first} says").replace("is gold", f"is {first}").replace(
+        "gold banda", f"{first} {last}"
+    )
+    assert {first, last}.isdisjoint({"gold", "banda"})
+
+
+@pytest.mark.parametrize(
+    ("text", "whole"),
+    [
+        ("Praise Joseph is my neighbour", "Praise Joseph"),
+        ("Praise Joseph's file", "Praise Joseph"),
+        ("ask my neighbour Praise Joseph", "Praise Joseph"),
+        ("Call Joseph and ask", "Joseph"),
+        ("Joseph is here", "Joseph"),
+        ("we asked Joseph", "Joseph"),
+        ("Yesterday Joseph called", "Joseph"),
+    ],
+)
+def test_the_first_name_before_a_family_name(text, whole):
+    end = text.index("Joseph") + 6
+    assert text[with_first_name(text, end - 6, end) : end] == whole

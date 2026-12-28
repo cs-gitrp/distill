@@ -16,7 +16,7 @@ from typing import Any
 from distill_core.store import Scrubbed
 
 from distill_learning.exchange import Unreadable, mended, read_reply, read_request
-from distill_learning.names import LITTLE, NO_NAME, NOBODY, RARELY, introduced, is_nobody
+from distill_learning.names import ALSO_WORDS, LITTLE, NO_NAME, NOBODY, RARELY, introduced, is_nobody
 from distill_learning.pii_rules import MONTHS, UNLOCKS, Span, find, mentioned, ordinary, rare, without_overlaps
 from distill_learning.stand_ins import JOINED_ON, TITLES, Known, StandIns, plain, split_name
 from distill_learning.word_or_name import is_person
@@ -96,22 +96,6 @@ LONGEST = 300  # letters and digits; anything longer, like a private key, is onl
 SAID_AS_SECRET = re.compile(rf"(?:{UNLOCKS})\W{{0,3}}(?:(?:is|was|to|hai)\W{{1,3}})?$", re.I)
 QUOTES = "\"'`“”‘’"
 
-# Names that are ordinary words too
-ALSO_WORDS = frozenset(
-    """
-    amber angel april art august autumn baker banks bean berry best bill bird bishop bond brook brooks brown buck butler
-    carol carpenter carter case cash chance chase cherry chip christian church cliff colt constant cook cooper crane
-    crystal dawn day dean dev das destiny dollar drake drew duke earl eve faith fields finch fisher flora ford forest
-    fox frank gardener gardner gene ginger glen good grace grant gray green grey guy hall harmony hazel heath heather
-    hill hills holly hope house hunter iris ivy jack jade jasmine jay jewel joy judge june justice king knight lake lal
-    lamb lance lane law laws lily little long love major man mark marsh marshall martin mason max may melody mercy miles
-    miller misty moss nick noble norm olive pace page pal park parks pat patience pearl penny pierce pope porter post
-    potter power powers press price prince ram ray read reed rich rivers rob robin rock rose ruby rush sage sandy
-    sharp shepherd singer skip sky small smith snow sona star sterling stone storm strong sue summer swan tanner taylor
-    temple trace trinity turner victor violet wade walker ward weaver weeks wells west white will winter wise wolf wood
-    woods wright young
-    """.split()
-)
 NEVER_ALONE = NO_NAME | TITLES | MONTHS | set("january february march april may june july august".split())
 MAY = frozenset("april august june may".split())
 # "the deposit is", but not "the sharma lease"

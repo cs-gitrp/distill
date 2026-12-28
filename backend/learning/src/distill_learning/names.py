@@ -51,6 +51,38 @@ LITTLE = frozenset(
 _LISTS = (Path(__file__).parent / "ordinary_words.txt").read_text(encoding="utf-8")
 NOBODY, RARELY, LESS_COMMON = (frozenset(part.split()) for part in re.split(r"^\[.*\]$", _LISTS, flags=re.M)[1:])
 NO_NAME = ROLES | LITTLE | NOBODY
+# Names that are ordinary words too
+ALSO_WORDS = frozenset(
+    """
+    amber angel april art august autumn baker banks bean berry best bill bird bishop bond brook brooks brown buck butler
+    carol carpenter carter case cash chance chase cherry chip christian church cliff colt constant cook cooper crane
+    crystal dawn day dean dev das destiny dollar drake drew duke earl eve faith fields finch fisher flora ford forest
+    fox frank gardener gardner gene ginger glen good grace grant gray green grey guy hall harmony hazel heath heather
+    hill hills holly hope house hunter iris ivy jack jade jasmine jay jewel joy judge june justice king knight lake lal
+    lamb lance lane law laws lily little long love major man mark marsh marshall martin mason max may melody mercy miles
+    miller misty moss nick noble norm olive pace page pal park parks pat patience pearl penny pierce pope porter post
+    potter power powers press price prince ram ray read reed rich rivers rob robin rock rose ruby rush sage sandy
+    sharp shepherd singer skip sky small smith snow sona star sterling stone storm strong sue summer swan tanner taylor
+    temple trace trinity turner victor violet wade walker ward weaver weeks wells west white will winter wise wolf wood
+    woods wright young
+    """.split()
+)
+AS_A_WORD = (ALSO_WORDS | RARELY | NOBODY) - LITTLE - ROLES
+# No family names, but not on the lists above either: what stands behind "price" in "price kitna hai" and "price can"
+NO_FAMILY = frozenset(
+    """
+    aaj aap aapka aapke aapki aapko ab abhi agar aise aisa apna apne apni aur baad baat bahut bana bas batao
+    bhai bhi bina bola chahiye chal chala de dega degi dekh dekho dena denge di diya do dono fir gaya gaye gayi
+    ghar ha hai hain haan ho hoga hogi hona hone hota hote hoti hua hue hui hum iska iske iski isme isko itna
+    itni jab jaise jao jata jati jo kab kaam kaha kahan kaise kal kar karna karne karo karta karte karti karu
+    karun kaun kaunsa kaunsi kaunse ke ki kis kisi kiska kiske kitna kitne kitni kiya ko koi kuch kya kyu kyun
+    lagta lagega le lekin lena liya liye maine main matlab mein mera mere meri mil mila milega milegi milta
+    mujhe na nahi nahin naya ne paisa paise pata phir raha rahe rahi rakh sab sabse sahi saath se sir sirf tak
+    tarah tha thi the theek thik toh uska uske uski usko usme wahi wala wale wali woh wo yaar yaha yahan yeh ye
+    zyada pls plz thx btw idk can more just even per much line date due chain didn doesn don isn wasn won out
+    off only also here now then than
+    """.split()
+)
 # Little words inside a description, as in "I am a renter" and "both spouses"
 AROUND = frozenset("i'm am is are was were aren't isn't don't ex non yr yrs both else".split())
 # not "my": a mother may write "my divine is five"
@@ -73,6 +105,15 @@ SAID = [
     )
 ]
 NOT_A_NAME = NO_NAME | set("kya kaun kis galat sahi nahi nahin bhi toh to abhi yahan wahan pe par mein me aur".split())
+# Two words in small letters, where a name often begins
+TWO_SMALL = re.compile(
+    r"(?:^|[.,;:!?\n] ?|\b(?i:of|for|by|with|from|to|is|and|about|against|ask|tell|call|hi|hello|hey|dear|mrs?|ms|miss"
+    r"|dr|friend|brother|sister|son|daughter|wife|husband|mother|father|mom|mum|dad|cousin|uncle|aunt|neighbou?r|colleague"
+    r"|flatmate|roommate|tenant|landlord|patient|customer|client|guest|member|named?|called|naam|main) )"
+    r"([a-z]{3,}) ([a-z]{3,})(?![\w@/'’-])"
+)
+FIRST_NAME = re.compile(r"(?<![\w'’-])([A-Z][a-z]{2,}) $")
+DOES = re.compile(r"(?:['’]s| (?:is|was|has|had|says|said|asks|asked|wants|told|called|signed|sent|lives|works)\b)")
 SPLIT = re.compile(r"[\s.,;:!?()\[\]{}\"“”/|*_#-]+")
 
 
@@ -124,6 +165,32 @@ def is_description(text: str, start: int, end: int) -> bool:
     return several or bool(BEFORE.search(text[max(0, start - 12) : start]))
 
 
+def asked_again(text: str) -> tuple[str, list[tuple[int, int]]]:
+    """ "the claim of gold banda": the model often misses people whose names are typed in small letters and are English
+    words. Where such a word stands before one that isn't English, this gives the text with capitals on both, and where
+    they are."""
+    places = []
+    for m in TWO_SMALL.finditer(text):
+        one, two = m[1], m[2]
+        if one in AS_A_WORD and not (two in AS_A_WORD or two in LESS_COMMON or two in NO_NAME or two in NO_FAMILY):
+            places.append((m.start(1), m.end(2)))
+    letters = list(text)
+    for a, b in places:
+        for i in (a, text.index(" ", a, b) + 1):
+            letters[i] = letters[i].upper()
+    return "".join(letters), places
+
+
+def with_first_name(text: str, start: int, end: int) -> int:
+    """Where a name begins of which the model saw only the last word: "Praise Joseph is my neighbour"."""
+    if m := FIRST_NAME.search(text[max(0, start - 30) : start]):
+        begins = re.search(r"(?:^|[.!?:|>\n•*\"“(\[])\s*$", text[: start - len(m[0])][-9:])
+        known = m[1].lower() in (AS_A_WORD - NOBODY if begins else AS_A_WORD)  # not "Yesterday Joseph called"
+        if known and (not begins or DOES.match(text, end)):  # nor "Call Joseph"
+            return start - len(m[0])
+    return start
+
+
 def introduced(text: str) -> list[tuple[int, int]]:
     """Names by the words around them: "my name is lucky bisht", "mera naam ... hai", "... ke naam se"."""
     out = []
@@ -150,9 +217,16 @@ class NameFinder:
     def __call__(self, text: str) -> list[tuple[int, int]]:
         if not re.search(r"[^\W\d_]{2}", text):
             return []
-        found = {(at + a, at + b) for at, piece in windows(text) for a, b in self._in_piece(piece)}
+        found = self._ask(text)
+        again, places = asked_again(text)
+        if places:
+            found |= {(a, b) for a, b in self._ask(again) if any(a <= x and y <= b for x, y in places)}
+        found = {(with_first_name(text, a, b) if " " not in text[a:b] else a, b) for a, b in found}
         babies = [m.span() for m in A_BABY.finditer(text)]
         return sorted({*introduced(text), *((a, b) for a, b in found if not any(x <= a and b <= y for x, y in babies))})
+
+    def _ask(self, text: str) -> set[tuple[int, int]]:
+        return {(at + a, at + b) for at, piece in windows(text) for a, b in self._in_piece(piece)}
 
     def _in_piece(self, piece: str) -> list[tuple[int, int]]:
         """Remembered by piece: an app's prompt always begins the same way, and an agent repeats its history."""

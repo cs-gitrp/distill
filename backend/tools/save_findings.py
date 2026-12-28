@@ -13,6 +13,7 @@ import hashlib
 import json
 import sys
 import time
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
@@ -44,29 +45,33 @@ def practice() -> list[bytes]:
 class Writing:
     """The model, with everything it says written to a file."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, known: Iterable[Path] = ()) -> None:
         from gliner import GLiNER  # type: ignore[import-not-found,unused-ignore]
 
         self._model = GLiNER.from_pretrained(MODEL)
+        rows = [json.loads(line) for k in known for line in k.read_text(encoding="utf-8").splitlines()]
+        self._known = {r["id"]: r["found"] for r in rows}  # by an earlier job of the same model
         self._file = path.open("w", encoding="utf-8")
-        self.pieces = 0
+        self.pieces = self.new = 0
 
     def predict_entities(self, text: str, labels: list[str], threshold: float) -> list[dict[str, Any]]:
-        found = self._model.predict_entities(text, labels, threshold=LOWEST)
-        spans = [[e["start"], e["end"], round(float(e["score"]), 4)] for e in found]
+        if (spans := self._known.get(piece_id(text))) is None:
+            found = self._model.predict_entities(text, labels, threshold=LOWEST)
+            spans = [[e["start"], e["end"], round(float(e["score"]), 4)] for e in found]
+            self.new += 1
         self._file.write(json.dumps({"id": piece_id(text), "found": spans}) + "\n")
         self._file.flush()
         self.pieces += 1
-        return [e for e in found if e["score"] >= threshold]
+        return [{"start": a, "end": b, "score": s} for a, b, s in spans if s >= threshold]
 
 
 if __name__ == "__main__":
-    model = Writing(Path(sys.argv[1]))
+    model = Writing(Path(sys.argv[1]), sorted(Path("/kaggle/input").rglob("findings.jsonl")))
     scrubber = Scrubber(NameFinder(model), b"findings" * 4)
     start = time.time()
     for n, request in enumerate(practice()):
         scrubber(f"practice{n}", request, REPLY)
-    print(f"practice: {model.pieces} pieces, {time.time() - start:.0f} s", flush=True)
+    print(f"practice: {model.pieces} pieces, {model.new} of them new, {time.time() - start:.0f} s", flush=True)
     recordings = [Path(a) for a in sys.argv[2:]] or sorted(Path("/kaggle/input").rglob("rewrites.jsonl"))
     for path in sorted(recordings, key=lambda p: p.stat().st_size):
         for n, e in enumerate(events(path)):
