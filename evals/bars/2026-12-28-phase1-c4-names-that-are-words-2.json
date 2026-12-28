@@ -1,0 +1,39 @@
+{
+  "registered": "2026-12-28",
+  "phase": "1",
+  "adds_to": "2026-12-24-phase1.json",
+  "rule": "Written before the second set of names that are words existed. The bars are those of 26 Dec 2026; none moves.",
+  "why": "On 26 Dec the scrubber hid 590 of 659 such names in small letters (89.5%, results/2026-12-26-c4-names-that-are-words.json) and missed its bar. People called Star or Bright were left where nothing but the word's own list decided. Now what stands around the word decides, so today's version has no score, and nothing from real users is taken in before it has one.",
+  "set": "backend/evals/src/distill_evals/word_names_2.py: 400 conversations with somebody whose name is also a word and 300 that name nobody like that, from seed 2812. Written by somebody who has not read the scrubber, its rules, its lists or its practice sets, and not opened by whoever works on the scrubber before its score is out. The names of the first set and of the practice sets are not in it.",
+  "scored": "Once, by hand, in GitHub Actions, with the real name model, on the finished scrubber. Whatever it says is published.",
+  "bars": [
+    {
+      "id": "C4.word_names_small_letters",
+      "metric": "mentions, in small letters, of a person whose name is also a word, hidden whole",
+      "op": ">=",
+      "value": 0.95,
+      "unit": "share",
+      "measured_on": "400 conversations about such a person"
+    },
+    {
+      "id": "C4.word_names_capitals",
+      "metric": "the same, written with capitals",
+      "op": ">=",
+      "value": 0.95,
+      "unit": "share",
+      "measured_on": "the same 400 conversations"
+    },
+    {
+      "id": "C4.phrases_touched",
+      "metric": "conversations without such a person in which any word was replaced",
+      "op": "<=",
+      "value": 0.01,
+      "unit": "share",
+      "measured_on": "300 conversations, half of them with the same words meant as words"
+    }
+  ],
+  "reported_without_bar": [
+    "how often the same word, meant as a word, is hidden along with the person",
+    "every name on its own, and every miss"
+  ]
+}
