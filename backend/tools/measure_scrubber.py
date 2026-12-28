@@ -2,6 +2,7 @@
 
     python tools/measure_scrubber.py <findings.jsonl> [recordings...]  without the model: `save_findings.py` asked it
     python tools/measure_scrubber.py test                              with the model, on the half kept for the end
+    python tools/measure_scrubber.py second                            the same, on the set somebody else wrote
 
 Two kinds of mistake. Missing a person: mentions of people left in the practice sets. Swapping an ordinary word:
 replaced words in conversations that name nobody, and in recordings of an app answering questions about documents.
@@ -11,13 +12,14 @@ The four ways compared in ADR-0015 were measured with this at commit 958c409.
 from __future__ import annotations
 
 import json
+import subprocess
 import sys
 from collections import Counter
 from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from distill_evals import pii_set, quiet_names, word_names
+from distill_evals import pii_set, quiet_names, word_names, word_names_2
 from distill_learning.exchange import read_reply, read_request
 from distill_learning.must_pass import frame
 from distill_learning.names import NameFinder
@@ -65,8 +67,9 @@ def practice(scrubber: Scrubber) -> dict[str, Any]:
     return shares(hit, total) | {"precision": round(right / pieces, 4)}
 
 
-def words_and_names(scrubber: Scrubber, talks: Iterable[word_names.Talk]) -> dict[str, Any]:
+def words_and_names(scrubber: Scrubber, talks: Iterable[word_names.Talk], everything: bool = False) -> dict[str, Any]:
     hit, total, lost = Counter[str](), Counter[str](), Counter[str]()
+    missed, touched = list[str](), list[str]()
     for t in talks:
         spans = scrubber.look([read_request(ask(list(t.messages)))])
         hidden_in = [covered(spans[m, "content"]) for m in t.messages]
@@ -77,13 +80,17 @@ def words_and_names(scrubber: Scrubber, talks: Iterable[word_names.Talk]) -> dic
             total[name] += 1
             hit[name] += ok
             lost[text.lower()] += not ok
+            if not ok:
+                missed.append(f"{text} | {t.messages[n]}")
         for n, a, _ in t.words:
             total["the word itself hidden"] += 1
             hit["the word itself hidden"] += a in hidden_in[n]
         if t.kind == "phrases":
             total["phrases touched"] += 1
             hit["phrases touched"] += any(hidden_in)
-    return shares(hit, total) | {"people missed": dict((+lost).most_common(12))}
+            touched += [f"{m[s.start : s.end]} | {m}" for m in t.messages for s in spans[m, "content"]]
+    more = {"every miss": missed, "every phrase touched": touched} if everything else {}
+    return shares(hit, total) | {"people missed": dict((+lost).most_common(None if everything else 12))} | more
 
 
 def shares(hit: Counter[str], total: Counter[str]) -> dict[str, Any]:
@@ -112,10 +119,21 @@ def recording(scrubber: Scrubber, calls: list[Any]) -> dict[str, Any]:
     }
 
 
+def commit() -> str:
+    git = ["git", "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"]
+    return subprocess.run(git, capture_output=True, text=True, check=True).stdout.strip()
+
+
 def main() -> None:
     key = b"measured" * 4
     if sys.argv[1] == "test":
         print(json.dumps(words_and_names(Scrubber(NameFinder(), key), word_names.build("test", 600, 2026)), indent=1))
+        return
+    if sys.argv[1] == "second":  # once: there is no second run to look at, so every miss is printed
+        scores = words_and_names(Scrubber(NameFinder(), key), word_names_2.build(), everything=True)
+        print(
+            json.dumps({"commit": commit(), "conversations": 700, "seed": 2812} | scores, ensure_ascii=False, indent=1)
+        )
         return
     model = Saved(Path(sys.argv[1]))
     scrubber = Scrubber(NameFinder(model), key)
