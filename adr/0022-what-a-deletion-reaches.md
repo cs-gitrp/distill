@@ -24,8 +24,10 @@ Whoever opens the list sees neither codes nor how often somebody is in, and can'
 
 **What a deletion reached is worked out, never noted.** Deletions are kept for good already, as blocks. A model is
 reached when a block that came after its start is on its list. There is no second place that could miss one in a crash.
-Deletions are numbered and a start remembers the last number, so a clock that is put right in between changes nothing.
-What was trained further from a reached model is reached too.
+Deletions are numbered and a start remembers the last number, so a clock that is put right in between hides nobody. If it
+was ahead at a deletion, the seven days count from the first start that knows better. What was trained further from a
+reached model is reached too, so nothing is built on a training that nobody has called ready, or on a model whose files
+and list are gone.
 
 **A start that came to nothing stays on the list.** The job may have died after it wrote its weights somewhere. When it
 begins again under the same name, the first start is put aside as ended, and a deletion that reached it isn't done until

@@ -31,13 +31,20 @@ class NotAllowed(RuntimeError):
     """The server said no, or couldn't be asked."""
 
 
+class _Stay(urllib.request.HTTPRedirectHandler):
+    """The key is for this server and no other, and only this server may say that a record can be used."""
+
+    def redirect_request(self, *_: Any) -> None:
+        return None
+
+
 def post(url: str, headers: Mapping[str, str], body: bytes) -> tuple[int, bytes]:
     to = urllib.parse.urlsplit(url)
     if to.scheme != "https" and (to.scheme, to.hostname) != ("http", "127.0.0.1"):
         raise NotAllowed("the ids of people's records only travel over https")
     asked = urllib.request.Request(url, body, dict(headers), method="POST")  # noqa: S310 - looked at above
     try:
-        with urllib.request.urlopen(asked, timeout=TIMEOUT_S) as r:  # noqa: S310
+        with urllib.request.build_opener(_Stay).open(asked, timeout=TIMEOUT_S) as r:
             return r.status, r.read()
     except urllib.error.HTTPError as e:
         return e.code, e.read()

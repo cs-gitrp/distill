@@ -103,6 +103,7 @@ def build(
     lineage = Lineage(store, replace_days) if store else None
     recalls = Watch(routes, lineage)
     if routes.keys():
+        recalls.look()  # before the first request
         recalls.keep_going()
     add_controls(api, settings, routes, approver_key, diary, recalls.refuses)
     add_registry(api, trainers, readers, Coder(settings.code_key), routes, lineage, recalls)
@@ -119,10 +120,11 @@ def _keys_apart(
         "approve": lambda key: approver is not None and key == f"Bearer {approver}",
         "read": readers.app_for,
         "train": trainers.app_for,
+        "record and delete": settings.app_for,
     }
     shown = [routes.route(key).student.key for key in routes.keys()] + [a.upstream_key for a in settings.apps.values()]
-    if any(may(f"Bearer {key}") for key in shown for may in rights.values()):
-        raise ValueError("a key that is sent to a model's server may also approve, read or train here")
+    if too_much := [right for right, may in rights.items() if any(may(f"Bearer {key}") for key in shown)]:
+        raise ValueError(f"a key that is sent to a model's server may also {' and '.join(too_much)} here")
     for who, holds in {"an app": settings, "a reader": readers, "a training job": trainers}.items():
         if approver and holds.app_for(f"Bearer {approver}"):
             raise ValueError(f"{who} holds the approver's key, so it could approve a model by itself")

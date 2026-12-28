@@ -2,9 +2,11 @@ import json
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import quote
 
 import pytest
 from distill_core.store import Scrubbed, TraceStore
+from distill_gateway.capture import Unclear, plain_id
 from fastapi.testclient import TestClient
 
 AUTH = {"Authorization": "Bearer dk_test"}
@@ -169,5 +171,35 @@ def test_deletions_wait_for_each_other_and_for_nobody_else(make_gateway):
 
 
 def test_an_order_to_delete_is_short(client):
-    body = json.dumps({"kind": "user", "id": "u1", "more": "x" * 20_000})
+    body = json.dumps({"kind": "user", "id": "u1", "more": "x" * 80_000})
     assert client.post("/v1/forget", content=body, headers=AUTH).status_code == 400
+
+
+LONG = "https://files.example/doc?signature=" + "aé" * 2_400
+
+
+def test_a_long_id_is_kept_and_found_again_and_a_longer_one_is_not_kept(client, store):
+    """The signed address of a file is a usual id for a document."""
+    ask(client, sources=quote(LONG, safe=""))
+    assert len(store.training_rows("documind")) == 1
+    assert forget(client, kind="source", id=LONG).json() == {"removed": 1}
+    ask(client, sources=quote(LONG * 2, safe=""), kept=False)
+    ask(client, "u2")
+    assert store.count("documind") == 1
+    r = forget(client, kind="source", id=LONG * 2)
+    assert r.status_code == 400 and "5,000 letters" in r.text
+
+
+@pytest.mark.parametrize("raw", ["%" + "25" * 25_000, "%" + "25" * 5_000 + "41", "%41" * 20_000])
+def test_an_id_that_takes_long_to_read_is_refused_at_once(raw):
+    """Everybody else's calls wait while it is read."""
+    began = time.perf_counter()
+    with pytest.raises(Unclear):
+        plain_id(raw)
+    assert time.perf_counter() - began < 0.5
+
+
+def test_no_address_is_sent_on_to_another(client):
+    """Behind a proxy that speaks https, the new address would begin with http://."""
+    for path in ("/v1/forget/", "/v1/health/", "/v1/chat/completions/"):
+        assert client.post(path, content=b"{}", headers=AUTH, follow_redirects=False).status_code == 404

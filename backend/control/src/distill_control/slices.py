@@ -39,7 +39,7 @@ from distill_core import clock
 from distill_core.events import Kind
 from distill_core.frames import Frame, Swap
 from distill_core.replies import check_reads
-from distill_evals.card import MADE_UP, NotReady, approvable, fingerprint
+from distill_evals.card import MADE_UP, NotReady, approvable, fingerprint, named_after
 from distill_gateway.app import SMALL, error, read_within
 from distill_gateway.config import App, Settings, key_digest, need
 from distill_gateway.students import Student
@@ -139,6 +139,8 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path, owner_says: Sequen
     for what, mine in (here | {"model": s.student.model}).items():
         if serves[what] != mine:
             raise NotReady(f"it is about another {what}: {serves[what]!r}")
+    if not named_after(s.student.model, str(card["model"]["weights"])):
+        raise NotReady("its model isn't named after the weights of its exam")
     if not serves["opening"].startswith(s.opening):
         raise NotReady(f"it is about another opening: {serves['opening'][:80]!r}")
     if missed := [k for k in owner_says if k not in card["rule"]["touches"]]:

@@ -47,9 +47,11 @@ TRACES = """
     UNION SELECT 'conversation', conversation_code FROM those WHERE conversation_code IS NOT NULL
     UNION SELECT 'run', run_id FROM those WHERE run_id IS NOT NULL
     UNION SELECT 'source', s.source_code FROM sources s JOIN those t USING (tenant, request_id)"""
+# When a deletion was asked for. If the clock was ahead then, the first start that saw it counts instead.
+ASKED = "least({of}deleted_at, coalesce({of}seen, {of}deleted_at))"
 MARK = "sha256(concat({salt}, ' ', {of}.kind, ' ', {of}.code))"
 REACHED = f"""
-    SELECT m.app, m.name, b.kind, b.code, b.deleted_at AS at
+    SELECT m.app, m.name, b.kind, b.code, {ASKED.format(of="b.")} AS at
     FROM models m JOIN blocked b ON b.tenant = m.tenant AND b.kind <> 'outcome' AND coalesce(b.no, 0) > m.after
     JOIN learned_from l ON l.tenant = m.tenant AND l.app = m.app AND l.model = m.name
         AND l.mark = {MARK.format(salt="m.salt", of="b")}
@@ -230,11 +232,11 @@ class Lineage:
         """What became of each deletion, the latest first: how many records went, which models it reached and what
         still has to happen. It names no code. `done` is when the last file of the last model was gone. However old, one
         that isn't done is there."""
-        asked = """SELECT kind, code, max(deleted_at) AS at, sum(removed)::BIGINT AS removed FROM blocked
+        asked = f"""SELECT kind, code, max({ASKED.format(of="")}) AS at, sum(removed)::BIGINT AS removed FROM blocked
             WHERE tenant = ? AND kind <> 'outcome' GROUP BY kind, code
             QUALIFY row_number() OVER (ORDER BY max(no) DESC, code) <= ?
                 OR concat(kind, ' ', code) IN (SELECT unnest(?::VARCHAR[]))
-            ORDER BY max(no) DESC, code"""
+            ORDER BY max(no) DESC, code"""  # noqa: S608
         with self._store.transaction() as db:
             about, reached = self._models(db, tenant), self._reached(db, tenant)
             left = {who for m, by in reached.items() if about[m]["files_gone"] is None for who in by}
@@ -305,12 +307,17 @@ class Lineage:
         db.execute(sql, [*values.values(), *who])
 
     def _parent(self, db: Any, p: Plan) -> dict[str, Any] | None:
-        """The model of ours that this one is trained further from, or None when its base is somebody else's."""
-        sql = """SELECT * FROM models WHERE tenant = ? AND ready IS NOT NULL AND ? IN (name, serves_as, weights)
+        """The model of ours that this one is trained further from, or None when its base is somebody else's. One whose
+        end was never told is ours too: its weights may be there all the same."""
+        sql = """SELECT * FROM models WHERE tenant = ? AND ? IN (name, serves_as, weights)
             ORDER BY app <> ?, began DESC"""
         found = _rows(db, sql, [p.tenant, p.base, p.app])
         if not found:
             return None
+        if not found[0]["ready"]:
+            raise NotNow(f"the training of {p.base} has begun and nobody has said that it is ready")
+        if found[0]["files_gone"]:  # and its list with them
+            raise NotNow(f"the files of {p.base} are gone, so nobody could say any more whom a copy learned from")
         if self._reached(db, p.tenant).get((found[0]["app"], found[0]["name"])):
             raise NotNow(f"{p.base} learned from somebody who has deleted their records, so nothing is built on it")
         return found[0]

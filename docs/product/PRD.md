@@ -106,7 +106,7 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 ### 5.1 Capture: record every agent run
 
 **Built:** C1 (the first 100 of the 500 test requests come back identical), C4 (what it doesn't find yet: TRD §7.4), C8,
-and C7 but for deletion by date: a deletion reaches the models as well, tried with made-up records only (TRD §7.14). **Built, not scored yet:** C3 and C9.
+and C7 but for deletion by run and by date: a deletion reaches the models as well, tried with made-up records only (TRD §7.14). **Built, not scored yet:** C3 and C9.
 C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without spans; C5 for JSON lines, OpenTelemetry
 (JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2 and C5, and deletion by date.
 

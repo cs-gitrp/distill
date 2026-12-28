@@ -1,12 +1,13 @@
 """Whom a model learned from, what a deletion reaches, and that a model which may not answer any longer doesn't."""
 
 import json
+import threading
 from dataclasses import replace
 
 import duckdb
 import httpx
 import pytest
-from distill_control.registry import ENDED, NO_LIST, NOBODYS, OTHERS, OVERDUE, UNKNOWN, Watch
+from distill_control.registry import ENDED, NO_LIST, NOBODYS, OTHERS, OVERDUE, SOMEBODYS, UNKNOWN, Watch
 from distill_control.rollout import Rollout, Stage
 from distill_control.routing import Route, Routes
 from distill_control.runs import when
@@ -88,9 +89,9 @@ class Server:
     def change(self, what, key="tk", name="t1", **said):
         return self.c.post(f"/v1/registry/{name}/{what}", headers=bearer(key), json=said)
 
-    def trained(self, **changes):
+    def trained(self, served=SERVED, **changes):
         ticket = self.begin(**changes).json()["ticket"]
-        said = {"ticket": ticket, "weights": "sha256:w", "serves_as": SERVED}
+        said = {"ticket": ticket, "weights": "sha256:w", "serves_as": served}
         assert self.change("ready", **said).status_code == 200
         return said
 
@@ -247,7 +248,7 @@ def test_a_list_that_says_nobody_doesnt_fit_a_card_that_says_somebody(server):
 def test_a_model_that_has_ended_is_asked_nothing_more(server, from_people):
     """Not even as a copy in shadow: its files are about to go, or gone."""
     s = server(from_people=from_people)
-    s.trained()
+    s.trained(**({} if from_people else {"records": None, "made_up": True}))
     assert s.held() is None
     assert s.change("end", why="deleted").status_code == 200
     assert s.held() == ENDED
@@ -437,3 +438,64 @@ def test_the_keys_and_the_days_come_from_the_environment(tmp_path):
         from_environment(env | {"DISTILL_REPLACE_DAYS": "45", "DISTILL_DB": str(tmp_path / "u.duckdb")})
     with pytest.raises(ValueError, match="DISTILL_TRAINERS"):
         from_environment(env | {"T": "dk"})
+
+
+def test_weights_are_known_under_any_name(server):
+    """Overdue is overdue, whatever a second card calls them."""
+    s = server(days=1)
+    s.trained(served="rewrite-of-before")
+    s.forget("ben")
+    s.at += DAY
+    r = s.start()
+    assert r.status_code == 409 and OVERDUE in r.json()["error"]["message"]
+
+
+def test_a_card_that_says_nobody_doesnt_fit_a_list_that_says_somebody(server):
+    s = server(from_people=False)
+    s.trained()
+    r = s.start()
+    assert r.status_code == 409 and SOMEBODYS in r.json()["error"]["message"]
+
+
+def test_a_known_deadline_holds_while_the_store_hangs(server):
+    s = server()
+    s.trained()
+    s.start()
+    s.forget("ben")
+    s.look()
+    s.at += 7 * DAY
+    asked, go = threading.Event(), threading.Event()
+    s.watch._lineage.finished = lambda: (asked.set(), go.wait(10), {})[2]
+    look = threading.Thread(target=s.look)
+    look.start()
+    assert asked.wait(5) and s.rollout.stage is Stage.ROLLED_BACK and s.held() == OVERDUE
+    go.set()
+    look.join(5)
+
+
+@pytest.mark.parametrize("body", ["null", "NaN", "3", "[]", '"x"', '{"records": ["\\ud83d"]}', '{"name": "\\ud83d"}'])
+def test_a_body_that_says_nothing_is_refused(server, body):
+    s = server()
+    said = json.dumps(PLAN)[:-1] + ", " + body[1:] if body[0] == "{" else body
+    if "name" in body:
+        said = said[:-1] + ', "records": ["r1"]}'
+    assert s.c.post("/v1/registry", headers=bearer("tk"), content=said).status_code == 400
+
+
+def test_what_can_be_deleted_can_be_asked_for(server):
+    s = server()
+
+    def ask(content):
+        return s.c.post("/v1/learned-from", headers=bearer("rk"), content=content)
+
+    assert ask(json.dumps({"kind": "source", "id": "é" * 5_000})).json() == {"models": []}
+    for raw in (json.dumps("é" * 5_001), '"\\ud83d"', '"M%FCller"', "null"):
+        assert ask(f'{{"kind": "source", "id": {raw}}}').status_code == 400
+    assert ask('{"kind": "run", "id": "\\ud83d"}').status_code == 400
+
+
+def test_a_key_that_a_models_server_is_shown_is_no_apps_key_here(server):
+    s = server()
+    with pytest.raises(ValueError, match="record and delete"):
+        own = Settings({key_digest("none"): WEB}, SECRET)  # "none" is what the small model's server gets to see
+        build(own, "x", None, routes=s.routes)

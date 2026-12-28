@@ -139,6 +139,7 @@ RESULT = {"of": 1, "outcome": "passed", "metrics": {"x": 1}, "evidence": "x"}
         ({"evidence": {}}, "without a source"),
         ({"numbers": {"cost": Number(1, 2, "USD", "results/other.json")}}, "without a source"),
         ({"model": {"name": "rewrite-other", "weights": "sha256:o"}}, "which weights"),
+        ({"model": {"name": "rewrite-abc", "weights": "sha256:def"}}, "isn't named after its weights"),
     ],
 )
 def test_a_card_needs_its_own_plan_before_the_result_and_a_source_for_each_number(more, why):
@@ -153,7 +154,7 @@ def test_the_same_weights_never_sit_the_same_goldens_twice():
     book = {"ledger": [ANNOUNCED, first, again], "entry": 3, "measured_at": "2026-12-26T00:00:00Z"}
     with pytest.raises(NotReady, match="already sat these goldens: entry 2"):
         card(**book)
-    assert card(**book, model={"name": "rewrite-abc", "weights": "sha256:next"})["answer"] == "promote"
+    assert card(**book, model={"name": "rewrite-abc", "weights": "sha256:rewrite"})["answer"] == "promote"
 
 
 def test_the_ledger_and_the_card_have_to_say_the_same(tmp_path):

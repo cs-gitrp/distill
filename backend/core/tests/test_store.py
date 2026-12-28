@@ -1,3 +1,6 @@
+import os
+import shutil
+import sys
 import threading
 import time
 from pathlib import Path
@@ -364,3 +367,53 @@ def test_what_was_told_of_a_task_comes_with_its_time_and_its_person(make, clock)
     assert store.outcomes_between("documind", "web", "rewrite", NOW, NOW + 5) == []
     store.delete("documind", "user", "u2")
     assert [o["run"] for o in store.outcomes_between("documind", "web", "rewrite", 0, NOW + 99)] == ["run1"]
+
+
+def test_what_was_deleted_while_the_clock_was_behind_stays_out_when_it_is_right_again(make, clock):
+    """An app may send its history again. What it says there about times is right."""
+    store = make()
+    theirs = [event(n, NOW - n, route="import") for n in (1, 2)]
+    store.write(theirs)
+    store.close()
+    clock[0] = NOW - 3 * 3600
+    store = make()
+    assert store.delete("documind", "user", "u1") == 2
+    store.close()
+    for _ in range(2):
+        store = make()
+        store.write([*theirs, event(3, NOW + 5, route="import")])
+        assert store.count("documind") == 1  # they may carry on
+        store.close()
+        clock[0] = NOW + 10
+
+
+def test_what_became_of_a_run_goes_when_its_call_comes_after_the_deletion(make):
+    """The call was still open when its person was deleted, and the app had already said how it went."""
+    store = make()
+    assert store.note_outcome("documind", "web", "run1", {"success": "false"})
+    store.delete("documind", "user", "u1")
+    store.write([event(1)])
+    assert store.count("documind") == 0 and store.outcome("documind", "web", "run1") == {}
+    assert not store.note_outcome("documind", "web", "run1", {"success": "true"})
+    store.write([event(2, run="run1", links=Links("u1", "c1", ("d1",)))])  # once is enough
+    with store.transaction() as db:
+        assert db.execute("SELECT count(*) FROM blocked WHERE kind = 'outcome'").fetchone() == (1,)
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Windows lets nobody swap an open file")
+def test_a_file_that_another_server_has_swapped_is_opened_again(make, tmp_path):
+    """Or this one would write into a file that nobody sees any more, and call that done."""
+    store = make()
+    store.write([event(1), event(2, links=Links("u2", "c2", ("d2",)))])
+    with store.transaction() as db:
+        db.execute("SELECT 1")
+    store.close()
+    other = tmp_path / "other.duckdb"
+    shutil.copy(tmp_path / "t.duckdb", other)
+    theirs = TraceStore(other, scrub, clock=lambda: NOW)
+    theirs.delete("documind", "user", "u1")
+    theirs.close()
+    store = make()
+    assert store.count("documind") == 2
+    os.replace(other, tmp_path / "t.duckdb")
+    assert store.count("documind") == 1

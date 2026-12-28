@@ -401,3 +401,49 @@ def test_it_is_all_there_after_a_restart(tmp_path, clock):
 def test_the_time_to_replace_a_model_has_a_limit(store, days):
     with pytest.raises(ValueError, match="within 30 days"):
         Lineage(store, days)
+
+
+def test_nothing_is_built_on_a_training_that_nobody_called_ready(store, lineage):
+    """Its weights may be there all the same, and whoever takes them would lose sight of the people in them."""
+    store.write([event(1), event(2, "ben")])
+    first = lineage.begin(plan("a"), ["r1", "r2"])
+    with pytest.raises(NotNow, match="nobody has said that it is ready"):
+        lineage.begin(plan("b", base="a"), ["r2"])
+    with pytest.raises(NotNow, match="nobody has said that it is ready"):
+        lineage.begin_made_up(plan("b", base="a"))
+    ready(lineage, first, "a")
+    lineage.begin(plan("b", base="a"), ["r2"])
+    assert lineage.who_learned_from("documind", "web", "user", "asha") == ["b", "a"]
+
+
+def test_nothing_is_built_on_a_model_whose_files_and_list_are_gone(store, lineage):
+    store.write([event(1), event(2, "ben")])
+    begin(lineage, "a")
+    lineage.end("documind", "web", "a", "replaced")
+    lineage.files_are_gone("documind", "web", "a")
+    for base in ("a", "served-a", "sha256:a"):
+        with pytest.raises(NotNow, match="are gone"):
+            lineage.begin(plan("b", base=base), ["r2"])
+
+
+def test_a_clock_that_was_ahead_at_a_deletion_gives_no_model_more_time(tmp_path):
+    """Whoever puts it right starts the server again, and from then on the days count."""
+    at, path = [NOW], tmp_path / "t.duckdb"
+
+    def opened():
+        s = TraceStore(path, scrub, clock=lambda: at[0])
+        return s, Lineage(s)
+
+    store, lineage = opened()
+    store.write([event(1)])
+    begin(lineage, records=["r1"])
+    at[0] = NOW + 60 * DAY
+    store.delete("documind", "user", "asha")
+    assert until(lineage)[SERVED] == NOW + 67 * DAY
+    store.close()
+    for later in (1, 3):  # the first start that knows better counts, not each one
+        at[0] = NOW + later * DAY
+        store, lineage = opened()
+        assert until(lineage)[SERVED] == NOW + 8 * DAY
+        assert lineage.deletions("documind")[0]["at"] == NOW + DAY
+        store.close()

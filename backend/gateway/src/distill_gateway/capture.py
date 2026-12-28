@@ -162,8 +162,12 @@ def _weight(event: CaptureEvent) -> int:
     return len(event.request_body or b"") + len(event.response_body or b"")
 
 
+LONGEST_ID = 5_000  # letters. A longer one is kept nowhere, so nothing is recorded that no deletion could name
+MOST_ROUNDS = 8
+
+
 class Unclear(ValueError):
-    """A header that says two things, or an id in letters nobody can read for sure."""
+    """A header that says two things, or an id that nobody can read for sure."""
 
 
 def told(headers: Iterable[tuple[str, str]]) -> dict[str, str]:
@@ -183,14 +187,24 @@ def plain_id(raw: str) -> str:
     """An id as its records are filed. Headers only carry ASCII safely, so an app sends other letters percent-encoded.
     A deletion may name the same id either way, and must find the same records. A name can also have such a code of its
     own, like the file `report%20final.pdf`, and nobody can tell the two apart. So it is read until no code is left:
-    then every way of writing it ends in the same place."""
+    then every way of writing it ends in the same place. One that takes longer to read is refused, because everybody
+    else's calls wait meanwhile."""
+    if len(raw) > 12 * LONGEST_ID:  # the most codes a letter can take
+        raise Unclear("an id that is too long")
     try:
-        while (read := unquote(raw, errors="strict")) != raw:
+        for _ in range(MOST_ROUNDS):
+            if (read := unquote(raw, errors="strict")) == raw:
+                break
             raw = read
+        else:
+            raise Unclear("an id with codes of codes")
         raw.encode()  # half an emoji
     except UnicodeError as e:  # "M%FCller" is in an old encoding, and Möller would look the same to us
         raise Unclear("an id") from e
-    return unicodedata.normalize("NFC", raw).strip()  # é can be one letter or two
+    name = unicodedata.normalize("NFC", raw).strip()  # é can be one letter or two
+    if len(name) > LONGEST_ID:
+        raise Unclear("an id that is too long")
+    return name
 
 
 def _header_id(raw: str | None) -> str:

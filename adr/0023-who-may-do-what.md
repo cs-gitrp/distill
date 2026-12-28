@@ -19,7 +19,7 @@ a person if there is one, and rights. Every endpoint names the right it needs, a
 
 | Right | What it lets do | A key can have it | Roles that have it |
 |---|---|---|---|
-| `call` | Model calls, outcomes, imports and deletions of one app | Yes, the app's own key | none |
+| `call` | Model calls, outcomes and imports of one app; deletions, which reach all of the tenant's apps | Yes, the app's own key | none |
 | `read` | Runs, board, slices, cards | Yes | viewer, engineer, approver, owner |
 | `run` | Roll back, stop, start work that costs hours | Yes | engineer, owner |
 | `approve` | Start a rollout | **No.** Only a person's session, signed in within the last 15 minutes | approver |

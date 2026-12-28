@@ -57,6 +57,8 @@ CREATE TABLE IF NOT EXISTS blocked (
     tenant VARCHAR NOT NULL, kind VARCHAR NOT NULL, code VARCHAR NOT NULL, deleted_at DOUBLE NOT NULL);
 ALTER TABLE blocked ADD COLUMN IF NOT EXISTS removed INTEGER;
 ALTER TABLE blocked ADD COLUMN IF NOT EXISTS no BIGINT;
+ALTER TABLE blocked ADD COLUMN IF NOT EXISTS newest DOUBLE;
+ALTER TABLE blocked ADD COLUMN IF NOT EXISTS seen DOUBLE;
 CREATE TABLE IF NOT EXISTS unclean (since DOUBLE NOT NULL);
 """
 
@@ -100,8 +102,11 @@ class TraceStore:
         self._path = None if str(path) == ":memory:" else Path(path)
         if self._path:
             self._fresh.unlink(missing_ok=True)  # left by a crash during `_compact`
-        self._db = duckdb.connect(str(path))
+        self._db = self._connect(str(path))
         self._db.execute(SCHEMA)
+        # The clock was ahead at these deletions, or is behind now. Either way the time to replace a model that they
+        # reached only gets shorter.
+        self._db.execute("UPDATE blocked SET seen = $now WHERE deleted_at > $now AND seen IS NULL", {"now": clock()})
         self._scrub = scrub
         self._keep_s = retention_days * DAY
         self._clock = clock
@@ -133,13 +138,17 @@ class TraceStore:
     def _held(self) -> Iterator[None]:
         """The store, for one caller at a time. A connection that is of no use any more is opened again here: it was
         closed when another program had the file while it was swapped (see `_compact`), or the disk failed once, after
-        which DuckDB refuses everything."""
+        which DuckDB refuses everything. Or it holds a file that another server has swapped since: what is written there
+        is lost."""
         with self._lock:
             try:
                 self._db.execute("SELECT 1")
+                lost = self._path is not None and _identity(self._path) != self._file
             except duckdb.Error:
                 if self._over:
                     raise
+                lost = True
+            if lost:
                 self._reopen()
             yield
 
@@ -186,6 +195,8 @@ class TraceStore:
 
     def _write_one(self, e: CaptureEvent, sides: tuple[Scrubbed, ...], why_not: str | None) -> None:
         if self._is_blocked(e):
+            if e.run_id:  # word of how this run went may have come before it did
+                self._forget_outcomes(e.tenant, [e.run_id])
             return
         used_in, used_out = token_counts(e.usage_tail)
         row = [
@@ -210,7 +221,8 @@ class TraceStore:
         for kind, code in pairs:
             # A user who deleted everything may carry on using the app: only what is older than the deletion is refused.
             # Anything else that was deleted stays blocked for good.
-            newer = " AND deleted_at >= ?" if kind == "user" else ""
+            # `newest` counts too, or records come back that were deleted while the clock was behind.
+            newer = " AND greatest(deleted_at, coalesce(newest, 0)) >= ?" if kind == "user" else ""
             args: list[Any] = [e.tenant, kind, code] + ([e.at] if newer else [])
             sql = f"SELECT 1 FROM blocked WHERE tenant = ? AND kind = ? AND code = ?{newer} LIMIT 1"  # noqa: S608
             if code and self._db.execute(sql, args).fetchone():
@@ -241,18 +253,24 @@ class TraceStore:
                 # what became of these runs goes too, and word of it that is still on its way is refused
                 theirs = f"SELECT DISTINCT run_id FROM requests WHERE tenant = ? AND {where} AND run_id IS NOT NULL"  # noqa: S608
                 runs = [r[0] for r in self._db.execute(theirs, [tenant, code]).fetchall()] + [code] * (kind == "run")
-                if runs:
-                    late = """INSERT INTO blocked (tenant, kind, code, deleted_at)
-                        SELECT ?, 'outcome', unnest(?::VARCHAR[]), ?"""
-                    self._db.execute(late, [tenant, runs, self._clock()])
-                    of_these = "tenant = ? AND run_id IN (SELECT unnest(?::VARCHAR[]))"
-                    self._db.execute(f"DELETE FROM outcomes WHERE {of_these}", [tenant, runs])  # noqa: S608
+                self._forget_outcomes(tenant, runs)
+                last = f"SELECT max(started_at) FROM requests WHERE tenant = ? AND {where}"  # noqa: S608
+                (newest,) = self._db.execute(last, [tenant, code]).fetchone() or (None,)
                 removed = self._remove(f"tenant = ? AND {where}", [tenant, code])
-                block = """INSERT INTO blocked (tenant, kind, code, deleted_at, removed, no)
-                    SELECT ?, ?, ?, ?, ?, coalesce(max(no), 0) + 1 FROM blocked"""
-                self._db.execute(block, [tenant, kind, code, self._clock(), removed])
+                block = """INSERT INTO blocked (tenant, kind, code, deleted_at, removed, no, newest)
+                    SELECT ?, ?, ?, ?, ?, coalesce(max(no), 0) + 1, ? FROM blocked"""
+                self._db.execute(block, [tenant, kind, code, self._clock(), removed, newest])
             self._clean()
             return removed
+
+    def _forget_outcomes(self, tenant: str, runs: list[str]) -> None:
+        """What became of these runs, and word of it that is still on its way."""
+        late = """INSERT INTO blocked (tenant, kind, code, deleted_at)
+            SELECT ?, 'outcome', run, ? FROM (SELECT unnest(?::VARCHAR[]) AS run)
+            WHERE run NOT IN (SELECT code FROM blocked WHERE tenant = ? AND kind = 'outcome')"""
+        self._db.execute(late, [tenant, self._clock(), runs, tenant])
+        of_these = "tenant = ? AND run_id IN (SELECT unnest(?::VARCHAR[]))"
+        self._db.execute(f"DELETE FROM outcomes WHERE {of_these}", [tenant, runs])  # noqa: S608
 
     def purge(self) -> int:
         """Remove everything past its keeping time."""
@@ -299,7 +317,14 @@ class TraceStore:
         if self._path is None:
             raise RuntimeError("a store in memory can't be opened again")
         self._db.close()
-        self._db = duckdb.connect(str(self._path))
+        self._db = self._connect(str(self._path))
+
+    def _connect(self, path: str) -> duckdb.DuckDBPyConnection:
+        # which file it is, looked up before it's opened: if it is swapped in between, it's opened once more
+        file = _identity(self._path) if self._path and self._path.exists() else None
+        db = duckdb.connect(path)
+        self._file = file or (_identity(self._path) if self._path else None)
+        return db
 
     @property
     def _fresh(self) -> Path:
@@ -325,7 +350,7 @@ class TraceStore:
             self._fresh.replace(self._path)
             self._path.with_name(self._path.name + ".wal").unlink(missing_ok=True)
         finally:
-            self._db = duckdb.connect(str(self._path))
+            self._db = self._connect(str(self._path))
 
     # reading
 
@@ -501,6 +526,11 @@ class TraceStore:
         with self._held():
             row = self._db.execute("SELECT count(*) FROM requests WHERE tenant = ?", [tenant]).fetchone()
         return int(row[0]) if row else 0
+
+
+def _identity(path: Path) -> tuple[int, int]:
+    s = path.stat()
+    return s.st_dev, s.st_ino
 
 
 COUNTS = re.compile(rb'"(prompt|completion)_tokens"\s*:\s*(\d+)')

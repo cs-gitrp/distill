@@ -457,8 +457,8 @@ Each component: responsibility, interfaces, prototype vs production.
 - **Request headers (all optional):** `X-Distill-Run` (a random run id), `X-Distill-Task` (a name the app gives the
   call, e.g. DocuMind's role), `X-Distill-User`, `X-Distill-Conversation`, `X-Distill-Sources` (ids of the documents
   used, separated by commas, or `none`; a comma or a non-English letter inside an id is percent-encoded, as UTF-8: in
-  another encoding nothing is kept), `X-Distill-Capture` (`off`, `metadata` or `content`) and `X-Distill-Route:
-  original` (no student and no cache for this call).
+  another encoding, or longer than 5,000 letters, nothing is kept), `X-Distill-Capture` (`off`, `metadata` or
+  `content`) and `X-Distill-Route: original` (no student and no cache for this call).
 - **When text is kept:** only if the server keeps text (`DISTILL_KEEP_TEXT=1`), the app is set up with `"keep":
   "content"` in `DISTILL_APPS`, and the call says `content` and names its user, conversation and sources, so that a
   deletion can find it again. Otherwise only counts, timings and codes are kept, and with `off` nothing. **An app set up
@@ -1543,8 +1543,8 @@ other controls.
   named them (§7.1), and keeps them out of every training set built later. A model that learned from them has 7 days to
   be replaced, then the original answers again. `/v1/deletions` reports on each deletion until the last file of the last
   model is gone (§7.14, ADR-0022). Removing a person's influence from a trained model means training again without their
-  records; Distill does that rather than claim "unlearning". **Planned:** deletion by date, and starting the new training
-  by itself.
+  records; Distill does that rather than claim "unlearning". **Planned:** deletion by run and by date over the API, and
+  starting the new training by itself.
 - **After the 90 days** a model's list of whom it learned from stays as long as the model or its files exist, as hashes
   that can only be asked, so that a later deletion still finds it. DocuMind's privacy page has to say so before a model
   learns from real DocuMind records.

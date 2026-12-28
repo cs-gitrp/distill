@@ -23,8 +23,8 @@ from typing import Any
 from distill_core import clock
 from distill_core.codes import Coder
 from distill_core.lineage import KINDS, Finished, Lineage, NotNow, Plan, Start
-from distill_gateway.app import SMALL, error, read_within
-from distill_gateway.capture import Unclear, plain_id
+from distill_gateway.app import SMALL, UNREAD, WITH_ID, error, read_within
+from distill_gateway.capture import LONGEST_ID, Unclear, plain_id
 from distill_gateway.config import App, Settings
 from fastapi import FastAPI, Request, Response
 from fastapi.concurrency import run_in_threadpool
@@ -39,6 +39,7 @@ SET = 20_000_000  # bytes: the ids of some hundred thousand records
 UNKNOWN = "it learned from people's records and isn't in this server's list of models, so no deletion could reach it"
 OTHERS = "this server's list of models knows its name with other weights than its card's"
 NOBODYS = "its card says that it learned from people's records, and the list says that it learned from nobody"
+SOMEBODYS = "its card says that it learned from nobody's records, and the list says that it learned from people's"
 ENDED = "it has ended"
 OVERDUE = "somebody whose records it learned from has deleted them, and the time to replace it is over"
 NO_LIST = "it learned from people's records, and this server's list of models can't be read"
@@ -71,6 +72,11 @@ class Watch:
         return {key: m.replace_by for key, m in found.items() if m and m.replace_by is not None}
 
     def look(self, now: Callable[[], float] = clock.now) -> None:
+        for key in self._routes.keys():  # a store that hangs would keep us waiting, and these days are known
+            m = _one(key, self._routes.route(key), self._known or {})
+            if m and m.replace_by is not None and (at := now()) >= m.replace_by:
+                self._routes.roll_back(key, at, OVERDUE)
+                self._routes.hold(key, OVERDUE)
         try:
             self._known = self._lineage.finished() if self._lineage else None
         except Exception as e:
@@ -121,11 +127,12 @@ class Watch:
 
 
 def _one(key: Key, route: Route, known: Known) -> Finished | None:
-    """The model this task uses. A card says which weights; without one there is only the name."""
-    some = known.get((key[0], route.student.model), [])
+    """The model this task uses. A card says which weights, and those count under any name; without one there is only
+    the name."""
     if route.weights:
-        return next((m for m in some if m.weights == route.weights), None)
-    return next((m for m in some if m.app == key[1]), None)
+        ours = (m for (tenant, _), some in known.items() if tenant == key[0] for m in some)
+        return next((m for m in ours if m.weights == route.weights), None)
+    return next((m for m in known.get((key[0], route.student.model), []) if m.app == key[1]), None)
 
 
 def _why_not(key: Key, route: Route, known: Known, at: float) -> str | None:
@@ -138,6 +145,8 @@ def _why_not(key: Key, route: Route, known: Known, at: float) -> str | None:
         return ENDED
     if route.from_people and m.made_up:
         return NOBODYS
+    if route.weights and not route.from_people and not m.made_up:
+        return SOMEBODYS
     return OVERDUE if m.replace_by is not None and at >= m.replace_by else None
 
 
@@ -200,13 +209,17 @@ def add_registry(
         except (ValueError, RecursionError):
             return error(400, f"Send {', '.join(CHANGES[what])}.", "invalid_request")
 
+        def ready(*said: str) -> None:
+            lineage.ready(*said)
+            watch.look()  # it may be asked from now on
+
         def end(tenant: str, app: str, name: str, why: str) -> None:
             if busy := watch.answers(tenant, app, name):
                 raise NotNow(f"it still answers {busy}: roll that back first")
             lineage.end(tenant, app, name, why)
             watch.look()  # from here on it isn't asked anything, in shadow either
 
-        do: dict[str, Callable[..., None]] = {"ready": lineage.ready, "end": end, "files-gone": lineage.files_are_gone}
+        do: dict[str, Callable[..., None]] = {"ready": ready, "end": end, "files-gone": lineage.files_are_gone}
         try:
             await run_in_threadpool(do[what], app.tenant, app.name, name, *values)
         except NotNow as e:
@@ -238,12 +251,14 @@ def add_registry(
         if isinstance(app, Response) or lineage is None:
             return app  # type: ignore[return-value]
         try:
-            asked = json.loads(await read_within(request, SMALL) or b"")
-            kind, raw = _word(asked, "kind"), _word(asked, "id")
+            asked = json.loads(await read_within(request, WITH_ID) or b"")
+            kind, raw = _word(asked, "kind"), _word(asked, "id", 12 * LONGEST_ID)
             raw = raw if kind == "run" else plain_id(raw)  # a run is filed as the app called it
             if kind not in KINDS or not raw:
                 raise ValueError
-        except (ValueError, RecursionError, Unclear):
+        except Unclear:
+            return error(400, UNREAD, "invalid_request")
+        except (ValueError, RecursionError):
             return error(400, f"Send a kind ({', '.join(KINDS)}) and an id.", "invalid_request")
         code = raw[:128] if kind == "run" else coder.code(kind, app.tenant, raw)
         found = await run_in_threadpool(lineage.who_learned_from, app.tenant, app.name, kind, code)
@@ -257,19 +272,23 @@ BEGIN = (
 CHANGES = {"ready": ("ticket", "weights", "serves_as"), "end": ("why",), "files-gone": ()}
 
 
-def _word(said: Any, field: str) -> str:
+def _word(said: Any, field: str, longest: int = 500) -> str:
     value = said.get(field) if isinstance(said, dict) else None
-    if not isinstance(value, str) or not value.strip() or len(value) > 500:
+    if not isinstance(value, str) or not value.strip() or len(value) > longest:
         raise ValueError(field)
+    value.encode()  # half an emoji is no text, and says so with a ValueError
     return value
 
 
 def _plan(app: App, said: Any) -> tuple[Plan, list[str] | None]:
-    records = said.get("records") if isinstance(said, dict) else None
+    if not isinstance(said, dict):
+        raise ValueError("an object")
+    records = said.get("records")
     if (said.get("made_up") is True) == isinstance(records, list):
         raise ValueError("one of the two")
     if records is not None and not all(isinstance(r, str) for r in records):
         raise ValueError("records")
+    "".join(records or ()).encode()
     name, task, base, dataset, files = (_word(said, f) for f in ("name", "task", "base", "dataset", "files"))
     if "/" in name:
         raise ValueError("name")

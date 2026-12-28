@@ -30,7 +30,7 @@ from distill_core import clock
 from distill_core.codes import Coder
 from distill_core.events import CaptureEvent, Keep
 from distill_core.store import DAY, TraceStore
-from distill_gateway.app import error, read_within
+from distill_gateway.app import UNREAD, error, read_within
 from distill_gateway.capture import GIVE_UP, Capture, Unclear, keep_for, links_for, plain_id
 from distill_gateway.config import App, Settings
 from distill_learning.stitch import GAP_S, Stitcher
@@ -359,8 +359,8 @@ def as_headers(line: Mapping[str, Any]) -> dict[str, str]:
     if sources in ("none", ["none"], []):  # said out loud: no document was used
         said["x-distill-sources"] = "none"
     elif isinstance(sources, list) and len(sources) <= MOST_SOURCES:
-        ids = (_said({"sources": s}, "sources") for s in sources)
-        said["x-distill-sources"] = ",".join(_id(s) for s in ids if s)
+        # one without an id stays in the list, as in a live call: no deletion could find it, so no text is kept
+        said["x-distill-sources"] = ",".join(_id(_said({"sources": s}, "sources") or "") for s in sources)
     elif sources is not None:
         raise Refused(f'`sources` must be a list of at most {MOST_SOURCES} ids, or "none"')
     return said
@@ -370,7 +370,7 @@ def _id(raw: str) -> str:
     try:
         return quote(plain_id(raw), safe="")
     except Unclear as e:
-        raise Refused("an id has percent codes that are not UTF-8") from e
+        raise Refused(UNREAD) from e
 
 
 def _said(line: Mapping[str, Any], name: str) -> str | None:

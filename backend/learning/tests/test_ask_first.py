@@ -97,3 +97,35 @@ def test_over_a_real_connection():
         ask.ready("n", "other", "sha256:w", "rewrite-1")
     server.shutdown()
     server.server_close()
+
+
+@pytest.mark.parametrize("status", [301, 302, 303, 307, 308])
+def test_the_key_goes_to_no_other_address(status):
+    """Not even when the server says so: it would travel in the open, and a stranger's answer would count as a yes."""
+    asked = []
+
+    class Server(BaseHTTPRequestHandler):
+        def do_GET(self):
+            asked.append(self.path)
+            self.send_response(200)
+            self.end_headers()
+            self.wfile.write(json.dumps({"ticket": "x", "leave_out": [], "learns_from": 3}).encode())
+
+        def do_POST(self):
+            self.rfile.read(int(self.headers["Content-Length"]))
+            self.send_response(status)
+            self.send_header("Location", f"http://localhost:{self.server.server_port}/elsewhere")
+            self.end_headers()
+
+        def log_message(self, *_):
+            pass
+
+    s = HTTPServer(("127.0.0.1", 0), Server)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    try:
+        with pytest.raises(NotAllowed):
+            AskFirst(f"http://127.0.0.1:{s.server_port}", "tk", pause_s=0).begin(ROWS)
+    finally:
+        s.shutdown()
+        s.server_close()
+    assert asked == []

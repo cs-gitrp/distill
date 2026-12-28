@@ -236,6 +236,8 @@ def test_a_private_an_old_and_a_future_line_leave_no_trace(db, caplog):
         ("web", {"conversation": " "}, False),
         ("web", {"sources": ...}, False),
         ("web", {"sources": [""]}, False),
+        ("web", {"sources": ["", "d1"]}, False),  # nobody could find it by the first of the two
+        ("web", {"sources": ["d1", None]}, False),
         ("web", {"sources": "none"}, True),
         ("web", {"sources": []}, True),
         ("counts", {}, False),

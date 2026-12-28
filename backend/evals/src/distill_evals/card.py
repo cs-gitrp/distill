@@ -61,6 +61,13 @@ class Serves:
     tools: Sequence[Mapping[str, Any]] = ()  # what the requests of the exam offered, word for word. None but these
 
 
+def named_after(name: str, weights: str) -> bool:
+    """Whether a model's name holds the start of its weights' hash. While it answers only its name is looked at, so
+    other weights must not come under the same one."""
+    start = weights.removeprefix("sha256:")[:12]
+    return bool(start) and start in name
+
+
 def make(
     *,
     serves: Serves,
@@ -96,6 +103,8 @@ def make(
         raise NotReady("a number without a source can't be checked")
     if serves.model != model.get("name") or not model.get("weights"):
         raise NotReady("the card doesn't say which weights were measured")
+    if not named_after(serves.model, model["weights"]):
+        raise NotReady(f"{serves.model} isn't named after its weights, {model['weights']}")
     for e in ledger:
         if e.kind == "result" and (e.body.get("weights"), e.body.get("dataset")) == (model["weights"], dataset):
             raise NotReady(f"these weights have already sat these goldens: entry {e.seq}")

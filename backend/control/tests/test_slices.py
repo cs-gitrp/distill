@@ -33,14 +33,14 @@ CASES = {
 }
 
 
-def card(answer="promote", **serves):
+def card(answer="promote", weights="sha256:abc", **serves):
     s = {
         "tenant": "documind", "app": "web", "task": "rewrite", "opening": OPENING, "reads": READS, "model": MODEL,
         "asks": {"thinking": False}, "slow_s": 1.5, "cases": "cases.json", "ending": ENDING,
     } | serves  # fmt: skip
     c = {"slice": "documind/rewrite", "serves": s, "answer": answer, "learned_from": {"synthetic": 9}}
     c |= {"gates": [{"name": "quality", "ok": answer == "promote"}], "rule": {"touches": []}}
-    c |= {"model": {"name": MODEL, "weights": "sha256:w"}}
+    c |= {"model": {"name": MODEL, "weights": weights}}
     c |= {"evidence": {s["cases"]: "sha256:" + hashlib.sha256(json.dumps(CASES).encode()).hexdigest()}}
     return c | {"hash": digest(c)}
 
@@ -157,6 +157,12 @@ def test_the_card_says_what_is_slow_how_to_ask_and_which_cases_count(env):
     assert "secret-s" not in repr(s) and "secret-s" not in repr(s.student)
 
 
+def test_a_model_has_the_name_of_its_weights_or_stays_in_shadow(env, caplog):
+    """While it answers only its name is looked at: other weights under this one would answer on its approval."""
+    (s,) = from_env(env(card(weights="sha256:def")))
+    assert not s.card and "isn't named after the weights" in caplog.text
+
+
 WORDS = {"opening": "Say the last message in full.\n", "ending": "\nJSON only"}
 
 
@@ -245,10 +251,10 @@ def test_a_restart_goes_on_where_it_was_and_never_undoes_a_rollback(env):
     with TestClient(from_environment(env())) as c:
         assert (look(c)[0]["stage"], look(c)[0]["share"], len(look(c)[0]["history"])) == ("canary", 0.01, 1)
         stop(c, task="rewrite")
-    other = env(card(model="rewrite-new"), model="rewrite-new")
+    other = env(card(weights="sha256:new", model="rewrite-new"), model="rewrite-new")
     with TestClient(from_environment(other)) as c:  # a new model starts from nothing
         assert look(c)[0]["stage"] == "shadow" and look(c)[0]["history"] == []
-        assert start(c, card_hash=card(model="rewrite-new")["hash"]).status_code == 200
+        assert start(c, card_hash=card(weights="sha256:new", model="rewrite-new")["hash"]).status_code == 200
     with TestClient(from_environment(env())) as c:  # and putting the old one back doesn't bring it back
         assert look(c)[0]["stage"] == "rolled_back"
         assert start(c).status_code == 409

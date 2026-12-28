@@ -29,7 +29,7 @@ from starlette.types import Receive, Scope, Send
 
 from .answers import as_json, as_stream, counts
 from .cache import LONGEST_ANSWER, Cache, Question
-from .capture import Capture, Sink, Unclear, keep_for, links_for, plain_id, told
+from .capture import LONGEST_ID, Capture, Sink, Unclear, keep_for, links_for, plain_id, told
 from .config import Settings
 from .connections import Connections, Load, Room
 from .students import ORIGINAL, Answer, Ask, Plan, Result, Router, Shadows, Student, ask_student, note
@@ -42,6 +42,7 @@ REPLY_HEADERS = ("content-type", "content-encoding", "retry-after", "x-request-i
 REPLY_PREFIXES = ("x-ratelimit-", "openai-")
 USAGE_TAIL = 8_192
 SMALL = 10_000  # bytes: more than any order to the gateway itself needs
+WITH_ID = SMALL + 12 * LONGEST_ID  # one that names somebody or something
 MODEL = re.compile(rb'"model"\s*:\s*"([^"\\]{1,200})"')
 FULL = 503, "Too many of this app's calls are still open. Send it again.", "too_many_open"
 LEFT = 499  # what nginx writes when the caller hung up before there was an answer
@@ -54,6 +55,7 @@ WHOLE = re.compile(rb"(?:^|[\r\n])data: ?\[DONE\]\s*$")
 Held = AsyncExitStack[bool | None]  # what a call holds until its answer is out
 Forget = Callable[[str, str, str], int]  # tenant, kind, code -> how many records went
 FORGETTABLE = ("user", "conversation", "source")
+UNREAD = f"The id is longer than {LONGEST_ID:,} letters, or has percent codes that are not UTF-8. Send it as it is."
 
 
 def error(status: int, message: str, kind: str) -> JSONResponse:
@@ -134,7 +136,9 @@ def create_app(
             await asyncio.to_thread(on_stop)
         await api.state.connections.close()
 
-    api = FastAPI(title="Distill gateway", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)
+    # Without redirects: behind a proxy one would send a key and the text of a call back over plain http.
+    quiet: dict[str, Any] = dict.fromkeys(("docs_url", "redoc_url", "openapi_url"))
+    api = FastAPI(title="Distill gateway", lifespan=lifespan, redirect_slashes=False, **quiet)
     api.state.capture, api.state.cache = capture, cache
 
     @api.get("/v1/health")
@@ -151,12 +155,12 @@ def create_app(
         app = settings.app_for(request.headers.get("authorization"))
         if app is None:
             return error(401, "Unknown Distill key.", "invalid_api_key")
-        asked = _object(await read_within(request, SMALL) or b"")
+        asked = _object(await read_within(request, WITH_ID) or b"")
         kind, raw = asked.get("kind"), asked.get("id")
         try:
             name = plain_id(raw) if isinstance(raw, str) else ""
         except Unclear:
-            return error(400, "The id has percent codes that are not UTF-8. Send it as it is.", "invalid_request")
+            return error(400, UNREAD, "invalid_request")
         if kind not in FORGETTABLE or not name:
             return error(400, f"Send a kind ({', '.join(FORGETTABLE)}) and an id.", "invalid_request")
         try:

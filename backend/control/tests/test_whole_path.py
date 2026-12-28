@@ -82,7 +82,7 @@ def env(tmp_path, models):
         "learned_from": {"synthetic": 9},
         "gates": [{"name": "q", "ok": True}],
         "rule": {"touches": []},
-        "model": {"name": MODEL, "weights": "sha256:w"},
+        "model": {"name": MODEL, "weights": "sha256:abc"},
     }
     card["evidence"] = {"cases.json": "sha256:" + hashlib.sha256(cases.encode()).hexdigest()}
     (tmp_path / "card.json").write_text(json.dumps(card | {"hash": digest(card)}))
