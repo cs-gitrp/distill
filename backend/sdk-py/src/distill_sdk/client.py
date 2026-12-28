@@ -7,37 +7,43 @@
         openai.chat.completions.create(...)      # carries the run by itself
         run.outcome(success=True)
 
-- **It never breaks the app.** The only thing it sends on its own is an outcome. That happens in a thread of its own,
+- **It never breaks the app.** The only thing it sends on its own is an outcome. That happens in threads of its own,
   with a time limit, and what goes wrong is logged (logger "distill_sdk") and never raised.
-- **Which calls belong to a run** is a context variable. It follows `await`, tasks started inside the `with`, and
-  `asyncio.to_thread`. It does not follow a `threading.Thread` or a `ThreadPoolExecutor` (start their work with
-  `contextvars.copy_context().run`), nor a generator that somebody else goes through, such as a streamed web response.
-  There, give the call `extra_headers=run.headers`.
+- **When Distill can't be reached, a call to the model fails**, unless the app says where else it may go:
+  `Distill(..., fallback=Fallback("https://api.openai.com/v1", os.environ["OPENAI_API_KEY"]))`. Then calls of an
+  attached client go straight to the provider, without anything of Distill's and unrecorded, until Distill is back.
+- **Which calls belong to a run.** It follows `await`, tasks started inside the `with`, and `asyncio.to_thread`. It does
+  not follow:
+  - a `threading.Thread` or a `ThreadPoolExecutor`: write `with run:` in there, which many threads may do at once;
+  - a generator that somebody else goes through, such as a streamed web response: give it
+    `StreamingResponse(run.wrap(pieces()))`. A `with distill.run(...)` inside a generator, which a FastAPI dependency
+    with `yield` is too, is no way out: it may miss later steps, and between two steps it takes in the calls of
+    whoever goes through the generator;
+  - a client that isn't attached: give the call `extra_headers=run.headers`.
+
+  **What isn't followed isn't private either:** a `private` run that doesn't reach a thread or a generator leaves the
+  calls in there to be recorded.
 - **Text is only kept when it can be found again to be deleted:** a run has to name its user, its conversation and its
-  sources. Without one of them the server keeps counts only, unless the app is set up there to keep more.
+  sources. Without one of them the server keeps counts only, unless the app is set up there to keep more. An id is a
+  text, a whole number, a UUID, or an object with a `__str__` of its own. With anything else, such as a whole record or
+  a forgotten `await`, the run is sent without ids.
 """
 
 from __future__ import annotations
 
-import atexit
-import contextlib
-import logging
-import queue
-import threading
-import uuid
 from collections.abc import Callable, Iterable
-from contextvars import ContextVar, Token
-from types import TracebackType
-from typing import Any, Protocol, Self
-from urllib.parse import quote
+from time import monotonic
+from typing import Any, Protocol
+from uuid import UUID
 
 import httpx
 
-log = logging.getLogger("distill_sdk")
-HELD = 1_000  # outcomes waiting to be sent; more than that means the server is away
-MOST_IDS = 4_000  # letters: servers on the way refuse a request whose headers are much longer
+from distill_sdk._log import warn
+from distill_sdk.fallback import STRAIGHT, Detour, Fallback
+from distill_sdk.outcomes import Outcomes, fitting
+from distill_sdk.runs import PRIVATE, Run, around
+
 NAMES = "distill_sdk.names"  # what a request said to Distill, kept beside it: redirects take that along, and only that
-_current: ContextVar[Run | None] = ContextVar("distill_run", default=None)
 
 
 class HttpClient(Protocol):
@@ -48,15 +54,16 @@ class HttpClient(Protocol):
 
 
 class Distill:
-    """One for the whole app; it may be used from any thread. `api_key` is the app's own key for Distill."""
+    """One for the whole app; it may be used from any thread. `api_key` is the app's own key for Distill. `timeout_s` is
+    the longest that one try to send an outcome may take."""
 
-    def __init__(self, base_url: str, api_key: str, timeout_s: float = 5.0) -> None:
+    def __init__(
+        self, base_url: str, api_key: str, timeout_s: float = 5.0, *, fallback: Fallback | None = None
+    ) -> None:
         self._root = httpx.URL(base_url.rstrip("/").removesuffix("/v1"))
         self._key = api_key
-        self._timeout_s = timeout_s
-        self._outcomes: queue.Queue[tuple[str, dict[str, Any]] | None] = queue.Queue(HELD)
-        self._sender: threading.Thread | None = None
-        self._lock = threading.Lock()
+        self._outcomes = Outcomes(self.base_url, api_key, timeout_s)
+        self._detour = Detour(fallback, self.base_url, api_key, self._asked) if fallback else None
 
     @property
     def base_url(self) -> str:
@@ -69,7 +76,7 @@ class Distill:
         *,
         user: object = None,
         conversation: object = None,
-        sources: Iterable[object] | None = None,
+        sources: Iterable[object] | str | int | UUID | None = None,
         private: bool = False,
     ) -> Run:
         """One piece of work, such as answering a question, however many calls it takes.
@@ -81,38 +88,77 @@ class Distill:
 
     def attach[Client: HttpClient](self, client: Client) -> Client:
         """Make every request of this client to Distill say which run it belongs to. Requests to anywhere else don't:
-        whose conversation it is, is nobody else's business.
+        whose conversation it is, is nobody else's business. With a `fallback` its calls to a model also go there.
 
         Takes a `Client` or `AsyncClient` of httpx, or of httpx2, which the `openai` package uses since version 3."""
         hooks = client.event_hooks
         hooks["request"].append(self._say_async if hasattr(client, "aclose") else self._say)
         client.event_hooks = hooks
+        if self._detour:
+            self._detour.attach(client)
         return client
 
+    def outcome(
+        self,
+        run_id: str,
+        *,
+        success: bool | None = None,
+        score: float | None = None,
+        thumbs: str | None = None,
+        event: str | None = None,
+    ) -> None:
+        """The same as `run.outcome`, for when only the run's id is left, such as a thumbs-up on yesterday's answer."""
+        try:
+            if not isinstance(run_id, str) or not run_id:
+                warn(f"an outcome is not sent, because it names no run ({type(run_id).__name__})")
+            elif not run_id.startswith(PRIVATE):
+                if said := fitting({"success": success, "score": score, "thumbs": thumbs, "event": event}):
+                    self._outcomes.add(run_id, said)
+        except Exception as e:
+            warn(f"an outcome could not be sent ({type(e).__name__})")
+
+    def flush(self, timeout_s: float = 5.0) -> None:
+        """Wait until the outcomes have been sent, or the time is up. For a server that may be stopped at any time."""
+        try:
+            self._outcomes.flush(_end(timeout_s))
+        except Exception as e:
+            warn(f"`flush` failed ({type(e).__name__})")
+
     def close(self, timeout_s: float = 5.0) -> None:
-        """Send the outcomes that are still waiting. Happens by itself when the program ends."""
-        with self._lock:
-            sender, self._sender = self._sender, None
-        if sender and sender.is_alive():
-            with contextlib.suppress(queue.Full):
-                self._outcomes.put(None, timeout=timeout_s)
-            sender.join(timeout_s)
+        """The same, and give up what is left then. Happens by itself when the program ends, with 2 seconds."""
+        try:
+            self._outcomes.close(_end(timeout_s))
+        except Exception as e:
+            warn(f"`close` failed ({type(e).__name__})")
+
+    def is_same(self, other: Distill) -> bool:
+        """Whether both speak to the same server for the same app."""
+        return (self.base_url, self._key) == (other.base_url, other._key)
 
     def _say(self, request: Any) -> None:
-        run, said = _current.get(), request.extensions.get(NAMES)
+        inside, said = around(), request.extensions.get(NAMES)
+        run = inside and inside.run
         if not self._is_ours(request.url):
-            if said or (run and request.headers.get("x-distill-run") == run.id):  # a redirect takes the headers along
-                for name in [name for name in request.headers if name.startswith("x-distill-")]:
+            straight = STRAIGHT in request.extensions
+            # a redirect takes the headers along
+            if said or straight or (run and request.headers.get("x-distill-run") == run.id):
+                for name in [n for n in request.headers if n.startswith("x-distill-")]:
+                    del request.headers[name]
+            if straight:  # a hook of the app's own may have written the key into it
+                for name in [n for n, value in request.headers.items() if self._key in value]:
                     del request.headers[name]
             return
         if said:  # it was sent somewhere else, and back
             request.headers.update(said)
-        if run and run.of is self and "x-distill-run" not in request.headers:  # else it was given to a run by hand
+        if run and run.of.is_same(self) and "x-distill-run" not in request.headers:  # else it was given one by hand
             request.headers.update(run.headers)
-        if run and run.private:
+        if inside and inside.private:
             request.headers["X-Distill-Capture"] = "off"
         if said := {k: v for k, v in request.headers.items() if k.startswith("x-distill-")}:
             request.extensions = {**request.extensions, NAMES: said}
+
+    async def _say_async(self, request: Any) -> None:
+        self._say(request)
 
     def _is_ours(self, to: Any) -> bool:
         """Also the same server's https address, when we were given the http one: httpx takes the key along there."""
@@ -121,113 +167,11 @@ class Distill:
         same = there in ((root.scheme, root.host, root.port), safer)
         return same and bool(to.path.startswith(f"{root.path.rstrip('/')}/v1/"))
 
-    async def _say_async(self, request: Any) -> None:
-        self._say(request)
-
-    def _send_later(self, run_id: str, said: dict[str, Any]) -> None:
-        with self._lock:
-            if self._sender is None or not self._sender.is_alive():  # the second: after a fork there are no threads
-                if self._sender is None:
-                    atexit.register(self.close)
-                self._sender = threading.Thread(target=self._send, name="distill-outcomes", daemon=True)
-                self._sender.start()
-        try:
-            self._outcomes.put_nowait((run_id, said))
-        except queue.Full:
-            log.warning("distill: an outcome was dropped, %d are waiting already", HELD)
-
-    def _send(self) -> None:
-        with httpx.Client(timeout=self._timeout_s) as http:
-            while (item := self._outcomes.get()) is not None:
-                run_id, said = item
-                try:
-                    r = http.post(
-                        f"{self.base_url}/runs/{run_id}/outcome",
-                        json=said,
-                        headers={"Authorization": f"Bearer {self._key}"},
-                    )
-                    if r.status_code != 200:
-                        log.warning("distill: an outcome was not taken (%d): %s", r.status_code, r.text[:200])
-                except Exception as e:
-                    log.warning("distill: an outcome could not be sent (%s)", type(e).__name__)
+    def _asked(self, request: Any) -> str | None:
+        """What a request wants of Distill, such as "chat/completions"."""
+        path: str = request.url.path
+        return path.removeprefix(f"{self._root.path.rstrip('/')}/v1/") if self._is_ours(request.url) else None
 
 
-class Run:
-    """Made by `Distill.run`. `id` is random and says nothing about anybody."""
-
-    def __init__(
-        self,
-        distill: Distill,
-        task: str,
-        user: object,
-        conversation: object,
-        sources: Iterable[object] | None,
-        private: bool,
-    ) -> None:
-        around = _current.get()
-        self.id = uuid.uuid4().hex
-        self.private: bool = private or (around is not None and around.private)
-        self.of = distill
-        self._tokens: list[Token[Run | None]] = []
-        said = {"X-Distill-Run": self.id, "X-Distill-Task": _shown(str(task))}
-        documents, all_named = _sources(sources)
-        whose = {"User": _id(user), "Conversation": _id(conversation), "Sources": documents}
-        if sum(map(len, whose.values())) > MOST_IDS:
-            log.warning("distill: the ids of a run are too long to send, so the server keeps no text of it")
-            whose = dict.fromkeys(whose, "")
-        said |= {f"X-Distill-{name}": value for name, value in whose.items() if value}
-        if self.private:
-            said["X-Distill-Capture"] = "off"
-        elif all_named and all(whose.values()):
-            said["X-Distill-Capture"] = "content"
-        self._headers = said
-
-    @property
-    def headers(self) -> dict[str, str]:
-        """For a client that isn't attached: `extra_headers=run.headers`, or `default_headers` for a client that lives
-        as long as the run."""
-        return dict(self._headers)
-
-    def outcome(
-        self,
-        *,
-        success: bool | None = None,
-        score: float | None = None,
-        thumbs: str | None = None,
-        event: str | None = None,
-    ) -> None:
-        """How it went: `score` from 0 to 1, `thumbs` "up" or "down", `event` a short code such as "ticket_reopened".
-        The last word on each counts, and it may come long after the run. Of a private run nothing is sent."""
-        said = {"success": success, "score": score, "thumbs": thumbs, "event": event}
-        said = {k: v for k, v in said.items() if v is not None}
-        if said and not self.private:
-            self.of._send_later(self.id, said)
-
-    def __enter__(self) -> Self:
-        self._tokens.append(_current.set(self))
-        return self
-
-    def __exit__(
-        self, kind: type[BaseException] | None, error: BaseException | None, trace: TracebackType | None
-    ) -> None:
-        with contextlib.suppress(ValueError):  # a generator can be closed in another context than it began in
-            _current.reset(self._tokens.pop())
-
-
-def _shown(name: str) -> str:
-    """A name for people to read. A header has room for plain English letters only, and no spaces at its ends."""
-    return "".join(c if " " <= c <= "~" else quote(c, errors="replace") for c in name.strip()[:100]).strip()
-
-
-def _id(raw: object) -> str:
-    """An id as a header carries it."""
-    return "" if raw is None else quote(str(raw).strip(), safe="", errors="replace")
-
-
-def _sources(raw: Iterable[object] | None) -> tuple[str, bool]:
-    """As a header carries them, and whether a deletion could find the text by every one of them. "none" is the word for
-    no documents, so one that is called that can't be named."""
-    if raw is None:
-        return "", False
-    ids = [_id(s) for s in ([raw] if isinstance(raw, str) else raw)]  # one id on its own, not its letters
-    return (",".join(filter(None, ids)), not {"", "none"} & set(ids)) if ids else ("none", True)
+def _end(timeout_s: float) -> float:
+    return monotonic() + max(0.0, min(timeout_s, 1e6))  # threads can't wait for ever by that name, or for NaN

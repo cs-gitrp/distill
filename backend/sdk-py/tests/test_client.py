@@ -1,82 +1,16 @@
-"""Which run a call says it belongs to, and that the SDK never gets in the app's way."""
+"""What a call says about its run, and to whom."""
 
 import asyncio
 import contextvars
 import subprocess
 import sys
 import threading
-import time
-from http.server import BaseHTTPRequestHandler, HTTPServer
 
 import httpx
 import httpx2
 import pytest
 from distill_sdk import Distill
 from openai import AsyncOpenAI, DefaultAsyncHttpxClient, DefaultHttpxClient, OpenAI
-
-ANSWER = {
-    "id": "x", "object": "chat.completion", "created": 1, "model": "big",
-    "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
-}  # fmt: skip
-
-
-class Server:
-    """Stands in for Distill and remembers what it was told."""
-
-    def __init__(self, status=200, takes_s=0.0):
-        self.asked, self.status, self.takes_s = [], status, takes_s
-        me = self
-
-        class Handler(BaseHTTPRequestHandler):
-            def do_POST(self):
-                body = self.rfile.read(int(self.headers["Content-Length"]))
-                me.asked.append((self.path, dict(self.headers), body))
-                time.sleep(me.takes_s)
-                self.send_response(me.status)
-                self.end_headers()
-                self.wfile.write(b"{}")
-
-            def log_message(self, *_):
-                pass
-
-        self.http = HTTPServer(("127.0.0.1", 0), Handler)
-        self.url = f"http://127.0.0.1:{self.http.server_port}"
-        threading.Thread(target=self.http.serve_forever, daemon=True).start()
-
-    def until(self, n):
-        end = time.monotonic() + 5
-        while len(self.asked) < n and time.monotonic() < end:
-            time.sleep(0.01)
-        return self.asked
-
-
-@pytest.fixture
-def server():
-    s = Server()
-    yield s
-    s.http.shutdown()
-
-
-@pytest.fixture
-def seen():
-    return []
-
-
-@pytest.fixture(params=[httpx, httpx2])
-def lib(request):
-    return request.param
-
-
-@pytest.fixture
-def world(seen, lib):
-    """Everything on the network: whatever is asked gets an answer."""
-
-    def answer(request):
-        seen.append(request)
-        return lib.Response(200, json=ANSWER)
-
-    return lib.MockTransport(answer)
-
 
 DISTILL = Distill("https://distill.example.com/", "dk")
 SAID = {"model": "big", "messages": [{"role": "user", "content": "hi"}]}
@@ -275,65 +209,6 @@ def test_no_name_can_break_the_apps_call(server, odd):
     assert "X-Evil" not in headers and sum(map(len, headers.values())) < 6_000
     if "sources" in odd:  # they can't all be named, so the text could not be found again
         assert "X-Distill-Capture" not in run.headers
-
-
-def test_an_outcome_is_sent_beside_the_app(server):
-    server.takes_s = 0.3
-    distill = Distill(server.url, "dk")
-    with distill.run("t") as run:
-        began = time.perf_counter()
-        for n in range(3):
-            run.outcome(score=n / 10, thumbs="up")
-        run.outcome()  # says nothing
-        assert time.perf_counter() - began < 0.1
-    distill.close()
-    assert [body for _, _, body in server.asked] == [f'{{"score":{n / 10},"thumbs":"up"}}'.encode() for n in range(3)]
-    path, headers, _ = server.asked[0]
-    assert path == f"/v1/runs/{run.id}/outcome" and headers["Authorization"] == "Bearer dk"
-
-
-@pytest.mark.parametrize("trouble", ["nobody there", "refused", "not a number", "slow"])
-def test_an_outcome_that_fails_is_logged_and_never_raised(caplog, trouble):
-    server = Server(status=503 if trouble == "refused" else 200, takes_s=1.0 if trouble == "slow" else 0)
-    if trouble == "nobody there":
-        server.http.shutdown()
-        server.http.server_close()
-    distill = Distill(server.url, "dk_secret", timeout_s=0.3)
-    run = distill.run("t")
-    run.outcome(score=float("nan") if trouble == "not a number" else 1)
-    distill.close()
-    run.outcome(success=True)  # also after closing
-    distill.close()
-    assert "distill: an outcome" in caplog.text and "dk_secret" not in caplog.text
-
-
-def test_more_outcomes_than_the_server_can_take_are_dropped(server, caplog, monkeypatch):
-    monkeypatch.setattr("distill_sdk.client.HELD", 2)
-    server.takes_s = 0.2
-    distill = Distill(server.url, "dk")
-    began = time.perf_counter()
-    for _ in range(50):
-        distill.run("t").outcome(success=True)
-    assert time.perf_counter() - began < 0.5 and "an outcome was dropped" in caplog.text
-    distill.close()
-
-
-def test_what_a_short_script_says_last_still_arrives(server):
-    script = f"from distill_sdk import Distill; Distill({server.url!r}, 'dk').run('t').outcome(success=True)"
-    subprocess.run([sys.executable, "-c", script], check=True, timeout=30)  # noqa: S603 - our own
-    assert len(server.until(1)) == 1
-
-
-def test_a_generator_closed_elsewhere_raises_nothing():
-    def answer():
-        with DISTILL.run("t"):
-            yield 1
-            yield 2
-
-    g = answer()
-    contextvars.copy_context().run(next, g)
-    g.close()
-    assert "X-Distill-Run" in DISTILL.run("t").headers
 
 
 def test_the_sdk_needs_nothing_else_of_distills():

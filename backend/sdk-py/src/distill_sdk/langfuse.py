@@ -22,7 +22,9 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-SETTINGS = ("temperature", "top_p", "max_tokens", "max_completion_tokens", "seed", "reasoning_effort")
+NUMBERS = ("temperature", "top_p", "max_tokens", "max_completion_tokens", "seed")
+OTHERS = {"reasoning_effort": str, "response_format": dict, "tool_choice": str | dict}
+REPLY = {"role", "content", "tool_calls", "function_call", "refusal", "reasoning", "reasoning_content", "annotations"}
 UNNAMED = "OpenAI-generation"  # what Langfuse calls a call to which the app gave no name
 NOT_RECORDED = "not_recorded"
 
@@ -33,20 +35,31 @@ class Lacking(ValueError):
     """Why an observation can't be turned."""
 
 
+class NoExport(ValueError):
+    """Nothing in these files can be read."""
+
+
 @dataclass(slots=True)
 class Report:
     calls: int = 0
     others: int = 0  # spans, tools, events
     lacking: Counter[str] = field(default_factory=Counter)
     without: Counter[str] = field(default_factory=Counter)
+    uncounted: int = 0
     rewritten: int = 0
+    unreadable: dict[Path, list[int]] = field(default_factory=dict)  # which lines of which file
 
     def __str__(self) -> str:
         out = [f"{self.calls:,} calls turned into lines"]
+        for path, lines in self.unreadable.items():
+            some = ", ".join(map(str, lines[:10])) + (", ..." if len(lines) > 10 else "")
+            out.append(f"  {len(lines):,} lines of {path.name} can't be read, and are left out (line {some})")
         out += [f"  {n:,} calls left out: {why}" for why, n in self.lacking.most_common()]
         if self.others:
             out.append(f"  {self.others:,} other observations (spans, tools, events) are no model calls")
         out += [f"  {n:,} of the lines name no {what}" for what, n in self.without.most_common()]
+        if self.uncounted:
+            out.append(f"  {self.uncounted:,} of the lines do not say how many tokens they took")
         if self.rewritten:
             out.append(f"  {self.rewritten:,} answers were exported as data, so the spacing of their text may differ")
         if self.calls:
@@ -61,10 +74,11 @@ class Report:
 
 
 def turned(paths: Iterable[Path], report: Report) -> Iterator[Row]:
-    """The lines, one for each model call in these files. `report` is complete when the last one is out."""
+    """The lines, one for each model call in these files. `report` is complete when the last one is out. Raises
+    `NoExport` before the first one when nothing can be read."""
     paths = list(paths)
     whose: dict[str, tuple[Any, Any]] = {}  # trace -> user and session; older exports say it only there
-    for row in _rows(paths):
+    for row in _rows(paths, report):
         if not _pick(row, "traceId", "trace_id") and (trace := _pick(row, "id")):
             whose[str(trace)] = _pick(row, "userId", "user_id"), _pick(row, "sessionId", "session_id")
     for row in _rows(paths):
@@ -80,20 +94,47 @@ def turned(paths: Iterable[Path], report: Report) -> Iterator[Row]:
             continue
         report.calls += 1
         report.without.update(what for what in ("user", "conversation") if what not in line)
+        report.uncounted += len(line["response"]["usage"]) < 2
         yield line
 
 
-def _rows(paths: Iterable[Path]) -> Iterator[Row]:
+def _rows(paths: Iterable[Path], report: Report | None = None) -> Iterator[Row]:
+    """Everything that can be read. `report` hears of the rest."""
+    some = False
     for path in paths:
-        with path.open(encoding="utf-8-sig") as f:
-            first = _parsed(f.readline())
-            if isinstance(first, dict):  # one object on each line
-                yield from _unpacked(first)
-                for text in f:
-                    yield from _unpacked(_parsed(text))
+        lost = []
+        for n, node in _nodes(path):
+            if isinstance(node, dict | list):
+                some = True
+                yield from _unpacked(node)
             else:
-                f.seek(0)
-                yield from _unpacked(json.load(f))
+                lost.append(n)
+        if lost and report:
+            report.unreadable[path] = lost
+    if not some:
+        raise NoExport
+
+
+def _nodes(path: Path) -> Iterator[tuple[int, Any]]:
+    """With their line: the whole file when it is one piece of JSON, or else what is on each line. None is a line that
+    can't be read, such as the last one of a download that broke off."""
+    with path.open("rb") as f:
+        if not isinstance(_json(f.readline()), dict):
+            f.seek(0)
+            if (whole := _json(f.read())) is not None:
+                yield 1, whole
+                return
+        f.seek(0)
+        for n, line in enumerate(f, 1):
+            if line.strip():
+                yield n, _json(line)
+
+
+def _json(raw: bytes) -> Any:
+    try:
+        return json.loads(raw.decode("utf-8-sig"))
+    except (ValueError, RecursionError):
+        return None
 
 
 def _unpacked(node: Any) -> Iterator[Row]:
@@ -117,11 +158,10 @@ def _line(row: Row, whose: dict[str, tuple[Any, Any]], report: Report) -> Row:
     if started is None:
         raise Lacking("they do not say when they were made")
     usage = _usage(row)
-    settings = _settings(_parsed(_pick(row, "modelParameters", "model_parameters")))
-    request = _request(_pick(row, "input"))
+    request = _settings(_parsed(_pick(row, "modelParameters", "model_parameters"))) | _request(_pick(row, "input"))
     message, choices, as_data = _reply(_pick(row, "output"))
     if not choices:
-        most = settings.get("max_tokens") or settings.get("max_completion_tokens") or math.inf
+        most = request.get("max_tokens") or request.get("max_completion_tokens") or math.inf
         why = "length" if usage.get("completion_tokens", 0) >= most else NOT_RECORDED
         choices = [{"message": message, "finish_reason": "tool_calls" if message.get("tool_calls") else why}]
     report.rewritten += as_data
@@ -132,7 +172,7 @@ def _line(row: Row, whose: dict[str, tuple[Any, Any]], report: Report) -> Row:
     line = {
         "id": _pick(row, "id"),
         "at": started.isoformat(),
-        "request": ({"model": named} if named else {}) | settings | request,
+        "request": ({"model": named} if named else {}) | request,
         "response": {"choices": choices, "usage": usage},
         "run": trace,
         "task": name if name != UNNAMED else _pick(row, "promptName", "prompt_name"),
@@ -147,11 +187,13 @@ def _request(said: Any) -> Row:
     if said is None:
         raise Lacking("their input is not in the export")
     said = _parsed(said)
-    tools = said.get("tools") if isinstance(said, dict) else None
-    messages = said.get("messages") if isinstance(said, dict) else said
+    asked = said if isinstance(said, dict) else {"messages": said}
+    tools, messages, old = asked.get("tools"), asked.get("messages"), asked.get("functions")
+    if not tools and isinstance(old, list):  # from before there were tools
+        tools = [{"type": "function", "function": f} for f in old]
     if not isinstance(messages, list) or not messages or not all(isinstance(m, dict) and "role" in m for m in messages):
         raise Lacking("their input is not a list of chat messages")
-    return {"messages": messages} | ({"tools": tools} if tools else {})
+    return _settings(asked) | {"messages": messages} | ({"tools": tools} if tools else {})
 
 
 def _reply(said: Any) -> tuple[Row, list[Row], bool]:
@@ -161,39 +203,79 @@ def _reply(said: Any) -> tuple[Row, list[Row], bool]:
         raise Lacking("their output is not in the export")
     data = _parsed(said)
     if isinstance(data, dict) and isinstance(data.get("choices"), list) and data["choices"]:
-        return {}, data["choices"], False
+        return {}, [_choice(c) for c in data["choices"]], False
     if isinstance(data, list) and data and all(_is_message(m) for m in data):
         if len(data) > 1:
-            return {}, [{"message": m, "finish_reason": NOT_RECORDED} for m in data], False
+            return {}, [{"message": _message(m), "finish_reason": NOT_RECORDED} for m in data], False
         data = data[0]
     if _is_message(data):
-        return {"role": "assistant"} | {k: v for k, v in data.items() if v is not None}, [], False
+        return _message(data), [], False
     if isinstance(said, str):
         return {"role": "assistant", "content": said}, [], False
     return {"role": "assistant", "content": json.dumps(said, ensure_ascii=False)}, [], True
 
 
 def _is_message(said: Any) -> bool:
-    return isinstance(said, dict) and "role" in said and ("content" in said or "tool_calls" in said)
+    """Some exports leave the role out. Without one, an answer that is data of the app's own must not pass for it."""
+    return (
+        isinstance(said, dict)
+        and not said.keys().isdisjoint(("content", "tool_calls", "function_call"))
+        and ("role" in said or said.keys() <= REPLY)
+    )
+
+
+def _message(said: Row) -> Row:
+    out = {"role": "assistant"} | {k: v for k, v in said.items() if v is not None}
+    if (old := out.pop("function_call", None)) and "tool_calls" not in out:
+        out["tool_calls"] = [{"id": "call_1", "type": "function", "function": old}]  # it had no id
+    return out
+
+
+def _choice(said: Any) -> Any:
+    if not isinstance(said, dict) or not isinstance(said.get("message"), dict):
+        return said
+    why = said.get("finish_reason")
+    return said | {
+        "message": _message(said["message"]),
+        "finish_reason": "tool_calls" if why == "function_call" else why,
+    }
 
 
 def _usage(row: Row) -> Row:
-    """Cached and other special tokens stand beside the plain ones there, not in them."""
-    said = _parsed(_pick(row, "usageDetails", "usage_details", "usage"))
-    counts = {k: n for k, n in said.items() if isinstance(n, int)} if isinstance(said, dict) else {}
+    """From the first place that has a count: exports of each age have it in another one, and some of them are empty."""
+    places = [_parsed(row.get(k)) for k in ("usageDetails", "usage_details", "usage")]
+    places = [p for p in places if isinstance(p, dict) and p.get("unit") in (None, "", "TOKENS")]  # not CHARACTERS
+    flat = {k: n for k, n in row.items() if k.lower().endswith("tokens")}  # beside the `input` and `output` texts
     out = {}
-    for ours, theirs in (("prompt_tokens", "input"), ("completion_tokens", "output")):
-        if parts := [n for k, n in counts.items() if theirs in k.lower()]:
-            out[ours] = sum(parts)
+    for ours, camel, theirs in (
+        ("prompt_tokens", "promptTokens", "input"),
+        ("completion_tokens", "completionTokens", "output"),
+    ):
+        for place in (*places, flat):
+            counts = {k: n for k, raw in place.items() if (n := _count(raw)) is not None}
+            # Langfuse's own names: cached and other special tokens stand beside the plain ones, not in them
+            parts = [n for k, n in counts.items() if theirs in k.lower() and "cost" not in k.lower()]
+            if parts or ours in counts or camel in counts:
+                out[ours] = sum(parts) if parts else counts.get(ours, counts.get(camel, 0))
+                break
     return out
+
+
+def _count(raw: Any) -> int | None:
+    """Some databases write large numbers as text, and some tools write every number as 60.0."""
+    try:
+        n = -1 if isinstance(raw, bool) else int(raw)
+        return n if n >= 0 and n == float(raw) else None
+    except (TypeError, ValueError, OverflowError):
+        return None
 
 
 def _settings(said: Any) -> Row:
     out: Row = {}
-    for name in SETTINGS if isinstance(said, dict) else ():
+    for name in (*NUMBERS, *OTHERS) if isinstance(said, dict) else ():
         value = said.get(name)
-        if name == "reasoning_effort":
-            if isinstance(value, str):
+        if name in OTHERS:
+            if (value := _parsed(value)) and isinstance(value, OTHERS[name]):
                 out[name] = value
         elif isinstance(value, int | float) and not isinstance(value, bool) and math.isfinite(value):
             out[name] = value
