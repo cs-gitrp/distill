@@ -104,10 +104,12 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] C5 scores of an export as outcomes (which score means success is the app's to say)
 - [x] C4 scrubber v1 + seeded PII set: 743 of 750 details and all Aadhaar/PAN/card numbers, scored once on 26 Dec on a
       blind second set (`results/2026-12-26-c4-second-set.json`). Home addresses and birth dates in a sentence aren't
-      looked for. Names that are also words miss one of their three bars: 89.5% in small letters, against 95%
-      (`results/2026-12-26-c4-names-that-are-words.json`). It used to take ordinary phrases for names ("Where Based Paint") and
-      swap those words everywhere, also in the app's own instructions: a rehearsal on 25 Dec lost 6 of 534 prompts to
-      this (1.1%; the job stops above 1%, and did). Now 1 of the same 534 (ADR-0015)
+      looked for. Names that are also words miss two of their three bars on a second blind set of 28 Dec: 91.4% in
+      small letters, against 95%, and 10% of other conversations touched, against 1%
+      (`results/2026-12-28-c4-names-that-are-words-2.json`). Next: roles, and a third set. It used to take ordinary
+      phrases for names ("Where Based Paint") and swap those words everywhere, also in the app's own instructions: a
+      rehearsal on 25 Dec lost 6 of 534 prompts to this (1.1%; the job stops above 1%, and did). Now 1 of the same 534
+      (ADR-0015)
 - [ ] C3 stitcher: built; to be scored on the recording
 - [ ] C9 traffic synthesiser v1: built; no usable recording yet (`results/gpu-ledger.csv`)
 - [ ] M1 mining v1 + labeller: the miner is built, not scored; no labeller

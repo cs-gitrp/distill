@@ -88,3 +88,26 @@ and "bright", alone, are 55 of the 69 misses: ordinary English words that few pe
 
 The rewriter's recording is about public documents and holds no private person, so its training set stays. Nothing from
 real users is taken in before this gap is closed and a new set, written by somebody else, says so.
+
+## What stands around the word decides (28 Dec 2026)
+
+A list can't tell "star" the person from a star. So now the words around it do (`word_or_name.py`): "ask star", "star's
+form", "my son star" speak of somebody; "a star", "five star hotel" don't. In a run where somebody was introduced by such
+a name, the doubt goes the other way. And where such a word stands before one that isn't English ("the claim of gold
+banda"), the model is asked a second time with a capital on both, because it often misses names in small letters.
+
+**The new set, written by somebody else, says no** ([results](../results/2026-12-28-c4-names-that-are-words-2.json)):
+
+| | Practice set, by the builder | Blind set | Bar |
+|---|---|---|---|
+| Mentions in small letters hidden | 1,365 of 1,399 (97.6%) | 789 of 863 (91.4%) | 95% |
+| With a capital | 477 of 477 | 806 of 810 (99.5%) | 95% |
+| Conversations about nobody like that, touched | 0 of 300 | 30 of 300 (10%) | 1% |
+
+- **What it misses:** "put poppy on the early shift", "is cash working today", "evidence did the course last year". The
+  rules do take the second for a person, but they are only asked about a word that was found as a name somewhere in the
+  run. How many of the 74 misses that explains isn't counted yet.
+- **What it takes for a name** are mostly roles, and those come from the model, not from these rules: "Ward Sister",
+  "Fire Warden", "Buddy". Hindi words ("kamal ka phool") are the rest. That was there before; the practice set had none.
+- **What we do next:** roles and Hindi words get a check of their own, the blind set becomes practice, and somebody else
+  writes a third one. Until that says yes, nothing from real users is taken in.

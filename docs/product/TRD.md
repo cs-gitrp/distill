@@ -537,9 +537,9 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
   Redpanda topic in between, kept 24 h.
 - **Score:** 99.1% of the details the bar is about (743 of 750), and every Aadhaar, PAN and card number, measured once on
   26 Dec 2026 on a second set its builder had not opened ([results](../../results/2026-12-26-c4-second-set.json)).
-  **Known gap:** a person whose first name is an English word that is hardly a name in the census, such as Star or
-  Bright, is missed about one time in ten when it is written in small letters; the bar for that is missed
-  ([results](../../results/2026-12-26-c4-names-that-are-words.json)).
+  **Known gap:** a person whose first name is also a word, such as Poppy or Cash, is missed about one time in eleven when
+  it is written in small letters, and in one conversation in ten a role or another word is taken for a name. Both bars
+  for that are missed ([results](../../results/2026-12-28-c4-names-that-are-words-2.json)).
 
 ### 7.5 Trace store
 

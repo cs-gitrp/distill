@@ -55,6 +55,11 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
   Dec, misses one of the three** ([results](../../results/2026-12-26-c4-names-that-are-words.json)): in small letters 590
   of 659 mentions were hidden (89.5%). 55 of the 69 misses are two names, "star" and "bright". With a capital it is 541
   of 541, and no question about documents was changed (0 of 300).
+- **A second set of such names, written by somebody who has not read the scrubber, misses two of three** (28 Dec, scored
+  once, [results](../../results/2026-12-28-c4-names-that-are-words-2.json)): 789 of 863 mentions in small letters (91.4%), 806 of
+  810 with a capital (99.5%), and in 30 of 300 conversations about nobody of that kind something was taken for a name,
+  where 3 were allowed. On the builder's own practice set the same version had 97.6% and 0 of 300. So the practice set
+  was too easy: it had no roles ("Ward Sister", "Fire Warden") and too few ways to speak of a person.
 - Overhead: a first look, not the bar's setup (ADR-0004).
 
 **Checked by unit tests only:** fail-open, no raw PII stored, the contamination guard. **Not measured yet:** stitching.

@@ -75,8 +75,9 @@ live checks.
 and cards, plus an open model (GLiNER) for names in English, Hinglish and Hindi. Two versions: tags for display,
 realistic made-up values for training, so the model learns from natural text. Raw text lives only in the server's memory
 and is never written down, and records go after 90 days at most. In a blind test on 26 December it found 743 of 750
-details, and every Aadhaar, PAN and card number. In a second test it missed its bar: people called Star or Bright, in
-small letters, are found 89.5% of the time, and I want 95%. It doesn't look for home addresses or birth dates in a
+details, and every Aadhaar, PAN and card number. In a second test it missed its bar: people called Poppy or Cash, in
+small letters, are found 91.4% of the time, and I want 95%. My own practice set had said 97.6%, which is why somebody
+else writes the test. It doesn't look for home addresses or birth dates in a
 sentence yet. Each tenant's data trains only that tenant's models. Deletion removes the records and keeps them out of
 every later training set.
 
@@ -181,7 +182,7 @@ of full fine-tuning.)
 | Gateway overhead p99 | 7.56 ms with 10 requests at once, a first look on one CI machine; on kind and on the Space *(to fill)* | `2026-12-24-spike-c.json` |
 | Rollback time in the drill | *(to fill)*; so far only simulated replies | |
 | PII recall, blind set | 743 of 750 (99.1%); Aadhaar, PAN and cards 225 of 225 | `2026-12-26-c4-second-set.json` |
-| People whose name is also a word, in small letters | 590 of 659 (89.5%): misses its bar of 95% | `2026-12-26-c4-names-that-are-words.json` |
+| People whose name is also a word, in small letters | 789 of 863 (91.4%): misses its bar of 95% | `2026-12-28-c4-names-that-are-words-2.json` |
 | The 2B student on a CPU, in 4 bits | reads 37.2 and writes 11.8 tokens a second, on Kaggle's machine | `2026-12-24-spike-a.json` |
 | Router: failure rate at α, share sent to student | *(to fill)* | |
 | GPU hours spent per promotion | *(to fill)* | |
