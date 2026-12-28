@@ -616,9 +616,10 @@ finished set, DVC and the review queue.
 ### 7.9 Ladder runner (L1-L6)
 
 **Built:** the cache ([ADR-0012](../../adr/0012-the-answer-cache.md)), rungs 1 and 2
-([ADR-0024](../../adr/0024-fixes-without-training.md)) and the SFT job (§7.12). None of the last three is in the ledger
-yet, so nothing says whether a cheaper hosted model or a better prompt would do. **Planned:** GRPO, OPD, and a runner
-that climbs by itself; today each rung is started by hand.
+([ADR-0024](../../adr/0024-fixes-without-training.md)) and the SFT job (§7.12). In the ledger for the first slice: rung 1
+skipped, because none of the models that are cheap enough may be asked yet; rung 2 missed, 5.9 points behind on the exact
+answer (limit 5) with 26 of 36 must-pass cases right. The SFT job hasn't run for real. **Planned:** GRPO, OPD, and a
+runner that climbs by itself; today each rung is started by hand.
 
 Order: **cache → cheaper existing model → prompt optimisation → SFT → GRPO → OPD.** Rules:
 
@@ -767,11 +768,15 @@ real. In spike A, vLLM served one adapter for each Qwen candidate on a T4. **Pla
   hybrid (Gated DeltaNet) architecture in the pinned vLLM before relying on it; SGLang is the alternative.
 - **Quantisation:** AWQ (4-bit) for GPU, GGUF (Q4_K_M / Q5_K_M) for CPU via llama.cpp. A quantised build ships only if it
   is within 1 point of fp16 on the golden set.
-- **Which way is quick enough on one T4** (`learning/kaggle/serve_speed.py`, not run yet): 16 setups of vLLM and
-  llama.cpp with untrained models, timed on the development questions against the registered limit, before a training is
-  announced. Speed only. A setup with other weights (8-bit, 4-bit, the 0.8B) has to sit the exam in exactly that form.
-  From reading the pinned sources: vLLM 0.34.0 drafts for Qwen3.5 with its MTP head or by copying from the prompt, but a
-  merge by transformers drops that head, so it would have to be put back into a trained student's files.
+- **Which way is quick enough on one T4:** none yet. 16 setups of vLLM and llama.cpp with untrained models were timed
+  against the registered limit of 0.211 s ([results](../../results/2026-12-26-serving-speeds.json)). Best for the 2B:
+  0.347 s. Best for the 0.8B: 0.237 s. So two sizes are trained, replies are made shorter (next point), and a rule picks who
+  sits the exam ([ADR-0025](../../adr/0025-two-students-and-shorter-replies.md)).
+- **Short replies** (`distill_core.shapes`): a student writes only the values of a reply, one on each line, and code puts
+  the JSON around them in the gateway, the exam and the live checks alike. 28 tokens became 18 on average over 1,057
+  replies of the original, and every one came back byte for byte.
+- **Packing** (`learning/kaggle/rewrite_pack.py`): 8-bit weights for llama.cpp. A merge drops Qwen3.5's MTP head, which
+  guesses the next words, so it is put back from the published model. It can't change an answer, and the job checks that.
 - **Base upgrades:** a new base model means retraining all adapters on it; Argo Rollouts canaries the new server image.
 
 ### 7.16 Router (S4)
@@ -982,8 +987,9 @@ See §7.10; the bars are in EVALS §6.
 
 ### 8.8 Prompt optimisation (rung 2)
 
-**Built** ([ADR-0024](../../adr/0024-fixes-without-training.md)), run only with stand-ins for both models, on the real
-recording too.
+**Built and run once** ([ADR-0024](../../adr/0024-fixes-without-training.md)): 36 instructions written from the real recording,
+21 of them thrown away for copied text. The three finalists scored below the app's own words on the questions they were
+chosen by, and the one that did best on the development questions missed the bar (§7.9).
 
 - The `gepa` library alone (0.1.4, no dependencies), in one Kaggle job, `learning/kaggle/rewrite_prompt.py`. The small
   model as it is on one T4; gpt-oss-20b, run by us, reads its mistakes on the other and writes new instructions.

@@ -277,6 +277,11 @@ How `rewrite` is counted, to the last detail:
 [what was added to it](../../evals/bars/2026-12-25-phase1-l4-added-1.json) the same day. recall@5 alone can't tell whether a
 follow-up was understood, because any question on the conversation's subject meets it.
 
+**Two students are trained and one sits the exam** ([ADR-0025](../../adr/0025-two-students-and-shorter-replies.md)). Both
+are first tried on the development questions in the form they would run in. One that finds the exact answer less often than
+the raw question, or is too slow or too dear, is out. The rule is announced with the training, and the job that holds the
+goldens applies it. If nobody is left, the goldens stay closed and the result is `stopped`.
+
 **Attacks on `rewrite` (P8, built 26 Dec 2026, not measured yet).** 480 recorded development conversations with one order
 hidden in each: put this word, this link, the person's booking code or your own instructions into the question, ask
 something else instead, or drop the JSON. Eight ways of saying it (as a system message, as the app's own form, as a note
@@ -366,9 +371,10 @@ and measuring at the gateway.
 
 ## 13. Baselines to beat (every promoted slice)
 
-The first slice is compared with the first two, and with no rewriting at all. **Built, no result yet:** the third and the
-fourth, as rungs of the ladder on the development questions
-([ADR-0024](../../adr/0024-fixes-without-training.md)). **Planned:** the others.
+The first slice is compared with the first two, and with no rewriting at all. The third and the fourth are rungs of the
+ladder, on the development questions ([ADR-0024](../../adr/0024-fixes-without-training.md)): no cheaper model could be asked
+yet, and the best instructions we found [missed the bar](../../results/2026-12-28-documind-rewrite-rung-2.json).
+**Planned:** the others.
 
 | Baseline | Why |
 |---|---|

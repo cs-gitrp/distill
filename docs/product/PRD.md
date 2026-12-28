@@ -137,9 +137,10 @@ and no screen. **Planned:** M3 and M5, whose hard gate is already in the decisio
 
 ### 5.3 Train: the cheapest-first ladder
 
-**Built:** L1, L8, L9 and L10, and L7 in part; L2, L3 and the training job of L4 for one slice, rehearsed but not yet run
-for real. **Planned:** L5 and L6. So nothing says yet whether a cheaper model or a better prompt would have done
-([ADR-0024](../../adr/0024-fixes-without-training.md)).
+**Built:** L1, L8, L9 and L10, and L7 in part; L2 and L3 for one slice, with their results in the ledger: no cheaper model
+may be asked yet, and better instructions alone missed the bar
+([ADR-0024](../../adr/0024-fixes-without-training.md)). The training job of L4 is built and not yet run for real.
+**Planned:** L5 and L6.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|

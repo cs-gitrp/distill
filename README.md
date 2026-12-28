@@ -41,9 +41,10 @@ written and off by default. CardioSense and a public result on tau2-bench come l
 - **The web app**, where you play the small model. It has no public address yet: `cd frontend/web`, `npm install`,
   `npm run dev`.
 
-**Next:** record DocuMind rewriting follow-up questions, train Qwen3.5-2B on it, give it the exam once, and publish the
-answer whatever it is. The cheaper steps come first: is there an existing model that would do, or do better
-instructions for the small one? Both are [built](adr/0024-fixes-without-training.md) and come before any training.
+**Next:** train two small models on DocuMind's follow-up questions, let the better one that is quick enough sit the exam
+once ([how it is picked](adr/0025-two-students-and-shorter-replies.md)), and publish the answer whatever it is. The
+[cheaper steps](adr/0024-fixes-without-training.md) came first. No existing model may be asked yet, and better
+instructions for an untrained small one weren't enough: 26 of 36 must-pass cases right, where all are needed.
 
 ## The 60-second demo (the goal)
 

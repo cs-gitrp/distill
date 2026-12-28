@@ -33,5 +33,10 @@ passes all four, 12 times of 12, so they count for a student as well.
 `2026-12-26-env-fidelity-*.json`: how often a practice environment's tools answer as they did in the recording, per tool
 and per way of answering. One file is a made-up shop, the other the rehearsal's runs; neither is evidence about real ones.
 
+`2026-12-26-serving-speeds.json`: how fast untrained models answer on one T4, served in 16 ways. Speed only. None meets the
+time limit of the first slice; what follows from that is in [ADR-0025](../adr/0025-two-students-and-shorter-replies.md).
+
+`2026-12-28-documind-rewrite-rung-2.json`: better instructions for the untrained small model. **Missed.**
+
 `gpu-ledger.csv` has one row per Kaggle run, failed runs included. `gpu_hours` is the session's wall time with the
 accelerator attached (Kaggle bills the session, not the number of cards).

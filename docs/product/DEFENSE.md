@@ -42,8 +42,9 @@ touches traffic."
 **1. "Why not just use a cheaper API model?"** Often you should, and the ladder checks that first. Rung 1 takes the
 slice's own token counts and a dated price list, throws out every model that can't cost a third of today's, then asks
 who would see people's questions and what the terms say. Who is left gets the same questions as everybody; if nobody is,
-the logbook has the reason for each. Rung 2 looks for better instructions for the untrained small model. Both are built,
-and neither has a result yet. The price list already holds an uncomfortable fact: the same gpt-oss-20b is sold elsewhere
+the logbook has the reason for each. Rung 2 looks for better instructions for the untrained small model. For the first
+slice both are done: nobody cheap enough may be asked yet, and the best instructions got 26 of 36 must-pass cases right,
+where all are needed. The price list already holds an uncomfortable fact: the same gpt-oss-20b is sold elsewhere
 for 0.03 and 0.14 USD per million tokens, against 0.17 and 0.36 at Groq (26 Dec 2026), and 5 of 12 offers could cost a
 third or less. What rules them out is who would see the questions, or terms the owner hasn't accepted. Then the reason
 to train isn't price alone: it is that no other company sees the questions. Training should win when the job is narrow and
