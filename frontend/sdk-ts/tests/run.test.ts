@@ -256,6 +256,22 @@ test("in a private run nothing asks to be kept", async () => {
   server.close();
 });
 
+test("what a call says of itself stands, and the run adds the rest", async (t) => {
+  const server = await fakeServer();
+  t.after(server.close);
+  const distill = new Distill(server.url, "dk");
+  const say = (headers: Record<string, string>) => distill.fetch(`${distill.baseURL}/chat/completions`, { method: "POST", headers });
+  const id = await distill.run("support", { user: "u", conversation: "c", sources: [] }, async (run) => {
+    await say({ "X-Distill-Task": "rewrite" });
+    await say({ "x-distill-capture": "off" });
+    return run.id;
+  });
+  await distill.run("t", { private: true }, () => say({ "X-Distill-Capture": "content" }));
+  const said = server.asked.map(({ headers }) => ["task", "run", "capture"].map((name) => headers[`x-distill-${name}`]));
+  assert.deepEqual(said.slice(0, 2), [["rewrite", id, "content"], ["support", id, "off"]]);
+  assert.equal(said[2]![2], "off");
+});
+
 test("two Distills with the same address and key are the same one", async () => {
   const server = await fakeServer();
   const [one, same, otherKey] = [["", "dk"], ["/v1/", "dk"], ["", "dk2"]].map(([end, key]) => new Distill(`${server.url}${end}`, key!)) as [Distill, Distill, Distill];

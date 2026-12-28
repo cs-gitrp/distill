@@ -197,7 +197,8 @@ class Distill:
         if said:  # it was sent somewhere else, and back
             request.headers.update(said)
         if run and run.of.is_same(self) and "x-distill-run" not in request.headers:  # else it was given one by hand
-            request.headers.update(run.headers)
+            for name, value in run.headers.items():  # what the call says of itself stands, such as "off"
+                request.headers.setdefault(name, value)
         if inside and inside.private:
             request.headers["X-Distill-Capture"] = "off"
         if said := {k: v for k, v in request.headers.items() if k.startswith("x-distill-")}:

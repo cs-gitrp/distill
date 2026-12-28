@@ -246,3 +246,17 @@ def test_without_an_address_and_without_a_provider_nothing_could_be_called():
 
 def test_the_key_a_client_takes():
     assert Distill("https://d.example.com", "dk", fallback=Fallback("https://a.example.com/v1", "sk")).api_key == "dk"
+
+
+def test_what_a_call_says_of_itself_stands_and_the_run_adds_the_rest(seen, lib, world):
+    http = DISTILL.attach(lib.Client(transport=world))
+    url = f"{DISTILL.base_url}/chat/completions"
+    with DISTILL.run("support", user="u", conversation="c", sources=[]) as run:
+        http.post(url, headers={"X-Distill-Task": "rewrite"})
+        http.post(url, headers={"x-distill-capture": "off"})
+    with DISTILL.run("t", private=True):
+        http.post(url, headers={"X-Distill-Capture": "content"})
+    step, quiet, private = (r.headers for r in seen)
+    assert (step["x-distill-task"], step["x-distill-run"], step["x-distill-capture"]) == ("rewrite", run.id, "content")
+    assert (quiet["x-distill-task"], quiet["x-distill-run"], quiet["x-distill-capture"]) == ("support", run.id, "off")
+    assert private.get_list("x-distill-capture") == ["off"]

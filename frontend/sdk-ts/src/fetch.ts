@@ -80,7 +80,8 @@ export function labelled(root: URL, of: string, around: Around | undefined, aske
     for (const name of [...headers.keys()]) if (name.startsWith(OURS)) headers.delete(name);
   } else {
     if (around && around.of === of && !byHand) {
-      for (const [name, value] of Object.entries(around.headers)) headers.set(name, value);
+      // what the call says of itself stands, such as "off"
+      for (const [name, value] of Object.entries(around.headers)) if (!headers.has(name)) headers.set(name, value);
     }
     if (around?.private) headers.set("X-Distill-Capture", "off");
   }
