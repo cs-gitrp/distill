@@ -9,7 +9,7 @@ from typing import Any
 
 from pydantic import BaseModel
 
-from meridian_harness.actions import Entry, Spec, digest
+from meridian_harness.actions import Entry, Spec, digest, remaining
 
 
 class Stop(enum.StrEnum):
@@ -36,6 +36,7 @@ class Step:
     tries: int = 0
     attempt: int = 1  # goes up only after a try that is known to have failed
     asked_world: int = 0  # times in a row nobody could say whether this try happened
+    deaf: int = 0  # times in a row nobody could say how the work is going
     result: dict[str, Any] | None = None
     why: str = ""  # written by code, safe to show
     wrong: tuple[str, ...] = ()
@@ -54,6 +55,7 @@ class Step:
 @dataclass(frozen=True, slots=True)
 class State:
     run: str
+    id: str = ""  # its own, made up when it began: another run may have had this name in a journal that is gone
     spec: str = ""
     inputs: dict[str, Any] = field(default_factory=dict)
     began: float = 0.0
@@ -67,6 +69,7 @@ class State:
     note: str = ""
     cancel: str = ""
     broken: int = 0  # times in a row the planner itself failed
+    thinking: bool = False  # it was asked, and nobody has written down an answer
 
     @property
     def open(self) -> Step | None:
@@ -103,17 +106,18 @@ def after(state: State, e: Entry) -> State:
 
     match e.kind:
         case "began":
-            return replace(s, spec=b["spec"], inputs=b["inputs"], began=e.at, tainted=b["quotes"])
+            return replace(s, id=b.get("id", ""), spec=b["spec"], inputs=b["inputs"], began=e.at, tainted=b["quotes"])
         case "thinking":  # twice in a row: the one before never came back, and its cost isn't known
-            return replace(s, spent=_plus(s.spent, s.held), held=b["most"])
+            lost = s.broken + s.thinking
+            return replace(s, spent=_plus(s.spent, s.held), held=b["most"], broken=lost, thinking=True)
         case "proposed":
             new = Step(len(s.steps), b["action"], b["args"], "proposed")
-            return settle(replace(s, steps=(*s.steps, new), broken=0))
+            return settle(replace(s, steps=(*s.steps, new), broken=0, thinking=False))
         case "unusable":
             new = Step(len(s.steps), b["action"], {}, "unusable", why=b["why"])
-            return settle(replace(s, steps=(*s.steps, new), broken=0))
+            return settle(replace(s, steps=(*s.steps, new), broken=0, thinking=False))
         case "planner_failed":
-            return settle(replace(s, broken=s.broken + 1))
+            return settle(replace(s, broken=s.broken + 1, thinking=False))
         case "allowed":
             return step(status="allowed")
         case "denied":
@@ -122,15 +126,16 @@ def after(state: State, e: Entry) -> State:
             return step(status="asked", asked=b["what"], until=b["until"], look_at=e.at)
         case "started":  # a try that never said how it ended keeps its reservation as spent
             assert last is not None  # noqa: S101
-            to = step(status="started", tries=last.tries + 1, asked_world=0, look_at=0.0, since=e.at, why="")
+            to = step(status="started", tries=last.tries + 1, asked_world=0, deaf=0, look_at=0.0, since=e.at, why="")
             return replace(to, spent=_plus(s.spent, s.held), held=b["most"])
         case "unclear":
             assert last is not None  # noqa: S101
             return step(asked_world=last.asked_world + b["count"], look_at=b["look_at"])
         case "pending":
-            return step(status="pending", handle=b["handle"], look_at=b["look_at"])
+            why, deaf = b.get("why", ""), b.get("deaf", 0)
+            return step(status="pending", handle=b["handle"], look_at=b["look_at"], why=why, deaf=deaf)
         case "done":
-            ended = step(status="wrong" if b["wrong"] else "done", result=b["result"], wrong=tuple(b["wrong"]))
+            ended = step(status="wrong" if b["wrong"] else "done", result=b["result"], wrong=tuple(b["wrong"]), why="")
             return settle(replace(ended, tainted=s.tainted or b["quotes"]))
         case "failed":
             assert last is not None  # noqa: S101
@@ -180,7 +185,7 @@ def view(spec: Spec, state: State, now: float, missing: list[str]) -> dict[str, 
             }
             for a in spec.actions
         ],
-        "left": {k: round(max(0.0, limit - used.get(k, 0.0)), 4) for k, limit in spec.budgets.items()},
+        "left": {k: remaining(limit, used.get(k, 0.0)) for k, limit in spec.budgets.items()},
         "steps": [_shown(spec, s) for s in state.steps],
     }
 

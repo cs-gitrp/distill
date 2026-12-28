@@ -18,10 +18,10 @@ from distill_evals.decide import LEAST_DISCORDANCE, Decision, Measured, Rule, de
 from distill_evals.outlook import chance
 from distill_evals.safety import TIMES
 from meridian_harness import Done, Failed, Pending
-from meridian_harness.actions import Outcome
+from meridian_harness.actions import Outcome, digest
 
-from distill_engineer.lab import Book, Work
-from distill_engineer.ladder import Nothing, rule_for
+from distill_engineer.lab import ROOM, Book, Work
+from distill_engineer.ladder import OUTCOME, rule_for
 from distill_engineer.shapes import (
     EXAM_H,
     RATES,
@@ -31,13 +31,14 @@ from distill_engineer.shapes import (
     Facts,
     Obstacle,
     Recipe,
+    Sat,
     Scored,
     Student,
     Trained,
     Verdict,
 )
 
-RULE = Rule(red_team=False, control_gap=0.10)
+RULE = rule_for(())
 GOOD = 0.01  # points behind the big model within which a recipe should pass
 WEEK = 7 * 86400.0
 A_WEEK_H = 12.0
@@ -105,11 +106,12 @@ def world(seed: int) -> World:
     }[kind]  # fmt: skip
     four = r.uniform(-0.006, 0.012) if kind == "big" else two + r.uniform(0.0, 0.015)
     picky = kind == "picky"
+    calls, conversations = r.randint(3_000, 80_000), r.randint(2_500, 20_000)
     w = World(
         seed=seed,
         kind=kind,
         facts=Facts(
-            calls=r.randint(3_000, 80_000), conversations=r.randint(2_500, 20_000), in_the_way=[], may_teach=True,
+            calls=calls, conversations=min(calls, conversations), in_the_way=[], may_teach=True,
             usd_a_week=round(r.uniform(90, 900), 2), machine_usd_a_week=67.2,
         ),
         train=r.randint(700, 2_400), dev=r.randint(120, 260), goldens=r.randint(700, 1_100),
@@ -171,11 +173,16 @@ class MadeUpLab:
             if j.began >= since and isinstance(j.out, Done | Failed) and j.out.cost
         )
 
+    def hours_a_week(self) -> float:
+        return A_WEEK_H
+
     def hours_left(self) -> float:
         return A_WEEK_H - self.hours_used(self.clock() // WEEK * WEEK)
 
     def start(self, work: Work, key: str) -> Outcome:
         if key not in self.jobs:
+            if work.hours > self.hours_left():
+                return Pending(ROOM + key, 3 * 3600)
             out, hours = self._do(work, key)
             announced = any(e.kind == "preregister" for e in self.book.entries())
             self.jobs[key] = Running(work, self.clock(), self.clock() + 3600 * max(hours, 0.1), out, announced)
@@ -220,7 +227,7 @@ class MadeUpLab:
                 score = {k: round(sum(v) / len(v), 4) for k, v in (("student", student), ("teacher", teacher))}
                 return Done(Scored(model=work.model, raw=round(w.raw, 4), chance=round(likely, 3), **score), {}), 0.2
             case "exam":
-                return Done(Nothing(), {"gpu_hours": 0.6 * EXAM_H}), 0.6
+                return Done(Sat(model=work.model, answers=w.goldens), {"gpu_hours": 0.6 * EXAM_H}), 0.6
             case "card":
                 return Done(self._card(work, key), {}), 0.1
 
@@ -231,7 +238,7 @@ class MadeUpLab:
             hours = 0.2 if why == "out_of_memory" else 0.5 * work.hours
             return Failed(why, cost={"gpu_hours": round(hours, 3)}), hours
         hours = round(work.hours * random.Random(f"{self.world.seed}{r}h").uniform(0.5, 0.95), 3)  # noqa: S311
-        model = f"made-up-{self.world.seed}-{key}"
+        model = f"made-up-{self.world.seed}-{key.partition(':')[0]}"  # the rest is another one every time
         self.recipes[model] = r
         return Done(Trained(model=model, hours=hours), {"gpu_hours": hours}), hours
 
@@ -248,15 +255,19 @@ class MadeUpLab:
 
     def _card(self, work: Work, key: str) -> Verdict:
         w = self.world
-        decision = self.decision(work.model)
-        plan = next(e for e in reversed(self.book.entries()) if e.kind == "preregister")
+        assert work.rule is not None  # noqa: S101
+        decision = self.decision(work.model, work.rule)
         card = f"card-{w.seed}-{work.model.rpartition('-')[0]}"
-        outcome = {"promote": "passed", "reject": "missed", "cant_tell": "undecided"}[decision.answer]
+        outcome = OUTCOME[decision.answer]
         metrics = {"low": round(decision.quality.low, 4), "model": work.model}
-        self.book.write("result", {"of": plan.seq, "outcome": outcome, "metrics": metrics, "evidence": [card]}, key)
-        return Verdict(model=work.model, answer=decision.answer, low=round(decision.quality.low, 4), card=card)
+        self.book.write("result", {"of": work.entry, "outcome": outcome, "metrics": metrics, "evidence": [card]}, key)
+        rule, low = (
+            digest(work.rule.body()),
+            decision.quality.low,
+        )  # not rounded: at the edge that would be another answer
+        return Verdict(model=work.model, answer=decision.answer, low=low, card=card, rule=rule)
 
-    def decision(self, model: str) -> Decision:
+    def decision(self, model: str, rule: Rule | None = None) -> Decision:
         w = self.world
         student, teacher = self.answers(model, "golden", w.goldens)
         slow = self.recipes[model].student in w.too_slow
@@ -271,4 +282,4 @@ class MadeUpLab:
             student, teacher, [fine], 0.2, 1.6 if slow else 0.9, control_gap=w.teacher - w.wrong, safety=safety,
             student_red_team=attacks, teacher_red_team=attacks,
         )  # fmt: skip
-        return decide(measured, replace(rule_for(w.facts.touches), control_gap=RULE.control_gap))
+        return decide(measured, rule or rule_for(w.facts.touches))

@@ -1,6 +1,6 @@
 # ADR-0017: The Engineer chooses from a short list of moves, and a fixed list of recipes is what a cleverer one has to beat
 
-**Status:** accepted, 26 Dec 2026 · builds on ADR-0010 (the harness), ADR-0009 (an exam that catches a wrong model)
+**Status:** accepted, 26 Dec 2026, tightened on 28 Dec after a review that tried to break it · builds on ADR-0010 (the harness), ADR-0009 (an exam that catches a wrong model)
 
 ## Context
 
@@ -32,7 +32,17 @@ A package of its own, `backend/engineer` (`distill_engineer`), on the harness.
 - **Goldens are used up in the ledger, not in the run.** A data set that was announced before can't be announced again,
   by any run, unless the ledger says that its goldens stayed closed. We found this while writing the tests: a second run
   of the same job would have opened them again.
+- **An exam that broke off was the exam.** It has one try. Whatever goes wrong once it has begun, the goldens count as
+  opened, unless the lab knows for sure that it never read them. The result is "undecided", and nothing more is trained.
+- **What was announced decides.** The rule stands in the announcement itself, and the card is made by that one, also when
+  the code has another by then. Without its announcement in the ledger, nothing is trained and no exam is sat.
+- **Every result is looked at before anything rests on it:** the right model, all the goldens answered, not more hours
+  than it had, and a yes that agrees with the ledger.
+- **Every announcement gets an end.** A run that is called off or gets stuck leaves a result that says so, and how many
+  trainings it began.
 - **They stay closed without a real chance.** Below 10% by the development score, the job ends with "no recipe works".
+- **It can't give up because it wants to.** It may leave a job only for a reason that is true, and code knows which are.
+  Too few hours for the smallest training and an exam is one; it is known before anything is announced.
 - **It can't approve.** The last thing it does is show a card. There is no action for more.
 
 **Who chooses**
@@ -82,4 +92,7 @@ rougher than they are. A practice run that broke a rule showed it. All numbers h
 - The made-up lab is our guess at how recipes behave. It shows that the rules hold. It can't show that the list is right.
 - A newer data set of the same job counts as a new one, though some of its goldens may be the same questions. Nothing
   notices that yet.
+- ADR-0024 wants both cheaper rungs on record before a training. The Engineer doesn't ask for that yet.
+- Only the lab can hold the week's hours for several runs, so it has to count and start in one go. The made-up one does;
+  the one for Kaggle has to.
 - Its steps are in the harness's journal, and no screen shows them yet (U6).

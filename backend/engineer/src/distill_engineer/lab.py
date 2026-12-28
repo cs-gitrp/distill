@@ -11,10 +11,13 @@ from pathlib import Path
 from typing import Any, Literal, Protocol
 
 from distill_evals import ledger
+from distill_evals.decide import Rule
 from distill_evals.ledger import Entry
 from meridian_harness.actions import Outcome
 
 from distill_engineer.shapes import Facts, Recipe
+
+ROOM = "room:"  # a handle that says: waiting for hours, nothing has begun
 
 
 @dataclass(frozen=True, slots=True)
@@ -27,6 +30,8 @@ class Work:
     model: str = ""
     recipe: Recipe | None = None
     hours: float = 0.0  # of a card, at most; it is stopped then
+    entry: int | None = None  # the announcement it is done under
+    rule: Rule | None = None  # what was announced to decide: a card is made by this one and no other
 
 
 class Lab(Protocol):
@@ -40,12 +45,19 @@ class Lab(Protocol):
         """Of the cards, this week, over everything that uses them."""
         ...
 
+    def hours_a_week(self) -> float:
+        """The most there ever is. What needs more is not waited for."""
+        ...
+
     def start(self, work: Work, key: str) -> Outcome:
-        """Starts it once: a key it has seen gets the same job back."""
+        """Starts it once: a key it has seen gets the same job back. It keeps the job to its hours. When the week has
+        fewer left than the job may take, nothing begins and it says `Pending(ROOM + key, ...)`. It counts and starts in
+        one go: two runs can ask at the same moment."""
         ...
 
     def find(self, work: Work, key: str) -> Outcome | None:
-        """What became of the job with this key; None when there is none."""
+        """What became of the job with this key; None when there is none. An exam that failed counts as one that opened
+        the goldens. Only `goldens_stayed_closed` says that it surely didn't."""
         ...
 
     def how(self, work: Work, handle: str) -> Outcome: ...
@@ -68,6 +80,15 @@ class Book:
 
     def find(self, key: str) -> Entry | None:
         return next((e for e in self.entries() if e.body.get("key") == key), None)
+
+    def plan(self, entry: int, job: str) -> Entry | None:
+        """The announcement with this number, if it is there and about this job."""
+        found = next((e for e in self.entries() if e.seq == entry and e.kind == "preregister"), None)
+        return found if found and found.body.get("slice") == job else None
+
+    def end(self, entry: int) -> Entry | None:
+        """What came out of the announcement with this number."""
+        return next((e for e in self.entries() if e.kind == "result" and e.body["of"] == entry), None)
 
     def write(self, kind: str, body: Mapping[str, Any], key: str) -> Entry:
         with self._alone():

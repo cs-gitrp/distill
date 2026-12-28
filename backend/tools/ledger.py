@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from distill_evals.card import NotReady, approvable, digest
-from distill_evals.ledger import Entry, append, continues, problems, read, text
+from distill_evals.ledger import Entry, append, continues, problems, read, text, unfinished
 
 ROOT = Path(__file__).resolve().parents[2]
 WHERE, SHOWN = "results/ledger.jsonl", "frontend/web/data/ledger.json"
@@ -40,6 +40,8 @@ def published() -> str | None:
 def verify() -> list[str]:
     now = read(ROOT / WHERE)
     found = problems(now)
+    if unfinished(ROOT / WHERE):
+        found.append("the last line lacks its end")
     if (text := published()) is not None:
         with tempfile.TemporaryDirectory() as folder:
             old = Path(folder) / "ledger.jsonl"

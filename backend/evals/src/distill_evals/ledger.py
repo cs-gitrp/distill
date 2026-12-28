@@ -7,8 +7,10 @@ announced experiment gets one result: a second try is a new entry with its own r
 
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
+import os
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -64,15 +66,21 @@ def _text(seq: int, at: str, kind: str, body: dict[str, Any], prev: str) -> str:
 
 
 def read(path: Path) -> list[Entry]:
+    """Every entry. A last line that breaks off never became one: whoever wrote it died, or the disk was full, and was
+    never told that it is there."""
     if not path.exists():
         return []
     out = []
-    for n, line in enumerate(path.read_text(encoding="utf-8").split("\n"), start=1):
-        if not line:
+    *lines, last = path.read_bytes().split(b"\n")
+    for n, raw in enumerate([*lines, last], start=1):
+        if not raw:
             continue
         try:
+            line = raw.decode()
             entry = Entry(**json.loads(line))
         except (ValueError, TypeError) as e:
+            if n > len(lines):
+                break
             raise Refused(f"line {n} of the ledger is not an entry") from e
         if entry.line() != line.rstrip("\r"):  # a key written twice shows people one thing and the hash another
             raise Refused(f"line {n} of the ledger does not read back as it is written")
@@ -119,16 +127,39 @@ def _content(e: Entry, announced: dict[int, bool]) -> list[str]:
     return []
 
 
+def unfinished(path: Path) -> bool:
+    """Whether the last line lacks its end. The next entry puts that right."""
+    return path.exists() and not (path.read_bytes() or b"\n").endswith(b"\n")
+
+
 def append(path: Path, kind: str, body: dict[str, Any], now: datetime | None = None) -> Entry:
+    """Adds an entry. When this returns it is on the disk; when it raises, the ledger is as it was."""
     entries = read(path)
     if found := problems(entries):
         raise Refused(f"the ledger is already broken: {found[0]}")
     at = (now or datetime.now(UTC)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    if entries:  # a clock that was ahead has been put right: time stands still until it has caught up
+        at = max(at, entries[-1].at)
     entry = Entry.after(entries[-1] if entries else None, kind, body, at)
     if found := problems([*entries, entry]):
         raise Refused(found[0])
-    with path.open("a", encoding="utf-8", newline="\n") as f:
-        f.write(entry.line() + "\n")
+    was = path.read_bytes() if path.exists() else b""
+    whole = was.rfind(b"\n") + 1
+    ended = whole == len(was)
+    if not ended and len(read(path)) > was.count(b"\n", 0, whole):  # only the end of the line is missing
+        whole = len(was)
+    line = ("" if ended or whole < len(was) else "\n") + entry.line() + "\n"
+    with path.open("r+b" if path.exists() else "w+b") as f:
+        try:
+            f.seek(whole)
+            f.truncate()
+            f.write(line.encode())
+            f.flush()
+            os.fsync(f.fileno())
+        except OSError:
+            with contextlib.suppress(OSError):  # if this fails too, half a line is left, and the next one goes over it
+                f.truncate(whole)
+            raise
     return entry
 
 

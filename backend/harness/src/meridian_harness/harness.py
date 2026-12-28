@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import json
 import logging
+import re
 import threading
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any
@@ -12,6 +14,8 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from meridian_harness.actions import (
+    CRUMB,
+    ID,
     MOST_RESULT,
     Action,
     Cost,
@@ -31,6 +35,7 @@ from meridian_harness.state import State, Step, Stop, _asks, after, dump, fold, 
 
 log = logging.getLogger(__name__)
 ASK_WORLD = 6  # times to ask whether a step happened, over about half an hour, before a person has to
+ASK_WORK = 30  # times to ask how work is going that nobody can see, over about a day, before a person has to
 QUICK_S = 60.0  # the task's own code (`done`, `check`, `most`, rules) only looks at what it is given
 WATCH_S = 10.0
 LOOK_S = 1.0  # never sooner, or a job that says "look again in 0 seconds" fills the disk
@@ -59,13 +64,13 @@ class Harness:
         spec: Spec,
         journal: Journal,
         planner: Planner,
-        planner_most: Cost | None = None,  # the most one answer of the planner can cost
+        planner_most: Cost,  # the most one answer of the planner can cost; {} says that it is free
         watch: Callable[[str, Entry], None] | None = None,
     ) -> None:
         self.spec, self.journal, self._planner = spec, journal, planner
         self._watch = watch
         self._begun: dict[str, tuple[threading.Thread, list[Any]]] = {}  # tries this process started, by key
-        most = countable(planner_most or {})
+        most = countable(planner_most)
         if most is None:
             raise ValueError("nobody could count with what the planner costs at most")
         self._most = most
@@ -75,10 +80,15 @@ class Harness:
     # ── from outside: a person, or the program a person uses. Never the planner. ──
 
     def begin(self, run: str, inputs: BaseModel) -> bool:
-        """False when this run exists already; it is not started twice."""
+        """False when this run exists already; it is not started twice. Its name goes into the names of its jobs."""
+        if not re.fullmatch(ID, run):
+            raise ValueError(f"a run can't be called {run!r}: letters, digits and .:/@_- only")
         body: dict[str, Any] = {"spec": self.spec.fingerprint, "name": self.spec.name, "version": self.spec.version}
-        body |= {"quotes": allow(self.spec.inputs, self.spec.name)}
-        return self.journal.create(run, body | {"inputs": dump(self.spec.inputs.model_validate(inputs.model_dump()))})
+        given = dump(self.spec.inputs.model_validate(inputs.model_dump()))
+        if self.spec.only is not None and given != dict(self.spec.only):
+            raise ValueError(f"{self.spec.name} was put together for other inputs than these")
+        body |= {"quotes": allow(self.spec.inputs, self.spec.name), "id": uuid.uuid4().hex[:12]}
+        return self.journal.create(run, body | {"inputs": given})
 
     def answer(self, run: str, what: str, yes: bool, by: str) -> None:
         """A person's answer to the step with this hash. Whoever calls this has made sure it is that person. A no after
@@ -114,6 +124,7 @@ class _Turn:
         self._h, self._hold, self._spec = harness, hold, harness.spec
         self.state = harness.look(hold.run)
         self._changed = self.state.spec != self._spec.fingerprint
+        self._broke = ""  # what went wrong with the last call, for the journal
 
     def _write(self, kind: str, **body: Any) -> None:
         if kind != "unclear" and (step := self.state.open):  # what became of its last try is settled
@@ -186,9 +197,9 @@ class _Turn:
             return self._stop(Stop.OUT_OF_BUDGET, over)
         if why := self._stuck():
             return self._stop(Stop.NO_PROGRESS, why)
-        if s.broken >= 3:
+        if s.broken + s.thinking >= 3:  # an answer that never came took the process with it
             return self._stop(Stop.PLANNER_FAILED, "three times in a row")
-        if tight := [k for k, v in self._h._most.items() if s.used().get(k, 0.0) + v > spec.budgets[k]]:
+        if tight := [k for k, v in self._h._most.items() if s.used().get(k, 0.0) + v > spec.budgets[k] + CRUMB]:
             return self._stop(Stop.OUT_OF_BUDGET, f"{tight[0]}: not enough left to think")
         self._write("thinking", most=self._h._most)
         # a copy: the run can't be changed through it
@@ -213,9 +224,11 @@ class _Turn:
         def unusable(why: str) -> None:
             self._write("unusable", action=short, why=why, cost=cost, said=repr(said)[:2000])
 
+        if answer.cost is not None and cost is None:
+            return unusable("nobody can count with what it says it cost")
         if not isinstance(said, dict) or not isinstance(name, str) or not set(said) <= {"action", "args", "why"}:
             return unusable("not in the form asked for: an action, its args and nothing else")
-        if name == GIVE_UP:
+        if name == GIVE_UP and self._spec.may_give_up:
             unusable("the planner gave up")
             self._stop(Stop.GAVE_UP, "")
             return None
@@ -235,7 +248,9 @@ class _Turn:
     def _over(self, steps: int = 0) -> str:
         used = self.state.used(self._now())
         full = [
-            k for k, limit in self._spec.budgets.items() if used.get(k, 0.0) + (steps if k == "steps" else 0) > limit
+            k
+            for k, limit in self._spec.budgets.items()
+            if used.get(k, 0.0) + (steps if k == "steps" else 0) > limit + CRUMB
         ]
         return f"{full[0]}: {used[full[0]]:g} of {self._spec.budgets[full[0]]:g}" if full else ""
 
@@ -257,20 +272,24 @@ class _Turn:
         return action, action.args.model_validate_json(json.dumps(step.args))
 
     def _decide(self, step: Step) -> None:
-        action, args = self._action(step)
-        _, why = self._room(action, args)
-        for rule in self._spec.rules:
-            if why:
-                break
-            said = self._call("a rule", rule, self.state, step.action, args, timeout_s=QUICK_S)
-            why = str(said[0] or "") if said else "a rule could not be checked"  # it has not said yes
-        if why:
-            self._write("denied", why=why[:500])
+        if why := self._refused(*self._action(step))[1]:
+            self._write("denied", why=why)
         elif _asks(self._spec, self.state, step.action):
             what = digest([self.state.run, self.state.spec, step.n, step.action, step.args])
             self._write("asked", what=what, until=self._now() + self._spec.patience_s)
         else:
             self._write("allowed")
+
+    def _refused(self, action: Action, args: Any) -> tuple[dict[str, float], str]:
+        """The most it can cost, and why it can't be done now. Asked before every try: a person took a week, or the try
+        before cost something."""
+        most, why = self._room(action, args)
+        for rule in self._spec.rules:
+            if why:
+                break
+            said = self._call("a rule", rule, self.state, action.name, args, timeout_s=QUICK_S)
+            why = str(said[0] or "") if said else "a rule could not be checked"  # it has not said yes
+        return most, why[:500]
 
     def _room(self, action: Action, args: Any) -> tuple[dict[str, float], str]:
         """The most it can cost, and why there is no room for it. What was checked is what gets reserved."""
@@ -282,14 +301,14 @@ class _Turn:
         for k, v in most.items():
             if k not in self._spec.budgets:
                 return most, f"it costs {k}, which has no limit"
-            if used.get(k, 0.0) + v > self._spec.budgets[k]:
+            if used.get(k, 0.0) + v > self._spec.budgets[k] + CRUMB:
                 return most, f"up to {v:g} {k}, and {max(0.0, self._spec.budgets[k] - used.get(k, 0.0)):g} are left"
         return most, ""
 
     def _start(self, step: Step) -> None:
         action, args = self._action(step)
-        most, why = self._room(action, args)
-        if why:  # a person took a week, or a first try cost something
+        most, why = self._refused(action, args)
+        if why:
             self._write("denied", why=why)
             return
         self._write("started", most=most)
@@ -300,8 +319,10 @@ class _Turn:
 
     def _key(self, step: Step) -> str:
         """The name of one attempt. It stays the same until that attempt is known to have failed, so a system that
-        knows the key can refuse to do it twice."""
-        return f"{self.state.run}-{step.n}-{step.attempt}"
+        knows the key can refuse to do it twice. After the colon stands what no other run has, also not one of the same
+        name: what that one did is not this one's."""
+        mine = f":{self.state.id}" if self.state.id else ""
+        return f"{self.state.run}-{step.n}-{step.attempt}{mine}"
 
     def _call(
         self,
@@ -315,12 +336,14 @@ class _Turn:
     ) -> list[Any]:
         """What it returned, in a list. Empty when it broke or took too long: then nobody knows what it did."""
         got: list[Any] = []
+        broke = [f"it took longer than {timeout_s:g} seconds"]
 
         def work() -> None:
             try:
                 got.append(made(do(*args)))
             except Exception as e:
-                log.warning("harness: %s broke (%s)", name, type(e).__name__)
+                broke[0] = type(e).__name__
+                log.warning("harness: %s broke (%s)", name, broke[0])
 
         thread = threading.Thread(target=work, name=f"harness-{name}", daemon=True)
         if key:
@@ -330,11 +353,13 @@ class _Turn:
         if thread.is_alive():
             log.warning("harness: %s takes longer than %g seconds", name, timeout_s)
             late()
+        self._broke = "" if got else broke[0]
         return got[:]
 
     def _find(self, step: Step) -> bool:
         """What became of a try nobody heard the end of. "It never happened" is only believed when it can't be on its
-        way any more: not while its thread is alive here, and not before its time is over when it began elsewhere."""
+        way any more: not while its thread is alive here, and not before its time is over when it began elsewhere or
+        broke off here, because a request can arrive after the line it came by is gone."""
         action, args = self._action(step)
         thread, got = self._h._begun.get(self._key(step), (None, []))
         if got:  # it took longer than we waited, and then it answered
@@ -351,9 +376,10 @@ class _Turn:
             self._ended(step, found[0])
             return True
         now, over = self._now(), step.since + action.timeout_s
-        if found and thread is None and now < over:
+        alive = thread is not None and thread.is_alive()
+        if found and not alive and now < over:
             self._write("unclear", look_at=min(now + 60, over), count=0)
-        elif found and not (thread and thread.is_alive()):
+        elif found and not alive:
             nothing = dict.fromkeys(self.state.held, 0.0)
             self._failed(step, "it never happened", again=True, cost=nothing, unknown=True, wait=False)
         elif step.asked_world + 1 < ASK_WORLD:  # the line may just be down, or it is still busy
@@ -402,7 +428,11 @@ class _Turn:
             case Pending(handle, look_after_s):
                 self._write("pending", handle=handle, look_at=self._now() + max(look_after_s, LOOK_S))
             case _ if step.status == "pending":  # asking didn't work; the work itself goes on
-                self._write("pending", handle=step.handle, look_at=self._now() + 60)
+                deaf, why = step.deaf + 1, f"nobody could say how it goes ({self._broke})"
+                later = self._now() + min(3600.0, 60 * 2.0 ** (deaf - 1))
+                self._write("pending", handle=step.handle, look_at=later, why=why, deaf=deaf)
+                if deaf >= ASK_WORK:
+                    self._stop(Stop.UNSURE, f"{step.action} was under way, and for a day {why}")
             case _:
                 pass  # it stays `started`, and the next turn finds out what became of it
 

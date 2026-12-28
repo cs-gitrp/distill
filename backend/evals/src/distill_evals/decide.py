@@ -10,8 +10,8 @@ from __future__ import annotations
 
 import math
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
-from typing import Literal
+from dataclasses import asdict, dataclass, field
+from typing import Any, Literal
 
 import numpy as np
 from distill_core.events import Kind
@@ -137,6 +137,15 @@ class Rule:
                 f"a job that touches {' and '.join(self.touches)} gets no wider margin than {100 * USUAL_MARGIN:g} "
                 "points and no exam without attacks"
             )
+
+    @classmethod
+    def of(cls, announced: Mapping[str, Any]) -> Rule:
+        """The rule as the ledger has it. Plans from before there were tags don't say what a job touches."""
+        return cls(**{**announced, "touches": tuple(announced.get("touches", ()))})
+
+    def body(self) -> dict[str, Any]:
+        """The same, as it is written down: a file knows no tuples."""
+        return asdict(self) | {"touches": list(self.touches)}
 
 
 @dataclass(frozen=True, slots=True)

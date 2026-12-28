@@ -43,7 +43,7 @@ def tried(
     plan: Mapping[str, Any], rows: Sequence[Mapping[str, Any]], who: str, right: Sequence[bool], loads: Sequence[Any]
 ) -> tuple[Gate, ...]:
     """One student on the development questions. `rows` are rewrite_score's, `right` its must-pass cases."""
-    rule, original, prices = Rule(**plan["rule"]), plan["original"], plan["prices"]
+    rule, original, prices = Rule.of(plan["rule"]), plan["original"], plan["prices"]
     if [x["in_flight"] for x in loads] != list(plan["served"]["loads"]):
         raise Closed(f"{who} was not timed at every load, so nobody knows the busiest it can take")
     at = running_at(loads, rule.latency * original["p95_s"])

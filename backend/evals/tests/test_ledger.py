@@ -81,9 +81,10 @@ def test_incomplete_entries_are_refused(book, kind, body, why):
         append(book, kind, body, NOW + timedelta(hours=3))
 
 
-def test_an_entry_cannot_be_dated_back(book):
-    with pytest.raises(Refused, match="older"):
-        append(book, "lesson", {"lesson": "x"}, NOW)
+def test_time_stands_still_in_the_book_until_a_clock_that_was_put_right_has_caught_up(book):
+    last = read(book)[-1].at
+    assert append(book, "lesson", {"lesson": "x"}, NOW - timedelta(days=1)).at == last
+    assert problems(read(book)) == []
 
 
 def test_a_rewritten_chain_is_valid_alone_but_does_not_continue_the_published_one(book):

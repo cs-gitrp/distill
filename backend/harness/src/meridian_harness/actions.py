@@ -14,7 +14,16 @@ from dataclasses import dataclass, field
 from hashlib import sha256
 from typing import TYPE_CHECKING, Annotated, Any, Literal
 
-from pydantic import AfterValidator, BaseModel, StringConstraints
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    BeforeValidator,
+    PlainSerializer,
+    PlainValidator,
+    StringConstraints,
+    WrapSerializer,
+    WrapValidator,
+)
 
 if TYPE_CHECKING:
     from meridian_harness.state import State
@@ -67,9 +76,9 @@ Outcome = Done | Failed | Pending
 class Action:
     """`run` gets the arguments and a key that is this attempt's own. Whoever does the work should keep the key with it,
     so that `find` can tell after a crash whether it happened: an outcome, or None for "I don't have it". That is
-    believed once the attempt can't be on its way any more, which is `timeout_s` after it began. A computer that was
-    frozen for longer can still act late, so where twice would be bad, whoever does the work must refuse a key it has
-    already seen.
+    believed once the attempt can't be on its way any more, which is `timeout_s` after it began. What surely didn't
+    happen comes back as `Failed`, and is tried again at once. A computer that was frozen for longer can still act
+    late, so where twice would be bad, whoever does the work must refuse a key it has already seen.
     """
 
     name: str
@@ -117,6 +126,8 @@ class Spec:
     person: frozenset[str] = frozenset()  # actions that always wait for a person
     patience_s: float = 7 * 86400.0  # how long a question to a person stays open
     stuck_after: int = 5  # steps in a row that led nowhere
+    only: Mapping[str, Any] | None = None  # the one set of inputs its actions were put together for, if there is one
+    may_give_up: bool = True  # whether the planner can end a run because it says so
 
     def __post_init__(self) -> None:
         allow(self.inputs, f"{self.name}: inputs")
@@ -140,6 +151,7 @@ class Spec:
             "name": self.name, "version": self.version, "goal": self.goal, "budgets": dict(self.budgets),
             "person": sorted(self.person), "inputs": self.inputs.model_json_schema(),
             "patience": self.patience_s, "stuck_after": self.stuck_after,
+            "only": None if self.only is None else dict(self.only), "may_give_up": self.may_give_up,
             "actions": [
                 [a.name, a.args.model_json_schema(), a.result.model_json_schema(), a.outward, a.repeatable, a.tries,
                  a.timeout_s, a.failures] for a in self.actions
@@ -174,6 +186,16 @@ def sound(out: object) -> Outcome:
     raise TypeError(f"{type(out).__name__} is no outcome")
 
 
+CRUMB = 1e-9  # what is lost when shares are added up; no reason to refuse what fits exactly
+
+
+def remaining(limit: float, used: float) -> float:
+    """What is left of a limit, as everybody counts it: whoever plans, and the rules that check the plan."""
+    return max(0.0, math.floor((limit - used) * 1e4 + 1e-5) / 1e4)
+
+
+# these can put something else in the place of a value that was checked
+SWAPS = (AfterValidator, BeforeValidator, PlainValidator, WrapValidator, PlainSerializer, WrapSerializer)
 SAFE = (int, float, bool, dt.datetime, dt.date, type(None))
 
 
@@ -184,6 +206,8 @@ def allow(shape: Any, where: str) -> bool:
         marks = inside[1:]
         if any(isinstance(m, _Outside) for m in marks):
             return True
+        if any(isinstance(m, SWAPS) for m in marks):
+            raise Unfit(f"{where}: it can show its value as something else")
         if inside[0] is str and any(isinstance(m, StringConstraints) and m.pattern == ID for m in marks):
             return False
         return allow(inside[0], where)
@@ -199,7 +223,7 @@ def allow(shape: Any, where: str) -> bool:
         more = shape.__pydantic_decorators__
         if shape.model_config.get("extra") == "allow" or more.computed_fields:
             raise Unfit(f"{where}: it can show more than its fields say")
-        if more.field_serializers or more.model_serializers:
+        if more.field_serializers or more.model_serializers or more.field_validators or more.validators:
             raise Unfit(f"{where}: it can show its fields as something else")
         found = [allow(_whole(f.annotation, f.metadata), f"{where}.{name}") for name, f in shape.model_fields.items()]
         return any(found)

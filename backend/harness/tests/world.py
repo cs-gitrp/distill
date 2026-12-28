@@ -49,8 +49,9 @@ class World:
     def clock(self):
         return self.now
 
-    # training: takes an hour somewhere else
+    # training: takes an hour somewhere else. Keys are kept without the part that no two runs share
     def train(self, a, key):
+        key = key.partition(":")[0]
         self.happened.append(("train", key))
         self.jobs[key] = {"at": self.now, "rows": a.rows, "stopped": False}
         return Pending(key, 600)
@@ -62,6 +63,7 @@ class World:
         return Done(Trained(model=f"m-{handle}", score=0.9 if a.rate == "low" else 0.2), {"gpu_hours": 1.0})
 
     def find_job(self, a, key):
+        key = key.partition(":")[0]
         return Pending(key, 0) if key in self.jobs else None
 
     def stop_job(self, a, handle):
@@ -69,11 +71,13 @@ class World:
 
     # publishing: at once, and it can't be taken back
     def publish(self, a, key):
+        key = key.partition(":")[0]
         self.happened.append(("publish", key))
         return Done(Published(url=f"site/{a.model}"), {})
 
     def find_publish(self, a, key):
-        return Done(Published(url=f"site/{a.model}"), {}) if ("publish", key) in self.happened else None
+        there = ("publish", key.partition(":")[0]) in self.happened
+        return Done(Published(url=f"site/{a.model}"), {}) if there else None
 
     def count(self, a, key):
         return Done(Seen(rows=500), {})

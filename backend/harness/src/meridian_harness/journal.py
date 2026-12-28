@@ -19,7 +19,7 @@ from meridian_harness.actions import Entry
 
 TABLES = (
     """CREATE TABLE IF NOT EXISTS runs (id TEXT PRIMARY KEY, holder TEXT, until REAL NOT NULL DEFAULT 0,
-        behind REAL NOT NULL DEFAULT 0)""",
+        behind REAL NOT NULL DEFAULT 0, lease REAL NOT NULL DEFAULT 60)""",
     """CREATE TABLE IF NOT EXISTS entries (run TEXT NOT NULL REFERENCES runs, n INTEGER NOT NULL, at REAL NOT NULL,
         kind TEXT NOT NULL, body TEXT NOT NULL, PRIMARY KEY (run, n))""",
     """CREATE TABLE IF NOT EXISTS messages (id INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES runs, at REAL NOT NULL,
@@ -51,6 +51,8 @@ class Journal:
         with self._open() as db:
             for table in TABLES:
                 db.execute(table)
+            if "lease" not in {c[1] for c in db.execute("PRAGMA table_info(runs)")}:  # a file from before
+                db.execute("ALTER TABLE runs ADD COLUMN lease REAL NOT NULL DEFAULT 60")
 
     @contextlib.contextmanager
     def _open(self) -> Iterator[sqlite3.Connection]:
@@ -88,14 +90,10 @@ class Journal:
     @contextlib.contextmanager
     def hold(self, run: str) -> Iterator[Hold]:
         me = uuid.uuid4().hex
-        with self._open() as db:
-            now = self.clock()  # in here, because waiting for the file may take a while
-            got = db.execute(  # a lease that ends later than any could was given by a clock that was ahead
-                "UPDATE runs SET holder = ?, until = ? WHERE id = ? AND (holder IS NULL OR until < ? OR until > ?)",
-                (me, now + self._lease, run, now, now + 2 * self._lease),
-            ).rowcount
-            if not got and not db.execute("SELECT 1 FROM runs WHERE id = ?", (run,)).fetchone():
-                raise KeyError(run)
+        got, odd = self._get(run, me)
+        if odd:  # whoever still runs it renews its lease three times before it ends, by the clock as it is now
+            time.sleep(min(odd[1] / 2, 60.0))
+            got, _ = self._get(run, me, odd[0])
         if not got:
             raise Busy(run)
         hold = Hold(self, run, me)
@@ -115,6 +113,21 @@ class Journal:
             thread.join()
             with contextlib.suppress(sqlite3.Error), self._open() as db:
                 db.execute("UPDATE runs SET holder = NULL, until = 0 WHERE id = ? AND holder = ?", (run, me))
+
+    def _get(self, run: str, me: str, unmoved: float | None = None) -> tuple[bool, tuple[float, float] | None]:
+        """Whether the run is ours now. If not: the end and the length of a lease that ends later than any could. A
+        clock that was ahead gave it, and nobody may be behind it any more. `unmoved` is such an end, seen before."""
+        with self._open() as db:
+            now = self.clock()  # in here, because waiting for the file may take a while
+            row = db.execute("SELECT holder, until, lease FROM runs WHERE id = ?", (run,)).fetchone()
+            if row is None:
+                raise KeyError(run)
+            holder, until, lease = row
+            if holder is None or until < now or until == unmoved:
+                changed = "UPDATE runs SET holder = ?, until = ?, lease = ? WHERE id = ?"
+                db.execute(changed, (me, now + self._lease, self._lease, run))
+                return True, None
+            return False, (until, lease) if until > now + 1.5 * lease and unmoved is None else None
 
     def _time(self, db: sqlite3.Connection, run: str) -> float:
         """The run's own time: the clock's, except that it never goes back. When a clock that was ahead is put right,

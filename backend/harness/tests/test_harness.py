@@ -430,7 +430,7 @@ def test_words_from_outside_are_marked_and_put_a_person_in_between(tmp_path, w):
         shown.append(seen)
         return says("read") if not seen["steps"] else says("publish", model="evil-1")
 
-    h = Harness(s, Journal(tmp_path / "q.db", clock=w.clock, durable=False), fooled)
+    h = Harness(s, Journal(tmp_path / "q.db", clock=w.clock, durable=False), fooled, {"tokens": 200})
     h.begin("r", Look())
     state = h.go("r")
     assert state.open.status == "asked" and w.happened == []  # without the words it would not have needed anyone

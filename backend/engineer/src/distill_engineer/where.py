@@ -12,7 +12,19 @@ from typing import Any, Literal
 
 from distill_evals.safety import LEAST
 
-from distill_engineer.shapes import Announced, Data, Exam, Facts, Reason, Recipe, Scored, Trained, Verdict
+from distill_engineer.shapes import (
+    EXAM_H,
+    STUDENTS,
+    Announced,
+    Data,
+    Exam,
+    Facts,
+    Reason,
+    Recipe,
+    Scored,
+    Trained,
+    Verdict,
+)
 
 MOST_TRIES = 6  # trainings per announcement (TRD §9.2)
 HOPE = 0.10  # below this chance of passing, the goldens stay closed
@@ -20,6 +32,8 @@ ENDS_A_JOB: tuple[Reason, ...] = ("no_text", "too_few", "cheaper_as_it_is")  # o
 Broke = Literal["out_of_memory", "diverged", "ran_out_of_time"]
 BROKE: tuple[Broke, ...] = ("out_of_memory", "diverged", "ran_out_of_time")  # the recipe's fault; anything else isn't
 USED = "goldens_used"
+CLOSED = "goldens_stayed_closed"  # why an exam failed, when the lab knows for sure that it never read them
+NEVER_BEGAN = ("proposed", "asked", "allowed", "denied", "unusable")
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +53,10 @@ class Where:
     entry: int | None = None  # of the announcement
     used: bool = False  # its goldens were announced before
     tries: tuple[Try, ...] = ()
-    sat: str = ""  # the model that opened the goldens
+    trainings: int = 0  # that began: some are lost with their machine, and nobody tried anything by them
+    sat: str = ""  # the model that sat the exam
+    opened: bool = False  # the goldens, or they may be: an exam began, and nobody knows for sure that it didn't
+    left: float | None = None  # hours of a card for this job, if somebody counted them
     verdict: Verdict | None = None
     shown: bool = False
     dropped: str = ""
@@ -53,21 +70,32 @@ class Where:
         return best if s and s.student >= s.raw and s.chance >= HOPE else None
 
     @property
+    def starved(self) -> bool:
+        """No hours for the smallest training and the exam after it."""
+        if self.left is None or not self.data:
+            return False
+        return Recipe(student=STUDENTS[0], epochs=1).hours(self.data.train) + EXAM_H > self.left
+
+    @property
     def over(self) -> bool:
         if self.verdict:
             return self.shown or self.verdict.answer != "promote"
         return bool(self.dropped)
 
 
-def read(inputs: Mapping[str, Any], steps: Iterable[Mapping[str, Any]]) -> Where:
+def read(inputs: Mapping[str, Any], steps: Iterable[Mapping[str, Any]], left: float | None = None) -> Where:
     """`steps` as a planner sees them: action, args, how it ended, and what it brought."""
-    w = Where(even_if_cheaper=bool(inputs.get("even_if_cheaper")))
+    w = Where(even_if_cheaper=bool(inputs.get("even_if_cheaper")), left=left)
     for s in steps:
         action, args, ended, result = s["action"], s["args"], s["ended"], s.get("result") or {}
         if action == "train" and ended == "failed" and s.get("why") in BROKE:
             w = replace(w, tries=(*w.tries, Try(Recipe(**args["recipe"]), broke=s["why"])))
         if action == "announce" and ended == "failed" and s.get("why") == USED:
             w = replace(w, used=True)
+        if action == "train" and ended not in NEVER_BEGAN:
+            w = replace(w, trainings=w.trainings + 1)
+        if action == "sit_the_exam" and ended not in NEVER_BEGAN and s.get("why") != CLOSED:
+            w = replace(w, opened=True)
         if ended != "done":
             continue
         match action:
@@ -104,6 +132,8 @@ def reasons(w: Where) -> list[Reason]:
     """What a job may be given up for now. Only what is true."""
     if w.sat or w.over or not w.facts:
         return []
+    if w.opened:
+        return ["exam_broke"]  # and nothing else is still true: what went before was good enough to open them
     f = w.facts
     found: list[Reason] = [
         r for r in ENDS_A_JOB if r in f.in_the_way and not (r == "cheaper_as_it_is" and w.even_if_cheaper)
@@ -118,6 +148,8 @@ def reasons(w: Where) -> list[Reason]:
         found.append("goldens_used")
     if w.exam and not w.exam.sharp:
         found.append("exam_is_blunt")
+    if w.starved and not w.best:
+        found.append("too_few_hours")
     if w.tries and not w.best and all(t.broke or t.scored for t in w.tries):
         found.append("no_recipe_works")
     return found
@@ -130,14 +162,12 @@ def moves(w: Where) -> dict[str, dict[str, Any]]:
     if w.verdict:
         return {"show_card": {"card": w.verdict.card}}
     if w.sat:
-        return {"make_card": {"model": w.sat}}
+        return {"make_card": {"model": w.sat, "entry": w.entry}}
     if not w.facts:
         return {"look_at_job": {}}
-    drop = (
-        {"drop_job": {"reasons": found, "entry": w.entry, "trainings": len(w.tries)}} if (found := reasons(w)) else {}
-    )
-    if not w.tries and drop:
-        return drop  # known before anything was trained, and true
+    drop = {"drop_job": {"reasons": found, "entry": w.entry, "trainings": w.trainings}} if (found := reasons(w)) else {}
+    if drop and (w.opened or not w.tries):
+        return drop  # known before anything was trained, and true. Or the only exam there is was spoilt
     if not w.data:
         return {"prepare_data": {}}
     if not w.exam:
@@ -146,8 +176,9 @@ def moves(w: Where) -> dict[str, dict[str, Any]]:
         return {"announce": {"data": w.data.model_dump(), "exam": w.exam.model_dump(), "touches": w.facts.touches}}
     if waiting := [t for t in w.tries if t.trained and not t.scored]:
         return {"score": {"model": _name(waiting[0])}}
-    sit = {"sit_the_exam": {"model": _name(w.best)}} if w.best else {}
-    train = {"train": {"dataset": w.data.dataset}} if len(w.tries) < MOST_TRIES else {}
+    sit = {"sit_the_exam": {"model": _name(w.best), "entry": w.entry}} if w.best else {}
+    room = len(w.tries) < MOST_TRIES and not w.starved
+    train = {"train": {"dataset": w.data.dataset, "entry": w.entry}} if room else {}
     return train | sit | drop
 
 

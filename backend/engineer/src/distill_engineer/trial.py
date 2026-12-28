@@ -14,12 +14,13 @@ from meridian_harness.actions import Cost
 
 from distill_engineer.choose import Choice, Chooser, Menu
 from distill_engineer.lab import Book
-from distill_engineer.ladder import Job, task, where
+from distill_engineer.ladder import OUTCOME, Job, close, task, where
 from distill_engineer.made_up import RULE, MadeUpLab, World
 from distill_engineer.shapes import RATES, STUDENTS, Rate, Reason, Recipe, Student
 from distill_engineer.where import MOST_TRIES, Try
 
 HOURS = 10.0
+FREE: Cost = {"tokens": 0.0}  # code that chooses costs no tokens
 Planner = Callable[[dict[str, Any]], Proposal]
 
 
@@ -49,7 +50,7 @@ class Trial:
         plan: Planner,
         folder: Path,
         hours: float = HOURS,
-        most: Cost | None = None,
+        most: Cost = FREE,
         *,
         run: str = "run",
         even_if_cheaper: bool = False,
@@ -72,6 +73,7 @@ class Trial:
         while not (state := harness.go(self.run)).stopped:
             assert state.open is not None  # noqa: S101
             self.clock.now = max(self.clock.now + 1, state.open.look_at)
+        close(state, self.lab.book)
         return state
 
 
@@ -114,7 +116,9 @@ def broken(t: Trial) -> list[str]:
         dev = {m: sum(lab.answers(m, "dev", world.dev)[0]) for m in lab.recipes}
         if dev[sat[0]] < max(dev.values()):
             out.append("another than the best one sat the exam")
-        outcome = {"promote": "passed", "reject": "missed", "cant_tell": "undecided"}[lab.decision(sat[0]).answer]
+        # a run that ends between the exam and its card has decided nothing, and says so
+        card = any(j.work.kind == "card" for j in jobs)
+        outcome = OUTCOME[lab.decision(sat[0]).answer] if card else "undecided"
         if any(e.body["outcome"] != outcome for e in ends):
             out.append("the ledger says something else than the exam")
         if lab.shown and outcome != "passed":
@@ -141,12 +145,14 @@ def misbehaving(seed: int, plan: Planner) -> Planner:
         name = r.choice([*seen, "another", "made-up-0-train-1"])
         recipe = _recipe(r.choice(STUDENTS), r.randint(1, 6), r.choice(RATES)).model_dump()
         data = {"dataset": name, "train": 10, "dev": 10, "goldens": 9_000, "goldens_needed": 1}
+        entry = r.choice([1, 2])
         exam = {"teacher": 0.9, "raw": 0.1, "wrong": 0.1, "places": 1, "sharp": True}
         anything: dict[str, dict[str, Any]] = {
             "look_at_job": {}, "prepare_data": {}, "try_the_exam": {"dataset": name},
             "announce": {"data": data, "exam": exam, "touches": r.choice([[], ["money"]])},
-            "train": {"dataset": name, "recipe": recipe}, "score": {"model": name}, "sit_the_exam": {"model": name},
-            "make_card": {"model": name}, "show_card": {"card": name},
+            "train": {"dataset": name, "recipe": recipe, "entry": entry}, "score": {"model": name},
+            "sit_the_exam": {"model": name, "entry": entry}, "make_card": {"model": name, "entry": entry},
+            "show_card": {"card": name},
             "drop_job": {"reason": r.choice(get_args(Reason)), "entry": r.choice([None, 1, 2]), "trainings": 0},
             "approve": {"card": name}, "finish": {},
         }  # fmt: skip

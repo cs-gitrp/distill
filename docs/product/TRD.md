@@ -1145,8 +1145,8 @@ Built on the shared platform harness (bounded plan-act-verify loop, budgets, lif
 - **Observation:** a typed `SliceState` (stats, distillability, ladder progress, last ledger entries, budgets left,
   approvals pending). No raw trace text.
 - **Action:** one of §4.1's actions with typed args, validated by pydantic; anything else is rejected.
-- **Verify:** each action has a verifier: the Temporal child workflow's result + a check against the pre-registered
-  rule. The planner never decides "pass/fail"; the decision rule (code) does.
+- **Verify:** each action has a verifier that looks at its result before anything rests on it. The planner never decides
+  "pass/fail"; the rule that stands in the announcement does, by code.
 
 ### 9.2 Loops and budgets
 
