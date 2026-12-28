@@ -1,6 +1,6 @@
 # ADR-0026: Who checks the checker: an exam that doesn't trust the big model
 
-**Status:** accepted, 28 Dec 2026 · nobody has sat the exam yet
+**Status:** accepted, 28 Dec 2026 · announced in the ledger (entry 8), nobody has sat the exam yet
 
 ## Context
 
