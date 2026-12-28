@@ -14,3 +14,4 @@ date_utc,week,kernel,purpose,accelerator,gpu_hours,status,note
 2026-12-26,2026-W52,distill-serve-speed-check,check the speed test of serving setups without a card,none,0.00,complete,
 2026-12-26,2026-W52,distill-rewrite-prompt,search for better instructions (rung 2),T4 x2,1.09,complete,
 2026-12-26,2026-W52,distill-serve-speed,time 16 ways of serving a small model on one T4,T4 x2,0.71,complete,42.2 min on both cards; the plain 2B alone wasn't reached
+2026-12-28,2026-W53,distill-rewrite-sft,"train the two students of the follow-up rewriter, the smaller one twice",T4 x2,0.58,complete,plan: ledger entry 7; 34.4 min on both cards
