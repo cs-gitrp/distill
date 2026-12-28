@@ -108,8 +108,10 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
       this (1.1%; the job stops above 1%, and did). Now 1 of the same 534 (ADR-0015)
 - [ ] C3 stitcher: built and repaired on the first real recording (372 of 397 runs exact, 241 before; the other 25 miss an
       answer the recorder lost). To be scored once on a second recording, after the recorder is repaired
-- [ ] C9 traffic synthesiser v1: built; no usable recording yet (`results/gpu-ledger.csv`)
-- [ ] M1 mining v1 + labeller: the miner is built, not scored; no labeller
+- [x] C9 traffic synthesiser v1: 1,577 calls of DocuMind's agent and 1,614 rewritten follow-ups recorded on 26 Dec with
+      gpt-oss-20b, run by us (`results/gpu-ledger.csv`); 160 invented personal details planted in the agent's part, none
+      in the store (`results/2026-12-28-c4-canary.json`)
+- [ ] M1 mining v1 + labeller: the miner is scored (purity 0.978, bar 0.85, `results/2026-12-28-m1-miner.json`); no labeller
 - [ ] M4 golden builder: built and tested; no set made from a real recording yet
 - [x] C8 contamination guard, with DocuMind's test sets registered (paraphrases aren't caught yet: day 43)
 - [x] L9 ledger v1

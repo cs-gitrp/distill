@@ -106,7 +106,7 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 ### 5.1 Capture: record every agent run
 
 **Built:** C1 (the first 100 of the 500 test requests come back identical), C4 (what it doesn't find yet: TRD §7.4), C8,
-and of C7 the 90-day limit and deletion by user, conversation or document. **Built, not scored yet:** C3 and C9.
+and of C7 the 90-day limit and deletion by user, conversation or document. C9 recorded DocuMind's agent on 26 Dec. **Built, not scored yet:** C3.
 C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without spans; C5 for JSON lines, OpenTelemetry
 (JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2, C5 and C7.
 
@@ -124,8 +124,8 @@ C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without 
 
 ### 5.2 Mine: find what a small model can take over
 
-**Built, not scored yet:** a first M1 without names for the slices, and M4 without the review queue. M2 has its engine
-and no screen. **Planned:** M3 and M5, whose hard gate is already in the decision rule (P4).
+**Built:** a first M1 without names for the slices (97.8% of DocuMind's calls in a slice of their own job, the bar is 85%).
+**Built, not scored yet:** M4 without the review queue. M2 has its engine and no screen. **Planned:** M3 and M5, whose hard gate is already in the decision rule (P4).
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|

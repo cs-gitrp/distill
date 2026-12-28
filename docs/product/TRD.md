@@ -569,7 +569,8 @@ store. **Planned:** ClickHouse, which will need a mapping from this schema.
 ### 7.6 Miner (M1)
 
 **Built** (`mine.py`): calls are grouped by the app's own repeated wording and the shape of the answer, without
-embeddings; a call with no wording of its own is left over. Its purity isn't scored yet. **Planned:** the labeller, and
+embeddings; a call with no wording of its own is left over. On DocuMind's agent 97.8% of the calls lie in a slice of
+their own job ([results](../../results/2026-12-28-m1-miner.json)). **Planned:** the labeller, and
 on PLAN day 43 embeddings and clusters for those left-over calls and ids that stay the same from run to run, as designed
 here:
 

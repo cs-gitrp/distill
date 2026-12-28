@@ -1,0 +1,103 @@
+{
+ "eval": "M1.purity",
+ "bar": "purity at least 0.85 (evals/bars/2026-12-24-phase1.json)",
+ "met": true,
+ "what": "The miner sorts the calls of DocuMind's agent into jobs without seeing the name the app gave each call. It was last changed on 25 Dec 2026, before this recording existed. Calls whose text was not kept are not in it.",
+ "recording": {
+  "kernel": "distill-agent",
+  "day": "2026-12-26",
+  "calls": 1577,
+  "answered_by": "ggml-org/gpt-oss-20b-GGUF/gpt-oss-20b-MXFP4.gguf",
+  "documind": "304672c9dd9c1166e6556038fa33abe31030983b",
+  "conversations": "made up, about public documents"
+ },
+ "stored_with": "b43e06cbc909401005fb0ecb3bf49bacb88abbe9",
+ "calls": 1539,
+ "with_a_name": 1539,
+ "jobs": {
+  "answer": 432,
+  "plan": 397,
+  "verify": 361,
+  "rewrite": 341,
+  "create": 8
+ },
+ "purity": 0.9779,
+ "nmi": 0.8492,
+ "slices": [
+  {
+   "calls": 396,
+   "jobs": {
+    "plan": 396
+   }
+  },
+  {
+   "calls": 363,
+   "jobs": {
+    "answer": 363
+   }
+  },
+  {
+   "calls": 344,
+   "jobs": {
+    "verify": 344
+   }
+  },
+  {
+   "calls": 191,
+   "jobs": {
+    "rewrite": 191
+   }
+  },
+  {
+   "calls": 83,
+   "jobs": {
+    "rewrite": 82,
+    "plan": 1
+   }
+  },
+  {
+   "calls": 68,
+   "jobs": {
+    "rewrite": 68
+   }
+  },
+  {
+   "calls": 59,
+   "jobs": {
+    "answer": 53,
+    "create": 6
+   }
+  },
+  {
+   "calls": 4,
+   "jobs": {
+    "answer": 3,
+    "verify": 1
+   }
+  },
+  {
+   "calls": 3,
+   "jobs": {
+    "answer": 2,
+    "verify": 1
+   }
+  },
+  {
+   "calls": 3,
+   "jobs": {
+    "answer": 3
+   }
+  }
+ ],
+ "in_no_slice": 25,
+ "for_comparison": {
+  "everything in one slice": {
+   "purity": 0.2807,
+   "nmi": 0.0
+  },
+  "one slice for each shape of answer": {
+   "purity": 0.2807,
+   "nmi": 0.0
+  }
+ }
+}
