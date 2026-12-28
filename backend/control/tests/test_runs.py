@@ -81,6 +81,26 @@ def test_a_run_reads_as_a_story(server):
     assert "TRAINING" not in json.dumps(told_)
 
 
+@pytest.mark.parametrize(
+    ("run", "said"), [("theirs", "told by the app"), ("s_r1", "worked out"), (None, "one call by itself")]
+)
+def test_who_put_the_calls_together(server, run, said):
+    c, _ = server(call(1, run=run))
+    (listed,) = c.get("/v1/runs", headers=READ).json()["runs"]
+    assert listed["put_together"] == said == c.get(f"/v1/runs/{listed['id']}", headers=READ).json()["put_together"]
+
+
+@pytest.mark.parametrize(
+    ("links", "user", "conversation", "documents"),
+    [(Links("u1", "c1", ("d1", "d2", "d1")), True, True, 2), (Links("u1", None, ()), True, False, 0)],
+)
+def test_a_call_shows_whether_the_app_said_whose_it_is_but_not_whose(server, links, user, conversation, documents):
+    c, _ = server(call(1, links=links, keep=Keep.METADATA))
+    answer = c.get("/v1/runs/run1", headers=READ)
+    said = {"user": user, "conversation": conversation, "documents": documents}
+    assert answer.json()["calls"][0]["said"] == said and "u1" not in answer.text and "d1" not in answer.text
+
+
 def test_an_agents_loop_shows_each_message_once():
     question = {"role": "user", "content": "why?"}
     wants = {"role": "assistant", "content": "ok"}
@@ -94,6 +114,7 @@ def test_an_agents_loop_shows_each_message_once():
                 "completed": True, "streamed": False, "total_ms": 1.0, "first_word_ms": None, "input_tokens": 1,
                 "output_tokens": 1, "shadow_of": None, "no_text": None, "request": e.request_body.decode(),
                 "reply": e.response_body.decode(), "request_tags": "[]", "reply_tags": "[]",
+                "in_a_run": True, "of_user": True, "of_conversation": True, "documents": 0,
             }
         )  # fmt: skip
     steps = told("run1", rows, PRICES)["calls"]

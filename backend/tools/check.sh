@@ -3,8 +3,8 @@
 cd "$(dirname "$0")/.." || exit 1
 out=$(mktemp -d); trap 'rm -rf "$out"' EXIT
 run() { local name=$1; shift; ( "$@" >"$out/$name" 2>&1; echo $? >"$out/$name.rc" ) & }
-run lint uv run --no-sync ruff check . ../deploy
-run format uv run --no-sync ruff format --check . ../deploy
+run lint uv run --no-sync ruff check . ../deploy ../skills
+run format uv run --no-sync ruff format --check . ../deploy ../skills
 run types uv run --no-sync mypy
 # the gateway's tests open real sockets and wait on them; the rest is quick
 run tests-gateway uv run --no-sync pytest -q --tb=short gateway

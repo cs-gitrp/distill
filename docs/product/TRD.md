@@ -529,6 +529,12 @@ only. They keep the same rules:
   `distill.run_id`, `distill.task`.
 - Works with an existing OTel or Langfuse setup: Distill is one more exporter.
 
+**The guide for coding agents (B6):** [`skills/connect-distill`](../../skills/connect-distill/SKILL.md) tells an agent how
+to connect an app: read it first, one Distill for all of it, runs, private mode, outcomes, deletions, and how to check.
+It holds a page for each language, `check.py`, which asks a server what it recorded, and `local_server.py`, which starts one
+for a try. A test keeps its links, its Python and both scripts working. Whether an agent that has only this gets an app
+right is not measured yet.
+
 ### 7.3 Stitcher (C3, added in planning)
 
 Agent runs arrive as separate calls. The stitcher joins them:
@@ -1296,8 +1302,8 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | POST | `/v1/slices/start` | the approver's key and `{tenant, app, task, card}`, where `card` is the card's hash |
 | POST | `/v1/slices/rollback` | the app's own key; `{"task": "..."}`, or `{"all": true}` for every task. Anything else is refused, and a slice in shadow stays as it is |
 | GET | `/v1/health` | liveness, whether there is a store, the counters of capture and of the answer cache, and how many calls were refused because their app had too many open |
-| GET | `/v1/runs?task=&before=&limit=` | the reading key; runs, the latest first: calls, tasks, who answered, tokens, how it went. `next` is the following page's `before` |
-| GET | `/v1/runs/{run_id}` | the reading key; the calls of one run in order, each with only the messages that are new in it, tags where personal details were, what the provider charged, and the small model's try in shadow beside the call it copies. What isn't known is null, and so is every total it is part of |
+| GET | `/v1/runs?task=&before=&limit=` | the reading key; runs, the latest first: calls, tasks, who answered, tokens, how it went, and who put the calls together: the app, the stitcher, or nobody. `next` is the following page's `before` |
+| GET | `/v1/runs/{run_id}` | the reading key; the calls of one run in order, each with only the messages that are new in it, tags where personal details were, whether the app said whose it is (never who), what the provider charged, and the small model's try in shadow beside the call it copies. What isn't known is null, and so is every total it is part of |
 | GET | `/v1/board` | the reading key; the app's jobs, the biggest bill first: calls, conversations, people, tokens, what the provider charged, what stands in the way of a small model (§7.7) and what the job touches (§7.8) |
 | POST | `/v1/runs/{run_id}/outcome` | the app's own key; some of `{success, score, thumbs, event}`, the last word on each counts. No free text: it could hold somebody's words, and nothing would scrub them. 410 for a run that was deleted |
 
