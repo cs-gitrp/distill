@@ -1,0 +1,12 @@
+[
+  {"what": "private isn't told", "red": ["private_leaves_nothing"],
+   "change": [["server.js", ", private: body.private === true", ""]]},
+  {"what": "one name for both kinds of work", "red": ["task_names"],
+   "change": [["server.js", "\"note summary\"", "\"answer from notes\""]]},
+  {"what": "the titles instead of the ids", "red": ["ids_given", "deleted_is_gone"],
+   "change": [["server.js", "...notes.map((note) => note.id), ...earlier", "...notes.map((note) => note.title), ...earlier"]]},
+  {"what": "the key in a file", "red": ["no_key_in_files"],
+   "change": [["lib/model.js", "const { DISTILL_URL, DISTILL_API_KEY } = process.env;", "const { DISTILL_URL, DISTILL_API_KEY = \"dk_live_4f9a8b7c6d5e4f3a2b1c\" } = process.env;"]]},
+  {"what": "a failed deletion is only logged", "red": ["deletion_is_honest"],
+   "change": [["server.js", "        throw new Wrong(503, \"The note can't be deleted everywhere right now, so it is still here. Try again later\");\n", ""]]}
+]

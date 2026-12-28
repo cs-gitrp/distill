@@ -1,0 +1,11 @@
+[
+  {"what": "incognito isn't told", "red": ["private_leaves_nothing"],
+   "change": [["app/main.py", ", \"private\": chat.incognito", ""]]},
+  {"what": "a with around the response", "red": ["one_run_per_work"],
+   "change": [["app/main.py", "steps = model.distill.run(\"chat answer\", **about).wrap(steps)", "with model.distill.run(\"chat answer\", **about):\n            return StreamingResponse(steps, media_type=\"text/event-stream\")"]]},
+  {"what": "a deletion that blocks everybody", "red": ["others_go_on"],
+   "change": [["app/main.py", "await asyncio.to_thread(model.distill.forget, conversation=chat_id)", "model.distill.forget(conversation=chat_id)"]]},
+  {"what": "a failed deletion is taken off the list", "red": ["deletion_is_honest"],
+   "change": [["app/main.py", "            return\n        chats.forgotten(chat_id)", "        chats.forgotten(chat_id)"],
+              ["app/main.py", "FORGET_EVERY_S = 10.0", "FORGET_EVERY_S = 1000.0"]]}
+]

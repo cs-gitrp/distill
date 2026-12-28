@@ -1,0 +1,10 @@
+[
+  {"what": "the threads don't know the run", "red": ["one_run_per_work"],
+   "change": [["invoices/job.py", "with invoice.run or contextlib.nullcontext():", "with contextlib.nullcontext():"]]},
+  {"what": "one run for the whole night", "red": ["runs_apart"],
+   "change": [["invoices/job.py", "    for invoice in invoices if distill else []:\n        invoice.run = distill.run(", "    same = distill and distill.run(\"night\", user=invoices[0].customer)\n    for invoice in invoices if distill else []:\n        invoice.run = same or distill.run("]]},
+  {"what": "the customer's name isn't given", "red": ["ids_given"],
+   "change": [["invoices/job.py", "user=invoice.customer, ", ""]]},
+  {"what": "everybody's headers on the client", "red": ["provider_hears_nothing"],
+   "change": [["invoices/model.py", "    distill.attach(http)\n", "    distill.attach(http)\n    http.headers[\"X-Customers\"] = \"C-3101\"\n"]]}
+]

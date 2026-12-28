@@ -1,0 +1,7 @@
+[
+  {"id": "returns", "title": "Returning an order", "text": "Send it back within 30 days. The refund arrives in 5 working days."},
+  {"id": "shipping-times", "title": "Shipping times", "text": "Parcels take 2 to 4 days in the country and 7 days abroad."},
+  {"id": "warranty", "title": "Warranty", "text": "Every lamp has a warranty of 3 years. Keep the receipt."},
+  {"id": "gift-cards", "title": "Gift cards", "text": "A gift card never runs out. It can't be exchanged for money."},
+  {"id": "damaged-parcel", "title": "A damaged parcel", "text": "Send us a photo within 7 days and we ship a new lamp at once."}
+]
