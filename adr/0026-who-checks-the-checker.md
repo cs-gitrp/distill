@@ -13,6 +13,12 @@ called true sentences unsupported because no passage was cited for them, though 
 16% of the calls checked nothing: the answer was an honest "I can't find this". A student that copies this teacher
 learns the pattern, and an exam that asks for agreement rewards it for that.
 
+DocuMind's own code made it worse. A yes counts only if its quote stands in the passages, and the model likes to write
+"(Passage 4)" behind a quote. That turned 122 of its 628 yes into a no, one in five; since a repair in DocuMind
+(`a77a17c`, 28 Dec 2026) it is 52, and no yes was lost by it. The big model sits the exam with the repaired code. Still
+open is the missing citation: 678 of the 1,070 recorded sentences cite no passage, and the model called 315 of them
+unsupported. How many of those the text does support isn't measured yet.
+
 ## Decision
 
 **The big model sits the exam like everybody else.** The truth comes from two places that don't ask it:

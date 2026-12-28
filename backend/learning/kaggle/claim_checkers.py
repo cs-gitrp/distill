@@ -20,7 +20,7 @@
 
 # %%
 DISTILL = "main"
-DOCUMIND = "931a296"
+DOCUMIND = "a77a17c"  # the first with the repaired comparison of quotes (ADR-0026)
 WICE = "ddeb6c183665e2a20c5f03c5aa07f03888b9870f"
 BIG, BIG_REVISION = "ggml-org/gpt-oss-20b-GGUF", "41e8a94d15d62070b36cf4553a0250717ecf46b8"
 SMALL = {  # name: (repository, revision, how it wants to be asked)
