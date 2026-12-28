@@ -78,3 +78,9 @@ def test_what_is_pulled_replaces_what_was_there_and_nothing_is_lost_when_it_fail
     monkeypatch.setattr(kaggle_run, "kaggle", lambda *a: (Path(a[4]) / "exam.json").write_text("new") and "ok")
     kaggle_run.pull(a)
     assert [p.name for p in old.parent.iterdir()] == ["exam.json"]
+
+
+@pytest.mark.parametrize("job", ["", "print(1)\n", "# %\nprint(1)\n", "# %% [markdown]\n# Only words.\n", "# %%\n\n"])
+def test_a_job_that_would_do_nothing_is_not_sent(job):
+    with pytest.raises(SystemExit, match="no code"):
+        kaggle_run.notebook(job)

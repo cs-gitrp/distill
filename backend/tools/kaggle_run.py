@@ -49,6 +49,8 @@ def notebook(source: str) -> dict[str, Any]:
         if head.startswith("file:"):
             body = f"%%writefile {head.removeprefix('file:').strip()}\n{body}"
         cells.append({"cell_type": "code", "metadata": {}, "execution_count": None, "outputs": [], "source": body})
+    if not any(c["cell_type"] == "code" and c["source"].strip() for c in cells):  # it would run, and do nothing
+        raise SystemExit("this job has no code: each cell starts with a line `# %%`, with two percent signs")
     kernel = {"display_name": "Python 3", "language": "python", "name": "python3"}
     return {"cells": cells, "metadata": {"kernelspec": kernel}, "nbformat": 4, "nbformat_minor": 4}
 
