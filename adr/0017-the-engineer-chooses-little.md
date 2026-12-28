@@ -72,6 +72,11 @@ and the ledger is a real one; no model was trained
 - A job with something in the way that can be known before cost no card hour.
 - The list loses most where the recipe matters much: 37 of 88 such jobs. The others mostly end with "can't tell".
 
+After the rules were tightened on 28 Dec, the same 300 jobs were tried
+[once more](../results/2026-12-28-engineer-made-up-again.json), to see that nothing got worse: every bar is met, and all
+but the one that asks for anything at all (118) end as in the table. Between the two, this check caught a mistake in the
+tightening itself: a rounded number turned one yes right at the edge into a no.
+
 The first version of this lab drew the big model's development answers anew for every small one, and made the scores look
 rougher than they are. A practice run that broke a rule showed it. All numbers here are from after the fix.
 

@@ -29,7 +29,8 @@ repairs it led to. The repairs were made while looking at these very runs, so it
 recording of DocuMind's agent.
 
 `2026-12-26-engineer-made-up.json`: whether the Engineer keeps the rules and chooses well, on 300 invented jobs in an invented
-lab. No model was trained, so it is no evidence about real ones.
+lab. No model was trained, so it is no evidence about real ones. `2026-12-28-engineer-made-up-again.json`: the same jobs once
+more after a review had tightened the rules. It is no second proof, only a check that nothing got worse.
 
 `2026-12-26-p3-judging*.json`: whether the arithmetic behind the judges holds, on made-up judges whose truth is known.
 They say nothing about a real one. The first file scores the code before a review, which then found cases that nobody
