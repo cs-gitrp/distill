@@ -17,11 +17,12 @@ What it guarantees, whoever calls it:
 from __future__ import annotations
 
 import contextlib
+import itertools
 import json
 import logging
 import re
 import threading
-from collections.abc import Callable, Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -84,6 +85,9 @@ class Scrubbed:
     tags: tuple[str, ...]
 
 
+Row = tuple[Any, ...]
+Ready = tuple[CaptureEvent, tuple[Scrubbed, ...], str | None]  # its scrubbed text, or why there is none
+
 # Given a run id (or request id), the request body and the reply. Returns None if it could not be scrubbed safely.
 Scrubber = Callable[[str, bytes, bytes], tuple[Scrubbed, Scrubbed] | None]
 
@@ -104,6 +108,10 @@ class TraceStore:
             self._fresh.unlink(missing_ok=True)  # left by a crash during `_compact`
         self._db = self._connect(str(path))
         self._db.execute(SCHEMA)
+        self._types = {
+            t: [kind for (kind,) in self._db.execute(f"SELECT column_type FROM (DESCRIBE {t})").fetchall()]  # noqa: S608
+            for t in ("requests", "sources", "texts")
+        }
         # The clock was ahead at these deletions, or is behind now. Either way the time to replace a model that they
         # reached only gets shorter.
         self._db.execute("UPDATE blocked SET seen = $now WHERE deleted_at > $now AND seen IS NULL", {"now": clock()})
@@ -163,10 +171,18 @@ class TraceStore:
     def write(self, events: list[CaptureEvent]) -> None:
         """All or none. Scrubbing is the slow part and happens before the store is locked, so a deletion never waits
         for it; one that arrives in between is still seen, because blocks are looked up after."""
-        ready = [(e, self._sides(e)) for e in events if e.keep is not Keep.OFF]
+        ready = [(e, *self._sides(e)) for e in events if e.keep is not Keep.OFF]
         with self._held(), self._together():
-            for e, (sides, why_not) in ready:
-                self._write_one(e, sides, why_not)
+            blocked = self._blocked([e for e, _, _ in ready])
+            for e in blocked:
+                if e.run_id:  # word of how this run went may have come before it did
+                    self._forget_outcomes(e.tenant, [e.run_id])
+            gone = {id(e) for e in blocked}
+            kept = [r for r in ready if id(r[0]) not in gone]
+            # an import may bring a call for the second time, and what comes last counts
+            for imported, rows in itertools.groupby(kept, lambda r: r[0].route == "import"):
+                for batch in _no_id_twice(rows) if imported else [list(rows)]:
+                    self._write_all(batch, imported)
 
     @contextlib.contextmanager
     def _together(self) -> Iterator[None]:
@@ -193,41 +209,53 @@ class TraceStore:
         sides = self._scrub(e.run_id or e.request_id, e.request_body, e.response_body)
         return (sides, None) if sides else ((), "not safely scrubbed")
 
-    def _write_one(self, e: CaptureEvent, sides: tuple[Scrubbed, ...], why_not: str | None) -> None:
-        if self._is_blocked(e):
-            if e.run_id:  # word of how this run went may have come before it did
-                self._forget_outcomes(e.tenant, [e.run_id])
-            return
-        used_in, used_out = token_counts(e.usage_tail)
-        row = [
-            e.request_id, e.tenant, e.app, e.at, e.run_id, e.task, e.endpoint, e.model, e.route, e.status, e.streamed,
-            e.completed, e.total_ms, e.upstream_ms, e.overhead_ms, e.first_byte_ms, used_in, used_out, self._source,
-            e.links.user, e.links.conversation, e.shadow_of, e.first_word_ms, why_not, e.host,
-        ]  # fmt: skip
-        insert = "INSERT"
-        if e.route == "import":  # it may bring the text of a call of which only counts were kept before
-            insert = "INSERT OR REPLACE"
-            self._db.execute("DELETE FROM sources WHERE tenant = ? AND request_id = ?", [e.tenant, e.request_id])
-        self._db.execute(f"{insert} INTO requests VALUES ({', '.join('?' * len(row))})", row)
-        for code in e.links.sources:
-            self._db.execute("INSERT INTO sources VALUES (?, ?, ?)", [e.tenant, e.request_id, code])
-        for side, text in zip(("request", "reply"), sides, strict=False):
-            values = [e.tenant, e.request_id, side, text.display, text.train, json.dumps(text.tags)]
-            self._db.execute("INSERT INTO texts VALUES (?, ?, ?, ?, ?, ?)", values)
+    def _write_all(self, rows: Sequence[Ready], imported: bool) -> None:
+        """One statement for a table, however many rows: one for each row takes about twenty times as long."""
+        requests, sources, texts = list[Row](), list[Row](), list[Row]()
+        for e, sides, why_not in rows:
+            used_in, used_out = token_counts(e.usage_tail)
+            requests.append((
+                e.request_id, e.tenant, e.app, e.at, e.run_id, e.task, e.endpoint, e.model, e.route, e.status,
+                e.streamed, e.completed, e.total_ms, e.upstream_ms, e.overhead_ms, e.first_byte_ms, used_in, used_out,
+                self._source, e.links.user, e.links.conversation, e.shadow_of, e.first_word_ms, why_not, e.host,
+            ))  # fmt: skip
+            sources += [(e.tenant, e.request_id, code) for code in e.links.sources]
+            for side, text in zip(("request", "reply"), sides, strict=False):
+                texts.append((e.tenant, e.request_id, side, text.display, text.train, json.dumps(text.tags)))
+        if imported:  # it may bring the text of a call of which only counts were kept before
+            again = "tenant = ? AND request_id IN (SELECT unnest(?::VARCHAR[]))"
+            for tenant, of in itertools.groupby(sorted((r[1], r[0]) for r in requests), lambda r: r[0]):
+                self._db.execute(f"DELETE FROM sources WHERE {again}", [tenant, [i for _, i in of]])  # noqa: S608
+        self._insert("requests", requests, "INSERT OR REPLACE" if imported else "INSERT")
+        self._insert("sources", sources)
+        self._insert("texts", texts)
 
-    def _is_blocked(self, e: CaptureEvent) -> bool:
-        pairs = [("user", e.links.user), ("conversation", e.links.conversation), ("run", e.run_id)]
-        pairs += [("source", s) for s in e.links.sources]
-        for kind, code in pairs:
+    def _insert(self, table: str, rows: Sequence[Row], how: str = "INSERT") -> None:
+        if rows:
+            columns = ", ".join(f"unnest(?::{kind}[])" for kind in self._types[table])
+            self._db.execute(f"{how} INTO {table} SELECT {columns}", [list(c) for c in zip(*rows, strict=True)])
+
+    def _blocked(self, events: Sequence[CaptureEvent]) -> list[CaptureEvent]:
+        """Those that somebody has deleted before they came."""
+        wanted = [(e.tenant, kind, code) for e in events for kind, code in _codes(e)]
+        if not wanted:
+            return []
+        # `newest` counts too, or records come back that were deleted while the clock was behind
+        found = self._db.execute(
+            """SELECT tenant, kind, code, max(greatest(deleted_at, coalesce(newest, 0))) FROM blocked
+            WHERE (tenant, kind, code) IN (SELECT (unnest(?::VARCHAR[]), unnest(?::VARCHAR[]), unnest(?::VARCHAR[])))
+            GROUP BY ALL""",
+            [list(c) for c in zip(*wanted, strict=True)],
+        ).fetchall()
+        until = {(tenant, kind, code): at for tenant, kind, code, at in found}
+
+        def refused(e: CaptureEvent) -> bool:
             # A user who deleted everything may carry on using the app: only what is older than the deletion is refused.
             # Anything else that was deleted stays blocked for good.
-            # `newest` counts too, or records come back that were deleted while the clock was behind.
-            newer = " AND greatest(deleted_at, coalesce(newest, 0)) >= ?" if kind == "user" else ""
-            args: list[Any] = [e.tenant, kind, code] + ([e.at] if newer else [])
-            sql = f"SELECT 1 FROM blocked WHERE tenant = ? AND kind = ? AND code = ?{newer} LIMIT 1"  # noqa: S608
-            if code and self._db.execute(sql, args).fetchone():
-                return True
-        return False
+            ends = ((kind, until.get((e.tenant, kind, code))) for kind, code in _codes(e))
+            return any(at is not None and (kind != "user" or at >= e.at) for kind, at in ends)
+
+        return [e for e in events if refused(e)]
 
     def note_outcome(self, tenant: str, app: str, run_id: str, said: Mapping[str, str]) -> bool:
         """How a run went, as the app tells it. The last word on each kind counts. False if the run was deleted.
@@ -526,6 +554,24 @@ class TraceStore:
         with self._held():
             row = self._db.execute("SELECT count(*) FROM requests WHERE tenant = ?", [tenant]).fetchone()
         return int(row[0]) if row else 0
+
+
+def _codes(e: CaptureEvent) -> list[tuple[str, str]]:
+    """What a deletion could name to reach this record."""
+    whose = [("user", e.links.user), ("conversation", e.links.conversation), ("run", e.run_id)]
+    return [(kind, code) for kind, code in [*whose, *(("source", s) for s in e.links.sources)] if code]
+
+
+def _no_id_twice(rows: Iterable[Ready]) -> Iterator[list[Ready]]:
+    """In pieces, because one statement can't replace a row that it has just written."""
+    piece = dict[str, Ready]()
+    for r in rows:
+        if r[0].request_id in piece:
+            yield [*piece.values()]
+            piece.clear()
+        piece[r[0].request_id] = r
+    if piece:
+        yield [*piece.values()]
 
 
 def _identity(path: Path) -> tuple[int, int]:

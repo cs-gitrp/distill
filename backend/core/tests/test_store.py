@@ -1,4 +1,5 @@
 import os
+import random
 import shutil
 import sys
 import threading
@@ -417,3 +418,50 @@ def test_a_file_that_another_server_has_swapped_is_opened_again(make, tmp_path):
     assert store.count("documind") == 2
     os.replace(other, tmp_path / "t.duckdb")
     assert store.count("documind") == 1
+
+
+def everything(store):
+    asked = ("SELECT * FROM requests", "SELECT * FROM sources", "SELECT * FROM outcomes", "SELECT * FROM texts")
+    with store.transaction() as db:
+        return [sorted(db.execute(sql).fetchall(), key=repr) for sql in asked]
+
+
+@pytest.mark.parametrize("seed", range(6))
+def test_a_batch_leaves_what_one_after_the_other_would(tmp_path, seed):
+    """Deletions that came before their records, imports that come twice, two customers with the same names."""
+    r = random.Random(seed)
+    events = []
+    for n in range(60):
+        links = Links(
+            r.choice([None, "u1", "u2"]),
+            r.choice([None, "c1", "c2", "c3"]),
+            tuple(r.sample(["d1", "d2"], r.randint(0, 2))),
+        )
+        what = {"at": NOW - r.randint(0, 9), "tenant": r.choice("ab"), "run": f"run{r.randint(1, 40)}", "links": links}
+        again = r.random() < 0.3
+        events.append(event(r.randint(1, 4) if again else 100 + n, route="import" if again else "original", **what))
+    gone = [("a", "user", "u1"), ("a", "conversation", "c1"), ("b", "source", "d2"), ("b", "run", "run7")]
+    stores = [TraceStore(tmp_path / f"{i}.duckdb", scrub, clock=lambda: NOW - 5) for i in range(2)]
+    for store in stores:
+        for n in range(1, 41):
+            assert store.note_outcome("a", "web", f"run{n}", {"success": "true"})
+        for tenant, kind, code in gone:
+            store.delete(tenant, kind, code)
+    together, one_by_one = stores
+    together.write(events)
+    for e in events:
+        one_by_one.write([e])
+    assert everything(together) == everything(one_by_one)
+    assert 0 < together.count("a") + together.count("b") < len(events)
+    for store in stores:
+        store.close()
+
+
+def test_a_batch_with_one_bad_record_keeps_none_of_it(make):
+    store = make()
+    store.write([event(1)])
+    with pytest.raises(duckdb.Error):
+        store.write([event(2), event(1), event(3)])
+    assert store.count("documind") == 1
+    store.write([event(2), event(3)])
+    assert store.count("documind") == 3
