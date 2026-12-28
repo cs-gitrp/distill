@@ -6,7 +6,8 @@ DISTILL_SLICES is a JSON list, keys named by variable as in DISTILL_APPS:
       "reads": {"question": {"text": [3, 400]}, "asks_for_opinion": "yes_or_no"}, "card": "results/cards/x.json",
       "student": {"model": "rewrite-0123456789ab", "base_url": "http://...", "key_env": "STUDENT_KEY"}}]
 
-A slice starts in shadow and stays there without a card. The card must be about this very model (its name holds the
+A slice starts in shadow and stays there without a card that says yes. With one that says no it is asked as in its exam
+all the same, or its copies would be compared for nothing. The card must be about this very model (its name holds the
 start of the weights' hash), these requests and this way of reading a reply; it also brings the whole prompt it covers,
 the must-pass cases and what counts as slow. Leaving shadow takes the approver's key and the hash of a card whose answer
 is `promote`. An app's own key can look and can roll back, nothing more.
@@ -32,7 +33,8 @@ from typing import Any
 from distill_core import clock
 from distill_core.frames import Frame, Swap
 from distill_core.replies import check_reads
-from distill_evals.card import MADE_UP, NotReady, approvable, fingerprint
+from distill_core.shapes import Shape
+from distill_evals.card import MADE_UP, NotReady, approvable, digest, fingerprint
 from distill_gateway.app import SMALL, error, read_within
 from distill_gateway.config import App, Settings, key_digest, need
 from distill_gateway.students import Student
@@ -96,7 +98,9 @@ def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
         return out
     path = root / row["card"]
     try:
-        return _with_card(out, json.loads(path.read_text(encoding="utf-8")), root)
+        card = json.loads(path.read_text(encoding="utf-8"))
+        out = _as_examined(out, card)
+        return _with_card(out, card, root)
     except NotReady as e:  # it can still run in shadow
         log.warning("%s: its card can't be approved: %s", out.name, e)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
@@ -104,14 +108,27 @@ def _slice(row: Mapping[str, Any], env: Mapping[str, str], root: Path) -> Slice:
     return out
 
 
-def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
-    print_, serves = approvable(card), card["serves"]
+def _as_examined(s: Slice, card: Mapping[str, Any]) -> Slice:
+    """The model asked and heard the way it was in its exam, whatever came of that."""
+    if card["hash"] != digest(card):
+        raise NotReady("the card was changed after it was made")
+    serves = card["serves"]
     here = {"tenant": s.tenant, "app": s.app, "task": s.task, "reads": dict(s.reads)}
     for what, mine in (here | {"model": s.student.model}).items():
         if serves[what] != mine:
             raise NotReady(f"it is about another {what}: {serves[what]!r}")
     if not serves["opening"].startswith(s.opening):
         raise NotReady(f"it is about another opening: {serves['opening'][:80]!r}")
+    exact = Frame(serves["opening"], serves["ending"])
+    words = Swap(exact, Frame(**serves["words"])) if serves.get("words") else None
+    shape = Shape.load(serves["shape"]) if serves.get("shape") else None
+    if shape and not all(name in dict(shape.fields) for name in s.reads):
+        raise NotReady("its short replies leave out something the app reads")
+    return replace(s, student=replace(s.student, add=serves["asks"], words=words, shape=shape))
+
+
+def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
+    print_, serves = approvable(card), card["serves"]
     if card["evidence"].get(serves["cases"]) != fingerprint(root / serves["cases"]):
         raise NotReady("the must-pass cases here are not those of its exam: new cases go in a file of their own")
     if s.student.timeout_s <= serves["slow_s"]:
@@ -119,15 +136,12 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
     asked = tuple(c for c in cases(root / serves["cases"]) if has_to_pass(c))
     if not asked:
         raise NotReady("it brings no must-pass cases")
-    exact = {"opening": serves["opening"], "ending": serves["ending"]}
-    words = Swap(Frame(**exact), Frame(**serves["words"])) if serves.get("words") else None
-    if words:
+    if s.student.words:
         for case in asked:
-            words.put(case["prompt"])  # raises when the cases aren't in the words that it replaces
-    student = replace(s.student, add=serves["asks"], words=words)
+            s.student.words.put(case["prompt"])  # raises when the cases aren't in the words that it replaces
+    exact = {"opening": serves["opening"], "ending": serves["ending"]}
     people = set(card["learned_from"]) != {MADE_UP}
-    out = replace(s, student=student, card=print_, slow_s=float(serves["slow_s"]), cases=asked, **exact)
-    return replace(out, from_people=people)
+    return replace(s, card=print_, slow_s=float(serves["slow_s"]), cases=asked, from_people=people, **exact)
 
 
 class Diary:

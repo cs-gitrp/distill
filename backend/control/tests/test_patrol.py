@@ -7,6 +7,7 @@ import pytest
 from distill_control.patrol import AGAIN_S, TOO_LONG_S, Patrol
 from distill_control.rollout import Rollout, Stage
 from distill_control.routing import Route, Routes
+from distill_core.shapes import Shape
 from distill_gateway.students import Student
 
 KEY = ("t", "a", "rewrite")
@@ -16,13 +17,13 @@ CASES = [
 
 
 class World:
-    def __init__(self, stage=Stage.CANARY):
+    def __init__(self, stage=Stage.CANARY, shape=None):
         self.now, self.asked, self.served, self.said = 1000.0, [], ["rewrite-abc"], []
         self.answer = lambda k: httpx.Response(200, json=said(f"What about {k}?"))
         self.rollout = Rollout("rewrite", "rewrite-abc", "card", has_cases=True)
         if stage is Stage.CANARY:
             self.rollout.start(0.0, "card")
-        student = Student("rewrite-abc", "http://s/v1", "rewrite-abc", "k", add={"thinking": False})
+        student = Student("rewrite-abc", "http://s/v1", "rewrite-abc", "k", add={"thinking": False}, shape=shape)
         self.routes = Routes({KEY: Route(self.rollout, student, "R", {}, CASES, alert=self.said.append)})
         self.patrol = Patrol(self.routes, httpx.Client(transport=httpx.MockTransport(self.reply)))
 
@@ -52,6 +53,12 @@ def test_all_cases_right_is_noted_and_asked_again_after_an_hour():
     assert len(w.asked) == 3
     w.round(1)
     assert len(w.asked) == 6
+
+
+def test_short_replies_are_judged_as_the_app_reads_them():
+    w = World(shape=Shape((("question", "text"),)))
+    w.answer = lambda k: httpx.Response(200, json={"choices": [{"message": {"content": f"What about {k}?"}}]})
+    assert w.round() is Stage.CANARY and w.rollout.checked == 1000.0
 
 
 def test_a_wrong_answer_twice_rolls_back_and_says_which():
