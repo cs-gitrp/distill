@@ -24,6 +24,10 @@ nothing, so they aren't in the product any more (ADR-0012).
 `2026-12-26-c3-stitcher-dev.json`: how many agent runs of the first recording are put together exactly, before and after the
 repairs it led to. The repairs were made while looking at these very runs, so it decides nothing.
 
+`2026-12-28-c4-canary.json`: whether personal details that were planted in a recording can be found in the store.
+`2026-12-28-m1-miner.json`: whether the miner finds an app's jobs without being told their names. Both are of the first
+recording of DocuMind's agent.
+
 `2026-12-26-engineer-made-up.json`: whether the Engineer keeps the rules and chooses well, on 300 invented jobs in an invented
 lab. No model was trained, so it is no evidence about real ones.
 

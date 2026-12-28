@@ -1,0 +1,28 @@
+{
+ "eval": "C4.canary",
+ "bar": "0 planted strings in any store (evals/bars/2026-12-24-phase1.json)",
+ "met": true,
+ "what": "Invented personal details were planted in the messages of made-up people while DocuMind's agent was recorded. All calls then went through the scrubber into the store, and the store was searched for each planted string, letter for letter and with other spacing.",
+ "recording": {
+  "kernel": "distill-agent",
+  "day": "2026-12-26",
+  "calls": 1577,
+  "answered_by": "ggml-org/gpt-oss-20b-GGUF/gpt-oss-20b-MXFP4.gguf",
+  "documind": "304672c9dd9c1166e6556038fa33abe31030983b",
+  "conversations": "made up, about public documents"
+ },
+ "stored_with": "b43e06cbc909401005fb0ecb3bf49bacb88abbe9",
+ "planted": 160,
+ "reached_the_gateway": 160,
+ "by_kind": {
+  "AADHAAR": 22,
+  "PAN": 22,
+  "PHONE": 24,
+  "PERSON": 48,
+  "EMAIL": 21,
+  "CARD": 23
+ },
+ "found_in_a_store": 0,
+ "leaks": {},
+ "spaced_another_way": {}
+}

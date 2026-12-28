@@ -64,7 +64,10 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
   was sending. All of it with one app: that one app whose provider hangs leaves the others alone is a unit test so
   far, and has [bars](../../evals/bars/2026-12-26-phase7-neighbour.json) for the cluster. ClickHouse, Redpanda and Redis don't exist yet.
 
-**Checked by unit tests only:** no raw PII stored, the contamination guard. **Not measured yet:** stitching.
+- No raw PII stored: 160 invented details planted in the first recording of DocuMind's agent, all of which reached the
+  gateway, and none found in the store ([results](../../results/2026-12-28-c4-canary.json)).
+
+**Checked by unit tests only:** the contamination guard. **Not measured yet:** stitching.
 
 | Metric | Set | Ground truth | Pass bar (pre-registered) |
 |---|---|---|---|
@@ -80,7 +83,10 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
 
 ## 3. Mine
 
-**Not measured yet.** The miner exists; the labeller, the savings estimate and the predictor are planned.
+**Measured:** the miner, on 1,539 calls of DocuMind's agent with the names of their jobs hidden: purity 0.978 (bar 0.85),
+NMI 0.849, ten slices, 25 calls in none ([results](../../results/2026-12-28-m1-miner.json)). Putting everything in one
+slice would give 0.281. It splits some jobs (follow-ups are in three slices) and hardly ever mixes two. **Planned:** the
+labeller, the savings estimate and the predictor.
 
 | Metric | Ground truth | Pass bar |
 |---|---|---|

@@ -106,9 +106,9 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 ### 5.1 Capture: record every agent run
 
 **Built:** C1 (the first 100 of the 500 test requests come back identical), C4 (what it doesn't find yet: TRD §7.4), C8,
-and C7 but for deletion by run and by date: a deletion reaches the models as well, tried with made-up records only (TRD §7.14). **Built, not scored yet:** C3 and C9.
+and C7 but for deletion by run and by date: a deletion reaches the models as well, tried with made-up records only (TRD §7.14). C9 recorded DocuMind's agent on 26 Dec. **Built, not scored yet:** C3.
 C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without spans; C5 for JSON lines, OpenTelemetry
-(JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2 and C5, and deletion by date.
+(JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2 and C5, and deletion by run and by date.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -124,8 +124,9 @@ C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without 
 
 ### 5.2 Mine: find what a small model can take over
 
-**Built, not scored yet:** a first M1 without names for the slices, and M4 without the review queue. M2 has its engine
-and no screen. M5 on made-up jobs: no real job that touches health or money has gone through it. **Planned:** M3.
+**Built:** a first M1 without names for the slices (97.8% of DocuMind's calls in a slice of their own job, the bar is 85%).
+**Built, not scored yet:** M4 without the review queue. M2 has its engine and no screen. M5 on made-up jobs: no real job
+that touches health or money has gone through it. **Planned:** M3.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
