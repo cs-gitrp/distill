@@ -1,0 +1,53 @@
+{
+  "registered": "2026-12-28",
+  "phase": "2",
+  "source": "docs/product/EVALS.md section 9.1, adr/0006, adr/0009 and adr/0026",
+  "rule": "Written before any model sat this exam. Never edited: a deviation is a new dated file in this folder. Whatever comes out is in the ledger, passed or not. No other bar moves.",
+  "about": "Whether a small model that already exists can check DocuMind's claims, alone or in front of the big one (the `verify` slice, rung 1).",
+  "replaces": "EVALS 9.1 planned to measure agreement with the big model and with people's labels. That was a plan and never registered. Agreement with the big model is dropped, because it calls true sentences unsupported when no passage is cited for them.",
+  "seen_before": "The claims that choose the cut (part of DocuMind's training pairs, and WiCE's dev part), scored by counting shared words. Of the exam itself only how many statements of each kind it holds.",
+  "exam": {
+    "certain": "DocuMind's training/m2_verifier/data/held.jsonl.gz at the pinned commit: 775 statements whose truth follows from how they were made",
+    "people": "WiCE's test part, 358 claims and 958 parts of claims, with at most 8 passages of about 180 words, among them those in which people found their evidence, and DocuMind's 72 pairs labelled by hand",
+    "wrong_on_purpose": "the share of a claim's words that stand in its passages"
+  },
+  "counting": {
+    "right": "A statement counts as supported or not; partly supported is not. Somebody who gives no answer isn't right.",
+    "lets_false_through": "of the statements that aren't fully supported, the share called supported",
+    "difference": "candidate minus the big model on the same statements, as measured. Intervals are 95%, from drawing whole pages or passages 10,000 times, and are reported next to it.",
+    "cut": "For each small model one score from which on it means yes, and one from which on 97% of its yeses are right. Both are chosen on 900 of DocuMind's training pairs (seed 0) and WiCE's dev part, never on the exam."
+  },
+  "bars": [
+    {
+      "id": "verify.right",
+      "metric": "how often it is right, candidate minus the big model, on each part",
+      "op": ">=",
+      "value": -0.03
+    },
+    {
+      "id": "verify.lets_false_through",
+      "metric": "how much of what isn't supported it lets through, candidate minus the big model, on each part",
+      "op": "<=",
+      "value": 0.03
+    },
+    {
+      "id": "verify.better_than_counting_words",
+      "metric": "how often it is right, candidate minus the checker that counts words: the lower end of the interval, on each part",
+      "op": ">",
+      "value": 0.0
+    }
+  ],
+  "who": "Each small model alone, and each in front of the big one: its sure yeses are believed and the big one is asked about the rest.",
+  "outcomes": {
+    "passed": "All three hold on both parts for at least one. If several: one that works alone goes first, then the one that lets the least through on `people`. It is the best of ten, which makes its numbers a little too good; the next step decides on other claims.",
+    "missed": "None. The slice waits for a student trained on labels that aren't the big model's word alone.",
+    "undecided": "The big model itself isn't better than counting words with 95% certainty on one part, or more than 5% of the statements have no answer of it. Then the exam can't tell."
+  },
+  "after_a_pass": "Measured once on DocuMind's own recorded calls, under a plan of its own: at least 20% of the calls no longer need the big model, cost at most 0.3333 and p95 time at most 1.1 times the original's, as for the other rungs. Only then shadow.",
+  "reported_without_bar": [
+    "every candidate on both parts, and how often it is right on each kind of statement",
+    "DocuMind's own small model at the cut the app uses today",
+    "models that could not be loaded, and calls that were left out for time",
+    "time and tokens of a call here, on these cards, which are not the machine it would run on"
+  ]
+}
