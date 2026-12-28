@@ -68,8 +68,14 @@ realistic made-up values for training, so the model learns from natural text. Ra
 and is never written down, and records go after 90 days at most. On 24 December it found 98.3% of the kinds it looked
 for, in a test I wrote myself; the scrubber has changed since, and a second, blind test comes next. It doesn't look for
 home addresses or birth dates in a sentence yet. Each tenant's data trains only that tenant's models. Deletion removes
-the records and keeps them out of every later training set; retiring or retraining models that used them is planned. I
-don't claim "unlearning".
+the records and keeps them out of every later training set.
+
+*"And the model that already learned from them?"* It has to be replaced within seven days, or the original model answers
+again. Before a training starts, the store notes for every person in it a hash with that model's own salt: a list that
+can be asked and not read. A deletion is matched against those lists, so it finds the models even after the records
+themselves are long gone, and it only counts as done when somebody confirmed that the last file is deleted. A model that
+learned from people and isn't on the list can't be started at all. I don't claim "unlearning": the new model is trained
+without them. So far this has run on made-up records only.
 
 **5. "Tool replay is unrealistic."**
 Agreed, which is why every environment will say how real it is. None is built yet. Read-only tools will run live
@@ -245,8 +251,9 @@ One line per failure: what was tried, what happened, what changed.
 | **Sabotage drill** | Deliberately shipping a broken model to prove rollback works. |
 | **Drift** | When the jobs coming in change over time, so a trained model may fall behind. |
 | **Evidently** | A tool that measures drift. |
-| **MLflow registry** | A catalogue of model versions and which one is live. |
+| **Model registry** | A catalogue of models: what each learned from, which one is live, until when it may answer. |
 | **Lineage** | Which data made which model, so deletions and audits can be traced. |
+| **Salt** | A random value mixed in before hashing, so that the same person has another hash in every list. |
 | **Temporal** | Runs long jobs as workflows that survive crashes and restarts. |
 | **OPA** | A policy engine: rules like "no training over budget" checked on every action. |
 | **MCP** | A standard way for AI apps to call tools on a server; Distill is to offer its tools through it. |
