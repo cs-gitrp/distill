@@ -43,5 +43,10 @@ stand-in models. Its bars are met; the requests that waited or failed all the sa
 
 `2026-12-26-gateway-overhead.json`: how much time the gateway adds, in every run there was, those on slow machines included.
 
+`2026-12-26-serving-speeds.json`: how fast untrained models answer on one T4, served in 16 ways. Speed only. None meets the
+time limit of the first slice; what follows from that is in [ADR-0025](../adr/0025-two-students-and-shorter-replies.md).
+
+`2026-12-28-documind-rewrite-rung-2.json`: better instructions for the untrained small model. **Missed.**
+
 `gpu-ledger.csv` has one row per Kaggle run, failed runs included. `gpu_hours` is the session's wall time with the
 accelerator attached (Kaggle bills the session, not the number of cards).

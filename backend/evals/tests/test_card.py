@@ -184,3 +184,10 @@ def test_a_published_card_must_keep_fitting_the_ledger_and_its_files(tmp_path):
     assert wrong(c, book, tmp_path) == ["results/x.json was changed"]
     file.unlink()
     assert wrong(c | {"student": "x"}, book, tmp_path) == ["it was changed after it was made", "results/x.json is gone"]
+
+
+def test_a_plan_from_before_there_were_safety_tags_still_counts():
+    """It was announced without saying what the job touches, which was the same as nothing."""
+    older = PLAN | {"rule": {k: v for k, v in PLAN["rule"].items() if k != "touches"}}
+    book = [Entry.after(None, "preregister", older, "2026-12-24T12:00:00Z")]
+    assert "touches" in PLAN["rule"] and card(ledger=book)["answer"] == "promote"

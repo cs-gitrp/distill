@@ -18,11 +18,12 @@ from pathlib import Path
 from typing import Any
 
 import httpx
+from choose_student import CASES, ROOT
 from distill_evals.card import NotReady, fingerprint
 from distill_evals.ledger import read
 from distill_evals.rungs import EXISTING, plan_of
 from distill_learning.must_pass import prompts
-from make_card import CASES, ROOT, learned_from
+from make_card import learned_from
 from measure_original import key_in, post, tokens, within
 
 COMPANIES = {  # whoever is paid: the middleman when there is one

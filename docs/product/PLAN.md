@@ -119,7 +119,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] L4 SFT on `rewrite`: the job is written and rehearsed
 - [ ] P1/P4/P6 evaluator v1 + decision-rule tests: the rule is tested; no candidate measured yet
 - [ ] P7 evidence card JSON: built; no card made yet
-- [ ] S1 GGUF export + CPU serving: the packing job is rehearsed
+- [ ] S1 GGUF export + CPU serving: 8-bit packing for the exam is `rewrite_pack.py`; a 4-bit copy for a plain CPU gets a
+      plan of its own after it (ADR-0025)
 - [ ] S4 static route policy + escalation: built; no student to send anything to yet
 - [ ] S6 shadow: copies are made and stored, and [nobody waits for them](../../results/2026-12-25-s6-shadow-isolation.json);
       pairs aren't graded
@@ -207,11 +208,11 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 - [x] L1/S5 answer cache for the same request. For other wordings, rules were tried, passed their bar (0 of 771 near-misses
       wrong) and found 3 of 337 rewordings somebody else had written, so they were taken out (ADR-0012)
-- [ ] L2 cheaper-model rung: built (price, companies and terms first, then the same questions as everybody). On the real
-      token counts 5 of 12 offers are cheap enough and none may be asked yet. Waits for its entry in the ledger; a yes
-      from DocuMind's owner to one of them opens it
-- [ ] L3 GEPA rung: built, tried on the real recording with stand-ins for both models. Waits for L2's entry, then one GPU
-      session
+- [x] L2 cheaper-model rung (price, companies and terms first, then the same questions as everybody). In the ledger for the
+      first slice: skipped. 5 of 12 offers are cheap enough and none may be asked yet; a yes from DocuMind's owner to one
+      of them opens it again
+- [x] L3 GEPA rung. In the ledger for the first slice: missed. 5.9 points behind on the exact answer (limit 5), 26 of 36
+      must-pass cases, and too slow
 - [ ] L6 tutor
 - [ ] L6 OPD result
 - [ ] OPD on tau2 or second slice

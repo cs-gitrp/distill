@@ -20,6 +20,7 @@ from typing import Any
 import httpx
 from distill_core import clock
 from distill_core.frames import Swap
+from distill_core.shapes import Shape
 
 from .config import App
 
@@ -38,6 +39,7 @@ class Student:
     drop: tuple[str, ...] = ("reasoning_effort",)  # settings only the original understands
     add: Mapping[str, Any] = field(default_factory=dict)  # what it was asked with in its exam
     words: Swap | None = None  # the instructions it was examined with, when they are not the app's own (ADR-0024)
+    shape: Shape | None = None  # when it learned to leave out the wrapping of a reply (ADR-0025)
 
     def asked(self, body: Mapping[str, Any]) -> dict[str, Any]:
         """The app's request as this model gets it. Raises `OtherWords` for one that `words` were not made for."""
@@ -45,6 +47,10 @@ class Student:
         if self.words:
             kept["messages"] = self.words.put(body.get("messages"))
         return kept | dict(self.add) | {"model": self.model, "stream": False}
+
+    def heard(self, text: str) -> str:
+        """What the app gets to read of an answer."""
+        return self.shape.expand(text) if self.shape else text
 
 
 @dataclass(frozen=True, slots=True)
@@ -120,6 +126,7 @@ async def ask_student(
             )
         reply, status = r.content, r.status_code
         if status == 200:
+            reply = _heard(student, reply)
             readable, cut = _readable(plan, reply), bool(CUT.search(reply))
     except (httpx.HTTPError, httpx.InvalidURL, TimeoutError) as e:
         log.warning("student %s did not answer (%s)", student.name, type(e).__name__)
@@ -136,6 +143,20 @@ def note(plan: Plan, result: Result) -> None:
             plan.seen(result)
         except Exception as e:
             log.error("student %s: could not note a result (%s)", result.student, type(e).__name__)
+
+
+def _heard(student: Student, reply: bytes) -> bytes:
+    """The reply with every answer in it as the app reads it. A broken one goes on as it came, to be found out next."""
+    if not student.shape:
+        return reply
+    try:
+        whole = json.loads(reply)
+        for choice in whole["choices"]:
+            if isinstance(text := choice["message"].get("content"), str):
+                choice["message"]["content"] = student.heard(text)
+        return json.dumps(whole).encode()
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return reply
 
 
 def _readable(plan: Plan, reply: bytes) -> bool:

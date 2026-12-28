@@ -1,7 +1,7 @@
 """Whether the goldens may be opened for one trained model. They are read once, so this is asked first.
 
-The jobs that read goldens ask it at their very start, before a card is paid for, of the ledger as it is on GitHub: a
-plan written afterwards can't be there. `make_card.py` checks the same things again.
+The jobs that train and that read goldens ask it at their very start, before a card is paid for, of the ledger as it is
+on GitHub: a plan written afterwards can't be there. Which student may sit the exam is settled in `students.py`.
 """
 
 from __future__ import annotations
@@ -31,18 +31,3 @@ def plan_for(ledger: Sequence[Entry], dataset: str, model: Mapping[str, Any], co
     if len(plans) != 1:
         raise Closed(f"{len(plans)} open plans in the ledger for this data and a model {copy}: there has to be one")
     return plans[0]
-
-
-def good_enough(plan: Mapping[str, Any], model: Mapping[str, Any], dev: Mapping[str, Any]) -> None:
-    """The announced stop: a student that finds the exact answer less often than the raw question does, on the
-    development questions, never gets to see the goldens. `dev` is rewrite_score.py's summary of those."""
-    if dev.get("part") != "dev" or dev.get("dataset") != plan["dataset"]:
-        raise Closed("that is not how this data's development questions went")
-    if not model.get("dev_answers") or dev.get("answers", {}).get("student") != model["dev_answers"]:
-        raise Closed("the development scores are those of another model")
-    by = dev["all"][f"in_first_{plan['places']}"]
-    if by["student"] < by["raw"]:
-        raise Closed(
-            f"the plan stops here: in development the student finds the exact answer in {by['student']:.1%}, "
-            f"the raw question in {by['raw']:.1%}. The result is `stopped`"
-        )

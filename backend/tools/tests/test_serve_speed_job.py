@@ -17,6 +17,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+from announce_rewrite import SERVED, STUDENTS
 
 KAGGLE = Path(__file__).resolve().parents[2] / "learning" / "kaggle"
 JOB, EXAM, PROMPT = (
@@ -52,15 +53,28 @@ def job():
     return space
 
 
-def test_the_reference_is_served_and_asked_as_in_the_exam():
-    def flags(job, start):
-        cell = job.partition(start)[2].partition("]  # fmt: skip")[0]
-        return re.findall(r'"(--[a-z-]+)", ("[^"]+"|\'[^\']+\'|str\(max\(LOADS\)\))?', cell)
+def test_students_are_served_in_the_way_that_was_quickest_here(job):
+    """The plan names one of the setups that were timed, or the numbers would say nothing about the student."""
+    assert SERVED["server"] == f"llama.cpp {constant(JOB, 'LLAMA')}" and tuple(SERVED["loads"]) == constant(
+        JOB, "LOADS"
+    )
+    llama = JOB.partition("LLAMA_SERVER, ")[2].partition("]  # fmt: skip")[0]
+    same = ["--no-cache-prompt", "--cache-ram", "0", "--ctx-checkpoints", "0"]
+    assert ", ".join(f'"{x}"' for x in same) in llama and SERVED["settings"][:5] == same
+    drafts = job["DRAFTS"]["llama-copy+mtp, picked on the card"].split()
+    assert sorted(SERVED["settings"][5:]) == sorted(drafts)
+    assert (SERVED["at_once"], SERVED["tokens_each"]) == (max(constant(JOB, "LOADS")), 1024)
+    assert "str(many * 1024)" in llama and '"samplers": ["top_k"], "top_k": 1' in JOB
+    assert SERVED["asks"]["samplers"] == ["top_k"] and "from distill_learning.rewrite import ASKS" in JOB
+    timed = {s.weights[2] for s in job["SETUPS"] if s.server == "llama"}
+    for s in STUDENTS:
+        assert f"{s['model'].rpartition('/')[2]}-{SERVED['weights']}.gguf" in timed
+        assert (s["model"], s["revision"]) in (job["TWO"], job["SMALLER"])
 
-    exam = {f for f in flags(EXAM, "    cmd = [") if f[0] not in ("--port", "--served-model-name")}
-    assert len(exam) >= 6 and exam <= set(flags(JOB, "model, revision = setup.weights"))
+
+def test_it_asks_as_the_exam_does():
+    """And the same questions, at the same loads, as the search for better instructions."""
     assert '"temperature": 0, "max_tokens": 400' in EXAM and '"temperature": 0, "max_tokens": 400' in JOB
-    assert "from distill_learning.rewrite import ASKS" in JOB and "| ASKS | way" in JOB
     assert constant(JOB, "LOADS") == constant(PROMPT, "LOADS") and constant(JOB, "ASKED") == constant(PROMPT, "ASKED")
     assert constant(JOB, "VLLM") == constant(PROMPT, "VLLM") and constant(JOB, "LLAMA") == constant(PROMPT, "LLAMA")
     assert constant(JOB, "TWO") == constant(PROMPT, "MODEL, REVISION")

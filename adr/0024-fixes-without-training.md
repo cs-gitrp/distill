@@ -1,7 +1,7 @@
 # ADR-0024: Two fixes without training: an existing model, and better instructions
 
-**Status:** accepted, 26 Dec 2026 · rungs 1 and 2 of ADR-0006 · both checked against the first real recording, neither
-in the ledger yet
+**Status:** accepted, 26 Dec 2026 · rungs 1 and 2 of ADR-0006 · both in the ledger
+for the first slice: rung 1 skipped (nobody may be asked yet), rung 2 missed (28 Dec 2026)
 
 ## Context
 

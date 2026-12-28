@@ -59,6 +59,7 @@ class Serves:
     cases: str  # the must-pass cases, asked again of the live model
     words: Mapping[str, str] | None = None  # `opening` and `ending` in place of the app's, if it was examined so
     tools: Sequence[Mapping[str, Any]] = ()  # what the requests of the exam offered, word for word. None but these
+    shape: Mapping[str, Any] | None = None  # how its short replies become the app's (distill_core.shapes)
 
 
 def named_after(name: str, weights: str) -> bool:
@@ -96,9 +97,12 @@ def make(
     slice_id = f"{serves.tenant}/{serves.task}"
     announced = _announced(ledger, entry, measured_at)
     fits = {"slice": slice_id, "dataset": dataset, "rule": json.loads(json.dumps(asdict(rule)))}
+    said = dict(announced.body)
+    if isinstance(said.get("rule"), Mapping):
+        said["rule"] = {"touches": [], **said["rule"]}  # plans from before there were such tags
     for what, now in fits.items():
-        if announced.body.get(what) != now:
-            raise NotReady(f"entry {entry} announced another {what}: {announced.body.get(what)!r}, not {now!r}")
+        if said.get(what) != now:
+            raise NotReady(f"entry {entry} announced another {what}: {said.get(what)!r}, not {now!r}")
     if not evidence or any(n.source not in evidence for n in numbers.values()):
         raise NotReady("a number without a source can't be checked")
     if serves.model != model.get("name") or not model.get("weights"):
@@ -185,7 +189,7 @@ def approvable(card: Mapping[str, Any]) -> str:
         raise NotReady("the card was changed after it was made")
     if card["answer"] != "promote" or not card["gates"] or any(g["ok"] is not True for g in card["gates"]):
         raise NotReady(f"the answer is {card['answer']}, so there is nothing to approve")
-    if missed := [k for k in card["rule"]["touches"] if gate(k) not in {g["name"] for g in card["gates"]}]:
+    if missed := [k for k in card["rule"].get("touches", ()) if gate(k) not in {g["name"] for g in card["gates"]}]:
         raise NotReady(f"it touches {' and '.join(missed)}, and no exam about that is on the card")
     return str(card["hash"])
 

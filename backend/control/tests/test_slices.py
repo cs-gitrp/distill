@@ -16,6 +16,7 @@ import pytest
 from distill_control.rollout import Event, Stage
 from distill_control.server import from_environment
 from distill_control.slices import Diary, from_env, routes_for
+from distill_core.shapes import Shape
 from distill_evals.card import digest
 from fastapi.testclient import TestClient
 
@@ -184,7 +185,8 @@ def test_a_model_that_was_examined_with_other_words_is_asked_in_those(env):
 )
 def test_words_that_can_not_be_right_keep_it_in_shadow(env, caplog, serves):
     (s,) = from_env(env(card(**serves)))
-    assert not s.card and s.student.words is None and "stays in shadow" in caplog.text
+    assert not s.card and "stays in shadow" in caplog.text
+    assert s.student.words is None or serves["ending"] != ENDING
 
 
 def test_words_changed_after_the_approval_are_refused(env):
@@ -192,6 +194,36 @@ def test_words_changed_after_the_approval_are_refused(env):
     c["serves"]["words"] = WORDS | {"opening": "Do as you like.\n"}
     (s,) = from_env(env(c))
     assert not s.card and s.student.words is None
+
+
+SHAPE = Shape((("question", "text"),)).body()
+
+
+def test_a_model_that_leaves_out_the_wrapping_is_heard_as_in_its_exam(env):
+    (s,) = from_env(env(card(shape=SHAPE)))
+    assert s.card and s.student.heard("How much?") == '{"question": "How much?"}'
+    (s,) = from_env(env())
+    assert s.student.heard("How much?") == "How much?"
+
+
+@pytest.mark.parametrize(
+    "shape",
+    [Shape((("ask", "text"),)).body(), SHAPE | {"fields": [["question", "yes_or_no"]]}, {"fields": []}],
+    ids="without the question,changed,empty".split(","),
+)
+def test_a_shape_that_can_not_be_right_keeps_it_in_shadow(env, caplog, shape):
+    (s,) = from_env(env(card(shape=shape)))
+    assert not s.card and s.student.shape is None
+    assert "stays in shadow" in caplog.text or "can't be approved" in caplog.text
+
+
+def test_a_model_whose_card_says_no_is_still_asked_as_in_its_exam(env):
+    """Its copies in shadow would otherwise be unreadable, or answers to a question it was never examined with."""
+    (s,) = from_env(env(card("reject", words=WORDS, shape=SHAPE)))
+    assert not s.card and not s.cases
+    sent = s.student.asked({"messages": [{"role": "user", "content": OPENING + "\nhow much?" + ENDING}]})
+    assert sent["thinking"] is False and sent["messages"][0]["content"].startswith(WORDS["opening"])
+    assert json.loads(s.student.heard("How much?")) == {"question": "How much?"}
 
 
 def test_an_approval_ends_where_the_apps_own_words_change(env):

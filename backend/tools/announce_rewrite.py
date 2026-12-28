@@ -1,11 +1,15 @@
 """Announces the training of DocuMind's rewriter in the ledger, before it starts.
 
-    python tools/announce_rewrite.py <dataset.json> <dev-summary.json> [--write]
+    python tools/announce_rewrite.py <data folder> <dev-summary.json> [--write]
 
-`dev-summary.json` is rewrite_score.py on the development questions with no student there yet. It fixes how many of the
-first results may hold the answer, by the rule in evals/bars/2026-12-25-phase1-l4-method.json, and refuses when the exam
-can't tell the teacher from a model that is wrong on purpose. Without --write it only shows the entry. It is written
-only when both cheaper ways are on record and neither passed (ADR-0006, announce_rungs.py).
+The data folder holds dataset.json, train.jsonl and dev.jsonl. `dev-summary.json` is rewrite_score.py on the development
+questions with no student there yet. It fixes how many of the first results may hold the answer, by the rule in
+evals/bars/2026-12-25-phase1-l4-method.json, and refuses when the exam can't tell the teacher from a model that is wrong
+on purpose. Without --write it only shows the entry. It is written only when both cheaper ways are on record and neither
+passed (ADR-0006, announce_rungs.py).
+
+The jobs that train, pack and serve read what they do from this entry: which students, how they learn, what a reply
+looks like and how it is served. So what was announced is what is done (ADR-0025).
 """
 
 from __future__ import annotations
@@ -17,16 +21,40 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
+from choose_student import CASES, ROOT
+from distill_core.shapes import Shape
 from distill_evals.card import NotReady, fingerprint
 from distill_evals.ledger import Entry, read
 from distill_evals.rungs import EXISTING, INSTRUCTIONS, standing
+from distill_evals.students import CHOICE, costs
 from distill_learning.must_pass import blocking
+from distill_learning.rewrite import ASKS, READS
 from ledger import record
-from make_card import CASES, EXTRA_MARGIN, ROOT, RULE, prices_now, taught_by
+from make_card import EXTRA_MARGIN, RULE, prices_now, taught_by
 
 SLICE = "documind/rewrite"
 BARS = "evals/bars/2026-12-25-phase1-l4-method.json"
 ADDED = "evals/bars/2026-12-25-phase1-l4-added-1.json"
+SPEEDS = "results/2026-12-26-serving-speeds.json"
+STUDENTS = [
+    {"name": "0.8b", "model": "Qwen/Qwen3.5-0.8B", "revision": "2fc06364715b967f1860aea9cf38778875588b17"},
+    {"name": "2b", "model": "Qwen/Qwen3.5-2B", "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc"},
+]
+TRAINING = {"rank": 16, "epochs": 2, "batch": 16, "rate": 2e-4, "seed": 0}
+SERVED = {
+    "server": "llama.cpp b13683",
+    "weights": "Q8_0",
+    "at_once": 32,
+    "tokens_each": 1024,
+    "settings": [
+        *("--no-cache-prompt", "--cache-ram", "0", "--ctx-checkpoints", "0", "--backend-sampling"),
+        *("--spec-type", "ngram-simple,draft-mtp", "--spec-draft-n-max", "4", "--spec-draft-p-min", "0.5"),
+        *("--spec-ngram-simple-size-n", "2", "--spec-ngram-simple-size-m", "4"),
+    ],
+    "loads": [1, 2, 4, 8, 16, 32],
+    # the likeliest word, as with temperature 0, without sorting all the others first
+    "asks": ASKS | {"samplers": ["top_k"], "top_k": 1},
+}
 
 
 def places(summary: Mapping[str, Any]) -> int:
@@ -50,7 +78,28 @@ def climbed_to_training(book: Sequence[Entry], dataset: str) -> None:
             raise NotReady(f"rung {rung} ({name}) {what.get(how, 'passed: its candidate sits the exam first')}")
 
 
-def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, Any]:
+def measured_original(book: Sequence[Entry], dataset: str) -> dict[str, Any]:
+    """The time and the tokens of the original as rung 1 wrote them down, before anything was tried against it."""
+    found = [e.body for e in book if (e.body.get("rung"), e.body.get("slice")) == (EXISTING, SLICE)]
+    found = [b for b in found if b["on"]["dataset"] == dataset]
+    if not found:
+        raise NotReady("rung 1 is not in the ledger, and it has what the original needs for a question")
+    return dict(found[-1]["original"])
+
+
+def shape_of(rows: Sequence[Mapping[str, Any]]) -> Shape:
+    """What the teacher's replies have in common, learnt from the training questions alone."""
+    shape = Shape.of(r["completion"][0]["content"] for r in rows)
+    if shape is None or not all(name in dict(shape.fields) for name in READS):
+        raise NotReady("the teacher's replies don't share one shape that the app can read")
+    if lost := sum(shape.shorten(r["completion"][0]["content"]) is None for r in rows):
+        raise NotReady(f"{lost} replies would not come back as they were")
+    return shape
+
+
+def entry(
+    dataset: Mapping[str, Any], summary: Mapping[str, Any], original: Mapping[str, Any], shape: Shape
+) -> dict[str, Any]:
     taught_by(dataset)
     if (summary.get("part"), summary.get("dataset")) != ("dev", dataset["id"]):
         raise NotReady("these are not the development questions of this data")
@@ -58,22 +107,43 @@ def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, A
     learnt = rows["train"] - dataset["teacher_reply_unusable"]["train"]
     points = {"margin": f"{100 * RULE.margin:g}", "extra": f"{100 * EXTRA_MARGIN:g}"}
     dev = {w: summary["all"][f"in_first_{k}"][w] for w in ("raw", "wrong", "teacher", "meant")}
+    prices = prices_now()
+    dollars = costs(1.0, original["tokens"], prices["original"], 0.0)["original"] * 1e6
+    names = " and ".join(s["model"].rpartition("/")[2] for s in STUDENTS)
     return {
         "slice": SLICE,
         "dataset": dataset["id"],
-        "rule": asdict(RULE),
+        "rule": json.loads(json.dumps(asdict(RULE))),
         "extra_margin": EXTRA_MARGIN,
         "places": k,
         "cases": fingerprint(ROOT / CASES),
-        "prices": prices_now(),
-        "experiment": "Can Qwen3.5-2B, taught by gpt-oss-20b, take over rewriting DocuMind's follow-up questions?",
-        "hypothesis": "After fine-tuning it finds the right part of the document as often as gpt-oss-20b, within 3 "
-        "points, and the exact answer within 5, at no more than a third of the cost.",
+        "prices": prices,
+        "original": dict(original),
+        "limits": {
+            "p95_s": round(RULE.latency * original["p95_s"], 4),
+            "usd_for_a_million_questions": round(RULE.cost * dollars, 2),
+        },
+        "students": STUDENTS,
+        "training_settings": TRAINING,
+        "shape": shape.body(),
+        "served": SERVED,
+        "experiment": f"Can {names.replace(' and ', ' or ')}, taught by gpt-oss-20b, take over rewriting DocuMind's "
+        "follow-up questions?",
+        "hypothesis": "After fine-tuning, one of them finds the right part of the document as often as gpt-oss-20b, "
+        "within 3 points, and the exact answer within 5, at no more than a third of the cost and in no more than 1.1 "
+        "times its time.",
+        "why_two": "Before any training, 16 ways of serving published models were timed on one T4. The 2B missed the "
+        f"time limit in all of them, the 0.8B by little ({SPEEDS}). Their size is the only difference between the two "
+        "here, so what the smaller one costs in quality can be seen.",
+        "replies": "Both learn to write the values of a reply alone, one on each line. Code puts the JSON around them "
+        "before anybody reads it, in the exam and live alike (`shape`).",
         "data": f"Made-up conversations about public documents: {learnt} calls to learn from, {rows['dev']} for "
         f"development, {rows['golden']} goldens from people and conversations that are in neither. The teacher is "
         "gpt-oss-20b, run by us on Kaggle's free cards.",
-        "training": "LoRA rank 16, 2 epochs, batch 16, learning rate 0.0002, seed 0, on two cards; the first is the "
-        "candidate whatever the second shows.",
+        "training": f"LoRA rank {TRAINING['rank']}, {TRAINING['epochs']} epochs, batch {TRAINING['batch']}, learning "
+        f"rate {TRAINING['rate']}, seed {TRAINING['seed']}, one card each. The 0.8B is trained a second time with "
+        "another seed, only to see how much is luck: that one is never a candidate.",
+        "choice": CHOICE,
         "eval": "DocuMind's own code reads each reply and searches with it. How everything is counted: "
         f"{BARS} and {ADDED}. The exact answer has to be in the first {f'{k} results' if k > 1 else 'result'}.",
         "before_training": {
@@ -89,19 +159,22 @@ def entry(dataset: Mapping[str, Any], summary: Mapping[str, Any]) -> dict[str, A
         f"{RULE.latency:g} times the original's, both at the same load; enough goldens for the disagreement seen.",
         "decision_rule": "A program decides, written before: judged() in backend/tools/make_card.py. One condition "
         "missed is a no. One that can't be measured, or needs more questions, is can't tell.",
-        "stops": "If the student finds the exact answer less often in development than the raw question does, the "
-        "goldens stay closed and the result is `stopped`. The job that holds the goldens checks this before it starts.",
-        "baselines": "The raw question without rewriting, and the same model untrained. Reported, not compared for the "
-        "decision.",
+        "stops": "The goldens stay closed and the result is `stopped` when no student is left by `choice`. The job "
+        "that holds the goldens works this out itself before it starts.",
+        "baselines": "The raw question without rewriting, and the chosen model untrained, which is asked for JSON. "
+        "Reported, not compared for the decision.",
     }
 
 
 if __name__ == "__main__":
-    dataset, summary = (json.loads(Path(p).read_text(encoding="utf-8")) for p in sys.argv[1:3])
-    body = entry(dataset, summary)
+    data = Path(sys.argv[1])
+    dataset, summary = (json.loads(p.read_text(encoding="utf-8")) for p in (data / "dataset.json", Path(sys.argv[2])))
+    learnt = [json.loads(x) for x in (data / "train.jsonl").read_text(encoding="utf-8").split("\n") if x]
+    book = read(ROOT / "results" / "ledger.jsonl")
+    body = entry(dataset, summary, measured_original(book, dataset["id"]), shape_of(learnt))
     print(json.dumps(body, indent=1, ensure_ascii=False))
     try:
-        climbed_to_training(read(ROOT / "results" / "ledger.jsonl"), dataset["id"])
+        climbed_to_training(book, dataset["id"])
     except NotReady as e:
         if "--write" in sys.argv[3:]:
             raise
