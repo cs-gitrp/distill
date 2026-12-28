@@ -21,6 +21,7 @@ from urllib.parse import quote
 import httpx
 
 from distill_sdk._log import warn
+from distill_sdk.forget import https_of
 
 AT_ONCE = 8
 HELD = 10_000  # runs whose outcome is waiting to be sent
@@ -198,12 +199,9 @@ class Outcomes:
                 status = r.status_code
                 if status == 200:
                     tell(("", False))
-                elif url.scheme == "http" and status in (301, 302, 307, 308) and "location" in r.headers:
-                    to = url.join(r.headers["location"])
-                    # The same server, so it may have the key too. Another path is a page to sign in, or the like
-                    if to.scheme == "https" and (to.host, to.raw_path) == (url.host, url.raw_path):
-                        self._url = str(httpx.URL(self._url).copy_with(scheme="https", port=to.port))
-                        return self._post(run, said, end, tell)
+                elif (safer := https_of(url, r)) is not None:
+                    self._url = str(httpx.URL(self._url).copy_with(scheme="https", port=safer.port))
+                    return self._post(run, said, end, tell)
                 for piece in r.iter_raw():  # also when all is well: only then the connection can be used again
                     text += piece
                     if len(text) >= MOST_REPLY or monotonic() > end:

@@ -93,6 +93,22 @@ It is sent in the background and never throws. What doesn't get through is tried
 what is lost is a `console.warn`, or goes to your own `warn` option. A program that is done waits a few seconds for them at
 the most. Call `await distill.close()` before `process.exit()`.
 
+## When somebody is deleted
+
+Where your app deletes a user, a chat or a document, let Distill delete what it keeps of it, by the same id that the runs gave:
+
+```ts
+// account.ts
+import { distill } from "./distill.js";
+
+export async function deleteAccount(user: string) {
+  // ... your own records first
+  return distill.forget({ user }); // or { conversation } or { source }: how many records are gone
+}
+```
+
+It is the one thing here that throws: with `NotForgotten` nobody said that it happened, so keep the id and ask again later.
+
 ## Streaming
 
 A run also follows what its work gives back: a generator, a `ReadableStream`, or a `Response` made of one. The calls made

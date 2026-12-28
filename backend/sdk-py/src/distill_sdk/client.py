@@ -9,6 +9,8 @@
 
 - **It never breaks the app.** The only thing it sends on its own is an outcome. That happens in threads of its own,
   with a time limit, and what goes wrong is logged (logger "distill_sdk") and never raised.
+- **But a deletion that fails raises:** where the app deletes a user, a chat or a document, it calls
+  `distill.forget(user=user.id)`, and on `NotForgotten` it asks again later.
 - **When Distill can't be reached, a call to the model fails**, unless the app says where else it may go:
   `Distill(..., fallback=Fallback("https://api.openai.com/v1", os.environ["OPENAI_API_KEY"]))`. Then calls of an
   attached client go straight to the provider, without anything of Distill's and unrecorded, until Distill is back.
@@ -40,6 +42,7 @@ import httpx
 
 from distill_sdk._log import warn
 from distill_sdk.fallback import STRAIGHT, Detour, Fallback
+from distill_sdk.forget import forget
 from distill_sdk.outcomes import Outcomes, fitting
 from distill_sdk.runs import PRIVATE, Run, around
 
@@ -116,6 +119,18 @@ class Distill:
                     self._outcomes.add(run_id, said)
         except Exception as e:
             warn(f"an outcome could not be sent ({type(e).__name__})")
+
+    def forget(
+        self, *, user: object = None, conversation: object = None, source: object = None, timeout_s: float = 30.0
+    ) -> int:
+        """Delete what is kept about one user, conversation or document, and refuse its text from now on. Gives back how
+        many records that were.
+
+        Call it where the app deletes them itself. It waits for the answer, and raises `NotForgotten` when there was
+        none: then nothing may have been deleted, and the app has to ask again later. In async code:
+        `await asyncio.to_thread(distill.forget, user=user.id)`."""
+        about = {"user": user, "conversation": conversation, "source": source}
+        return forget(self.base_url, self._key, about, timeout_s)
 
     def flush(self, timeout_s: float = 5.0) -> None:
         """Wait until the outcomes have been sent, or the time is up. For a server that may be stopped at any time."""

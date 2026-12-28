@@ -286,9 +286,7 @@ test("an id with any characters is the one the Python SDK sends, and a deletion 
       return run.id;
     });
     assert.equal((await gateway.stored(run)).calls[0]!.texts, 2);
-    const body = JSON.stringify({ kind: "user", id: id.replace(/\p{Surrogate}/gu, "?") });
-    const gone = await fetch(`${distill.baseURL}/forget`, { method: "POST", headers: auth, body });
-    assert.ok(((await gone.json()) as { removed: number }).removed >= 1, id);
+    assert.ok((await distill.forget({ user: id })) >= 1, id);
     assert.equal((await gateway.stored(run, 0)).calls.length, 0);
   }
 });

@@ -510,7 +510,10 @@ only. They keep the same rules:
   are sent as one. A field the server would refuse is left out with a warning, so the others still count. A private run's
   id begins with `private_`, and nothing is sent about one. `flush` and `close` wait for the rest; TypeScript also has
   `waitUntil`, for servers that stop when the answer is out.
-- **A redirect** of an outcome is followed only from http to https on the same host, with the same path.
+- **A deletion** (`distill.forget(user=…)`, or `conversation=` or `source=`; `distill.forget({ user })`) goes to `/v1/forget`
+  with the id spelled as the runs spelled it. It is the one thing that raises: when nobody said that it happened
+  (`NotForgotten`), the app has to ask again.
+- **A redirect** of an outcome or a deletion is followed only from http to https on the same host, with the same path.
 - The TypeScript one refuses to run in a browser, where anyone could read the key.
 - **A history:** `python -m distill_sdk import FILE` brings one in, `… langfuse EXPORT` turns a Langfuse export into one
   (§7.21).
@@ -1286,7 +1289,7 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | POST | `/v1/responses` | OpenAI Responses-compatible pass-through; its text is not kept |
 | POST | `/v1/embeddings` | pass-through, not distilled |
 | GET | `/v1/models` | pass-through |
-| POST | `/v1/forget` | `{kind: user, conversation or source; id}`: deletes what is kept and refuses it from then on |
+| POST | `/v1/forget` | `{kind: user, conversation or source; id}`: deletes what is kept and refuses it from then on. Both SDKs have it as `forget` |
 | GET | `/v1/slices` | the app's own slices: prompt, student, stage, share, what the step still waits for, history |
 | POST | `/v1/slices/start` | the approver's key and `{tenant, app, task, card}`, where `card` is the card's hash |
 | POST | `/v1/slices/rollback` | the app's own key; `{"task": "..."}`, or `{"all": true}` for every task. Anything else is refused, and a slice in shadow stays as it is |

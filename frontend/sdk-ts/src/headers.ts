@@ -70,7 +70,8 @@ export function quoted(text: string): string {
 
 class NoIds extends Error {}
 
-function written(field: string, raw: unknown): string {
+/** An id as a header carries it. */
+export function written(field: string, raw: unknown): string {
   if (raw == null) return "";
   let text = "";
   try {

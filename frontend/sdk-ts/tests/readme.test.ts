@@ -66,6 +66,7 @@ test("the examples of the README work", async (t) => {
       runs.map(({ tasks, outcome }) => [tasks[0], outcome]).sort(),
       [["chat", { success: true }], ["look around", null], ["proxy", { success: true }], ["stream", null], ["support", { success: true, thumbs: "up" }]],
     );
+    assert.ok((await (await example("account")).deleteAccount("asha")) >= 1);
     assert.deepEqual(used.sort(), examples.map(([, name]) => name).sort());
   } finally {
     await gateway.close();

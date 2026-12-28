@@ -172,7 +172,7 @@ export class Outcomes {
 
 /** The port of the same server's https, when it sends us there from its http address. The key goes to no other host, and
  * another path is no outcome taken: it may be a page to sign in, which says 200 to everything. */
-function httpsPort(from: string, response: Response): string | undefined {
+export function httpsPort(from: string, response: Response): string | undefined {
   const to = [301, 302, 307, 308].includes(response.status) && response.headers.get("location");
   if (!to || !URL.canParse(to, from)) return undefined;
   const [here, there] = [new URL(from), new URL(to, from)];
@@ -181,7 +181,7 @@ function httpsPort(from: string, response: Response): string | undefined {
 }
 
 /** With the app's own `fetch` the body can also be a stream of Node, and `for` knows both. */
-async function beginning({ body }: Response): Promise<string> {
+export async function beginning({ body }: Response): Promise<string> {
   const decoder = new TextDecoder();
   let text = "";
   let read = 0;

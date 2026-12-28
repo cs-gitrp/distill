@@ -230,14 +230,14 @@ class NoIds(ValueError):
 def _whose(user: object, conversation: object, sources: object) -> dict[str, str]:
     """The headers that let a deletion find the text again. Without all three of them no text is offered."""
     documents, all_named = _sources(sources)
-    whose = {"User": _id("user", user), "Conversation": _id("conversation", conversation), "Sources": documents}
+    whose = {"User": id_of("user", user), "Conversation": id_of("conversation", conversation), "Sources": documents}
     if sum(map(len, whose.values())) > MOST_IDS:
         raise NoIds("they are too long")
     said = {f"X-Distill-{name}": value for name, value in whose.items() if value}
     return said | ({"X-Distill-Capture": "content"} if all_named and all(whose.values()) else {})
 
 
-def _id(name: str, raw: object) -> str:
+def id_of(name: str, raw: object) -> str:
     """An id as a header carries it. A forgotten `.id` or `await` is none: it would write a whole record in there, or
     file everybody's calls under one name, and no deletion would find them."""
     if raw is None:
@@ -259,7 +259,7 @@ def _sources(raw: Any) -> tuple[str, bool]:
     if raw is None:
         return "", False
     one = isinstance(raw, str | bytes | bytearray | Mapping) or not isinstance(raw, Iterable)
-    ids = [_id("sources", s) for s in ([raw] if one else raw)]  # one id on its own, not its letters
+    ids = [id_of("sources", s) for s in ([raw] if one else raw)]  # one id on its own, not its letters
     return (",".join(filter(None, ids)), not {"", "none"} & set(ids)) if ids else ("none", True)
 
 

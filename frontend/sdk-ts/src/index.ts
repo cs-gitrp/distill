@@ -2,10 +2,12 @@ import { AsyncLocalStorage } from "node:async_hooks";
 import { Fallback, type Provider } from "./fallback.js";
 import { type Around, type Asked, type Call, type Fetch, labelled, read, send } from "./fetch.js";
 import { follow } from "./follow.js";
+import { forget, NotForgotten, type Whom } from "./forget.js";
 import { type About, type Id, saidOf } from "./headers.js";
 import { Outcomes } from "./outcomes.js";
 
-export type { About, Id, Provider };
+export { NotForgotten };
+export type { About, Id, Provider, Whom };
 
 export interface Outcome {
   success?: boolean | null | undefined;
@@ -70,7 +72,8 @@ const current = (shared[Symbol.for("distill.run")] ??= new AsyncLocalStorage<Aro
  *     });
  *
  * It never breaks the app: what goes wrong in here is a warning, and the app's own call goes on. But the calls go through
- * Distill's server, and when that can't be reached they fail, unless there is a `fallback`.
+ * Distill's server, and when that can't be reached they fail, unless there is a `fallback`. And `forget`, which deletes,
+ * throws when it didn't happen.
  */
 export class Distill {
   /** What a client takes as its `baseURL`. */
@@ -82,6 +85,7 @@ export class Distill {
   readonly #outcomes: Outcomes;
   readonly #warn: (message: string) => void;
   readonly #waitUntil: Options["waitUntil"];
+  readonly #forget: (whom: Whom, timeoutMs: number) => Promise<number>;
 
   constructor(baseURL: string, key: string, options: Options = {}) {
     const { window, process } = globalThis as { window?: { document?: unknown }; process?: NodeJS.Process };
@@ -112,6 +116,7 @@ export class Distill {
     }) as typeof globalThis.fetch;
     this.#outcomes = new Outcomes(this.baseURL, key, own, options.timeoutMs ?? 5_000, this.#warn);
     this.#waitUntil = options.waitUntil;
+    this.#forget = (whom, timeoutMs) => forget(this.baseURL, key, own, whom, timeoutMs);
   }
 
   /** One piece of work, such as answering a question, however many calls it takes. The calls made inside `work` belong to
@@ -164,6 +169,13 @@ export class Distill {
     } catch (e) {
       this.#warn(`distill: an outcome could not be sent (${(e as Error)?.name})`);
     }
+  }
+
+  /** Deletes what is kept about one user, conversation or document, and refuses its text from now on. Gives back how many
+   * records that were. Call it where the app deletes them itself, and await it: when nobody said that it happened it
+   * throws `NotForgotten`, and the app has to ask again later. */
+  async forget(whom: Whom, timeoutMs = 30_000): Promise<number> {
+    return this.#forget(whom, timeoutMs);
   }
 
   /** Waits until no outcome is left to send, or the time is up. For the end of a serverless request. */
