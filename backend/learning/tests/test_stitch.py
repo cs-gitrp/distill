@@ -453,6 +453,16 @@ def test_customers_of_a_help_desk_with_the_same_instructions_are_strangers(wait,
     assert len({a.call(asked, f"{told}Let me look that up for you.", wait=wait) for asked, told in said}) == len(ASKED)
 
 
+def test_two_steps_of_a_small_app_for_many_people_at_once():
+    a = Agent()
+    sort = {"role": "system", "content": "You sort messages. Reply with one word.\nTeams: sales, repair, parcels."}
+    reply = {"role": "system", "content": "You write short kind replies for a shop.\nNever promise a refund."}
+    first = [a.call([sort, {"role": "user", "content": q}], "repair") for q in ASKED]
+    asked = [f"Team: repair\nMessage: {q}" for q in ASKED]
+    second = [a.call([reply, {"role": "user", "content": q}], "Thank you, we will see.") for q in asked]
+    assert first == second and len(set(first)) == len(ASKED)
+
+
 def test_instructions_after_the_question_are_known_after_a_few_prompts():
     a = Agent()
     got = [
