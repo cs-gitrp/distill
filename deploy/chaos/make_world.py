@@ -44,8 +44,13 @@ TASKS: dict[str, tuple[str, float]] = {
 PORTS = {"provider": 30090, "student-a": 30091, "student-b": 30092, "student-c": 30093, "room": 30094}
 
 
+def weights(task: str) -> str:
+    return hashlib.sha256(task.encode()).hexdigest()
+
+
 def model(task: str) -> str:
-    return f"small-{task}"
+    """Named after its weights: the server takes no other card."""
+    return f"small-{task}-{weights(task)[:12]}"
 
 
 def card(task: str) -> dict[str, Any]:
@@ -59,7 +64,7 @@ def card(task: str) -> dict[str, Any]:
         "answer": "promote",
         "gates": [{"name": "made up", "ok": True}],
         "learned_from": {"synthetic": 1},
-        "model": {"name": model(task), "weights": "sha256:" + hashlib.sha256(task.encode()).hexdigest()},
+        "model": {"name": model(task), "weights": f"sha256:{weights(task)}"},
         "rule": {"touches": []},
     }
     made_up["evidence"] = {"cases.json": "sha256:" + hashlib.sha256(json.dumps(CASES).encode()).hexdigest()}
