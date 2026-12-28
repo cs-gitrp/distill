@@ -9,7 +9,7 @@ import threading
 import httpx
 import httpx2
 import pytest
-from distill_sdk import Distill
+from distill_sdk import Distill, Fallback
 from openai import AsyncOpenAI, DefaultAsyncHttpxClient, DefaultHttpxClient, OpenAI
 
 DISTILL = Distill("https://distill.example.com/", "dk")
@@ -215,3 +215,34 @@ def test_the_sdk_needs_nothing_else_of_distills():
     code = "import sys, distill_sdk, distill_sdk.__main__; print([m for m in sys.modules if m.startswith('distill_')])"
     out = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, check=True).stdout  # noqa: S603
     assert "distill_core" not in out and "distill_gateway" not in out
+
+
+@pytest.mark.parametrize("nothing", [None, ""])
+def test_without_an_address_it_is_off_and_the_same_code_calls_the_provider(lib, world, seen, warned, nothing):
+    distill = Distill(nothing, None, fallback=Fallback("https://api.example.com/v1/", "sk"))
+    assert warned() == ["distill: off, because it was given no address. Calls go straight to the model provider"]
+    http = distill.attach(lib.Client(transport=world))
+    with distill.run("t", user="asha", conversation="c", sources=[]) as run:
+        assert run.headers == {}
+        run.outcome(success=True)
+        http.post(f"{distill.base_url}/chat/completions", json={}, headers={"Authorization": distill.api_key})
+    [request] = seen
+    assert (
+        str(request.url) == "https://api.example.com/v1/chat/completions" and request.headers["Authorization"] == "sk"
+    )
+    assert not [name for name in request.headers if name.startswith("x-distill-")]
+    distill.flush()
+    distill.close()
+    assert distill.forget(user="asha") == 0 and "a deletion was not sent" in warned()[-1]
+
+
+def test_without_an_address_and_without_a_provider_nothing_could_be_called():
+    for address, key in ((None, "dk"), ("", ""), ("https://d.example.com", None)):
+        with pytest.raises(ValueError, match="address and the app's key"):
+            Distill(address, key)
+    with pytest.raises(ValueError, match="app's key"):
+        Distill("https://d.example.com", None, fallback=Fallback("https://api.example.com/v1", "sk"))
+
+
+def test_the_key_a_client_takes():
+    assert Distill("https://d.example.com", "dk", fallback=Fallback("https://a.example.com/v1", "sk")).api_key == "dk"

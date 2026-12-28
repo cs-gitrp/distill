@@ -95,7 +95,7 @@ test("a page or a phone app gets a refusal and nothing else, and a server gets i
   for (const conditions of [["workerd", "worker", "browser"], ["edge-light", "browser"], ["node"]]) {
     const code = await bundled(conditions);
     assert.match(code, /from\s*"node:async_hooks"/);
-    assert.ok(gzipSync(code).length < 6_500, `${gzipSync(code).length} bytes`);
+    assert.ok(gzipSync(code).length < 7_000, `${gzipSync(code).length} bytes`);
   }
   assert.equal(JSON.parse(readFileSync(new URL("package.json", HERE), "utf8")).dependencies, undefined);
 });

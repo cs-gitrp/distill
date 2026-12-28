@@ -83,7 +83,7 @@ class Run:
             warn(f"the ids of a run are not sent, so the server keeps no text of it: {why}")
         if self.private:
             said["X-Distill-Capture"] = "off"
-        self._headers = said
+        self._headers = {} if distill.off else said  # then a call with these goes to the provider
 
     @property
     def headers(self) -> dict[str, str]:

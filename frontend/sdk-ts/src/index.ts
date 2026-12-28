@@ -64,7 +64,7 @@ const current = (shared[Symbol.for("distill.run")] ??= new AsyncLocalStorage<Aro
  * One for the whole app. `key` is the app's own key for Distill, and a secret: this is for servers.
  *
  *     const distill = new Distill("https://distill.example.com", process.env.DISTILL_API_KEY!);
- *     const openai = new OpenAI({ baseURL: distill.baseURL, apiKey: …, fetch: distill.fetch });
+ *     const openai = new OpenAI({ baseURL: distill.baseURL, apiKey: distill.apiKey, fetch: distill.fetch });
  *
  *     await distill.run("support", { user: user.id, conversation: chat.id, sources: [document.id] }, async (run) => {
  *       await openai.chat.completions.create(…); // carries the run by itself
@@ -78,6 +78,9 @@ const current = (shared[Symbol.for("distill.run")] ??= new AsyncLocalStorage<Aro
 export class Distill {
   /** What a client takes as its `baseURL`. */
   readonly baseURL: string;
+  /** Without an address, but with a `fallback`, it is off, as on a developer's machine: the calls go straight to the
+   * provider, and nothing is recorded or sent. */
+  readonly off: boolean;
   /** Makes every request to Distill say which run it belongs to. Requests to anywhere else don't: whose conversation it
    * is, is nobody else's business. */
   readonly fetch: typeof globalThis.fetch;
@@ -86,14 +89,18 @@ export class Distill {
   readonly #warn: (message: string) => void;
   readonly #waitUntil: Options["waitUntil"];
   readonly #forget: (whom: Whom, timeoutMs: number) => Promise<number>;
+  readonly #key: string;
 
-  constructor(baseURL: string, key: string, options: Options = {}) {
+  constructor(baseURL: string | undefined, key: string | undefined, options: Options = {}) {
     const { window, process } = globalThis as { window?: { document?: unknown }; process?: NodeJS.Process };
     if (window?.document && !process?.versions?.node) throw new Error("Distill's key would be readable in this page");
-    const root = address(baseURL);
-    if (!key) throw new TypeError("Distill needs the app's key");
-    this.baseURL = `${root.href.replace(/\/$/, "")}/v1`;
-    this.#same = `${this.baseURL} ${key}`;
+    const provider = baseURL ? undefined : options.fallback;
+    this.off = provider !== undefined;
+    const root = address(provider?.baseURL ?? baseURL ?? "");
+    this.#key = (provider ? provider.apiKey : key) ?? "";
+    if (!this.#key) throw new TypeError("Distill needs the app's key");
+    this.baseURL = provider ? provider.baseURL.replace(/\/+$/, "") : `${root.href.replace(/\/$/, "")}/v1`;
+    this.#same = `${this.baseURL} ${this.#key}`;
     const warn = options.warn ?? ((message) => console.warn(message));
     this.#warn = (message) => {
       try {
@@ -101,8 +108,10 @@ export class Distill {
       } catch {} // the app's logger is not worth a request
     };
     const own = options.fetch ?? globalThis.fetch;
-    const fallback = options.fallback && new Fallback(root, key, options.fallback, own, this.#warn);
+    if (this.off) this.#warn("distill: off, because it was given no address. Calls go straight to the model provider");
+    const fallback = !this.off && options.fallback && new Fallback(root, this.#key, options.fallback, own, this.#warn);
     this.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
+      if (this.off) return own(input, init);
       let asked: Asked | undefined;
       let call: Call | undefined;
       try {
@@ -114,9 +123,14 @@ export class Distill {
       const go = () => (call ? send(own, call) : own(asked?.input ?? input, asked ? asked.init : init));
       return asked && fallback ? fallback.send(asked, go) : go();
     }) as typeof globalThis.fetch;
-    this.#outcomes = new Outcomes(this.baseURL, key, own, options.timeoutMs ?? 5_000, this.#warn);
+    this.#outcomes = new Outcomes(this.baseURL, this.#key, own, options.timeoutMs ?? 5_000, this.#warn);
     this.#waitUntil = options.waitUntil;
-    this.#forget = (whom, timeoutMs) => forget(this.baseURL, key, own, whom, timeoutMs);
+    this.#forget = (whom, timeoutMs) => forget(this.baseURL, this.#key, own, whom, timeoutMs);
+  }
+
+  /** What a client takes as its `apiKey`: the app's key for Distill, or for the provider when it is off. */
+  get apiKey(): string {
+    return this.#key;
   }
 
   /** One piece of work, such as answering a question, however many calls it takes. The calls made inside `work` belong to
@@ -138,11 +152,12 @@ export class Distill {
     const id = (hidden ? PRIVATE : "") + crypto.randomUUID().replaceAll("-", "");
     const headers: Record<string, string> = { "X-Distill-Run": id, ...saidOf(task, who ?? {}, this.#warn) };
     if (hidden) headers["X-Distill-Capture"] = "off";
+    const { off } = this;
     const run: Run = {
       id,
       private: hidden,
       get headers() {
-        return { ...headers };
+        return off ? {} : { ...headers }; // then a call with these goes to the provider
       },
       outcome: (said) => this.outcome(id, said),
     };
@@ -155,7 +170,7 @@ export class Distill {
   outcome(run: string, said: Outcome): void {
     try {
       if (!run) throw new TypeError("no run");
-      if (run.startsWith(PRIVATE)) return;
+      if (this.off || run.startsWith(PRIVATE)) return;
       const told: Record<string, unknown> = {};
       for (const [kind, [fits, words]] of Object.entries(KINDS)) {
         const value = said[kind as keyof Outcome];
@@ -175,7 +190,9 @@ export class Distill {
    * records that were. Call it where the app deletes them itself, and await it: when nobody said that it happened it
    * throws `NotForgotten`, and the app has to ask again later. */
   async forget(whom: Whom, timeoutMs = 30_000): Promise<number> {
-    return this.#forget(whom, timeoutMs);
+    if (!this.off) return this.#forget(whom, timeoutMs);
+    this.#warn("distill: a deletion was not sent, because Distill is off here. What it kept while it was on is still there");
+    return 0;
   }
 
   /** Waits until no outcome is left to send, or the time is up. For the end of a serverless request. */

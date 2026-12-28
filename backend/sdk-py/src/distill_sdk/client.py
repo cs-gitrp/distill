@@ -1,7 +1,9 @@
 """Groups an app's model calls into runs, and says how a run went.
 
     distill = Distill("https://distill.example.com", os.environ["DISTILL_API_KEY"])
-    openai = OpenAI(base_url=distill.base_url, api_key=..., http_client=distill.attach(DefaultHttpxClient()))
+    openai = OpenAI(
+        base_url=distill.base_url, api_key=distill.api_key, http_client=distill.attach(DefaultHttpxClient())
+    )
 
     with distill.run("support", user=user.id, conversation=chat.id, sources=[document.id]) as run:
         openai.chat.completions.create(...)      # carries the run by itself
@@ -14,6 +16,9 @@
 - **When Distill can't be reached, a call to the model fails**, unless the app says where else it may go:
   `Distill(..., fallback=Fallback("https://api.openai.com/v1", os.environ["OPENAI_API_KEY"]))`. Then calls of an
   attached client go straight to the provider, without anything of Distill's and unrecorded, until Distill is back.
+- **Where there is no Distill,** such as on a developer's machine or in a test, give it no address:
+  `Distill(os.environ.get("DISTILL_URL"), os.environ.get("DISTILL_API_KEY"), fallback=...)` is off then, and the same
+  code calls the provider.
 - **Which calls belong to a run.** It follows `await`, tasks started inside the `with`, and `asyncio.to_thread`. It does
   not follow:
   - a `threading.Thread` or a `ThreadPoolExecutor`: write `with run:` in there, which many threads may do at once;
@@ -58,11 +63,21 @@ class HttpClient(Protocol):
 
 class Distill:
     """One for the whole app; it may be used from any thread. `api_key` is the app's own key for Distill. `timeout_s` is
-    the longest that one try to send an outcome may take."""
+    the longest that one try to send an outcome may take.
+
+    Without a `base_url`, but with a `fallback`, it is off, as on a developer's machine: the calls go straight to the
+    provider, and nothing is recorded or sent."""
 
     def __init__(
-        self, base_url: str, api_key: str, timeout_s: float = 5.0, *, fallback: Fallback | None = None
+        self, base_url: str | None, api_key: str | None, timeout_s: float = 5.0, *, fallback: Fallback | None = None
     ) -> None:
+        self.off: bool = not base_url and fallback is not None
+        self._provider = fallback
+        if self.off:
+            warn("off, because it was given no address. Calls go straight to the model provider")
+            return
+        if not base_url or not api_key:
+            raise ValueError("Distill needs its server's address and the app's key for it")
         self._root = httpx.URL(base_url.rstrip("/").removesuffix("/v1"))
         self._key = api_key
         self._outcomes = Outcomes(self.base_url, api_key, timeout_s)
@@ -71,7 +86,14 @@ class Distill:
     @property
     def base_url(self) -> str:
         """What an OpenAI client takes as its `base_url`."""
+        if self.off and self._provider:
+            return self._provider.base_url.rstrip("/")
         return f"{str(self._root).rstrip('/')}/v1"
+
+    @property
+    def api_key(self) -> str:
+        """What an OpenAI client takes as its `api_key`: the key for Distill, or for the provider when it is off."""
+        return self._provider.api_key if self.off and self._provider else self._key
 
     def run(
         self,
@@ -94,6 +116,8 @@ class Distill:
         whose conversation it is, is nobody else's business. With a `fallback` its calls to a model also go there.
 
         Takes a `Client` or `AsyncClient` of httpx, or of httpx2, which the `openai` package uses since version 3."""
+        if self.off:
+            return client
         hooks = client.event_hooks
         hooks["request"].append(self._say_async if hasattr(client, "aclose") else self._say)
         client.event_hooks = hooks
@@ -114,7 +138,7 @@ class Distill:
         try:
             if not isinstance(run_id, str) or not run_id:
                 warn(f"an outcome is not sent, because it names no run ({type(run_id).__name__})")
-            elif not run_id.startswith(PRIVATE):
+            elif not run_id.startswith(PRIVATE) and not self.off:
                 if said := fitting({"success": success, "score": score, "thumbs": thumbs, "event": event}):
                     self._outcomes.add(run_id, said)
         except Exception as e:
@@ -129,11 +153,16 @@ class Distill:
         Call it where the app deletes them itself. It waits for the answer, and raises `NotForgotten` when there was
         none: then nothing may have been deleted, and the app has to ask again later. In async code:
         `await asyncio.to_thread(distill.forget, user=user.id)`."""
+        if self.off:
+            warn("a deletion was not sent, because Distill is off here. What it kept while it was on is still there")
+            return 0
         about = {"user": user, "conversation": conversation, "source": source}
         return forget(self.base_url, self._key, about, timeout_s)
 
     def flush(self, timeout_s: float = 5.0) -> None:
         """Wait until the outcomes have been sent, or the time is up. For a server that may be stopped at any time."""
+        if self.off:
+            return
         try:
             self._outcomes.flush(_end(timeout_s))
         except Exception as e:
@@ -141,6 +170,8 @@ class Distill:
 
     def close(self, timeout_s: float = 5.0) -> None:
         """The same, and give up what is left then. Happens by itself when the program ends, with 2 seconds."""
+        if self.off:
+            return
         try:
             self._outcomes.close(_end(timeout_s))
         except Exception as e:
@@ -148,7 +179,7 @@ class Distill:
 
     def is_same(self, other: Distill) -> bool:
         """Whether both speak to the same server for the same app."""
-        return (self.base_url, self._key) == (other.base_url, other._key)
+        return (self.base_url, self.api_key) == (other.base_url, other.api_key)
 
     def _say(self, request: Any) -> None:
         inside, said = around(), request.extensions.get(NAMES)

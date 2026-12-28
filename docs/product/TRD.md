@@ -505,6 +505,8 @@ only. They keep the same rules:
   tries Distill again. The provider hears nothing of Distill's, and those calls aren't recorded. Distill's own
   address is refused as a fallback, an order to Distill itself, such as a deletion, never goes there, and a call that the
   app gave up isn't repeated, because it would be paid for twice.
+- **Without an address it is off,** if it has a `fallback`: on a developer's machine and in tests the same code calls the
+  provider, and nothing is recorded. Clients take `base_url` and `api_key` from the Distill object, so they follow.
 - **An outcome** (`run.outcome(…)`, or `distill.outcome(id, …)` when only the id is left) never raises into the app. It is
   sent in the background, for 8 runs at once and with two more tries, and up to 10,000 can wait. Several about one run
   are sent as one. A field the server would refuse is left out with a warning, so the others still count. A private run's

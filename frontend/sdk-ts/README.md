@@ -24,7 +24,7 @@ export const distill = new Distill(process.env.DISTILL_URL!, process.env.DISTILL
 
 export const openai = new OpenAI({
   baseURL: distill.baseURL,
-  apiKey: process.env.DISTILL_API_KEY!,
+  apiKey: distill.apiKey,
   fetch: distill.fetch,
 });
 ```
@@ -71,6 +71,8 @@ export const distill = new Distill(process.env.DISTILL_URL!, process.env.DISTILL
 - It is for calls through `distill.fetch` that got no answer at all. After one of those, calls go straight to the provider
   for 30 seconds, and then one tries Distill again. You get one warning when that begins and one when it is over.
 - The provider gets its own key and nothing of Distill's. What it answers meanwhile is not recorded.
+- **Without an address it is off:** where `DISTILL_URL` isn't set, such as on your own machine or in a test, the same code
+  calls the provider, `run.headers` are empty and nothing is recorded. It says so once.
 - A call that your app gave up is not repeated, nor one whose body is a stream. Node takes 10 seconds to notice a server
   that says nothing at all: a call that may not take that long fails.
 
