@@ -98,7 +98,7 @@ def env(tmp_path, models):
     }  # fmt: skip
 
 
-def until(done, seconds=20):
+def until(done, seconds=60):
     end = time.monotonic() + seconds
     while not done():
         assert time.monotonic() < end, "timed out"

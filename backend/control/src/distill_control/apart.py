@@ -40,6 +40,7 @@ class Apart:
         self._make, self._limit_s, self._start_s, self._name = make, limit_s, start_s, name
         self._lock = threading.Lock()
         self._over = False
+        self._helper: SpawnProcess
         self._helper, self._pipe = self._new()
 
     def scrub(self, run: str, request: bytes, reply: bytes) -> tuple[Scrubbed, Scrubbed] | None:
@@ -55,8 +56,10 @@ class Apart:
         return self._ask(job, *args)
 
     def close(self) -> None:
+        """At once: whoever waits for an answer gets none."""
+        self._over = True
+        self._helper.kill()
         with self._lock:
-            self._over = True
             self._end()
 
     def _ask(self, job: str, *args: Any) -> Any:
@@ -84,6 +87,9 @@ class Apart:
         )
         helper.start()
         theirs.close()
+        self._helper = helper  # `close` must find it while it starts, too
+        if self._over:
+            helper.kill()
         try:
             _answer(ours, helper, self._start_s)
         except (OSError, EOFError, RuntimeError) as e:

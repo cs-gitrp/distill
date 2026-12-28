@@ -55,3 +55,9 @@ class CaptureEvent:
     shadow_of: str | None = None  # a student's try at that request; nobody saw it
     host: str | None = None  # where the app's own model is, whoever answered; None when the app only told us later
     first_word_ms: float | None = None  # when a streamed reply began to say something, after any thinking
+
+    def __post_init__(self) -> None:
+        # JSON can hold half a character ("\ud800"), which no store can write down
+        for name in ("model", "task", "run_id"):
+            if (text := getattr(self, name)) and not text.isascii():
+                object.__setattr__(self, name, text.encode("utf-8", "replace").decode())

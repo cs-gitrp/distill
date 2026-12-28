@@ -81,6 +81,18 @@ def test_no_text_without_a_clean_scrub_of_a_whole_answer(make, scrubber, changes
     assert store.training_rows("documind") == []
 
 
+def test_a_text_there_was_no_room_for_says_so(make):
+    store = make()
+    store.write([event(1, request_body=None, response_body=None), event(2, keep=Keep.METADATA)])
+    assert [r["no_text"] for r in store.calls("documind", "web")] == ["too much at once", "counts only"]
+
+
+def test_half_a_character_in_a_name_costs_no_record(make):
+    store = make()
+    store.write([event(1, model="big\ud800", task="\udfffrewrite", run="r\ud800"), event(2, model="größe")])
+    assert [r["model"] for r in store.calls("documind", "web")] == ["big?", "größe"]
+
+
 def test_an_imported_call_that_was_only_counted_gets_its_text_the_next_time(make):
     store = make()
     half = {"route": "import", "keep": Keep.METADATA, "request_body": None, "response_body": None}

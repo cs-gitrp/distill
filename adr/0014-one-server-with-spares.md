@@ -146,7 +146,21 @@ that waited with it. Now there are two writers:
   that was deleted meanwhile stays gone, and its text isn't even looked at.
 - **When there is too much, texts go first,** the oldest before the others. A whole record is lost only when the store
   itself stands still.
-- **A stop** writes all counts and gives the texts 45 s. What is left says "not scrubbed in time" from an hour on.
+- **A stop** writes all counts and gives the texts 45 s. What is left says "not scrubbed in time" from an hour on. So
+  whoever stops the server has to wait a minute for it: the chart does, `docker stop` needs `-t 60`.
+
+Reviewers who tried to break it lost no deletion and found no raw text on disk, but they found this, and it is fixed:
+
+- **One line of 200 underscores, as in any form, held up everybody's counts for eight seconds,** and 450 would have been
+  three minutes: a pattern of the stitcher tried every way to split them. It can't any more, and the stitcher now has 10 s
+  for a call instead of three minutes. A call it gives up on is recorded by itself.
+- **Three calls in a row that the store refuses** (a model called `"\ud800"`) threw away the rest of their batch, other
+  apps' calls too. Such a name is repaired now, and the recorder only gives up on a store that also takes its time.
+- **A job whose texts all wait** was told apart from one of which only counts are kept: the board says `text_waits`.
+
+What stays: **long prompts still take their turn.** The stitcher needs up to 0.6 s for one of 95 KB, on our PC, and the
+counts of the calls behind it wait for that. Ten of those a second are more than it can do. And when there is no room and a
+text goes before its counts were written, its run is lost with it: that call says "too much at once" and stands alone.
 
 The same script against both versions, on our own PC (it is not a results file; two runs each):
 

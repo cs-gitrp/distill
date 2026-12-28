@@ -79,7 +79,7 @@ spec:
             httpGet: {path: /v1/health, port: http}
             periodSeconds: 1
             timeoutSeconds: 5
-            failureThreshold: 300  # it loads the name finder, and waits 30 s for a store that is still in use
+            failureThreshold: 300  # it loads the name finder, and waits 60 s for a store that is still in use
           # One that hangs, or is swamped, gets nothing new after about four seconds. That costs only records: the
           # spares answer. If it doesn't come round it is killed after about 25 s, without being asked to stop first,
           # which it wouldn't hear.

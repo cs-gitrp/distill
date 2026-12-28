@@ -62,7 +62,10 @@ from distill_control.stitchers import Stitchers, stitching
 
 log = logging.getLogger(__name__)
 PURGE_EVERY_S = 6 * 3600.0
-WAIT_FOR_STORE_S = 30.0  # a server that is being replaced may still be writing what it had
+WAIT_FOR_STORE_S = 60.0  # a server that is being replaced may still be writing what it had, and take 45 s over it
+# the counts of every app wait for the sorter, so it can't have as long as the scrubber. The longest prompt that is kept
+# takes it under a second
+SORTING_S, SORTER_STARTS_S = 10.0, 60.0
 
 
 def build(
@@ -221,7 +224,9 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
         approver_key=_set(env, "DISTILL_APPROVER_KEY"),
         diary=diary,
         helper=Apart(partial(scrubbing, settings.code_key)) if keep_text else None,
-        sorter=Apart(partial(stitching, settings.code_key), name="sorter") if keep_text else None,
+        sorter=Apart(partial(stitching, settings.code_key), SORTING_S, SORTER_STARTS_S, "sorter")
+        if keep_text
+        else None,
         keep_days=float(_set(env, "DISTILL_KEEP_DAYS") or MAX_RETENTION_DAYS),
         readers=readers_from(env, settings),
         trainers=readers_from(env, settings, "DISTILL_TRAINERS"),

@@ -229,8 +229,10 @@ class TraceStore:
             return "counts only"
         if not e.completed or e.status != 200:
             return "no whole answer"
-        if self._scrub is None or e.request_body is None or e.response_body is None:
+        if self._scrub is None:
             return "counts only"
+        if e.request_body is None or e.response_body is None:  # capture had no room for it
+            return "too much at once"
         return None
 
     def _sides(self, e: CaptureEvent) -> tuple[tuple[Scrubbed, ...], str | None]:
@@ -479,7 +481,7 @@ class TraceStore:
         sql = f"""
             SELECT r.request_id AS id, coalesce(r.run_id, r.request_id) AS run, r.task, r.started_at AS at, r.model,
                 r.input_tokens, r.output_tokens, r.total_ms, r.user_code AS person, r.conversation_code AS conversation,
-                md5(q.train) AS text_code, CASE WHEN r.task IS NULL THEN q.train END AS request
+                r.no_text, md5(q.train) AS text_code, CASE WHEN r.task IS NULL THEN q.train END AS request
             FROM requests r
             LEFT JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
             WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ? AND r.status = 200 AND r.completed AND {MAY_TEACH}

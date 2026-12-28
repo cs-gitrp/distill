@@ -45,9 +45,10 @@ class Recipe(Shape):
 
 
 # what stands in the way of a job (the board's words), and what an Engineer may give a job up for
-Obstacle = Literal["no_text", "too_few", "cheaper_as_it_is", "cost_unknown", "repeats"]
+Obstacle = Literal["no_text", "text_waits", "too_few", "cheaper_as_it_is", "cost_unknown", "repeats"]
 Reason = Literal[
     "no_text",
+    "text_waits",
     "too_few",
     "cheaper_as_it_is",
     "may_not_teach",

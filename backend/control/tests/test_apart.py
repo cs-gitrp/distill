@@ -1,5 +1,6 @@
 """The scrubber in a process of its own: what it does well comes back, and nothing it does badly reaches the server."""
 
+import threading
 import time
 from multiprocessing.context import SpawnProcess
 
@@ -46,6 +47,21 @@ def test_one_that_dies_while_it_starts_is_not_waited_for(monkeypatch):
     with pytest.raises(RuntimeError, match="could not be started"):
         Apart(jobs, start_s=20)
     assert time.monotonic() - began < 10
+
+
+@pytest.mark.parametrize("while_it", ["works", "starts"])
+def test_closing_waits_for_nobody(while_it):
+    a = Apart(jobs, limit_s=30)
+    if while_it == "starts":
+        a.scrub("r", b"die", b"")
+    said = []
+    asker = threading.Thread(target=lambda: said.append(a.scrub("r", b"hang", b"")))
+    asker.start()
+    time.sleep(1 if while_it == "works" else 0.05)
+    began = time.monotonic()
+    a.close()
+    asker.join(10)
+    assert said == [None] and time.monotonic() - began < 8 and not a._helper.is_alive()
 
 
 def test_closed_is_closed(helper):

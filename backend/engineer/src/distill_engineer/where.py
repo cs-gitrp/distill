@@ -28,7 +28,7 @@ from distill_engineer.shapes import (
 
 MOST_TRIES = 6  # trainings per announcement (TRD §9.2)
 HOPE = 0.10  # below this chance of passing, the goldens stay closed
-ENDS_A_JOB: tuple[Reason, ...] = ("no_text", "too_few", "cheaper_as_it_is")  # of the board's obstacles
+ENDS_A_JOB: tuple[Reason, ...] = ("no_text", "text_waits", "too_few", "cheaper_as_it_is")  # of the board's obstacles
 Broke = Literal["out_of_memory", "diverged", "ran_out_of_time"]
 BROKE: tuple[Broke, ...] = ("out_of_memory", "diverged", "ran_out_of_time")  # the recipe's fault; anything else isn't
 USED = "goldens_used"

@@ -138,8 +138,9 @@ async def turn(http: httpx.AsyncClient, task: str, first: int, requests: int, ra
 
 
 async def stored(http: httpx.AsyncClient) -> int:
+    """How many calls are done with, their texts too."""
     capture = (await http.get(f"http://127.0.0.1:{SERVER}/v1/health")).json()["capture"]
-    return int(capture["written"] + capture["dropped"] + capture["failed"])
+    return int(capture["written"] + capture["dropped"] + capture["failed"] - capture["texts_waiting"])
 
 
 async def ready(http: httpx.AsyncClient, url: str) -> None:

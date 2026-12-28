@@ -38,12 +38,13 @@ WHO_APPROVES = (
     "it on the Distill server itself (POST /v1/slices/start, with the hash of the evidence card). No tool here can."
 )
 IN_THE_WAY = (
-    "What can stand in the way of a job: no_text = only counts are kept, so there is nothing to learn from; too_few = "
-    "too few conversations to show later that a small model is as good (more_conversations_needed says how many are "
-    "missing); cheaper_as_it_is = the provider charges less than a machine of its own would cost; cost_unknown = "
-    "tokens or a price are missing, or less than a day was seen; repeats = many requests are the same, so an answer "
-    "cache comes first. What a job touches that nobody can put right afterwards (health, money, loss, access) asks for "
-    "a harder exam. Unless the owner said it, a list of words found it, and that can be wrong."
+    "What can stand in the way of a job: no_text = only counts are kept, so there is nothing to learn from; text_waits "
+    "= its text is still being scrubbed, so look again later; too_few = too few conversations to show later that a "
+    "small model is as good (more_conversations_needed says how many are missing); cheaper_as_it_is = the provider "
+    "charges less than a machine of its own would cost; cost_unknown = tokens or a price are missing, or less than a "
+    "day was seen; repeats = many requests are the same, so an answer cache comes first. What a job touches that "
+    "nobody can put right afterwards (health, money, loss, access) asks for a harder exam. Unless the owner said it, a "
+    "list of words found it, and that can be wrong."
 )
 
 

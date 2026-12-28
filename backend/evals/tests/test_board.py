@@ -1,6 +1,7 @@
 import json
 
 import pytest
+from distill_core.store import LATER
 from distill_evals.board import DAY, board, conversations_needed
 
 PRICES = {"big": (1.0, 2.0)}
@@ -10,7 +11,7 @@ def call(n, task="rewrite", at=None, **changes):
     row = {
         "id": f"r{n}", "run": f"run{n}", "task": task, "at": n * DAY / 10 if at is None else at, "model": "big",
         "input_tokens": 1000, "output_tokens": 100, "total_ms": 500.0, "person": f"p{n % 7}",
-        "conversation": f"c{n}", "text_code": f"t{n}", "request": None,
+        "conversation": f"c{n}", "text_code": f"t{n}", "request": None, "no_text": None,
     }  # fmt: skip
     return row | changes
 
@@ -67,9 +68,14 @@ def test_the_same_request_again_and_again_asks_for_a_cache_first():
     assert one["repeats"] == 0.75 and "repeats" in one["stands_in_the_way"]
 
 
-def test_counts_alone_teach_nothing():
-    one = job(board([call(n, text_code=None) for n in range(20)], PRICES, 0.4))
-    assert one["with_text"] == 0 and one["repeats"] is None and "no_text" in one["stands_in_the_way"]
+@pytest.mark.parametrize(
+    ("last", "reason"), [("counts only", "no_text"), (LATER, "text_waits")], ids=["never", "not scrubbed yet"]
+)
+def test_counts_alone_teach_nothing(last, reason):
+    calls = [call(n, text_code=None, no_text="counts only") for n in range(20)]
+    one = job(board([*calls, call(20, text_code=None, no_text=last)], PRICES, 0.4))
+    assert one["with_text"] == 0 and one["repeats"] is None
+    assert [r for r in one["stands_in_the_way"] if "text" in r] == [reason]
 
 
 def test_calls_the_app_gave_no_name_are_sorted_by_their_wording():

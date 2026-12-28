@@ -55,7 +55,8 @@ REMEMBERED_REQUESTS = 10_000
 WORD = re.compile(r"[\w\u0900-\u097f]+")
 CITATION = re.compile(r"\[\d+\]")
 DIGIT = re.compile(r"\d")
-LABEL = re.compile(r"^[\W_]*(?:\w+[ _]){0,2}\w+:\s+")  # "Question: ", "Latest message: "
+# "Question: ", "Latest message: ". It tries no letter twice (`+`): 200 underscores in a row once took eight seconds
+LABEL = re.compile(r"^[\W_]*+\w++(?: \w++){0,2}:\s+")
 QUOTED = re.compile(r"""^\W{0,3}["'\u201c].*["'\u201d]\W{0,3}$""")
 SPEAKER = re.compile(r"^\W*(user|human|customer|person|assistant|ai|bot|agent)\W*:", re.I)
 SENTENCE = re.compile(r"(?<=[.!?\u0964])\s+")

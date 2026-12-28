@@ -1,4 +1,5 @@
 import json
+import time
 from dataclasses import replace
 
 import pytest
@@ -453,6 +454,26 @@ def test_long_after_only_a_whole_reply_is_proof(back, wait, same):
     a = Agent()
     run = a.call("Write down what the board does with forms, please", f"{KEPT} {SENT}")
     assert (a.call(f"Check this text for mistakes:\n{back}\nThat was all of it", "None.", wait=wait) == run) is same
+
+
+@pytest.mark.parametrize("line", ["_" * 200, "_" * 90_000, "a_" * 45_000, "-" * 90_000, "a b " * 20_000, ": " * 40_000])
+def test_a_line_to_write_on_takes_no_time(line):
+    """The counts of every app wait for this. A form with 200 underscores once took eight seconds."""
+    began = time.perf_counter()
+    assert Agent().call(f"Tenant's name\n{line}\nDate", "None.")
+    assert time.perf_counter() - began < 5
+
+
+@pytest.mark.parametrize(
+    ("line", "label"),
+    [
+        ("Question: what?", "Question: "), ("- Latest user message: hi", "- Latest user message: "),
+        ("user_id: 7", "user_id: "), ("**Note:** no", None), ("one two three four: no", None), ("at 10:30", None),
+    ],
+)  # fmt: skip
+def test_what_a_label_is(line, label):
+    found = stitch.LABEL.match(line)
+    assert (found and found[0]) == label
 
 
 def test_a_short_reply_is_no_proof_long_after():

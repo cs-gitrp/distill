@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import time
 import unicodedata
 from collections import deque
 from collections.abc import Callable, Coroutine, Iterable, Mapping, Sequence
@@ -21,7 +22,9 @@ from .config import App
 log = logging.getLogger(__name__)
 BATCH = 100
 BATCH_BYTES = 10_000_000  # one event more than this, so that long ones can still make room for each other
-GIVE_UP = 3  # single events that fail one after another: then it is the store, not the events
+# single events that fail one after another, and take so long: then it is the store, not the events. One that is refused
+# for what it says is refused at once
+GIVE_UP, GIVE_UP_S = 3, 1.0
 LAST_TEXTS_S = 45.0  # what a stop gives the texts that still wait. Whoever stops us waits for a minute
 
 
@@ -47,7 +50,7 @@ class Capture:
         self._tasks: list[asyncio.Task[None]] = []
         self._going: dict[asyncio.Event, asyncio.Future[None]] = {}  # what each of the two is at
         self._others: deque[tuple[Callable[[], Any], asyncio.Future[Any]]] = deque()
-        self._scrubbing = 0
+        self._writing = self._scrubbing = 0
         self.written = self.dropped = self.failed = self.texts = self.texts_dropped = 0
 
     def put(self, event: CaptureEvent) -> None:
@@ -154,19 +157,22 @@ class Capture:
         while self._buffer and len(batch) < BATCH and weight < BATCH_BYTES:
             batch.append(event := self._buffer.popleft())
             weight += _weight(event)
+        self._writing = len(batch)
         if not await self._write(batch):
-            lost = failures = 0
+            lost, failures, failing_since = 0, 0, time.monotonic()
             for i, event in enumerate(batch):  # one event the store can't take must not cost the others
-                if failures == GIVE_UP:
+                if failures >= GIVE_UP and time.monotonic() - failing_since > GIVE_UP_S:
                     lost += len(batch) - i
                     break
                 stored = len(batch) > 1 and await self._write([event])
                 failures = 0 if stored else failures + 1
+                failing_since = time.monotonic() if stored else failing_since
                 lost += not stored
             self.failed += lost
             if lost:
                 log.error("capture: could not store %d of %d events", lost, len(batch))
         self._waiting -= weight
+        self._writing = 0
 
     async def _write(self, events: list[CaptureEvent]) -> bool:
         assert self._sink is not None  # noqa: S101 - put() keeps the buffer empty without a sink
@@ -200,7 +206,7 @@ class Capture:
 
     def stats(self) -> dict[str, int]:
         return {
-            "waiting": len(self._buffer),
+            "waiting": len(self._buffer) + self._writing,
             "written": self.written,
             "dropped": self.dropped,
             "failed": self.failed,

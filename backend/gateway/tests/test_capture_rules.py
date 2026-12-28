@@ -97,17 +97,19 @@ def test_ids_become_codes_that_differ_by_kind_tenant_and_key():
 
 def test_an_event_the_store_can_not_take_costs_only_itself():
     class Picky:
-        def __init__(self, bad):
-            self.kept, self.bad, self.calls = [], bad, 0
+        def __init__(self, bad, takes):
+            self.kept, self.bad, self.takes, self.calls = [], bad, takes, 0
 
         def write(self, events):
             self.calls += 1
             if any(e.request_id in self.bad for e in events):
+                time.sleep(self.takes)
                 raise ValueError("this one")
             self.kept += events
 
-    for bad, kept, calls in (({"3"}, 9, 11), (set("0123456789"), 0, 4)):  # the second store is simply down
-        sink = Picky(bad)
+    # the last store is down, and takes its time to say so
+    for bad, kept, calls, takes in (({"3"}, 9, 11, 0), (set("012345678"), 1, 11, 0), (set("0123456789"), 0, 4, 0.4)):
+        sink = Picky(bad, takes)
         capture = Capture(sink, 100)
         for name in "0123456789":
             capture.put(waiting(name=name))
@@ -132,6 +134,7 @@ def test_stopping_waits_for_the_batch_that_is_being_written():
         await capture.start()
         capture.put(event := waiting())
         await asyncio.sleep(0.05)
+        assert capture.stats()["waiting"] == 1  # it isn't safe yet
         for _ in range(150):
             capture.put(event)
         await capture.stop()

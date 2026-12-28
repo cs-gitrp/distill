@@ -318,6 +318,7 @@ def announcement(job: str, a: Announce, hours: float) -> dict[str, Any]:
 OUTCOME: Mapping[str, str] = {"promote": "passed", "reject": "missed", "cant_tell": "undecided"}
 WHY: dict[Reason, str] = {
     "no_text": "no text of its calls is kept, so there is nothing to learn from",
+    "text_waits": "the text of its calls is still being scrubbed, so it is worth another look later",
     "too_few": "it has too few conversations to ever show that a small model is as good",
     "cheaper_as_it_is": "the provider charges less for it than a machine of its own costs",
     "may_not_teach": "the terms of a model that answered don't allow learning from it",

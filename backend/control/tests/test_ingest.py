@@ -145,10 +145,11 @@ def test_the_same_file_twice_adds_nothing(server):
 
 def test_a_forgotten_name_can_be_filled_in_later(db):
     unnamed, half = call(1, "a peculiar hamster", user=...), call(2, status=500)
+    named = call(1, "a peculiar hamster", sources=["d1", "d2"], at=unnamed["at"])  # a slow disk must not make it later
     with running(db) as server:
         assert server.add(unnamed, half).json()["without_text"] == 2
         assert server.add(unnamed, half).json()["already_here"] == 2
-        assert server.add(call(1, "a peculiar hamster", sources=["d1", "d2"]), call(2)).json() == {
+        assert server.add(named, call(2)).json() == {
             "kept": 1, "without_text": 0, "already_here": 1, "refused": [], "more_refused": 0,
         }  # fmt: skip
         assert server.add(call(1, "another text")).json()["already_here"] == 1  # what has a text keeps it

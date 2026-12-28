@@ -5,6 +5,7 @@ board says only what was counted: how often, for how many people, what the provi
 success: no job has been tried yet, so any number would be made up. What stands in the way is a list:
 
 - `no_text`: only counts are kept of this job, so there is nothing to learn from;
+- `text_waits`: its text is still being scrubbed, and there is none yet. Look again later;
 - `too_few`: too few conversations to show later that a small model is as good (EVALS §4.4), and how many are missing;
 - `cheaper_as_it_is`: the provider charges less for the job than a machine of its own would cost around the clock;
 - `cost_unknown`: tokens or a price are missing, or less than a day was seen, so nobody can tell;
@@ -22,6 +23,7 @@ from collections.abc import Mapping, Sequence
 from typing import Any
 
 from distill_core.events import Kind
+from distill_core.store import LATER
 from distill_learning.mine import Call, mine, read
 
 from distill_evals.datasets import Settings, goldens_needed
@@ -104,6 +106,7 @@ def _job(
     talks = {c["conversation"] or c["run"] for c in calls}
     texts = Counter(c["text_code"] for c in calls if c["text_code"])
     with_text = texts.total()
+    waits = any(c["no_text"] == LATER for c in calls)
     repeats = 1 - len(texts) / with_text if with_text else None
     # less than a day says nothing about a week: mornings aren't evenings
     a_week = usd * WEEK / span if usd is not None and span >= DAY else None
@@ -112,7 +115,8 @@ def _job(
     stands_in_the_way = [
         reason
         for reason, so in (
-            ("no_text", not with_text),
+            ("no_text", not with_text and not waits),
+            ("text_waits", not with_text and waits),
             ("repeats", repeats is not None and repeats >= REPEATS),
             ("too_few", missing > 0),
             ("cost_unknown", a_week is None or machine is None),

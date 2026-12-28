@@ -2,6 +2,7 @@
 
 - `space/`: the prototype server on a free Hugging Face Space ([ADR-0007](../adr/0007-prototype-host.md)).
 - `image/`: the server's image for a cluster, in two flavours: `counts`, and `text` with the name finder and its model.
+  Without the chart, give it a minute to stop (`docker stop -t 60`): it still writes down what it has.
   `check.sh` shows that it has no shell or build tools, isn't root, and stops cleanly.
 - `helm/distill/`: the chart ([ADR-0014](../adr/0014-one-server-with-spares.md)). `helm/example.yaml` shows every
   setting that names a secret; `helm/check.sh` checks it against Kubernetes' schemas and tries what it must refuse.
