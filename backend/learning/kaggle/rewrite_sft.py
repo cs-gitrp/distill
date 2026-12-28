@@ -1,29 +1,30 @@
 # %% [markdown]
-# # The first student: DocuMind's follow-up rewriter
+# # The first students: DocuMind's follow-up rewriter, in two sizes
 #
-# Fine-tunes a small open model (LoRA) on what gpt-oss-20b wrote for the same prompts, then lets it answer the
-# development questions. The same run is done twice, once on each card, to see how far two equal runs drift apart.
-# The untrained model answers too: if it is already good enough, training was not needed.
+# Fine-tunes two small open models (LoRA) on what gpt-oss-20b wrote for the same prompts, one on each card, then lets
+# them answer the development questions. The smaller one is trained a second time with another seed, to see how much of
+# a score is luck. The untrained models answer too: if one of them were good enough already, training was not needed.
 #
-# What counts as a pass was written down first, in `results/ledger.jsonl` of
-# [cs-gitrp/distill](https://github.com/cs-gitrp/distill). The goldens are not touched here. All data is synthetic.
+# They learn to write the values of a reply alone, one on each line. Code puts the JSON around them (ADR-0025).
+#
+# Which models, how they learn and what a reply looks like is read from the plan in `results/ledger.jsonl` of
+# [cs-gitrp/distill](https://github.com/cs-gitrp/distill), as it is on GitHub: without an open plan for this data
+# nothing is trained. A `REHEARSAL` takes the settings of a plan that was not announced yet, and says so. The goldens
+# are not touched here. All data is synthetic.
 
 # %%
-MODEL = "Qwen/Qwen3.5-2B"
-EPOCHS = 2
-BATCH = 16
-RATE = 2e-4
-RANK = 16
-SEED = 0
-WITHOUT_A_CARD = 4  # development questions a rehearsal answers; 0 for all of them, which the scoring job needs
+DISTILL = "main"
+REHEARSAL = False
+WITHOUT_A_CARD = 4  # development questions a rehearsal answers
 
 # %%
-import json, os, subprocess, sys, time
+import hashlib, json, os, shutil, subprocess, sys, time
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 START = time.time()
 OUT, W = Path("/kaggle/working"), Path("/tmp/w")
-W.mkdir(exist_ok=True)
+(W / "data").mkdir(parents=True, exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 IN = next(p.parent for p in Path("/kaggle/input").rglob("train.jsonl"))
 DATASET = json.loads((IN / "dataset.json").read_text())
@@ -31,8 +32,8 @@ print("GPUs:", GPUS, "|", IN, json.dumps(DATASET, indent=1))
 if {s for part in DATASET["by_source"].values() for s in part} != {"synthetic"}:
     # a deletion can come in after a set was exported; asking the store again right before training isn't built yet
     raise SystemExit("this job trains on made-up conversations only")
-if not GPUS:  # a rehearsal of the steps, not of the result
-    MODEL, EPOCHS, BATCH = "Qwen/Qwen3.5-0.8B", 1, 2
+if GPUS == 1 or (not GPUS and not REHEARSAL):
+    raise SystemExit("this needs both cards")
 
 
 def sh(cmd):
@@ -41,6 +42,50 @@ def sh(cmd):
     print(f"$ {cmd[:150]}\n{r.stdout[-1500:]}\n  exit {r.returncode}, {time.time() - t:.0f} s", flush=True)
     return r.returncode == 0
 
+
+if not sh(
+    f"git clone -q https://github.com/cs-gitrp/distill {W}/distill && cd {W}/distill && git checkout -q {DISTILL}"
+):
+    raise SystemExit("no code, no training")
+sys.path[:0] = [f"{W}/distill/backend/{part}" for part in ("tools", "learning/src", "core/src", "evals/src")]
+from distill_core.shapes import Shape
+
+if REHEARSAL:
+    from announce_rewrite import STUDENTS, TRAINING, shape_of
+
+    rows = [json.loads(line) for line in open(IN / "train.jsonl", encoding="utf-8")]
+    PLAN, HASH = {"students": STUDENTS, "training_settings": TRAINING, "shape": shape_of(rows).body()}, None
+else:
+    from distill_evals.exam import plan_for
+    from distill_evals.ledger import read
+
+    entry = plan_for(read(W / "distill" / "results" / "ledger.jsonl"), DATASET["id"], {"dataset": DATASET["id"]})
+    PLAN, HASH = entry.body, entry.hash
+    print("plan: entry", entry.seq, "of", entry.at)
+STUDENTS, TRAINING, SHAPE = (
+    {s["name"]: s for s in PLAN["students"]},
+    PLAN["training_settings"],
+    Shape.load(PLAN["shape"]),
+)
+SMALL, BIG = STUDENTS  # in this order in the plan; the bigger one takes a card for itself
+if not GPUS:  # the steps, not the result: the small model stands in for the big one too
+    STUDENTS[BIG] = STUDENTS[SMALL] | {"name": BIG}
+print(json.dumps(PLAN["students"]), TRAINING, SHAPE)
+
+# %% [markdown]
+# ## The replies without their wrapping
+# Each has to come back exactly as it was, or it isn't taught.
+
+# %%
+for part in ("train", "dev"):
+    with open(W / "data" / f"{part}.jsonl", "w", encoding="utf-8") as f:
+        for row in map(json.loads, open(IN / f"{part}.jsonl", encoding="utf-8")):
+            if "completion" in row:
+                short = SHAPE.shorten(row["completion"][0]["content"])
+                if short is None:
+                    raise SystemExit(f"{part}: the reply of {row['request_id']} would not come back as it was")
+                row["completion"] = [{"role": "assistant", "content": short}]
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
 
 sh(f"{sys.executable} -m pip install -q uv trl==1.20.0 transformers==5.27.1 peft==0.22.0 accelerate==1.16.0")
 # the quick kernels for this model's linear attention go in a folder of their own, so a run can be made without them
@@ -162,7 +207,6 @@ from pathlib import Path
 
 import torch
 import transformers
-from huggingface_hub import snapshot_download
 from peft import PeftModel
 from transformers import AutoConfig, AutoTokenizer
 
@@ -176,7 +220,7 @@ if adapter != "-":
     if merged != "-":  # one plain model, for the servers that come after this
         model.save_pretrained(merged)
         have = {p.name for p in Path(merged).iterdir()}
-        for p in Path(snapshot_download(model_id, local_files_only=True)).iterdir():
+        for p in Path(model_id).iterdir():
             # not the list of weight files: it names the original's, and the servers would look for those
             if p.name not in have and p.suffix in (".json", ".jinja", ".txt") and not p.name.endswith(".index.json"):
                 (Path(merged) / p.name).write_bytes(p.read_bytes())
@@ -209,101 +253,124 @@ print(len(rows), "answers in", round(time.time() - t), "s; for example:", [answe
 
 
 # %%
-def start(card, script, *args, quick=False):
-    path = os.pathsep.join(filter(None, [str(W / "quick") if quick else "", os.environ.get("PYTHONPATH", "")]))
+from huggingface_hub import snapshot_download
+
+FOLDERS = {}  # each model once, before both cards ask for it at the same time
+for s in STUDENTS.values():
+    FOLDERS[s["model"]] = snapshot_download(s["model"], revision=s["revision"], cache_dir="/tmp/hf/hub")
+QUICK = False
+
+
+def step(card, script, *args, quick=None):
+    path = str(W / "quick") if (QUICK if quick is None else quick) else ""
     env = os.environ | {
         "CUDA_VISIBLE_DEVICES": str(card),
         "HF_HOME": "/tmp/hf",
         "TOKENIZERS_PARALLELISM": "false",
         "MPLBACKEND": "Agg",
         "TRL_EXPERIMENTAL_SILENCE": "1",
-        "PYTHONPATH": path,
+        "PYTHONPATH": os.pathsep.join(filter(None, [path, os.environ.get("PYTHONPATH", "")])),
     }
-    log = open(OUT / f"{script}-{card}.log", "a")
-    return subprocess.Popen([sys.executable, f"{W}/{script}.py", *args], stdout=log, stderr=log, env=env)
+    with open(OUT / f"{script}-{card}.log", "a") as log:
+        code = subprocess.run([sys.executable, f"{W}/{script}.py", *args], stdout=log, stderr=log, env=env).returncode
+    print(f"{(time.time() - START) / 60:5.1f} min  card {card}  {script} {args[-1][-60:]}: exit {code}", flush=True)
+    return code == 0
 
 
-def settings(name, **more):
-    base = {"model": MODEL, "data": str(IN), "out": str(OUT / name), "epochs": EPOCHS, "batch": BATCH, "rate": RATE}
-    return json.dumps(base | {"rank": RANK, "seed": SEED, "steps": 0, "rows": 0 if GPUS else 8, "cards": GPUS} | more)
+def settings(name, out, **more):
+    base = {"model": FOLDERS[STUDENTS[name]["model"]], "data": str(W / "data"), "out": str(out)} | TRAINING
+    return json.dumps(base | {"steps": 0, "rows": 0, "cards": GPUS} | ({} if GPUS else SMALLER) | more)
 
 
-from huggingface_hub import snapshot_download
-
-snapshot_download(MODEL, cache_dir="/tmp/hf/hub")  # once, not twice at the same time
-QUICK = False
+SMALLER = {"epochs": 1, "batch": 2, "rows": 8}  # a rehearsal without a card
 if quick:
-    tests = [start(i, "train", settings(f"speed-{i}", steps=8), quick=bool(i)) for i in range(2)]
-    print("exit:", [p.wait() for p in tests])
+    with ThreadPoolExecutor(2) as pool:
+        for i in range(2):
+            pool.submit(step, i, "train", settings(BIG, OUT / f"speed-{i}", steps=8), quick=bool(i))
     speed = [json.loads(f.read_text()) if (f := OUT / f"speed-{i}" / "train.json").exists() else None for i in (0, 1)]
     print("seconds for each step:", [s and s["seconds_per_step"] for s in speed], [s and s["finite"] for s in speed])
     QUICK = bool(speed[1] and speed[1]["finite"] and speed[1]["seconds_per_step"] < speed[0]["seconds_per_step"])
 print("quick kernels:", QUICK, f"{(time.time() - START) / 60:.1f} min so far")
 
 # %% [markdown]
-# ## Train, the same run on each card
+# ## Train and answer the development questions
+# The students answer here in 16 bits, as they were trained. Whether packing them costs anything is seen when they
+# answer again in the form they would run in.
 
 # %%
-cards = range(max(GPUS, 1))
-runs = [start(i, "train", settings(f"run-{i}"), quick=QUICK) for i in cards]
-print("exit:", [p.wait() for p in runs], f"{(time.time() - START) / 60:.1f} min so far")
-for i in cards:
-    print((OUT / f"train-{i}.log").read_text()[-2500:])
+FEW = "0" if GPUS else str(WITHOUT_A_CARD)
+DEV = str(IN / "dev.jsonl")
+
+
+def train(card, name, run, **more):
+    """One training, its answers and, for a candidate, one plain model for the jobs that come after this."""
+    out = OUT / f"run-{run}"
+    if not step(card, "train", settings(name, out, **more)):
+        raise RuntimeError(f"the training of {run} failed: {(OUT / f'train-{card}.log').read_text()[-2500:]}")
+    merged = str(OUT / f"merged-{run}") if run == name else "-"
+    return answers(card, name, run, str(out / "adapter"), merged)
+
+
+def answers(card, name, run, adapter="-", merged="-"):
+    raw = W / f"{run}.jsonl"
+    if not step(card, "answer", FOLDERS[STUDENTS[name]["model"]], adapter, DEV, str(raw), FEW, merged):
+        raise RuntimeError(f"no answers of {run}: {(OUT / f'answer-{card}.log').read_text()[-2500:]}")
+    with open(OUT / f"dev-{run}-16bit.jsonl", "w", encoding="utf-8") as f:
+        for row in map(json.loads, open(raw, encoding="utf-8")):
+            if adapter != "-":  # as the app would read it, and what the student wrote
+                row |= {"text": SHAPE.expand(row["text"]), "wrote": row["text"]}
+            f.write(json.dumps(row, ensure_ascii=False) + "\n")
+
+
+def one_card():
+    train(0, BIG, BIG)
+    answers(0, BIG, f"{BIG}-untrained")
+
+
+def other_card(card=1):
+    train(card, SMALL, SMALL)
+    train(card, SMALL, f"{SMALL}-again", seed=TRAINING["seed"] + 1)
+    answers(card, SMALL, f"{SMALL}-untrained")
+
+
+if GPUS:
+    with ThreadPoolExecutor(2) as pool:
+        both = [pool.submit(one_card), pool.submit(other_card)]
+    failed = [e for e in (w.exception() for w in both) if e]  # one that fails doesn't cost the other its result
+else:
+    one_card()
+    other_card(0)
+    failed = []
+for e in failed:
+    print("FAILED:", e)
 
 # %% [markdown]
-# ## Answer the development questions
+# ## Which models are these?
+# A model's name is made from its weights. The job that packs them for serving goes on from these.
+
 
 # %%
-few = "0" if GPUS else str(WITHOUT_A_CARD)
-dev = str(IN / "dev.jsonl")
-# the first card's run is the candidate, whatever the second shows; the names are the ones every later job uses
-todo = [(("student", "second")[i], str(OUT / f"run-{i}" / "adapter")) for i in cards] + [("untrained", "-")]
-
-
-def keep(name):
-    return [str(OUT / "merged") if name == "student" else "-"]
-
-
-while todo:
-    now = [
-        start(i, "answer", MODEL, todo[i][1], dev, f"{OUT}/dev-{todo[i][0]}.jsonl", few, *keep(todo[i][0]))
-        for i in cards
-        if i < len(todo)
-    ]
-    print([t[0] for t in todo[: len(now)]], "exit:", [p.wait() for p in now])
-    todo = todo[len(now) :]
-for i in cards:
-    print((OUT / f"answer-{i}.log").read_text()[-1500:])
-
-# %% [markdown]
-# ## Which model is this?
-# Its name is made from its weights. The evidence card, the server and the rollout all use that name, so a model nobody
-# examined can't run under the card of another.
-
-# %%
-import hashlib
-
-
-def name_of(folder):
+def weights_of(folder):
     whole = hashlib.sha256()
     for p in sorted(Path(folder).glob("*.safetensors")):
         whole.update(p.name.encode())
         with open(p, "rb") as f:
             while part := f.read(1 << 22):
                 whole.update(part)
-    return whole.hexdigest()
+    return f"sha256:{whole.hexdigest()}"
 
 
-weights = name_of(OUT / "merged")
-model = {
-    "name": f"rewrite-{weights[:12]}",
-    "weights": f"sha256:{weights}",
-    "trained_from": MODEL,
-    "dataset": DATASET["id"],
-    "dev_answers": "sha256:" + hashlib.sha256((OUT / "dev-student.jsonl").read_bytes()).hexdigest(),
-    "settings": json.loads(settings("run-0")),
-}
-(OUT / "merged" / "distill.json").write_text(json.dumps(model, indent=1))
-(OUT / "model.json").write_text(json.dumps(model, indent=1))
-print(json.dumps(model, indent=1))
+for name, student in STUDENTS.items():
+    if not (merged := OUT / f"merged-{name}").exists():
+        continue
+    model = {
+        "student": name, "weights": weights_of(merged), "trained_from": student["model"],
+        "revision": student["revision"], "dataset": DATASET["id"], "settings": TRAINING, "shape": SHAPE.body(),
+        "plan": HASH, "rehearsal": REHEARSAL, "distill": DISTILL,
+    }  # fmt: skip
+    (merged / "distill.json").write_text(json.dumps(model, indent=1))
+    print(json.dumps(model, indent=1))
+shutil.rmtree(W / "distill", ignore_errors=True)
 print(f"{(time.time() - START) / 60:.1f} min")
+if failed:
+    raise SystemExit(f"{len(failed)} of the two cards did not finish")

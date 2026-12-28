@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from announce_rewrite import places
+from choose_student import CASES, ROOT
 from distill_core.frames import Frame, Swap
 from distill_evals.card import NotReady, fingerprint
 from distill_evals.decide import Gate
@@ -39,21 +40,18 @@ from distill_evals.rungs import (
     sees_opinions,
     standing,
 )
+from distill_evals.students import costs, running_at
 from distill_learning.copied import Said
 from distill_learning.dialogues import Dialogue
 from distill_learning.must_pass import blocking, failures, frame
 from distill_learning.prompt_search import faults, given, seen_by_it, show_again, who_asked
 from ledger import record
 from make_card import (
-    CASES,
     EXTRA_MARGIN,
     ORIGINAL,
-    ROOT,
     RULE,
-    costs,
     learned_from,
     prices_now,
-    running_at,
     save,
     taught_by,
 )
