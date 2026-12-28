@@ -106,8 +106,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
       next, and today's version has no score yet. It used to take ordinary phrases for names ("Where Based Paint") and
       swap those words everywhere, also in the app's own instructions: a rehearsal on 25 Dec lost 6 of 534 prompts to
       this (1.1%; the job stops above 1%, and did). Now 1 of the same 534 (ADR-0015)
-- [ ] C3 stitcher: built and repaired on the first real recording (372 of 397 runs exact, 241 before; the other 25 miss an
-      answer the recorder lost). To be scored once on a second recording, after the recorder is repaired
+- [x] C3 stitcher: 295 of 300 runs of a second recording exact (98.3%, bar 98%), scored once on 28 Dec
+      (`results/2026-12-28-c3-stitcher.json`)
 - [x] C9 traffic synthesiser v1: 1,577 calls of DocuMind's agent and 1,614 rewritten follow-ups recorded on 26 Dec with
       gpt-oss-20b, run by us (`results/gpu-ledger.csv`); 160 invented personal details planted in the agent's part, none
       in the store (`results/2026-12-28-c4-canary.json`)
