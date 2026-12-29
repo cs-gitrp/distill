@@ -54,7 +54,10 @@ test("the words follow the answer, never more than it says", () => {
   assert.match(verdict(card("promote", [])).says, /at worst −1\.2/);
   const no = verdict(card("reject", [{ name: "must-pass cases", value: 0.9, limit: "all", ok: false }]));
   assert.equal(no.tone, "bad");
-  assert.match(no.says, /every must-pass case/);
+  assert.match(no.says, /every must-pass case right”\. The giant keeps/);
+  const open = { name: "quality", value: -0.064, limit: "", ok: null };
+  const both = verdict(card("reject", [open, { name: "must-pass cases", value: 0.9, limit: "all", ok: false }, { ...open, name: "finds the exact answer" }]));
+  assert.match(both.says, /^Not met: “Gets every must-pass case right”\. Two more are too close to call\. The giant keeps the job\.$/);
   assert.match(verdict(card("cant_tell", [{ name: "quality", value: -0.04, limit: "", ok: null }], 300)).says, /About 300 more/);
 });
 

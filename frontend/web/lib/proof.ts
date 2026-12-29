@@ -1,3 +1,4 @@
+import { number } from "./replay.ts";
 import type { Entry } from "./types.ts";
 
 export type Gate = { name: string; value: number | null; limit: string; ok: boolean | null };
@@ -74,9 +75,11 @@ export function verdict(c: Card): { word: string; tone: "good" | "bad" | "open";
   const failed = c.gates.filter((g) => g.ok === false).map((g) => `“${PLAIN[g.name] ?? g.name}”`);
   if (c.answer === "promote")
     return { word: "PROVED", tone: "good", says: `Not worse by more than ${margin} points: at worst ${points(c.quality.low)}. Every other condition is met too.` };
-  if (c.answer === "reject")
-    return { word: "NOT GOOD ENOUGH", tone: "bad", says: `Not met: ${failed.join(", ")}. The giant keeps the job.` };
   const open = c.gates.filter((g) => g.ok === null).map((g) => `“${PLAIN[g.name] ?? g.name}”`);
+  if (c.answer === "reject") {
+    const close = open.length ? ` ${number(open.length)} more ${open.length === 1 ? "is" : "are"} too close to call.` : "";
+    return { word: "NOT GOOD ENOUGH", tone: "bad", says: `Not met: ${failed.join(", ")}.${close} The giant keeps the job.` };
+  }
   const more = c.more_goldens ? ` About ${c.more_goldens} more questions would settle the first.` : "";
   return { word: "CAN'T TELL", tone: "open", says: `Not settled: ${open.join(", ")}.${more} Until then the giant keeps the job.` };
 }
