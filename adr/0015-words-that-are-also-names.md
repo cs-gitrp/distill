@@ -148,8 +148,12 @@ else again, decides.
 **On text nobody here wrote.** In requests to voice assistants, people in small letters were given names that are words:
 of 641 in English 546 are hidden (432 before), of 577 in Hinglish 501 (352 before). In the 16,432 English and 9,822
 Hinglish requests as they were, the rule that needs no model hit 36 places where nobody was marked; many of those are
-people too. In the first real recording, 52 of 1,614 calls still have something replaced (91 before): abbreviations like
-MAGI, Hindi in its own letters, a few real people from the documents.
+people too.
+
+**In the two recordings** of apps answering questions about public documents, the scrubber replaces something as a name
+in 52 of 1,614 calls (91 before) and in 572 of 1,715 (783 before; those carry whole pages, with authors and the people
+of tax examples). What is no longer replaced are roles, headings and words cut at a line's end ("em-ployer"); we found
+no real person among them. What still is, and nobody's name: abbreviations (MAGI, TAS), "radon", Hindi in its own letters.
 
 **What the rules let through.** 3,000 names each, drawn by how many people have them, in six sentences, with a stand-in
 for the model that sees every one of them. In small letters, what the whole scrubber leaves:
