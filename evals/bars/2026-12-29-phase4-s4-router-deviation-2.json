@@ -1,0 +1,10 @@
+{
+  "registered": "2026-12-29",
+  "phase": "4",
+  "deviates_from": "2026-12-29-phase4-s4-router.json",
+  "what": "The exam is run a third time, from the start, with the same seed and the same rounds. The bound for a share is now worked out in logarithms, and a small model none of whose answers can be read counts as one that keeps nothing. Nothing of the router changed.",
+  "why": "The second run went past the job without a pair and crashed at the last of seven, simpleqa/test. The function behind `rounds_surely_over`, a number without a bar, counts in how many ways some of n answers can be picked. From about 1,030 answers on, that is more than a float holds, and simpleqa/test has 1,731 in its 40 in 100. The six practice jobs and the other exam jobs are smaller. The second change is for a crash that hasn't happened.",
+  "known_before_this_was_written": "Six of the seven jobs. Times a draw: hle/test 1.51, korbench/test 4.09, livecodebench/test 3.43, medqa/test 1.36, meld/test no pair, mmlupro/test_3000 1.75; worse answers 2.5, 2.0, 1.6, 1.9 and 2.0 in 100. The first four came out exactly as in the first run. Of simpleqa/test nothing is known.",
+  "checked_first": "The old and the new way of working out the bound give the same limit for every number of answers tried (50 to 1,029), and differ by less than 1e-14. The whole program was then run on made-up answers in the shape of the seven exam jobs, with as many questions and models, among them a job without a pair, one that nobody can read, one without prices and one with missing answers.",
+  "consequence": "The six jobs above have to come out as they did; if they don't, the result doesn't count. That the exam needed three starts is said wherever its result is."
+}
