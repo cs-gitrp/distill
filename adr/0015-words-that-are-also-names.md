@@ -115,7 +115,7 @@ banda"), the model is asked a second time with a capital on both, because it oft
 
 ## Roles, Hindi, and people nobody has found yet (29 Dec 2026)
 
-**Why the other 56 were missed.** The list of words "nobody is called" had Poppy, Serenity and Evidence on it. Its
+**The main cause of the other 56.** The list of words "nobody is called" had Poppy, Serenity and Evidence on it. Its
 sources know famous people and the grown-ups of 1990; 53,830 children in the USA were called Serenity since then.
 
 **What changed.** Every list is made by a tool in `backend/tools` from an open source ([DATA.md](../docs/product/DATA.md)):
@@ -133,7 +133,7 @@ sources know famous people and the grown-ups of 1990; 53,830 children in the USA
 - **A term with capitals** ("the Buddy Scheme") is one in the whole request.
 
 **Practice, with the model's saved answers** (`backend/tools/measure_scrubber.py`). Half of the second set's scenes were
-put aside and only counted, never read, while the rules were written:
+put aside: its sentences were never read while the rules were written, its totals about fifteen times:
 
 | Second set | Small letters hidden | With a capital | Conversations about nobody, touched |
 |---|---|---|---|

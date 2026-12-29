@@ -83,6 +83,7 @@ GOES_ON = re.compile(
 )
 INITIAL = re.compile(r"\b[A-Z]\.")
 TITLED = re.compile(r"\b(?:mrs?|ms|miss|mx|dr|prof|shri|shree|smt|kumari)\.?\s+$", re.I)
+SHORT = re.compile("['’](?:s|re|ll|ve|d|m)?$")  # "you're"
 SPLIT = re.compile(r"[\s.,;:!?()\[\]{}\"“”/|*_#-]+")
 
 
@@ -101,7 +102,7 @@ def windows(text: str, size: int = WINDOW, overlap: int = OVERLAP) -> list[tuple
 
 
 def _bare(words: str) -> list[str]:
-    return [w for part in SPLIT.split(words.casefold()) if (w := re.sub(r"['’](?:s|re|ll|ve|d|m)?$", "", part))]
+    return [w for part in SPLIT.split(words.casefold()) if (w := SHORT.sub("", part))]
 
 
 def is_nobody(text: str) -> bool:
@@ -121,7 +122,8 @@ def is_description(text: str, start: int, end: int) -> bool:
         A_CODE.fullmatch(found) or NO_VOWEL.fullmatch(found) or (found[:1].isdigit() and not re.search("[A-Z]", found))
     ):  # "3 young tenants"
         return True
-    words = [re.sub(r"'s?$", "", w) for w in re.split(r"[\s\u2010-\u2015]+", found.replace("’", "'"))]
+    words = re.split(r"[\s\u2010-\u2015]+", found.replace("’", "'"))
+    words = [w if w.casefold() in AROUND else SHORT.sub("", w) for w in words]
     words = [w for part in words for w in ([part] if part.casefold() in AROUND else SPLIT.split(part)) if w]
 
     def ordinary(w: str, first: bool) -> bool:
@@ -162,6 +164,8 @@ def is_group(found: str) -> bool:
 def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
     """What of a finding can be a name. Of "kamal ka phool" (lotus flower) that is at most "kamal": the other words are
     nobody's name, and all are words."""
+    if text.endswith("(s)", start, end):  # "qualifying person(s)"
+        end -= 3
     if TITLED.search(text[max(0, start - 12) : start]) or INITIAL.search(text[start:end]):  # "Mr Seller", "A. Seller"
         return [(start, end)]
     if text[start:end].casefold() in NO_ROLE and Around(text).clearly(start, end):
@@ -174,7 +178,7 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
     names = [(a, b) for a, b, w in words if w not in NO_NAME]
     # A Hindi word with a capital beside a name belongs to it: "Raj Kumari"
     capitals = len(names) == len(words) > 1 and all(text[a:b].istitle() for a, b in names)
-    if in_hindi(text, start, end):
+    if words and in_hindi(text, start, end):
         after = {a: then for (a, _, _), (_, _, then) in pairwise(words)}
         after[words[-1][0]] = then[0].casefold() if (then := A_NAME_WORD.match(text, end + 1)) else ""
 

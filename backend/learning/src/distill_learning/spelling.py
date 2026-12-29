@@ -1,8 +1,9 @@
-"""One spelling for Hindi typed in Latin letters. A module of its own because the tool that makes the lists needs it."""
+"""How words are spelled. A module of its own because the tools that make the lists of `word_lists.py` need it."""
 
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 
 SAME_SOUND = [
     pair.split(":")
@@ -17,3 +18,10 @@ def fold(word: str) -> str:
     for typed, one in SAME_SOUND:
         word = word.replace(typed, one)
     return DOUBLE.sub(r"\1", word)
+
+
+def made_from(words: Iterable[str]) -> set[str]:
+    """Words for who does something: "preparer" from "prepare", "implementers", "mitigator"."""
+    verbs = [w for w in words if not w.endswith(("s", "ing", "ed", "er", "y"))]  # not "kissing"
+    out = {w.removesuffix("e") + end for w in verbs for end in ("er", "ers")}
+    return out | {w[:-1] + end for w in verbs if w.endswith("ate") for end in ("or", "ors")}

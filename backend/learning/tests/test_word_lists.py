@@ -5,13 +5,15 @@ from distill_learning.names import narrowed
 from distill_learning.word_lists import CALLED, NO_NAME, builds, in_hindi, is_hindi, is_little_hindi, too
 
 
-@pytest.mark.parametrize("word", ["provider", "lenders", "preparer", "policyholder", "firefighters", "verifier"])
+@pytest.mark.parametrize(
+    "word", ["provider", "lenders", "preparer", "policyholder", "firefighters", "verifier", "implementers"]
+)
 def test_a_word_for_what_people_do_is_no_name(word):
     assert word in NO_NAME
 
 
 @pytest.mark.parametrize(
-    "word", ["hicks", "weaver", "glover", "carver", "samer", "tamer", "singer", "poppy", "serenity"]
+    "word", ["hicks", "weaver", "glover", "carver", "samer", "tamer", "singer", "poppy", "serenity", "kissinger"]
 )
 def test_a_name_that_only_looks_made_from_a_word_is_one(word):
     assert word not in NO_NAME
@@ -62,6 +64,9 @@ def test_whether_the_words_around_are_hindi(text, hindi):
         ("we train [staff with cybersecurity duties] twice", []),
         ("help for [families with young children] is new", []),
         ("[3 young tenants] called", []),
+        ("for each [qualifying person(s)] you list", []),
+        ("the [training implementers] meet", []),
+        ("[You’re special] is one of the tricks", []),
         ("[housekeeper] ko kab paise dene hain", []),
         # Words in a Hindi sentence
         ("[maine] kal form bhara tha", []),
@@ -106,3 +111,10 @@ def test_somebody_beside_such_a_word_stays(text):
 def test_a_full_name_in_a_hindi_sentence_stays_whole(name):
     text = f"kal {name} se baat hui thi"
     assert narrowed(text, 4, 4 + len(name)) == [(4, 4 + len(name))]
+
+
+def test_a_finding_of_any_shape_is_no_trouble():
+    text = "kal 98765 ka phool, Mr. Seller's & 'Raj' (ne) kaha:\n— PDP! क्या baby को -5 .  ka's the"
+    for start in range(len(text)):
+        for end in range(start + 1, len(text) + 1):
+            assert all(start <= a < b <= end for a, b in narrowed(text, start, end))

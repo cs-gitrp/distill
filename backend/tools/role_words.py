@@ -1,6 +1,6 @@
 """List the words for people by what they do or are: "warden", "policyholder". Makes `distill_learning/role_words.txt`.
 
-    python -I tools/role_words.py <open-english-wordnet folder> <given.tsv> <family.tsv> <indians.tsv> <census> \\
+    python tools/role_words.py <open-english-wordnet folder> <given.tsv> <family.tsv> <indians.tsv> <census> \\
         <babynames.tsv> <ordinary_words.txt> > <out>
 
 - The words: Open English WordNet 2024 (CC BY 4.0), the nouns it files under "person", without names and what is
@@ -19,6 +19,7 @@ import re
 import sys
 from pathlib import Path
 
+from distill_learning.spelling import made_from
 from ordinary_words import NO_NAME_GIVEN, census, children, counts, indians, is_first_name, uses
 
 PERSON = 18  # the number of the file "noun.person" in WordNet
@@ -55,14 +56,16 @@ def main() -> None:
     too = sorted(w for w in words.difference(nobody) if first.get(w) == PERSON)
     used = uses(sys.argv[1])
     names = [w for w in too if is_first_name(kids[w], given[w], begins[w], used[w])]
-    made = {w + "s" for w in nobody} | {w + end for w in unused if w.endswith("e") for end in ("r", "rs")}
-    made |= {w[:-1] + end for w in unused if w.endswith("ate") for end in ("or", "ors")}
-    looks_made = sorted(w for w in made.difference(nobody, unused) if not hardly_anybody(w, 100))
+    many = {w + "s" for w in nobody}
+    fine = set(filter(lambda w: hardly_anybody(w, 100), many))
+    anybody = {w for people in (given, family, begins, kids) for w, n in people.items() if n > 5} | {*last}
+    looks_made = (many - fine) | (made_from(unused) & anybody - fine)
+    others = sorted(looks_made.difference(nobody, unused))
     print(HEADER)
     print("\n[hardly anybody is called this]", *nobody, sep="\n")
     print("\n[people are called this too]", *too, sep="\n")
     print("\n[of these, a first name more than a word]", *names, sep="\n")
-    print("\n[names that look made from another word]", *looks_made, sep="\n")
+    print("\n[names that look made from another word]", *others, sep="\n")
 
 
 if __name__ == "__main__":

@@ -8,7 +8,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
-from distill_learning.spelling import fold
+from distill_learning.spelling import fold, made_from
 
 # The model calls every word for a person a name: "you", "user", "staff". Replacing those garbles an app's instructions
 # and hides nobody, so a finding made only of these is dropped. Nothing that is also somebody's name belongs here.
@@ -75,10 +75,8 @@ ALSO_WORDS = frozenset(
     """.split()
 )
 ALSO_WORDS |= MANY - LITTLE - ROLES
-# Hardly anybody is called one of these: "provider", "lenders", and "preparer", which is on no list
-MADE = {word + end for word in NOBODY if word.endswith("e") for end in ("r", "rs")}
-MADE |= {word[:-1] + end for word in NOBODY if word.endswith("ate") for end in ("or", "ors")}
-MADE -= LOOKS_MADE | ALSO_WORDS | RARELY
+# Hardly anybody is called one of these: "provider", "lenders", and "preparer" or "mitigator", which are on no list
+MADE = made_from(NOBODY) - LOOKS_MADE - ALSO_WORDS - RARELY
 NO_NAME = ROLES | LITTLE | NOBODY | ROLE | MADE
 AS_A_WORD = (ALSO_WORDS | RARELY | NOBODY) - LITTLE - ROLES
 # No family names, but not on the lists above either: what stands behind "price" in "price kitna hai" and "price can"
@@ -102,7 +100,7 @@ ROLE_OR_NOBODY = NO_NAME | ROLE_TOO
 NO_ROLE = NOBODY - PEOPLE
 # Little words inside a description, as in "I am a renter" and "both spouses"
 AROUND = frozenset("i'm am is are was were aren't isn't don't ex non yr yrs both else co".split())
-NUMBERS = frozenset("one two three four five six seven eight nine ten eleven twelve".split())
+NUMBERS = frozenset("one two three four five six seven eight nine ten eleven twelve zero".split())
 # Looked for in small letters even if the model sees nobody. Not "sang" or "found", which stand where "says" does
 CALLED = (FIRST_NAMES | ROLE_NAMES) - LITTLE - ROLES - ROLE - NO_FAMILY - AROUND - NUMBERS
 HINDI_LITTLE = frozenset("ka ki ke ko ne se me mein mai par pe hi bhi to hai hain ho hoon tha thi ek do aur ya".split())
