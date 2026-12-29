@@ -97,9 +97,10 @@ async def stored(run: str):
 
 
 @model.get("/window/nameless")
-async def nameless():
+async def nameless(since: float):
     with duckdb.connect(DB) as db:
-        return db.execute("SELECT count(*) FROM requests WHERE run_id IS NULL OR run_id[1:2] = 's_'").fetchone()[0]
+        nobodys = "run_id IS NULL OR run_id[1:2] = 's_'"
+        return db.execute(f"SELECT count(*) FROM requests WHERE started_at >= ? AND ({nobodys})", [since]).fetchone()[0]
 
 
 @model.post("/window/codes")
