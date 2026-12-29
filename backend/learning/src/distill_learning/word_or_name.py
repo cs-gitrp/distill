@@ -250,7 +250,9 @@ def is_term(text: str, start: int, end: int) -> bool:
     then = re.match(r" ([A-Z][a-z]+)\b", text[end : end + 30])
     if then and (low := then[1].lower()) in NO_NAME and low not in PEOPLE and low not in LITTLE:
         return True
-    if text[start:end].lower() in ROLE_TOO and (m := re.search(r"\b([A-Z][a-z]+) $", text[max(0, start - 30) : start])):
+    if text[start:end].lower() in ROLE_TOO and (
+        m := re.search(r"\b([A-Z][a-z]+)\s+$", text[max(0, start - 30) : start])
+    ):
         return ((low := m[1].lower()) in NO_NAME or too(low)) and low not in LITTLE and low not in CALLED
     before = re.search(r"\b([A-Z][a-z]+)(?:,| and| or|, and|, or) $", text[max(0, start - 40) : start])
     after = re.match(r"(?:,| and| or|, and|, or) ([A-Z][a-z]+)\b", text[end : end + 40])

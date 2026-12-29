@@ -202,3 +202,8 @@ def test_what_the_model_sees_stays_hidden_where_nothing_says_it_is_a_word(name, 
 def test_a_term_the_model_takes_for_somebody_is_not_hidden():
     text = "Our values are Teamwork, Courage and Kindness. Which value comes after Courage in the handbook?"
     assert Scrubber(NameFinder(Sees("Courage")), b"0" * 32).find(text) == []
+
+
+@pytest.mark.parametrize("text", ["Contact\nBusiness \nLeader:\nPhone", "Contact: Business Leader, phone"])
+def test_a_title_over_two_lines_is_not_cut_in_the_middle(text):
+    assert Scrubber(NameFinder(Sees(r"Business\s+Leader")), b"0" * 32).find(text) == []

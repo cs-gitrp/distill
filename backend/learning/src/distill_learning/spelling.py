@@ -21,7 +21,7 @@ def fold(word: str) -> str:
 
 
 def made_from(words: Iterable[str]) -> set[str]:
-    """Words for who does something: "preparer" from "prepare", "implementers", "mitigator"."""
+    """Words for who does something: "preparer" from "prepare", "implementers", "mitigator", "requestor"."""
     verbs = [w for w in words if not w.endswith(("s", "ing", "ed", "er", "y"))]  # not "kissing"
     out = {w.removesuffix("e") + end for w in verbs for end in ("er", "ers")}
-    return out | {w[:-1] + end for w in verbs if w.endswith("ate") for end in ("or", "ors")}
+    return out | {w.removesuffix("e") + end for w in verbs if w.endswith(("ate", "t")) for end in ("or", "ors")}

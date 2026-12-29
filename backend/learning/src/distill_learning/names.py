@@ -74,7 +74,7 @@ TWO_SMALL = re.compile(
     r"([a-z]{3,}) ([a-z]{3,})(?![\w@/'’-])"
 )
 BEGINS = re.compile(r"(?:^|[.!?:|>\n•*\"“(\[])\s*$")  # a sentence
-FIRST_NAME = re.compile(r"(?<![\w'’-])([A-Z][a-z]{2,}) $")
+FIRST_NAME = re.compile(r"(?<![\w'’-])([A-Z][a-z]{2,}) \Z")
 DOES = re.compile(r"(?:['’]s| (?:is|was|has|had|says|said|asks|asked|wants|told|called|signed|sent|lives|works)\b)")
 ONE_OF = re.compile(r"\b(?:an?|the|each|every|any|no|another|this|that)\s+$", re.I)
 GOES_ON = re.compile(
@@ -84,6 +84,7 @@ GOES_ON = re.compile(
 INITIAL = re.compile(r"\b[A-Z]\.")
 TITLED = re.compile(r"\b(?:mrs?|ms|miss|mx|dr|prof|shri|shree|smt|kumari)\.?\s+$", re.I)
 SHORT = re.compile("['’](?:s|re|ll|ve|d|m)?$")  # "you're"
+CUT = re.compile(r"(?<=[a-z])(?:-\s+|\xad\s*)(?=[a-z])")
 SPLIT = re.compile(r"[\s.,;:!?()\[\]{}\"“”/|*_#-]+")
 
 
@@ -166,6 +167,11 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
     nobody's name, and all are words."""
     if text.endswith("(s)", start, end):  # "qualifying person(s)"
         end -= 3
+    while start and text[start - 1].isalpha() and text[start].isalpha():  # the model saw "usiness Leader"
+        start -= 1
+    whole = CUT.sub("", text[start:end])  # "a qualify-⏎ing person" in a document
+    if len(whole) < end - start and (is_nobody(whole) or is_description(whole, 0, len(whole))):
+        return []
     if TITLED.search(text[max(0, start - 12) : start]) or INITIAL.search(text[start:end]):  # "Mr Seller", "A. Seller"
         return [(start, end)]
     if text[start:end].casefold() in NO_ROLE and Around(text).clearly(start, end):
@@ -189,12 +195,19 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
             return is_little_hindi(low, after[a]) or (is_hindi(low) and not person)
 
         names = [(a, b) for a, b in names if not only_a_word(a, b)]
-    whole = len(names) > 1 and not any(w in HINDI_LITTLE or builds(w) for _, _, w in words)  # not "kamal ka phool"
-    if whole or (names and capitals):
+    full = len(names) > 1 and not any(w in HINDI_LITTLE or builds(w) for _, _, w in words)  # not "kamal ka phool"
+    if full or (names and capitals):
         return [(start, end)]
     if len(names) < len(words) and all(too(text[a:b].casefold()) for a, b in names):
-        around = Around(text)
-        return [place for place in names if not around.is_word(*place)]  # not "families with young children"
+        around, before = Around(text), {a: one for (_, _, one), (a, _, _) in pairwise(words)}
+
+        def is_left(a: int, b: int) -> bool:
+            """Not "two or more persons", "families with young children"."""
+            low = text[a:b]
+            called = not low.islower() or low in CALLED or of_nature(low)
+            return not around.is_word(a, b) and (called or (before.get(a) in PEOPLE and low not in NO_FAMILY))
+
+        return [place for place in names if is_left(*place)]
     return [(start, end)]
 
 

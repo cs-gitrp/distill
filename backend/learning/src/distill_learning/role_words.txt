@@ -6831,6 +6831,7 @@ alcover
 badger
 bater
 baters
+bator
 belonger
 biber
 bider
@@ -6865,6 +6866,7 @@ coger
 colder
 coler
 comber
+contractor
 coper
 counts
 cower
@@ -6918,6 +6920,7 @@ furer
 gager
 gaiter
 gaiters
+gaitor
 gamer
 gasper
 gelder
@@ -6963,6 +6966,7 @@ leaster
 leaver
 leger
 lester
+lestor
 liter
 loomer
 loper
@@ -6977,6 +6981,7 @@ meter
 milder
 minder
 minter
+mintor
 mister
 moder
 molder
@@ -6990,6 +6995,7 @@ pader
 paider
 painter
 paras
+pastor
 paver
 peever
 pender
@@ -6997,6 +7003,7 @@ penders
 perker
 pester
 pinter
+pintor
 poser
 prober
 proper
@@ -7057,6 +7064,7 @@ somer
 somers
 sooter
 soper
+sortor
 sowers
 spender
 spiller
@@ -7075,12 +7083,14 @@ swiller
 swisher
 tabler
 tainter
+taintor
 tamer
 taper
 tasker
 teamer
 tempier
 texter
+textor
 thater
 thresher
 thrower
@@ -7113,5 +7123,6 @@ whisker
 whooper
 witcher
 woker
+wontor
 yaker
 yeter

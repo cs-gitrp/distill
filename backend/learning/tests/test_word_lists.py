@@ -66,6 +66,10 @@ def test_whether_the_words_around_are_hindi(text, hindi):
         ("[3 young tenants] called", []),
         ("for each [qualifying person(s)] you list", []),
         ("the [training implementers] meet", []),
+        ("care for the [qualify-\ning person] at home", []),
+        ("many of the [em\xad\nployer] pay", []),
+        ("[two or more qualifying persons] live there", []),
+        ("R[ohan Moyo] called", ["Rohan Moyo"]),
         ("[You’re special] is one of the tricks", []),
         ("[housekeeper] ko kab paise dene hain", []),
         # Words in a Hindi sentence
@@ -117,4 +121,4 @@ def test_a_finding_of_any_shape_is_no_trouble():
     text = "kal 98765 ka phool, Mr. Seller's & 'Raj' (ne) kaha:\n— PDP! क्या baby को -5 .  ka's the"
     for start in range(len(text)):
         for end in range(start + 1, len(text) + 1):
-            assert all(start <= a < b <= end for a, b in narrowed(text, start, end))
+            assert all(a < b <= end for a, b in narrowed(text, start, end))
