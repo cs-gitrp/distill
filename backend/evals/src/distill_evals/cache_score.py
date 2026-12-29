@@ -17,10 +17,11 @@ def most(k: int, n: int, sure: float = 0.95) -> float:
     enough to be believed."""
     if k >= n:
         return 1.0
+    ways = [math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) for i in range(k + 1)]
     low, high = 0.0, 1.0
     for _ in range(60):
-        p = (low + high) / 2
-        few = math.fsum(math.comb(n, i) * p**i * (1 - p) ** (n - i) for i in range(k + 1))
+        p = (low + high) / 2  # in logarithms: from 1,030 on, the ways to pick half of them are more than a float holds
+        few = math.fsum(math.exp(w + i * math.log(p) + (n - i) * math.log1p(-p)) for i, w in enumerate(ways))
         low, high = (p, high) if few > 1 - sure else (low, p)
     return high
 

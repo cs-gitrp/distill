@@ -3,7 +3,8 @@
 #
 # On a processor: a small model answers first, and a table of doubt decides which answers the original gives after all.
 # The jobs are cut from LLMRouterBench's archive, which `router_jobs.py` reads as it comes and checks by its sha256.
-# `PART` is `practice` or `exam`. The exam's bars are in `evals/bars/2026-12-29-phase4-s4-router.json`.
+# `PART` is `practice`, `exam` or `rehearsal`, which is made up in the exam's shapes. The exam's bars are in
+# `evals/bars/2026-12-29-phase4-s4-router.json`.
 
 # %%
 DISTILL = "main"
@@ -37,6 +38,9 @@ run(
 
 # %%
 PYTHON = f"cd {W}/distill/backend && .venv/bin/python"
-run(f"curl -sSfL --retry 3 {ARCHIVE} | (cd {W}/distill/backend && .venv/bin/python -I tools/router_jobs.py {W}/jobs)")
+jobs = f"curl -sSfL --retry 3 {ARCHIVE} | (cd {W}/distill/backend && .venv/bin/python -I tools/router_jobs.py {W}/jobs)"
+if PART == "rehearsal":
+    jobs = f"{PYTHON} tools/router_rehearsal.py {W}/jobs/rehearsal"
+run(jobs)
 without = f"--without {W}/jobs/practice" if PART == "exam" else ""
 run(f"{PYTHON} tools/measure_router.py {W}/jobs/{PART} {OUT}/router-{PART}.json --seed {SEED} {without}")

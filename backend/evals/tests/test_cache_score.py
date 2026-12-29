@@ -14,6 +14,13 @@ def test_the_bound_is_as_wide_as_it_says():
     assert (1 - p) ** 50 + 50 * p * (1 - p) ** 49 == pytest.approx(0.05)
 
 
+def test_the_bound_holds_for_thousands():
+    """A router's exam stopped here: half of 1,731 can be picked in more ways than a float can count."""
+    assert most(1731 - 40, 1731) == pytest.approx(1 - 40 / 1731, abs=0.008)
+    assert most(865, 1731) == pytest.approx(0.5 + 1.645 * 0.5 / 1731**0.5, abs=0.001)
+    assert most(100_000 - 1, 100_000) < 1.0
+
+
 def test_three_answers():
     assert answer(0.002, 0.0097) == "passed"
     assert answer(0.0041, 0.0128) == "can't tell"

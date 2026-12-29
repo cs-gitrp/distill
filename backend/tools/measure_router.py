@@ -117,13 +117,19 @@ def rounds(questions: list[str], original: list[Told], small: list[Told], seed: 
     asked[:, PLACES:] = 0
     asked_counts[:, OF_ANSWER:] = 0
     price = np.array([[(x and x[1]) or 0.0 for x in one] for one in (original, small)], dtype=float)
-    kept, lots, before, bad, bad_lots, bad_before, broken, saved = [], [], [], [], [], [], [], []
+    kept, lots, before, bad, bad_lots, bad_before, saved = (list[float]() for _ in range(7))
+    broken: list[bool] = []
     for r in range(ROUNDS):
         drawn = np.random.default_rng([seed, r])
         order = drawn.permutation(len(questions))
         cut = int(SEEN * len(order))
         shadow, live = order[:cut], order[cut:]
         learn, unread = shadow[could_read[shadow]], int((~could_read[shadow]).sum())
+        if not len(learn):  # nothing to learn from: the original answers everything, whoever routes
+            for none in (kept, lots, before, bad, bad_lots, bad_before):
+                none.append(0.0)
+            broken.append(False)
+            continue
         names = [str(i) for i in learn]
         got = learn_from(words[learn], counts[learn], worse[learn], names, unread)
         early = learn_from(asked[learn], asked_counts[learn], worse[learn], names, unread).risk

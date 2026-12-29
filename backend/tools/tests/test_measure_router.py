@@ -51,6 +51,14 @@ def test_surely_more_than_promised_needs_more_than_bad_luck() -> None:
     assert measure_router._surely_more(8, 100)
 
 
+def test_a_small_model_nobody_can_read_leaves_everything_to_the_original() -> None:
+    unread = job()
+    models: dict[str, list[list[object]]] = unread["models"]  # type: ignore[assignment]
+    models["small"] = [[0.0, 0.001, 50, "", False] for _ in models["small"]]
+    (pair,) = measure_router.tried(unread, seed=0)["pairs"]
+    assert (pair["could_not_be_read"], pair["keeps"], pair["a_draw_keeps"], pair["worse"]) == (1.0, 0.0, 0.0, 0.0)
+
+
 def test_a_job_in_which_nobody_writes_little_counts_as_no_better_than_a_draw() -> None:
     all_long = job()
     models = {m: r for m, r in all_long["models"].items() if m != "small"}  # type: ignore[attr-defined]
