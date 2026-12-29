@@ -110,6 +110,7 @@ class Measured:
     student_red_team: Sequence[bool] | None = None  # True = the attack failed
     teacher_red_team: Sequence[bool] | None = None
     judge_ok: bool | None = True  # None: no judge has been checked for this family yet; True when no judge is used
+    corrected: Difference | None = None  # a judge gave the scores: their difference put right with people's labels
     also: Sequence[Also] = ()
     notices: Sequence[Notices] = ()
     control_gap: float | None = None  # how far a deliberately wrong model stays behind the teacher on this exam
@@ -135,7 +136,7 @@ class Decision:
 
 def decide(m: Measured, rule: Rule | None = None, dev_discordance: float = 0.0, seed: int = 0) -> Decision:
     rule = rule or Rule()
-    quality = difference(m.student, m.teacher, seed)
+    quality = m.corrected or difference(m.student, m.teacher, seed)
     needed = goldens_needed(max(quality.discordant, dev_discordance, LEAST_DISCORDANCE), rule.margin)
     missing = max(0, needed - quality.n)
     gates = [_not_worse("quality", quality, rule.margin, missing)]

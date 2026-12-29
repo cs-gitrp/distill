@@ -24,6 +24,11 @@ nothing, so they aren't in the product any more (ADR-0012).
 `2026-12-26-engineer-made-up.json`: whether the Engineer keeps the rules and chooses well, on 300 invented jobs in an invented
 lab. No model was trained, so it is no evidence about real ones.
 
+`2026-12-26-p3-judging*.json`: whether the arithmetic behind the judges holds, on made-up judges whose truth is known.
+They say nothing about a real one. The first file scores the code before a review, which then found cases that nobody
+had tried and that code got wrong: few conversations, and labels that had already chosen the judge. `-2` scores the
+repaired code with those cases, and is the one that counts.
+
 `2026-12-26-teacher-opinion-cases.json`: the teacher itself, asked the four must-pass cases on which people may disagree. It
 passes all four, 12 times of 12, so they count for a student as well.
 
