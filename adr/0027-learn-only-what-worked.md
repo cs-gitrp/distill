@@ -9,7 +9,8 @@ and costs a sixth, but finds the exact answer 5.9 points less often than its tea
 the 36 must-pass cases fail. Reading those mistakes shows one pattern. When a question points back ("Is **that** a
 reasonable recommendation?", "**which** would you pick?"), it hands the question on as it came.
 
-It learned that from us. Of the 929 training questions 518 point back, and in 175 of these (34%) the teacher filled in
+Our lessons didn't cure it. (The untrained model does the same, word for word in three of those four cases, so it isn't
+only copied from the teacher, as we first thought.) Of the 929 training questions 518 point back, and in 175 of these (34%) the teacher filled in
 nothing: "Does that mean even occasional personal use disqualifies the deduction?" came back unchanged. The prompt
 allows it, for questions that stand alone, and the teacher takes the easy way out. A small model that copies a
 teacher copies that first, because it is the easiest thing to learn.
@@ -59,6 +60,9 @@ tried. Which one goes on is decided by the rule of [ADR-0025](0025-two-students-
 - What the search is good at gets into the lessons: a rewrite that is right, but that DocuMind's search handles badly, is
   left out. For this job that is what we want. For another app the lessons would have to be chosen again.
 - The notes are the teacher's as well. Where it misreads a question, the note is wrong and mostly no candidate finds its
-  words, so the question drops out.
+  words, so the question drops out. How often that is: of 40 notes of the first round's development questions, read by hand
+  after its exam, 29 marked words that answer the question, 5 in part and 6 didn't. The new exam has notes of the same
+  kind. They are the same for every model, so they favour none, but they make every difference on the exact answer look
+  about a seventh smaller than it is. The plan says so before the training.
 - Hindi and Hinglish questions are translated before the search, by the teacher's model as in the app. They get the same
   treatment, and there are few of them (about one in eight).
