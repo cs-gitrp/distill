@@ -210,8 +210,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [x] L1/S5 answer cache for the same request. For other wordings, rules were tried, passed their bar (0 of 771 near-misses
       wrong) and found 3 of 337 rewordings somebody else had written, so they were taken out (ADR-0012)
 - [x] L2 cheaper-model rung (price, companies and terms first, then the same questions as everybody). In the ledger for the
-      first slice: skipped. 5 of 12 offers are cheap enough and none may be asked yet; a yes from DocuMind's owner to one
-      of them opens it again
+      first slice: skipped. 5 of 12 offers are cheap enough and none may be asked yet; DocuMind's owner
+      said yes to two of them on 29 Dec, not to a bill yet: that opens it again
 - [x] L3 GEPA rung. In the ledger for the first slice: missed. 5.9 points behind on the exact answer (limit 5), 26 of 36
       must-pass cases, and too slow
 - [ ] L6 tutor

@@ -10,8 +10,11 @@ The Proof page shows only cards made from these files. Home also shows a simulat
 says so.
 
 `2026-12-29-documind-rewrite-e2d40fea1f81.json`: **the first trained small model, turned down.** It was to rewrite DocuMind's
-follow-up questions in the place of gpt-oss-20b. 3.8 points behind (1.3 to 6.4) where it had to be surely under 3, and
-4 of 36 must-pass cases broken; the cost (16%) and the time (95% of the original's) were met. The card is in `cards/`.
+follow-up questions in the place of gpt-oss-20b. It broke 4 of 36 must-pass cases, and that is the no.
+On quality alone it would have been "can't tell": 3.8 points behind (1.3 to 6.4) where it had to be surely under 3. The
+cost (16%, on a machine that is always busy) and the time (95% of the original's, one question at a time) were met. The
+same gpt-oss-20b wrote the conversations, marked the exact answers, taught the student and sat the exam as the original,
+so where that model errs by habit, the exam may not see it. The card is in `cards/`.
 
 `2026-12-26-c4-second-set.json` scores today's scrubber on a second set that its builder had not opened: both bars met.
 `2026-12-26-c4-names-that-are-words.json` is about people called Lucky or Star: **one bar of the three is missed**, for

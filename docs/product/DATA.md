@@ -32,7 +32,8 @@ the seeded PII set and spike A's chat set. **Planned:** the other rows. No trace
 
 ## 2. Models
 
-**In use:** GLiNER (the scrubber) and Qwen3.5-2B (the first student, not trained on recorded work yet). Spike A also
+**In use:** GLiNER (the scrubber), gpt-oss-20b (the original, and the teacher) and Qwen3.5-0.8B and 2B (the first two
+students, trained on recorded work on 28 Dec 2026; the 0.8B was turned down). Spike A also
 tried Qwen3.5-4B, Gemma 4 E2B and Qwen3-4B-Instruct-2507, spike B Qwen3.5-9B. **Planned:** the others.
 
 | Model | Link | Licence | Role | Production implication |

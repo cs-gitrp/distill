@@ -617,8 +617,10 @@ finished set, DVC and the review queue.
 
 **Built:** the cache ([ADR-0012](../../adr/0012-the-answer-cache.md)), rungs 1 and 2
 ([ADR-0024](../../adr/0024-fixes-without-training.md)) and the SFT job (§7.12). In the ledger for the first slice: rung 1
-skipped, because none of the models that are cheap enough may be asked yet; rung 2 missed, 5.9 points behind on the exact
-answer (limit 5) with 26 of 36 must-pass cases right. The SFT job hasn't run for real. **Planned:** GRPO, OPD, and a
+skipped, because none of the models that are cheap enough might be asked (two may be since 29 Dec, once somebody pays for
+the questions); rung 2 missed, 5.9 points behind on the exact
+answer (limit 5) with 26 of 36 must-pass cases right. The SFT job trained the first two students on 28 Dec;
+the one that sat the exam was turned down ([EVALS §9.1](EVALS.md)). **Planned:** GRPO, OPD, and a
 runner that climbs by itself; today each rung is started by hand.
 
 Order: **cache → cheaper existing model → prompt optimisation → SFT → GRPO → OPD.** Rules:
@@ -771,7 +773,8 @@ has to pass (`agreement.py`), rates with its mistakes taken out by other labels 
   hybrid (Gated DeltaNet) architecture in the pinned vLLM before relying on it; SGLang is the alternative.
 - **Quantisation:** AWQ (4-bit) for GPU, GGUF (Q4_K_M / Q5_K_M) for CPU via llama.cpp. A quantised build ships only if it
   is within 1 point of fp16 on the golden set.
-- **Which way is quick enough on one T4:** none yet. 16 setups of vLLM and llama.cpp with untrained models were timed
+- **Which way is quick enough on one T4:** the 0.8B with short replies in llama.cpp, one question at a time: 0.182 s
+  (29 Dec, after training). The 2B needs 0.32 s. Before that, 16 setups of vLLM and llama.cpp with untrained models were timed
   against the registered limit of 0.211 s ([results](../../results/2026-12-26-serving-speeds.json)). Best for the 2B:
   0.347 s. Best for the 0.8B: 0.237 s. So two sizes are trained, replies are made shorter (next point), and a rule picks who
   sits the exam ([ADR-0025](../../adr/0025-two-students-and-shorter-replies.md)).

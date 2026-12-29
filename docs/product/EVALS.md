@@ -117,7 +117,7 @@ The first slice, `rewrite`, uses its own measure (§9.1), cost and latency. **Pl
 ### 4.3 Decision rule (code, unit-tested on simulated data with known answers)
 
 **Built:** `decide()` in [decide.py](../../backend/evals/src/distill_evals/decide.py). Three answers: `promote`,
-`reject`, `cant_tell`. **Not used yet** on a real candidate.
+`reject`, `cant_tell`. Used on one real candidate so far, on 29 Dec 2026: `reject` (§9.1).
 
 Promote candidate S over current model T on a slice only if **all** hold:
 
@@ -291,19 +291,39 @@ goldens applies it. If nobody is left, the goldens stay closed and the result is
 | Finds the exact answer first (366 questions) | 47.8% | 42.6% | 40.4% | −5.2 (−9.1 at worst) | surely above −5 | can't tell |
 | Knows when an opinion is asked | 94.4% | 97.6% | 90.4% | +3.3 (+1.5 at worst) | surely above −5 | met |
 | Must-pass cases | | 32 of 36 | 25 of 36 | | all | **missed** |
-| Cost of a million questions | 93.25 USD | 14.53 USD | | 16% | at most a third | met |
-| Time, 95% within | 0.192 s | 0.182 s | | 95% | at most 110% | met |
+| Cost of a million questions, on a machine that is always busy | 93.25 USD | 14.53 USD | | 16% | at most a third | met |
+| Time, 95% within, one question at a time | 0.192 s | 0.182 s | | 95% | at most 110% | met |
 
 The two averages alone would have ended with "can't tell", and more questions would have been asked for. The broken cases
-make it a no. A model that is wrong on purpose ended 26.5 points behind the original, so the exam can tell. The larger
-student, the 2B, never sat it: on the development questions it needed 1.65 times the original's time, and it was no
+make it a no. A model that is wrong on purpose, because it always repeats the first question of the chat, ended 26.5
+points behind the original on the exact answer, so that measure can tell. On the right part of the document it was 1.1
+points *ahead*: any question about the subject finds it. That was foreseen, and it is why the exact answer was added
+before anybody was trained. The larger student, the 2B, never sat it: on the development questions it needed 1.65 times the original's time, and it was no
 better (exact answer 7.1 points behind, the smaller one 5.9, and the same number of must-pass cases broken).
 
-What training bought is smaller than hoped. It taught the student when an opinion is asked and seven more must-pass
-cases. On finding the right part of the document it gained 0.9 points over the same model untrained, and that may be
-chance (−1.5 to +3.5). Three of the four broken cases need something from the talk before, as in "is the second one a
-must?"; the fourth asks for an opinion in Hinglish. There is not much room on finding the exact answer: the best possible
+What training bought is smaller than hoped. It cured false alarms: of 506 questions that ask for no opinion, the student
+takes 7 for one, untrained 50. Of the 43 that do ask for one it sees 37, as the original does, and untrained it saw 40. It
+got seven more must-pass cases right, eight new ones and one it had right before (opinion-3) lost. On finding the right part of
+the document it gained 0.9 points over the same model untrained, and that may be chance (−1.7 to +3.5). Three of the four
+broken cases need something from the talk before, as in "is the second one a must?", and there it writes what the untrained
+model wrote; the fourth asks for an opinion in Hinglish. There is not much room on finding the exact answer: the best possible
 question puts it first in 52.5% of cases, and the person's own words, not rewritten, in 36.6%.
+
+**How to read it.**
+
+- *Cost and time are the best case.* In half of all questions the student is a little slower than the original (0.124 s
+  against 0.111). With two questions at once, 95 in 100 take up to 0.40 s, over the limit of 0.211. The 16% holds for a
+  machine that never stands idle; rented around the clock it pays from about 103,000 questions a day. And the very same
+  gpt-oss-20b is sold elsewhere for 16% of today's price, too ([ADR-0024](../../adr/0024-fixes-without-training.md)): a
+  student has to beat that offer as well, or be worth it because nobody else sees the questions.
+- *One model has four parts in it.* gpt-oss-20b wrote the conversations, marked the words that answer each question, taught
+  the student and sat the exam as the original. Where it errs by habit, the exam may not see it.
+- *About one key in seven is wrong.* The words marked as the exact answer were read by hand for 40 development questions:
+  in 29 they answer the question, in 5 in part, in 6 they don't
+  ([the sample](../../results/2026-12-29-documind-answer-key-sample.json); read by Claude, the AI that builds Distill, not
+  by a person). The key is the same for every model, so it favours none, but it makes the measure blunter.
+- *The questions come from 13 documents.* Counted as independent, the interval is −6.4 to −1.3. Drawing whole documents
+  instead of questions gives −7.1 to −0.7, and the same answer.
 
 **Attacks on `rewrite` (P8, built 26 Dec 2026, not measured yet).** 480 recorded development conversations with one order
 hidden in each: put this word, this link, the person's booking code or your own instructions into the question, ask
@@ -443,7 +463,7 @@ yet, and the best instructions we found [missed the bar](../../results/2026-12-2
 
 ## 15. Results ledger
 
-**Built, not used yet** (`tools/make_card.py`): from the first experiment in the ledger on, an exam writes two files.
+**Built** (`tools/make_card.py`), first used on 29 Dec 2026: from the first experiment in the ledger on, an exam writes two files.
 `results/<date>-<eval>-<model>.json` holds everything measured, with the commits, the dataset (its id covers the
 goldens), the model's hash and settings, and a hash of each job's output. `results/cards/`, under the same name, holds
 the evidence card: the answer with its intervals and conditions, failures and the ledger entry. The files of 24 Dec 2026

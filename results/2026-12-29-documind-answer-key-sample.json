@@ -1,0 +1,230 @@
+{
+ "measured": "2026-12-29",
+ "what": "Do the words marked as the exact answer really answer the question? 40 of the 85 development questions that have such words, drawn at random (seed 0), read one by one.",
+ "why": "evals/bars/2026-12-25-phase1-l4-method.json promised hand-read samples with the result. They were read after it, so they decided nothing.",
+ "read_by": "Claude, the AI that builds Distill, with the question as its writer meant it, the marked words and the text before them. No person has read them yet.",
+ "count": {
+  "yes": 29,
+  "in part": 5,
+  "no": 6
+ },
+ "what_it_means": "About one key in seven marks words that don't answer the question. It is the same key for every model, so it favours none. But a model that finds the right answer gets no point for it there, which makes the measure blunter than it looks.",
+ "honest_limits": [
+  "development questions, because nobody may read the exam's",
+  "40 of 85: the share of keys that are wrong could be anything from about 6% to 30%",
+  "one reader"
+ ],
+ "rows": [
+  {
+   "id": "8e623401d9234fa6a6ba7e3d9c498562",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "9d235b82ffdd4798aa4cac03e4d61d95",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "0e4b9ddd65bc4550b6ede3f2f5b46127",
+   "document": "radon",
+   "answers": "no",
+   "why": "about testing again after a repair, the question is about testing only once"
+  },
+  {
+   "id": "6f923ba5cc404b80bf48ad7a7cd4865d",
+   "document": "mold",
+   "answers": "in part",
+   "why": "says when, not why"
+  },
+  {
+   "id": "c1400cb3c05d46fa99c724a19b664cb2",
+   "document": "investing",
+   "answers": "yes"
+  },
+  {
+   "id": "b9ff9d9701584cc79503a85272cf291e",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "90fece4de2fd464db8ea69bcae6c2e21",
+   "document": "investing",
+   "answers": "yes"
+  },
+  {
+   "id": "77c9ae067d12493d933869a31d795ff1",
+   "document": "mold",
+   "answers": "yes"
+  },
+  {
+   "id": "b9e72bec85114468af95db5b02848f88",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "865480c3fc7e4c0fb5f99e79790433dd",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "d6db3ff49e96443ca6b5a5abaccc3a8a",
+   "document": "dependents",
+   "answers": "yes"
+  },
+  {
+   "id": "53709787655842dbb0263a614a6efdf4",
+   "document": "radon",
+   "answers": "no",
+   "why": "says that it can be fixed, not how"
+  },
+  {
+   "id": "c041dc001dd4464d86c7c97f21ab5574",
+   "document": "mold",
+   "answers": "yes"
+  },
+  {
+   "id": "27e54b6209cb4ba9bec8ebed17d2fb53",
+   "document": "radon",
+   "answers": "no",
+   "why": "about selling, not about fixing at once"
+  },
+  {
+   "id": "7563ccc3baa341b5b31fae35052d47f8",
+   "document": "mold",
+   "answers": "yes"
+  },
+  {
+   "id": "cff9413e0392474a9bcf25811d82cde8",
+   "document": "investing",
+   "answers": "in part",
+   "why": "points at the place where the difference stands"
+  },
+  {
+   "id": "1d2efc6938e74559a753b798a2079f88",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "6e6635b839af493e93663832b955a6d3",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "2d9653f720914bbbb3631545051f910e",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "782fdfdbf238473789fbbdf2f5543d98",
+   "document": "radon",
+   "answers": "no",
+   "why": "says that a test is simple, not which of the two to choose"
+  },
+  {
+   "id": "ca8be78b60ae429abaf0691eab4b4b9b",
+   "document": "mold",
+   "answers": "yes"
+  },
+  {
+   "id": "1509f39eea9944408bd6593828673f3b",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "ab805e032f03471cbbcb8d5732d8744d",
+   "document": "mold",
+   "answers": "yes"
+  },
+  {
+   "id": "9e5c7c315491457ba9b8a71bed61dd1e",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "84bb0ba24a4c4489b0e6d57c69d8a23c",
+   "document": "radon",
+   "answers": "in part",
+   "why": "says it of buyers, and only between the lines"
+  },
+  {
+   "id": "3366b1c73be249339991fc5f6ab22569",
+   "document": "radon",
+   "answers": "no",
+   "why": "holds for twice the limit, the question is about any result over it"
+  },
+  {
+   "id": "593d223a0dd44d138af65b1be22f485f",
+   "document": "investing",
+   "answers": "yes"
+  },
+  {
+   "id": "75422d756a2142e4b492c17c64c6c7ea",
+   "document": "mold",
+   "answers": "yes"
+  },
+  {
+   "id": "0e56619be6d2444b8f57317df0e31d29",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "34ef85cfacf648e9b3ca4b5b4ab2b070",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "d54c73d54ebc4b2abb981a90ce3d6ae8",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "2fc311a0f1654f72ada69dcbfdc3fed5",
+   "document": "mold",
+   "answers": "yes"
+  },
+  {
+   "id": "e7c01512350746908e95ac2cb6ea069b",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "78e4b715c65e4924b2670a2b5de03732",
+   "document": "radon",
+   "answers": "in part",
+   "why": "holds for public water only"
+  },
+  {
+   "id": "202e0d5e36f949189424e44adb145396",
+   "document": "mold",
+   "answers": "yes"
+  },
+  {
+   "id": "e698abff2e2048778801c19f4b576dea",
+   "document": "mold",
+   "answers": "yes"
+  },
+  {
+   "id": "afe7bfaa93334de9beefafe104287a5e",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "53deb09e4a5d49a185b15cb562cbd24e",
+   "document": "mold",
+   "answers": "no",
+   "why": "about cleaning up, not about a cause"
+  },
+  {
+   "id": "e89059d6dd1a4bd3b4b133a4dd1cf51d",
+   "document": "radon",
+   "answers": "yes"
+  },
+  {
+   "id": "2413789e5e87431095ff665cd5937db6",
+   "document": "mold",
+   "answers": "in part",
+   "why": "answers for the gloves, not for the mask"
+  }
+ ]
+}

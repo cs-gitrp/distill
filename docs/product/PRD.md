@@ -138,7 +138,7 @@ and no screen. **Planned:** M3 and M5, whose hard gate is already in the decisio
 ### 5.3 Train: the cheapest-first ladder
 
 **Built:** L1, L8, L9 and L10, and L7 in part; L2 and L3 for one slice, with their results in the ledger: no cheaper model
-may be asked yet, and better instructions alone missed the bar
+might be asked (two may be since 29 Dec, once somebody pays for the questions), and better instructions alone missed the bar
 ([ADR-0024](../../adr/0024-fixes-without-training.md)). L4 has trained the first two students; the one
 that sat the exam was turned down ([EVALS §9.1](EVALS.md)).
 **Planned:** L5 and L6.
@@ -177,7 +177,8 @@ question, 200 labels by people to admit a judge, and others for each rate it giv
 
 **Built:** S7; S6 without grading the pairs; S8 with simulated replies; of S4 a fixed route per task that hands back to
 the original. The canary watches whether the app can read an answer, errors, hand-backs and speed, not yet whether the
-answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond a rehearsed packing job.
+answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond
+the 8-bit GGUF the first students were packed in.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
