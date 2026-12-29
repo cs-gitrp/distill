@@ -1,0 +1,20 @@
+{
+  "registered": "2026-12-29",
+  "phase": "7",
+  "adds_to": "2026-12-29-phase7-second-look.json",
+  "rule": "Written after the first rule had missed two of its three bars on the development questions, and before the new one met any question it is scored on. The bars are the same; none moves.",
+  "why": "The first rule only asked whether two answers were far apart. The new one asks for the place that a live answer would have taken among all answers of the exam, from 0 (less alike than any) to 1, with the middle at 0.5.",
+  "how_it_decides": "For each field of a reply, the mean place of the last 20, 50 and 200 looks is compared with 0.5. It may be 0.01 lower. When it is lower than that by so much that chance does it once in 10,000 times (a normal approximation, with the size of the exam counted in), the rollout ends. Once a model answers everybody the same takes once in a million times. At least five looks are needed.",
+  "set": "The 549 goldens of the first round of DocuMind's rewriter, with the real answers of gpt-oss-20b and of Qwen3.5-0.8B at its exam, and of the model that is wrong on purpose. They were used up by that exam on 29 Dec 2026, and nobody has read them: the job gives back numbers only. Each of 1,000 trials splits them in two halves: one stands for the exam, the live answers are drawn from the other. The rule was built on the 128 development questions.",
+  "scored": "Once, by backend/tools/measure_second_look.py in a Kaggle job, seed 20261230, with the rule as it stands in the commit that the result names.",
+  "bars": [
+    {"id": "S7.good_model_sent_off", "metric": "trials in which the examined model itself is sent off within 500 looks", "op": "<=", "value": 0.01, "unit": "share", "measured_on": "Qwen3.5-0.8B against its own exam"},
+    {"id": "S7.wrong_model_caught", "metric": "trials in which the model that is wrong on purpose is sent off within 60 looks", "op": ">=", "value": 0.99, "unit": "share", "measured_on": "its answers against the exam of Qwen3.5-0.8B"},
+    {"id": "S7.third_wrong_caught", "metric": "trials in which a model that is wrong in every third answer is sent off within 200 looks", "op": ">=", "value": 0.95, "unit": "share", "measured_on": "answers of Qwen3.5-0.8B, one in three replaced by the wrong model's"}
+  ],
+  "reported_without_bar": [
+    "how many looks it takes, half of the time and in the slowest tenth",
+    "a model that hands every question on as it was typed, and the untrained Qwen3.5-0.8B, in the place of the examined one",
+    "the examined model itself over 5,000 looks with the stricter alarm of a model that answers everybody, and how soon that alarm notices one that is wrong in every third answer"
+  ]
+}
