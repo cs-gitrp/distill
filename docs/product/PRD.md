@@ -176,8 +176,9 @@ question, 200 labels by people to admit a judge, and others for each rate it giv
 ### 5.5 Ship: swap it in safely
 
 **Built:** S7; S6 without grading the pairs; S8 with simulated replies; of S4 a fixed route per task that hands back to
-the original. The canary watches whether the app can read an answer, errors, hand-backs and speed, not yet whether the
-answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond a rehearsed packing job.
+the original. The canary watches whether the app can read an answer, errors, hand-backs and speed, and by a second look
+whether the answers are as much like the original's as in the exam. No judge says yet whether one is right.
+**Planned:** S2, S3, S5, the learned router, and S1 beyond a rehearsed packing job.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|

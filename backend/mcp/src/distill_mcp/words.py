@@ -325,8 +325,11 @@ def _call(c: dict[str, Any], n: int, with_text: bool) -> dict[str, Any]:
     }
     if with_text and c["no_text"] is None:
         out |= _said(c)
-    if copies := c.get("copies"):
-        out["small_models_try_in_shadow_that_nobody_saw"] = [_call(x, n, with_text) for x in copies[:3]]
+    looks = [x for x in c.get("copies", []) if x.get("second_look")]
+    if tries := [x for x in c.get("copies", []) if not x.get("second_look")]:
+        out["small_models_try_in_shadow_that_nobody_saw"] = [_call(x, n, with_text) for x in tries[:3]]
+    if looks:
+        out["the_original_asked_the_same_afterwards_to_compare"] = [_call(x, n, with_text) for x in looks[:3]]
     return out
 
 

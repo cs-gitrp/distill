@@ -231,6 +231,22 @@ def test_a_small_models_try_in_shadow_stands_beside_the_call(tmp_path):
     asyncio.run(look())
 
 
+def test_a_second_look_is_the_originals_and_is_paid_for(tmp_path):
+    async def look():
+        answered = call(1, route="student:rewrite-abc", reply="the small one's")
+        again = call(2, route="second:original", shadow_of="r1-run1", reply="the original's")
+        async with chat(distill_server(tmp_path, answered, again)) as client:
+            _, run = recorded((await ask(client, "get_run", run_id="run1", with_text=True))[1])
+            (step,) = run["calls"]
+            (asked,) = step["the_original_asked_the_same_afterwards_to_compare"]
+            assert asked["small_model"] == "none" and asked["reply"]["content"] == "the original's"
+            assert "small_models_try_in_shadow_that_nobody_saw" not in step
+            assert step["provider_charged_usd"] == 0
+            assert run["provider_charged_usd"] == asked["provider_charged_usd"] > 0
+
+    asyncio.run(look())
+
+
 @pytest.mark.parametrize("run_id", ["team/7 run#1?x=2", "100%", "a%2Fb", "..", ".", "../slices", "héé", "a+b & c"])
 def test_an_app_may_call_its_runs_anything(tmp_path, run_id):
     """Over a real socket: only there is an address taken apart as it will be."""

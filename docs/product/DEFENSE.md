@@ -56,8 +56,10 @@ per slice, not argued.
 (a) Held-out work: the golden set is the newest calls, from other end users, never trained on. For the first slice those
 will be made-up conversations run through my real app. (b) A non-inferiority test: the lower end of the 95% interval of
 (student − current) must be above −δ, with δ written in the ledger before training. (c) Must-pass cases must all pass,
-regardless of the average. (d) Then shadow and canary on live traffic with automatic rollback, which today notices
-answers the app can't read, errors and slowness, but not a well-formed wrong answer. If the golden set is too small to
+regardless of the average. (d) Then shadow and canary on live traffic with automatic rollback, which notices answers the
+app can't read, errors and slowness. For well-formed wrong answers the original is asked again on one answer in ten, and
+a model that is less like it than in the exam goes back. That caught a model that is wrong in every third answer in 94.3%
+of simulated rollouts, just under the 95% I had set, and I publish it as a miss. If the golden set is too small to
 prove the margin, it says "can't tell yet" and won't promote. The rule is code, tested on simulated models. I can show
 the sample-size table: proving a 3-point margin with 10% disagreement needs about 870 tasks.
 

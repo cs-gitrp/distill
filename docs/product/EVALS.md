@@ -335,8 +335,13 @@ All are hard gates. A single miss blocks promotion and the case is shown.
 **Simulated only:** canary detection. The real rollback rule is fed made-up replies with a planted share the app can't
 read; the outcome is in `frontend/web/data/drill.json`. At 5%, 10% and 20% every one of 1,000 was caught. At 1%, twice
 what is allowed, 875 of 1,000 were caught within 5,000 replies; the rest were still undecided. Answers that read well and
-are wrong are caught only when they break a must-pass case, which the live model is asked on every step
-([a test](../../backend/control/tests/test_whole_path.py) over real sockets, with a made-up model).
+are wrong are caught when they break a must-pass case, which the live model is asked on every step
+([a test](../../backend/control/tests/test_whole_path.py) over real sockets, with a made-up model), or by the second
+look: the original is asked the same afterwards and the two are compared
+([ADR-0011](../../adr/0011-a-second-look-at-live-answers.md)). On made-up rollouts of real answers
+([results](../../results/2026-12-29-s7-second-look-2.json), bars registered before) it sent a model that is always wrong
+off in 1,000 of 1,000 within 60 looks (bar 99%), one that is wrong in every third answer in **943 of 1,000 within 200
+looks (bar 95%: missed)**, and the good model itself in 9 of 1,000 (bar at most 1%).
 **Rollback time:** 4.0 s in kind, with stand-in models (bar: under 30 s, [results](../../results/2026-12-26-chaos.json)); not
 yet with a real one.
 **Not measured yet:** everything else, apart from what the table says.

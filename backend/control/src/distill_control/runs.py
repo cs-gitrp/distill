@@ -233,7 +233,8 @@ def told(run_id: str, rows: Iterable[Mapping[str, Any]], prices: Prices, now: fl
         "put_together": put_together(run_id, any(r["in_a_run"] for r in rows)),
         "input_tokens": _sum(s["input_tokens"] for s in steps),
         "output_tokens": _sum(s["output_tokens"] for s in steps),
-        "provider_usd": _sum(s["provider_usd"] for s in steps),
+        # a second look at an answer is on the provider's bill too, though it is no step of the run
+        "provider_usd": _sum(c["provider_usd"] for s in steps for c in (s, *s["copies"])),
         "calls": steps,
     }
 
@@ -256,6 +257,7 @@ def _seconds(ms: float | None) -> float | None:
 
 def _call(r: Mapping[str, Any], start: float, now: float, prices: Prices, earlier: list[list[str]]) -> dict[str, Any]:
     price, used_in, used_out = prices.models.get(r["model"] or ""), r["input_tokens"], r["output_tokens"]
+    second = r["route"].startswith("second:")  # the original, asked the same after a small model had answered
     usd: float | None = 0.0  # a small model costs its machine and the cache nothing: neither is on the provider's bill
     if by(r["route"]) in ("original", "handed back"):
         known = price and used_in is not None and used_out is not None
@@ -268,7 +270,8 @@ def _call(r: Mapping[str, Any], start: float, now: float, prices: Prices, earlie
         "task": r["task"],
         "asked_of": r["model"],
         "by": by(r["route"]),
-        "small_model": r["route"].partition(":")[2] or None,
+        "small_model": None if second else r["route"].partition(":")[2] or None,
+        "second_look": second,
         "status": r["status"],
         "completed": r["completed"],
         # whether the app said whose it is. Without that no deletion could find it, so its text isn't kept
