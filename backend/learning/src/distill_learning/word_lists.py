@@ -75,7 +75,9 @@ ALSO_WORDS = frozenset(
 )
 ALSO_WORDS |= MANY - LITTLE - ROLES
 # Hardly anybody is called one of these: "provider", "lenders", and "preparer", which is on no list
-MADE = {word + end for word in NOBODY if word.endswith("e") for end in ("r", "rs")} - LOOKS_MADE - ALSO_WORDS - RARELY
+MADE = {word + end for word in NOBODY if word.endswith("e") for end in ("r", "rs")}
+MADE |= {word[:-1] + end for word in NOBODY if word.endswith("ate") for end in ("or", "ors")}
+MADE -= LOOKS_MADE | ALSO_WORDS | RARELY
 NO_NAME = ROLES | LITTLE | NOBODY | ROLE | MADE
 AS_A_WORD = (ALSO_WORDS | RARELY | NOBODY) - LITTLE - ROLES
 # No family names, but not on the lists above either: what stands behind "price" in "price kitna hai" and "price can"
@@ -98,13 +100,15 @@ PEOPLE = ROLES | ROLE
 ROLE_OR_NOBODY = NO_NAME | ROLE_TOO
 NO_ROLE = NOBODY - PEOPLE
 # Little words inside a description, as in "I am a renter" and "both spouses"
-AROUND = frozenset("i'm am is are was were aren't isn't don't ex non yr yrs both else".split())
+AROUND = frozenset("i'm am is are was were aren't isn't don't ex non yr yrs both else co".split())
+NUMBERS = frozenset("one two three four five six seven eight nine ten eleven twelve".split())
 # Looked for in small letters even if the model sees nobody. Not "sang" or "found", which stand where "says" does
-CALLED = (FIRST_NAMES | ROLE_NAMES) - LITTLE - ROLES - ROLE - NO_FAMILY - AROUND
+CALLED = (FIRST_NAMES | ROLE_NAMES) - LITTLE - ROLES - ROLE - NO_FAMILY - AROUND - NUMBERS
 HINDI_LITTLE = frozenset("ka ki ke ko ne se me mein mai par pe hi bhi to hai hain ho hoon tha thi ek do aur ya".split())
 ONLY_HINDI = frozenset("ka ki ke ko ne".split())
 CASE = ONLY_HINDI | {"se"}  # they stand behind whoever does something, has it or gets it
 ENGLISH_LITTLE = frozenset("me main par to ho do ya hi pe".split())
+PREFIXED = re.compile(r"(?:non|anti|multi|semi|bio)([a-z]{4,})|(?:co|pre|post|inter|sub|un|mis)([a-z]{5,})")
 A_NAME_WORD = re.compile(r"(?:[^\W\d_]|[\u0900-\u0963])+")
 
 
@@ -122,6 +126,12 @@ def is_english(word: str) -> bool:
     return word in NOBODY or word in LESS_COMMON or word in ALSO_WORDS or word in RARELY or word in LITTLE
 
 
+def is_prefixed(word: str) -> bool:
+    """Whether this is a common word with something before it: "noncustodial", "unregistered"."""
+    m = PREFIXED.fullmatch(word)
+    return m is not None and (is_english(m[1]) if m[1] else m[2] in NOBODY or m[2] in ROLE)
+
+
 def builds(word: str) -> bool:
     """Whether Hindi sentences are built with this word: "maine", "kya", "sab"."""
     return word.isascii() and fold(word) in HINDI_BUILDS
@@ -129,7 +139,9 @@ def builds(word: str) -> bool:
 
 def is_little_hindi(word: str, then: str) -> bool:
     """Whether this is such a word or an adverb, and not somebody as in "sada ko bolo", before the word after it."""
-    return word in HINDI_LITTLE or builds(word) or (word.isascii() and fold(word) in HINDI_ADVERBS and then not in CASE)
+    if word in HINDI_LITTLE or builds(word):
+        return True
+    return then not in CASE and (word in NO_FAMILY or (word.isascii() and fold(word) in HINDI_ADVERBS))
 
 
 def is_hindi(word: str) -> bool:

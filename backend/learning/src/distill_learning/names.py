@@ -30,6 +30,7 @@ from distill_learning.word_lists import (
     in_hindi,
     is_hindi,
     is_little_hindi,
+    is_prefixed,
     of_nature,
     too,
 )
@@ -41,6 +42,7 @@ WINDOW, OVERLAP = 600, 100  # characters; the model reads a limited number of wo
 REMEMBERED = 20_000  # pieces
 # not "my": a mother may write "my divine is five"
 BEFORE = re.compile(r"\b(?:an?|the|this|that|these|those|each|every|any|no|another|some|other)\s+$", re.I)
+NO_VOWEL = re.compile("[B-DF-HJ-NP-TV-XZ]{3,}s?")  # "PDP"
 A_CODE = re.compile(r"(?=.*\d)[A-Z]{1,3}(?:[.-][A-Z0-9]{1,4})+")  # "PR.PS-02", a paragraph of a standard
 # "Baby" is a first name in Kerala, but not in "the baby" or "my baby"
 A_BABY = re.compile(r"\b(?:an?|the|this|that|every|each|new|newborn|my|your|his|her|our|their) baby(?:['’]s)?", re.I)
@@ -112,7 +114,9 @@ def is_description(text: str, start: int, end: int) -> bool:
     letters, but for the first of several, and there are several or "a" or "the" stands before the one. A word alone is
     left to the model: "young called me" may be about somebody."""
     found = text[start:end]
-    if A_CODE.fullmatch(found) or (found[:1].isdigit() and not re.search("[A-Z]", found)):  # "3 young tenants"
+    if (
+        A_CODE.fullmatch(found) or NO_VOWEL.fullmatch(found) or (found[:1].isdigit() and not re.search("[A-Z]", found))
+    ):  # "3 young tenants"
         return True
     words = [re.sub(r"'s?$", "", w) for w in re.split(r"[\s\u2010-\u2015]+", found.replace("’", "'"))]
     words = [w for part in words for w in ([part] if part.casefold() in AROUND else SPLIT.split(part)) if w]
@@ -121,7 +125,9 @@ def is_description(text: str, start: int, end: int) -> bool:
         low = w.casefold()
         if w.isdigit() or low in NO_NAME or low in AROUND:
             return True
-        return (w.islower() or (first and w[1:].islower())) and (low in RARELY or low in LESS_COMMON)
+        return (w.islower() or (first and w[1:].islower())) and (
+            low in RARELY or low in LESS_COMMON or is_prefixed(low)
+        )
 
     several = len(words) > 1
     if not words or not all(ordinary(w, several and n == 0) for n, w in enumerate(words)):

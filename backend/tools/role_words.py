@@ -56,6 +56,7 @@ def main() -> None:
     used = uses(sys.argv[1])
     names = [w for w in too if is_first_name(kids[w], given[w], begins[w], used[w])]
     made = {w + "s" for w in nobody} | {w + end for w in unused if w.endswith("e") for end in ("r", "rs")}
+    made |= {w[:-1] + end for w in unused if w.endswith("ate") for end in ("or", "ors")}
     looks_made = sorted(w for w in made.difference(nobody, unused) if not hardly_anybody(w, 100))
     print(HEADER)
     print("\n[hardly anybody is called this]", *nobody, sep="\n")

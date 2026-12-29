@@ -82,3 +82,15 @@ def test_what_of_a_finding_can_be_a_name(text, left):
     start, end = text.index("["), text.index("]") - 1
     text = text.replace("[", "").replace("]", "")
     assert [text[a:b] for a, b in narrowed(text, start, end)] == left
+
+
+@pytest.mark.parametrize(
+    "text", ["nondependent child", "biobank participants", "a qualified mitigator", "co-owner", "PDP"]
+)
+def test_words_with_something_before_them_and_abbreviations(text):
+    assert narrowed(f"ask {text} first", 4, 4 + len(text)) == []
+
+
+@pytest.mark.parametrize("text", ["my friend underwood", "ramesh driver", "sunita nurse", "SAM", "friend SAM"])
+def test_somebody_beside_such_a_word_stays(text):
+    assert narrowed(f"ask {text} first", 4, 4 + len(text))

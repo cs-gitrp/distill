@@ -58,7 +58,8 @@ GIVES = BEFORE_A_NAME | _words(
     """
     give gives gave send sends sent show shows showed owe owes owed pay pays paid charge charges charged offer offered
     teach taught bring brought hand handed lend lent get got add adds added remove removed help helped let lets
-    message messaged wish wished alert alerted
+    message messaged wish wished alert alerted given make makes made leave leaves buy buys bought cook cooked save saved
+    find finds
     """
 )
 AFTER_A_NAME = _words(
@@ -83,11 +84,19 @@ HOW_MUCH = _words(
 )
 TO_DO = _words("have want need going like able how try wish used easy hard ability right decide decision ultimately")
 QUALITY = re.compile(r"\w{2,}(?:al|ive|ous|ful|less|able|ible|ic)$")
-NO_QUALITY = _words(
+NO_QUALITY = _words(  # Nouns and verbs that end like it: by Open English WordNet none of them is an adjective
     """
-    receive arrive drive survive forgive enable disable table cable trial rental approval refusal proposal referral
-    hospital renewal appeal deal meal manual individual public clinic topic traffic relative detective executive
-    representative music plastic picnic festival journal official professional criminal rival animal
+    acquittal acrylic admiral appeal appraisal approval archive arrival arrive arsenal beehive betrayal burial canal
+    cannibal carnival cleric clinic coal conceal conceive contrive credential critic crystal cupful deal deceive denial
+    deprive derive detective dial disable disapproval dismissal disposal drive enable fabric festival forgive frolic
+    funeral garlic goal handful heal hospital incentive interval journal logic mammal marshal meal medal memorial
+    mouthful music oatmeal ordeal outlive panic parable peal perceive perspective petal picnic portal portrayal
+    proposal rascal receive recital referral refusal rehearsal relic relive removal renewal repeal republic retrieval
+    reveal reversal revival revive sandal scandal seal skeptic spoonful squeal statistic steal strive survival survive
+    syllable table cable tablespoonful tactic thrive timetable topic traffic trial tribunal vandal vegetable waive
+    withdrawal zeal
+    manual individual public relative executive representative plastic official professional criminal rival animal
+    rental
     """
 )
 MONTHS = _words("january february march april may june july august september october november december")
@@ -102,11 +111,12 @@ KIN = _words(  # "new team lead", "mother in law", "meri beti"
     """
 )
 ONE = ROLES | ROLE | ROLE_TOO | KIN  # and not many, or "my customers hope" would be about somebody called Hope
-SOMEBODY = ONE - {word + "s" for word in ONE} - _words("i me my he she you we they who naam of the a an and or")
+SOMEBODY = ONE - {word + "s" for word in ONE} - LITTLE - _words("i me he she you we they who naam and or other new")
 # "a message to hope", "a gift for hope", "lunch with hope"
 WROTE = _words(
     "message messages email emails mail mails text texts reply letter letters note call calls gift present card"
 )
+MADE_FOR = _words("message messages text letter note gift present card")  # not "the weather calls for rain"
 MET = WROTE | _words(
     """
     chat talk talked talking speak spoke spoken speaking write wrote written writing meeting lunch dinner coffee
@@ -146,6 +156,7 @@ TELL = _words(
     baat jawab inform bhejo bhej bheje bhejna bhejiye
     """
 )
+FEASTS = _words("new birthday anniversary christmas easter diwali holi eid")
 MEAL = _words("meeting lunch dinner appointment coffee call date breakfast")
 ENDS = frozenset({"", ".", ",", "?", "!", "and"})
 OF = _words("ka ki ke")
@@ -264,7 +275,7 @@ def _clearly(word: str, before: list[str], after: list[str], owns: bool) -> bool
         return True
     if first == "," and word in SOMEBODY:  # "a friend, colleague, boss or other authority"
         return False
-    if first in ("ask", "asked") and then == "questions":  # "ask key questions"
+    if (first in ("ask", "asked") and then == "questions") or then in FEASTS:  # "ask key questions", "happy new year"
         return False
     if first in ("called", "named") and second in SOMEBODY:
         return True
@@ -280,8 +291,8 @@ def _clearly(word: str, before: list[str], after: list[str], owns: bool) -> bool
         first in ("send", "give", "show", "owe", "lend", "pay", "wish") and then in ("a", "an", "the", "my", "this")
     ) or (first == "let" and then == "know"):
         return True
-    if then in ("ko", "ne", "se") and (first in STARTS or first in HINDI_STARTS):  # "hope ko message karo"
-        return True
+    if then in ("ko", "ne", "se") and (first in STARTS or first in HINDI_STARTS):  # "hope ne kaha", but "kal sham ko"
+        return not of_nature(word)
     if then in SAYS or (then in NOT_DONE and first in ("", ",", ".", "and")):
         return first in STARTS or first in CLAUSE  # not "the architecture doc says"
     return (
@@ -305,7 +316,11 @@ def _is_introduced(before: list[str], then: str) -> bool:
             return True
         if first == "," and who not in CALLED and any(w in ("a", "an", "new") for w in near):  # not "a page, banner"
             return True
-    if (second in WROTE and first in ("to", "from", "for")) or (second in MET and first in ("to", "with")):
+    if (
+        (second in WROTE and first in ("to", "from"))
+        or (second in MADE_FOR and first == "for")
+        or (second in MET and first in ("to", "with"))
+    ):
         return True
     return (first == "and" and second == "me") or (first == "," and second == "me" and then in (",", "and"))
 

@@ -456,7 +456,8 @@ def _names_again(
         text = flat.text
         words = [(m.start(), m.end()) for m in WORD.finditer(text, found.start, found.end)]
         lows = [text[a:b].lower() for a, b in words]
-        if not words or not all(careful(w) or w in LITTLE for w in lows):
+        # Not `careful`: a name on no list stands where the model saw it, "a rohan" or not
+        if not words or not all(w in unsure_words or too(w) or w in NO_NAME for w in lows):
             return True
         if len(words) > 1:
             small = text[found.start : found.end].islower()
