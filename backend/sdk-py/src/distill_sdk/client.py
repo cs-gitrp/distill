@@ -126,9 +126,11 @@ class Distill:
         whose conversation it is, is nobody else's business. With a `fallback` its calls to a model also go there.
 
         Takes a `Client` or `AsyncClient` of httpx, or of httpx2, which the `openai` package uses since version 3."""
-        if self.off:
-            return client
         hooks = client.event_hooks
+        if self.off:
+            hooks["request"].append(self._hush_async if hasattr(client, "aclose") else self._hush)
+            client.event_hooks = hooks
+            return client
         hooks["request"].append(self._say_async if hasattr(client, "aclose") else self._say)
         client.event_hooks = hooks
         if self._detour:
@@ -228,6 +230,17 @@ class Distill:
 
     async def _say_async(self, request: Any) -> None:
         self._say(request)
+
+    def _hush(self, request: Any) -> None:
+        """When it is off: what the app wrote on a call for Distill itself, such as the name of a step, isn't for the
+        provider. Only there, because the same client may also speak to a Distill that is on."""
+        there = httpx.URL(self.base_url)
+        if (request.url.scheme, request.url.host, request.url.port) == (there.scheme, there.host, there.port):
+            for name in [n for n in request.headers if n.startswith("x-distill-")]:
+                del request.headers[name]
+
+    async def _hush_async(self, request: Any) -> None:
+        self._hush(request)
 
     def _is_ours(self, to: Any) -> bool:
         """Also the same server's https address, when we were given the http one: httpx takes the key along there."""

@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { Fallback, isAway, OWN, type Provider } from "./fallback.js";
-import { type Around, type Asked, type Call, type Fetch, isOurs, labelled, methodOf, pathOf, read, send } from "./fetch.js";
+import { type Around, type Asked, type Call, type Fetch, hushed, isOurs, labelled, methodOf, pathOf, read, send } from "./fetch.js";
 import { follow } from "./follow.js";
 import { forget, NotForgotten, type Whom } from "./forget.js";
 import { type About, type Id, saidOf } from "./headers.js";
@@ -119,7 +119,13 @@ export class Distill {
     if (this.off) this.#warn("distill: off, because it was given no address. Calls go straight to the model provider");
     const fallback = !this.off && options.fallback && new Fallback(root, this.#key, options.fallback, own, this.#warn);
     this.fetch = (async (input: string | URL | Request, init?: RequestInit) => {
-      if (this.off) return own(input, init);
+      if (this.off) {
+        let plain: ReturnType<typeof hushed>;
+        try {
+          plain = hushed(read(input, init), root);
+        } catch {} // an address that `fetch` itself will refuse
+        return own(...(plain ?? [input, init]));
+      }
       let asked: Asked | undefined;
       let call: Call | undefined;
       try {

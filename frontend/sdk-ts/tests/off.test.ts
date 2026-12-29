@@ -33,6 +33,26 @@ test("without an address it is off, and nothing of Distill reaches the provider"
   }
 });
 
+test("what the app writes for Distill itself doesn't reach the provider when it is off", async (t) => {
+  const provider = await fakeServer({ body: answer, headers: { "content-type": "application/json" } });
+  const other = await fakeServer({ body: answer });
+  t.after(() => Promise.all([provider.close(), other.close()]));
+  const fallback = { baseURL: `${provider.url}/v1beta/openai`, apiKey: "sk" };
+  const distill = new Distill(undefined, undefined, { fallback, warn: () => {} });
+  const headers = { "X-Distill-Task": "rewrite", "x-distill-capture": "off", "X-Other": "1" };
+  const openai = new OpenAI({ baseURL: distill.baseURL, apiKey: distill.apiKey, fetch: distill.fetch });
+  await openai.chat.completions.create({ model: "big", messages: [{ role: "user", content: "hi" }] }, { headers });
+  const url = `${distill.baseURL}/chat/completions`;
+  await distill.fetch(new Request(url, { method: "POST", headers, body: "{}" }));
+  await distill.fetch(url, new Request(url, { method: "POST", headers, body: "{}" }) as RequestInit);
+  await distill.fetch(`${other.url}/v1/chat/completions`, { method: "POST", headers }); // perhaps a Distill that is on
+  const ours = (asked: { headers: Record<string, unknown> }) => Object.keys(asked.headers).filter((n) => n.startsWith("x-distill-"));
+  assert.deepEqual(provider.asked.map((it) => [it.headers["x-other"], ours(it)]), [["1", []], ["1", []], ["1", []]]);
+  assert.deepEqual(provider.asked.slice(1).map(({ body }) => body), ["{}", "{}"]);
+  assert.deepEqual(ours(other.asked[0]!), ["x-distill-task", "x-distill-capture"]);
+  await assert.rejects(distill.fetch("no address", { headers }), TypeError);
+});
+
 test("with an address it is on, and it needs the app's key", () => {
   const fallback = { baseURL: "https://api.example.com/v1", apiKey: "sk" };
   const distill = new Distill("https://d.example.com", "dk", { fallback });

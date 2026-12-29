@@ -240,6 +240,23 @@ def test_without_an_address_it_is_off_and_the_same_code_calls_the_provider(lib, 
     assert asyncio.run(distill.aforget(user="asha")) == 0 and warned()[-1] == warned()[-2]
 
 
+def test_what_the_app_writes_for_distill_itself_does_not_reach_the_provider_when_it_is_off(lib, world, seen):
+    off = Distill(None, None, fallback=Fallback("https://api.example.com/v1beta/openai", "sk"))
+    said = {"X-Distill-Task": "rewrite", "x-distill-capture": "off", "X-Other": "1"}
+
+    async def go():
+        async with off.attach(lib.AsyncClient(transport=world)) as http:
+            await http.post(f"{off.base_url}/chat/completions", headers=said)
+
+    asyncio.run(go())
+    http = DISTILL.attach(off.attach(lib.Client(transport=world)))  # one client for two of them
+    http.post(f"{off.base_url}/chat/completions", headers=said)
+    http.post(f"{DISTILL.base_url}/chat/completions", headers=said)
+    ours = [{n: v for n, v in r.headers.items() if n.startswith("x-distill-")} for r in seen]
+    assert ours == [{}, {}, {"x-distill-task": "rewrite", "x-distill-capture": "off"}]
+    assert [r.headers["x-other"] for r in seen] == ["1", "1", "1"]
+
+
 def test_without_an_address_and_without_a_provider_nothing_could_be_called():
     for address, key in ((None, "dk"), ("", ""), ("https://d.example.com", None)):
         with pytest.raises(ValueError, match="address and the app's key"):

@@ -101,6 +101,16 @@ export function labelled(root: URL, of: string, around: Around | undefined, aske
   return { root, asked, headers, names, follow };
 }
 
+/** When it is off: what the app wrote on a call for Distill itself, such as the name of a step, isn't for the provider.
+ * Only there, because the same call may be meant for a Distill that is on. Undefined when there is nothing to take off. */
+export function hushed({ input, init, url, headers }: Asked, provider: URL): [Asked["input"], RequestInit] | undefined {
+  const names = [...headers.keys()].filter((name) => name.startsWith(OURS));
+  if (!names.length || url.origin !== provider.origin) return undefined;
+  const rest = new Headers(headers);
+  for (const name of names) rest.delete(name);
+  return [input, { ...init, headers: rest }];
+}
+
 export interface Call {
   root: URL;
   asked: Asked;
