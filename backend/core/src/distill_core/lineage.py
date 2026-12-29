@@ -23,7 +23,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .store import DAY, MAY_TEACH, TraceStore
+from .store import DAY, FOLLOWS, MAY_TEACH, TraceStore
 
 REPLACE_WITHIN_DAYS = 7.0
 LONGEST_DAYS = 30.0
@@ -54,7 +54,7 @@ ASKED = "least({of}deleted_at, coalesce({of}seen, {of}deleted_at))"
 MARK = "sha256(concat({salt}, ' ', {of}.kind, ' ', {of}.code))"
 REACHED = f"""
     SELECT m.app, m.name, b.kind, b.code, {ASKED.format(of="b.")} AS at
-    FROM models m JOIN blocked b ON b.tenant = m.tenant AND b.kind <> 'outcome' AND coalesce(b.no, 0) > m.after
+    FROM models m JOIN blocked b ON b.tenant = m.tenant AND b.kind NOT IN {FOLLOWS} AND coalesce(b.no, 0) > m.after
     JOIN learned_from l ON l.tenant = m.tenant AND l.app = m.app AND l.model = m.name
         AND l.mark = {MARK.format(salt="m.salt", of="b")}
     WHERE m.tenant = ?"""  # noqa: S608
@@ -236,7 +236,7 @@ class Lineage:
         still has to happen. It names no code. `done` is when the last file of the last model was gone. However old, one
         that isn't done is there."""
         asked = f"""SELECT kind, code, max({ASKED.format(of="")}) AS at, sum(removed)::BIGINT AS removed FROM blocked
-            WHERE tenant = ? AND kind <> 'outcome' GROUP BY kind, code
+            WHERE tenant = ? AND kind NOT IN {FOLLOWS} GROUP BY kind, code
             QUALIFY row_number() OVER (ORDER BY max(no) DESC, code) <= ?
                 OR concat(kind, ' ', code) IN (SELECT unnest(?::VARCHAR[]))
             ORDER BY max(no) DESC, code"""  # noqa: S608

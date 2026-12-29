@@ -33,10 +33,10 @@ test("a deletion finds every text that was kept, and the calls before have none"
     });
     const kept = async (calls: number) => (await gateway.stored(id, calls)).calls.map(({ sources, texts }) => [sources?.length ?? 0, texts]).sort();
     assert.deepEqual(await kept(3), [[0, 0], [1, 2], [2, 2]]);
-    assert.equal(await distill.forget({ source: "Räume, 2.pdf" }), 1);
-    assert.deepEqual(await kept(2), [[0, 0], [1, 2]]);
-    assert.equal(await distill.forget({ source: "prices.pdf" }), 1);
-    assert.deepEqual(await kept(1), [[0, 0]]);
+    // the whole run goes with any of its documents: the calls before may have read it already
+    assert.equal(await distill.forget({ source: "Räume, 2.pdf" }), 3);
+    assert.deepEqual(await kept(0), []);
+    assert.equal(await distill.forget({ source: "prices.pdf" }), 0);
   } finally {
     await gateway.close();
   }

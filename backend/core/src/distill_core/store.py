@@ -68,6 +68,10 @@ CREATE TABLE IF NOT EXISTS unclean (since DOUBLE NOT NULL);
 # it is named here. `import` is what the app's model answered before Distill was there; that is the app's word.
 MAY_TEACH = "r.shadow_of IS NULL AND (r.route IN ('original', 'import') OR r.route LIKE 'escalated:%')"
 
+# Blocks that follow from a deletion and that nobody asked for by name: word of how a run went, and the other calls of a
+# run that read a deleted document. Its code is the app and the run, as two apps may use the same run ids.
+FOLLOWS = OUTCOME, REST = "outcome", "rest of a run"
+
 FIND = {
     "user": "user_code = ?",
     "conversation": "conversation_code = ?",
@@ -199,18 +203,34 @@ class TraceStore:
 
     def _keep(self, ready: Sequence[Ready]) -> list[Ready]:
         """Gives back what nobody had deleted before it came."""
-        with self._held(), self._together():
-            blocked = self._blocked([e for e, _, _ in ready])
-            for e in blocked:
-                if e.run_id:  # word of how this run went may have come before it did
-                    self._forget_outcomes(e.tenant, [e.run_id])
-            gone = {id(e) for e in blocked}
-            kept = [r for r in ready if id(r[0]) not in gone]
-            # an import may bring a call for the second time, and what comes last counts
-            for imported, rows in itertools.groupby(kept, lambda r: r[0].route == "import"):
-                for batch in _no_id_twice(rows) if imported else [list(rows)]:
-                    self._write_all(batch, imported)
+        with self._held():
+            with self._together():
+                events = [e for e, _, _ in ready]
+                blocked, read = self._blocked(events)
+                if read:  # the calls beside these were made with the same document, whenever they come
+                    removed = sum(self._take_the_rest(*run, at) for run, at in read.items())
+                    blocked, _ = self._blocked(events)
+                for e in blocked:
+                    if e.run_id:  # word of how this run went may have come before it did
+                        self._forget_outcomes(e.tenant, [e.run_id])
+                gone = {id(e) for e in blocked}
+                kept = [r for r in ready if id(r[0]) not in gone]
+                # an import may bring a call for the second time, and what comes last counts
+                for imported, rows in itertools.groupby(kept, lambda r: r[0].route == "import"):
+                    for batch in _no_id_twice(rows) if imported else [list(rows)]:
+                        self._write_all(batch, imported)
+            if read and removed:
+                self._clean()
             return kept
+
+    def _take_the_rest(self, tenant: str, app: str, run_id: str, at: float) -> int:
+        """The calls of a run that began before one of its documents was deleted, those that are here and those that
+        are still on their way."""
+        block = """INSERT INTO blocked (tenant, kind, code, deleted_at) SELECT $tenant, $rest, $run, $at
+            WHERE NOT EXISTS (SELECT 1 FROM blocked WHERE tenant = $tenant AND kind = $rest AND code = $run
+                AND greatest(deleted_at, coalesce(newest, 0)) >= $at)"""
+        self._db.execute(block, {"tenant": tenant, "rest": REST, "run": f"{app} {run_id}", "at": at})
+        return self._remove("tenant = ? AND app = ? AND run_id = ? AND started_at <= ?", [tenant, app, run_id, at])
 
     @contextlib.contextmanager
     def _together(self) -> Iterator[None]:
@@ -261,7 +281,9 @@ class TraceStore:
         if imported:  # it may bring the text of a call of which only counts were kept before
             again = "tenant = ? AND request_id IN (SELECT unnest(?::VARCHAR[]))"
             for tenant, of in itertools.groupby(sorted((r[1], r[0]) for r in requests), lambda r: r[0]):
-                self._db.execute(f"DELETE FROM sources WHERE {again}", [tenant, [i for _, i in of]])  # noqa: S608
+                ids = [i for _, i in of]
+                for table in ("sources", "texts"):
+                    self._db.execute(f"DELETE FROM {table} WHERE {again}", [tenant, ids])  # noqa: S608
         self._insert("requests", requests, "INSERT OR REPLACE" if imported else "INSERT")
         self._insert("sources", sources)
         self._insert("texts", texts)
@@ -271,11 +293,12 @@ class TraceStore:
             columns = ", ".join(f"unnest(?::{kind}[])" for kind in self._types[table])
             self._db.execute(f"{how} INTO {table} SELECT {columns}", [list(c) for c in zip(*rows, strict=True)])
 
-    def _blocked(self, events: Sequence[CaptureEvent]) -> list[CaptureEvent]:
-        """Those that somebody has deleted before they came."""
+    def _blocked(self, events: Sequence[CaptureEvent]) -> tuple[list[CaptureEvent], dict[tuple[str, str, str], float]]:
+        """Those that somebody has deleted before they came, and the runs among them that read a deleted document, with
+        the time of that deletion."""
         wanted = [(e.tenant, kind, code) for e in events for kind, code in _codes(e)]
         if not wanted:
-            return []
+            return [], {}
         # `newest` counts too, or records come back that were deleted while the clock was behind
         found = self._db.execute(
             """SELECT tenant, kind, code, max(greatest(deleted_at, coalesce(newest, 0))) FROM blocked
@@ -287,11 +310,17 @@ class TraceStore:
 
         def refused(e: CaptureEvent) -> bool:
             # A user who deleted everything may carry on using the app: only what is older than the deletion is refused.
-            # So it is with a run that lost calls to a deletion. Anything else that was deleted stays blocked for good.
+            # So it is with the rest of a run. Anything else that was deleted stays blocked for good.
             ends = ((kind, until.get((e.tenant, kind, code))) for kind, code in _codes(e))
-            return any(at is not None and (kind not in ("user", "outcome") or at >= e.at) for kind, at in ends)
+            return any(at is not None and (kind not in ("user", REST) or at >= e.at) for kind, at in ends)
 
-        return [e for e in events if refused(e)]
+        read = dict[tuple[str, str, str], float]()
+        for e in events:
+            when = [at for code in e.links.sources if (at := until.get((e.tenant, "source", code))) is not None]
+            if e.run_id and when:
+                run = (e.tenant, e.app, e.run_id)
+                read[run] = max(*when, read.get(run, 0.0))
+        return [e for e in events if refused(e)], read
 
     def note_outcome(self, tenant: str, app: str, run_id: str, said: Mapping[str, str]) -> bool:
         """How a run went, as the app tells it. The last word on each kind counts. False if the run was deleted.
@@ -320,6 +349,11 @@ class TraceStore:
                 self._forget_outcomes(tenant, runs)
                 last = f"SELECT max(started_at) FROM requests WHERE tenant = ? AND {where}"  # noqa: S608
                 (newest,) = self._db.execute(last, [tenant, code]).fetchone() or (None,)
+                if kind == "source":
+                    rest = f"""INSERT INTO blocked (tenant, kind, code, deleted_at, newest)
+                        SELECT DISTINCT tenant, ?, concat(app, ' ', run_id), ?, ?::DOUBLE FROM requests
+                        WHERE tenant = ? AND {where} AND run_id IS NOT NULL"""  # noqa: S608
+                    self._db.execute(rest, [REST, self._clock(), newest, tenant, code])
                 removed = self._remove(f"tenant = ? AND {where}", [tenant, code])
                 block = """INSERT INTO blocked (tenant, kind, code, deleted_at, removed, no, newest)
                     SELECT ?, ?, ?, ?, ?, coalesce(max(no), 0) + 1, ? FROM blocked"""
@@ -604,7 +638,8 @@ def _texts(e: CaptureEvent, sides: tuple[Scrubbed, ...]) -> list[Row]:
 
 def _codes(e: CaptureEvent) -> list[tuple[str, str]]:
     """What a deletion could name to reach this record."""
-    whose = [("user", e.links.user), ("conversation", e.links.conversation), ("run", e.run_id), ("outcome", e.run_id)]
+    whose = [("user", e.links.user), ("conversation", e.links.conversation), ("run", e.run_id)]
+    whose += [(REST, f"{e.app} {e.run_id}")] if e.run_id else []
     return [(kind, code) for kind, code in [*whose, *(("source", s) for s in e.links.sources)] if code]
 
 

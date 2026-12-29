@@ -165,6 +165,21 @@ def test_a_document_that_was_named_late_takes_the_whole_run_with_it(make, clock)
     assert store.found("documind", ["r6", "r7"]).keys() == {"r7"}  # it was on its way, and a new one
 
 
+def test_the_rest_of_a_run_goes_whichever_of_its_calls_comes_first(make):
+    """The one that names the document may be the last to arrive, long after the deletion."""
+    alone, named = event(1, run="a", links=Links("u1", "c1", ())), event(2, run="a", links=Links("u1", "c1", ("d9",)))
+    for order in ([alone, named], [named, alone]):
+        store = make()
+        store.delete("documind", "source", "d9")
+        for e in order:
+            store.write([e])
+        store.write([alone])  # sent again
+        assert store.count("documind") == 0 and store.outcome("documind", "web", "a") == {}
+        with store.transaction() as db:
+            assert db.execute("SELECT count(*) FROM blocked WHERE kind = 'rest of a run'").fetchone() == (1,)
+        store.close()
+
+
 def test_a_user_who_deleted_everything_can_carry_on(make, clock):
     store = make()
     store.write([event(1)])

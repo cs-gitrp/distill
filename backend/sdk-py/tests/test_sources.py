@@ -43,10 +43,10 @@ def test_a_deletion_finds_every_text_that_was_kept_and_the_calls_before_have_non
         run.add_sources(["Räume, 2.pdf", "prices.pdf"])
         ask()
     assert gateway.calls(run.id, 3) == [(0, False), (1, True), (2, True)]
-    assert distill.forget(source="Räume, 2.pdf") == 1
-    assert gateway.calls(run.id, 2) == [(0, False), (1, True)]
-    assert distill.forget(source="prices.pdf") == 1
-    assert gateway.calls(run.id, 1) == [(0, False)]
+    # the whole run goes with any of its documents: the calls before may have read it already
+    assert distill.forget(source="Räume, 2.pdf") == 3
+    assert gateway.calls(run.id, 0) == []
+    assert distill.forget(source="prices.pdf") == 0
 
 
 def test_calls_name_what_the_run_knew_when_they_were_made(call, seen):
