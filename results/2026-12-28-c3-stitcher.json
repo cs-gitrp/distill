@@ -1,0 +1,45 @@
+{
+ "eval": "C3.stitch",
+ "date": "2026-12-28",
+ "part": "test, scored once",
+ "met": true,
+ "bar": "at least 98% of 300 runs exact (evals/bars/2026-12-24-phase1.json)",
+ "rule": "evals/bars/2026-12-24-phase1-c3-method.json and its corrections 1 and 2",
+ "recording": {
+  "what": "DocuMind's own code (agent and simple answers) on public documents, with made-up people asking; recorded through the gateway on Kaggle, 28 Dec 2026, with other conversations than the first",
+  "kernel": "distill-agent-2",
+  "seed": 2,
+  "calls": 1715,
+  "sha256": "8cf202b6b9ba5412d7f88d14d05522b35e3e0f4733bee3c2ddffaa4c33a50af0",
+  "where": "not in the repo: private Kaggle output"
+ },
+ "stitcher": "frozen at 2888c6352dfc5f1a61e8c4decc3c6ee7ed75d124 before the recording was made",
+ "by": "backend/tools/score_stitcher.py <calls> test, of that same commit",
+ "agent_runs": {
+  "recorded": 410,
+  "skipped": 60,
+  "scored": 300,
+  "exact": 295,
+  "share": 0.9833,
+  "cut_in_two": 2,
+  "mixed_with_another": 5,
+  "calls_per_run": {
+   "2": 13,
+   "3": 121,
+   "4": 128,
+   "5": 32,
+   "6": 6
+  }
+ },
+ "simple_answers": {
+  "runs": 112,
+  "exact": 77,
+  "bar": "none"
+ },
+ "read_afterwards": {
+  "calls_without_a_run": "17 calls of deep-research answers carried no run id, because DocuMind makes them in threads that don't know the run. A run they were put with counts as wrong here.",
+  "one_cause": "52 calls, most of them simple answers of 29 other people, had joined the first run of the recording. It was opened by a prompt whose like never came again, so its fixed lines were never known as the app's own, and one of them was enough.",
+  "worse_and_not_in_this_exam": "In an app that sends one fixed system message and then the customer's question, with no word on who asks, everybody's questions became one run.",
+  "repaired": "Both, after this score. On the same recording, which is no exam any more: 405 of 410 agent runs exact (404 before) and 109 of 112 simple answers (77). On the first: 372 of 397, as before, and 63 of 71 (64)."
+ }
+}

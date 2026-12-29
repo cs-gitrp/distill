@@ -25,7 +25,7 @@ touches traffic."
 
 | Part | Reused (credited) | What I build | Built today? |
 |---|---|---|---|
-| Gateway | FastAPI/httpx; later LiteLLM's provider translation (MIT) | Capture, BYOK, run stitching, a route per task, shadow copies, an answer cache, fail-open; later metering | Yes; stitching scored on development runs only |
+| Gateway | FastAPI/httpx; later LiteLLM's provider translation (MIT) | Capture, BYOK, run stitching, a route per task, shadow copies, an answer cache, fail-open; later metering | Yes; stitching 295 of 300 runs exact |
 | PII | GLiNER multi PII (Apache-2.0) for names | Patterns for Indian IDs (check digits for Aadhaar and cards), tags for display and stand-ins for training, seeded test set | Yes |
 | Mining | Nothing yet; later bge-m3, UMAP, HDBSCAN | Grouping calls by the app's own repeated wording; later stable slices, a quarantined labeller, a distillability score with "can't tell" | A first version, not scored |
 | Environments | Adapters for TRL and Prime Intellect's `verifiers`; later tau2's gym | Building environments from recorded runs with fidelity levels F0-F4, each measured per tool, and rewards that can't be farmed | Yes; nothing has been trained in one |

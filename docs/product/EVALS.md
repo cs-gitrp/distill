@@ -67,7 +67,12 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
 - No raw PII stored: 160 invented details planted in the first recording of DocuMind's agent, all of which reached the
   gateway, and none found in the store ([results](../../results/2026-12-28-c4-canary.json)).
 
-**Checked by unit tests only:** the contamination guard. **Not measured yet:** stitching.
+- Stitching: 295 of 300 runs of DocuMind's agent put together exactly (98.3%), with everything the app says about a run
+  hidden, scored once on a recording made after the stitcher was frozen ([results](../../results/2026-12-28-c3-stitcher.json)).
+  Simple one-call answers, which have no bar, went worse: 77 of 112. The cause is repaired since, and so is a worse one
+  that this recording can't show; the score is of the version before.
+
+**Checked by unit tests only:** the contamination guard.
 
 | Metric | Set | Ground truth | Pass bar (pre-registered) |
 |---|---|---|---|

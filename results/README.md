@@ -23,6 +23,8 @@ nothing, so they aren't in the product any more (ADR-0012).
 
 `2026-12-26-c3-stitcher-dev.json`: how many agent runs of the first recording are put together exactly, before and after the
 repairs it led to. The repairs were made while looking at these very runs, so it decides nothing.
+`2026-12-28-c3-stitcher.json` does: 300 runs of a second recording, scored once with the stitcher as it was before that
+recording existed. It has been repaired once more since, for what this score showed.
 
 `2026-12-28-c4-canary.json`: whether personal details that were planted in a recording can be found in the store.
 `2026-12-28-m1-miner.json`: whether the miner finds an app's jobs without being told their names. Both are of the first

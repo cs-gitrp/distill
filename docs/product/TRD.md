@@ -555,11 +555,14 @@ soon before worked on the same passages. The app's own wording, sentences many r
 nothing (the file's first lines say the rules in full). This happens before the scrubber and remembers keyed hashes only.
 Rule 3 is not built: a call without proof starts a run of its own.
 
-The bar (98% of 300 DocuMind runs, with every Distill header hidden, not only the run id) has **not** been scored yet.
-The first real recording put 241 of 397 runs together exactly, and the repairs it led to 372
-([development result](../../results/2026-12-26-c3-stitcher-dev.json)). The other 25 miss an answer that the recorder
-lost, so the 300 come from a second recording, after the recorder is repaired
-([why](../../evals/bars/2026-12-26-phase1-c3-method-correction-2.json)).
+Which words are the app's own is learned from prompts that begin alike, that end alike, or that have the same system
+message. The first two or three calls of an app can still be put together wrongly.
+
+The bar (98% of 300 DocuMind runs, with every Distill header hidden, not only the run id) is **met: 295 of 300 exact**,
+scored once on a second recording ([result](../../results/2026-12-28-c3-stitcher.json)). The first one was for building:
+241 of 397 at the start, 372 after repairs, and the other 25 missed an answer that the recorder lost
+([development result](../../results/2026-12-26-c3-stitcher-dev.json)). An app that names its runs, or at least its users,
+doesn't depend on any of this.
 
 Tool results appear inside the next request's messages (role `tool`), so the gateway alone recovers tool I/O for
 tools the agent runs itself. Today each stored call carries its run id; `runs` and `steps` rows (§10.2) are planned.
