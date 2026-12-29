@@ -33,6 +33,7 @@ from pathlib import Path
 
 START = time.time()
 OUT, W = Path("/kaggle/working"), Path("/tmp/w")
+CURL = "curl -sSfL --retry 8 --retry-all-errors"  # a server hangs up now and then, and a card costs hours
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 if GPUS < 2 and not REHEARSAL:
@@ -115,7 +116,10 @@ if server != "llama.cpp":
 kind = "ubuntu-cuda-12.8-x64" if GPUS else "ubuntu-x64"
 base = f"https://github.com/ggml-org/llama.cpp/releases/download/{version}"
 tars = [f"llama-{version}-bin-{kind}.tar.gz"] + ([f"cudart-llama-{version}-bin-{kind}.tar.gz"] if GPUS else [])
-run(f"mkdir -p {W}/llama && " + " && ".join(f"curl -sSfL {base}/{t} | tar xz -C {W}/llama" for t in tars))
+run(
+    f"mkdir -p {W}/llama && "
+    + " && ".join(f"{CURL} -o {W}/{t} {base}/{t} && tar xzf {W}/{t} -C {W}/llama" for t in tars)
+)
 BINARY = run(f"find {W}/llama -name llama-server -type f | head -1").strip()
 libs = [*sorted({str(p.parent) for p in (W / "llama").rglob("*.so*")}), os.environ.get("LD_LIBRARY_PATH", "")]
 LIBS = ":".join(filter(None, [*libs, "/usr/local/nvidia/lib64"]))

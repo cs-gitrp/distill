@@ -24,6 +24,7 @@ from pathlib import Path
 
 START = time.time()
 OUT, W, IN = Path("/kaggle/working"), Path("/tmp/w"), Path("/kaggle/input")
+CURL = "curl -sSfL --retry 8 --retry-all-errors"  # a server hangs up now and then, and a card costs hours
 W.mkdir(exist_ok=True)
 MERGED = {p.name.removeprefix("merged-"): p for p in IN.rglob("merged-*") if (p / "distill.json").exists()}
 TRAIN = next(IN.rglob("train.jsonl"))
@@ -64,7 +65,7 @@ base = "https://github.com/ggml-org/llama.cpp"
 run(f"git clone -q --depth 1 --branch {version} {base} {W}/llama.cpp")
 run(f"{sys.executable} -m pip install -q --no-deps {W}/llama.cpp/gguf-py")
 binaries = f"{base}/releases/download/{version}/llama-{version}-bin-ubuntu-x64.tar.gz"
-run(f"mkdir -p {W}/bin && curl -sSfL {binaries} | tar xz -C {W}/bin")
+run(f"mkdir -p {W}/bin && {CURL} -o {W}/bin.tgz {binaries} && tar xzf {W}/bin.tgz -C {W}/bin")
 BINARY = run(f"find {W}/bin -name llama-server -type f | head -1").strip()
 LIBS = ":".join(sorted({str(p.parent) for p in (W / "bin").rglob("*.so*")}))
 

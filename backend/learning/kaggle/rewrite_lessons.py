@@ -29,6 +29,7 @@ from pathlib import Path
 
 START = time.time()
 OUT, W, IN = Path("/kaggle/working"), Path("/tmp/w"), Path("/kaggle/input")
+CURL = "curl -sSfL --retry 8 --retry-all-errors"  # a server hangs up now and then, and a card costs hours
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 if bool(GPUS) == SCRIPT or GPUS == 1:
@@ -105,8 +106,9 @@ else:
     rel = f"{GH}/ggml-org/llama.cpp/releases/download/{LLAMA}"
     tars = [f"llama-{LLAMA}-bin-ubuntu-cuda-12.8-x64.tar.gz", f"cudart-llama-{LLAMA}-bin-ubuntu-cuda-12.8-x64.tar.gz"]
     jobs = [
-        f"mkdir -p {W}/llama && " + " && ".join(f"curl -sSfL {rel}/{t} | tar xz -C {W}/llama" for t in tars),
-        f"curl -sSfL -o {W}/model.gguf https://huggingface.co/ggml-org/gpt-oss-20b-GGUF/resolve/main/{FILE}",
+        f"mkdir -p {W}/llama && "
+        + " && ".join(f"{CURL} -o {W}/{t} {rel}/{t} && tar xzf {W}/{t} -C {W}/llama" for t in tars),
+        f"{CURL} -o {W}/model.gguf https://huggingface.co/ggml-org/gpt-oss-20b-GGUF/resolve/main/{FILE}",
     ]
     with ThreadPoolExecutor(2) as pool:
         list(pool.map(run, jobs))

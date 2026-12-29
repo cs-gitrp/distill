@@ -36,6 +36,7 @@ from pathlib import Path
 START = time.time()
 OUT = Path("/kaggle/working")
 W = Path("/tmp/w")
+CURL = "curl -sSfL --retry 8 --retry-all-errors"  # a server hangs up now and then, and a card costs hours
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 if SCRIPT and GPUS:
@@ -111,8 +112,9 @@ if SCRIPT:
     REPO, FILE = "none", "scripted"
 else:
     jobs += [
-        f"mkdir -p {W}/llama && " + " && ".join(f"curl -sSfL {rel}/{t} | tar xz -C {W}/llama" for t in tars),
-        f"curl -sSfL -o {W}/model.gguf https://huggingface.co/{REPO}/resolve/main/{FILE}",
+        f"mkdir -p {W}/llama && "
+        + " && ".join(f"{CURL} -o {W}/{t} {rel}/{t} && tar xzf {W}/{t} -C {W}/llama" for t in tars),
+        f"{CURL} -o {W}/model.gguf https://huggingface.co/{REPO}/resolve/main/{FILE}",
     ]
 with ThreadPoolExecutor(4) as pool:
     list(pool.map(run, jobs))

@@ -51,6 +51,7 @@ from pathlib import Path
 
 START = time.time()
 OUT, W = Path("/kaggle/working"), Path("/tmp/w")
+CURL = "curl -sSfL --retry 8 --retry-all-errors"  # a server hangs up now and then, and a card costs hours
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf", "PYTHONUNBUFFERED": "1"}
@@ -118,8 +119,9 @@ if GPUS:
     jobs = [
         f"uv venv -q -p {sys.executable} /tmp/vllm && uv pip install -q -p {PY} vllm=={VLLM} "
         f"--extra-index-url https://wheels.vllm.ai/{VLLM}/cu130 --torch-backend=cu130",
-        f"mkdir -p {W}/llama && " + " && ".join(f"curl -sSfL {LL}/{t} | tar xz -C {W}/llama" for t in TARS),
-        *(f"curl -sSfL -o {W}/{name} https://huggingface.co/{repo}/resolve/{at}/{name}" for repo, at, name in FILES),
+        f"mkdir -p {W}/llama && "
+        + " && ".join(f"{CURL} -o {W}/{t} {LL}/{t} && tar xzf {W}/{t} -C {W}/llama" for t in TARS),
+        *(f"{CURL} -o {W}/{name} https://huggingface.co/{repo}/resolve/{at}/{name}" for repo, at, name in FILES),
     ]
     with ThreadPoolExecutor(len(jobs)) as pool:
         list(pool.map(run, jobs))

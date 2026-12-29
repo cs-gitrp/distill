@@ -30,6 +30,7 @@ from pathlib import Path
 
 START = time.time()
 OUT, W = Path("/kaggle/working"), Path("/tmp/w")
+CURL = "curl -sSfL --retry 8 --retry-all-errors"  # a server hangs up now and then, and a card costs hours
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf"}
@@ -267,9 +268,12 @@ if set(languages) - {"en"}:
     kind = "ubuntu-cuda-12.8-x64" if GPUS else "ubuntu-x64"
     base = f"https://github.com/ggml-org/llama.cpp/releases/download/{LLAMA}"
     tars = [f"llama-{LLAMA}-bin-{kind}.tar.gz"] + ([f"cudart-llama-{LLAMA}-bin-{kind}.tar.gz"] if GPUS else [])
-    run(f"mkdir -p {W}/llama && " + " && ".join(f"curl -sSfL {base}/{t} | tar xz -C {W}/llama" for t in tars))
+    run(
+        f"mkdir -p {W}/llama && "
+        + " && ".join(f"{CURL} -o {W}/{t} {base}/{t} && tar xzf {W}/{t} -C {W}/llama" for t in tars)
+    )
     weights = "https://huggingface.co/ggml-org/gpt-oss-20b-GGUF/resolve/main/gpt-oss-20b-MXFP4.gguf"
-    run(f"curl -sSfL -o {W}/model.gguf {weights}")
+    run(f"{CURL} -o {W}/model.gguf {weights}")
     server = run(f"find {W}/llama -name llama-server -type f | head -1").strip()
     libs = {str(p.parent) for p in (W / "llama").rglob("*.so*")}
     libs = [*sorted(libs), os.environ.get("LD_LIBRARY_PATH", ""), "/usr/local/nvidia/lib64"]
