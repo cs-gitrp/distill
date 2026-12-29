@@ -16,7 +16,12 @@
 # model, four small open ones made for this, and one that is wrong on purpose and only counts words. The small ones give
 # a score; from where on it means yes is chosen on other claims, by a rule that is in the code.
 #
-# Without a card, or without a plan in the ledger, it is a `REHEARSAL`: it can't become a result.
+# What each of them said is written down when it is done, and a run takes what the earlier runs attached to it have
+# written. So whoever needs no card sits it on a machine without one, and a run that ends early costs only what it was
+# at. The one that has them all, its own and the earlier ones, says what came out.
+#
+# Without a card for those that need one, or without a plan in the ledger, it is a `REHEARSAL`, which can't become a
+# result.
 
 # %%
 DISTILL = "main"
@@ -30,8 +35,12 @@ SMALL = {  # name: (repository, revision, how it wants to be asked)
     "hhem": ("vectara/hallucination_evaluation_model", "de9a5e6ba9ba49531a022dba17e35ffeb2a6fad8", "hhem"),
 }
 LLAMA = "b13683"
+PARTS = "minicheck-t5 minicheck-deberta factcg hhem documind-large documind-small"  # who sits it here, or "none"
 SLOTS = 4  # questions at once on each card
-MINUTES = 100  # after that the large model gets no more questions
+MINUTES = 60  # that the large model gets for its questions
+ENDS = (
+    150  # minutes from the start. Whoever isn't done by then is stopped, since Kaggle keeps nothing of a run it stops
+)
 REHEARSAL = False
 
 # %%
@@ -45,10 +54,21 @@ OUT, W = Path("/kaggle/working"), Path("/tmp/w")
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf", "PYTHONUNBUFFERED": "1"}
-REHEARSAL = REHEARSAL or not GPUS
-if GPUS == 1:
+LARGE, OWN = "documind-large", "documind-small"
+EVERYBODY = [*SMALL, LARGE, OWN]
+HERE = [] if PARTS == "none" else PARTS.split()
+if strange := set(HERE) - set(EVERYBODY):
+    raise SystemExit(f"nobody is called {strange}")
+CARDS = bool(set(HERE) - {OWN})  # whether somebody here needs one
+REHEARSAL = REHEARSAL or (CARDS and not GPUS)
+if CARDS and GPUS == 1:
     raise SystemExit("this needs both cards")
-print("GPUs:", GPUS, "| rehearsal:", REHEARSAL)
+print("GPUs:", GPUS, "| rehearsal:", REHEARSAL, "| here:", HERE)
+
+
+def left():
+    """Seconds."""
+    return max(1.0, START + 60 * ENDS - time.time())
 
 
 def run(cmd, env=ENV):
@@ -129,6 +149,30 @@ for name, calls in (("exam", EXAM), ("choosing", CHOOSING)):
     asked = [(c.id, c.passages, [[s.id, s.text, s.cites] for s in c.statements]) for c in calls]
     asked = [dict(zip(("id", "passages", "statements"), a, strict=True)) for a in asked]
     (W / f"{name}.json").write_text(json.dumps(asked))
+WHO_IS = {n: f"{r}@{v}" for n, (r, v, _) in SMALL.items()} | {LARGE: f"{BIG}@{BIG_REVISION}, {DOCUMIND}", OWN: DOCUMIND}
+ASKED = {"exam": name_of(EXAM), "choosing": name_of(CHOOSING), "rehearsal": REHEARSAL}
+DONE = {}
+
+
+def keep(name, said):
+    """Beside the others in the output, with what was asked and who it was."""
+    DONE[name] = said
+    (OUT / f"part-{name}.json").write_text(json.dumps({"who": WHO_IS[name], "asked": ASKED, "said": said}))
+    print(f"{name} is done after {(time.time() - START) / 60:.1f} min", flush=True)
+
+
+for name in EVERYBODY:
+    found = {p.read_bytes() for p in Path("/kaggle/input").rglob(f"part-{name}.json")}
+    if not found:
+        continue
+    if len(found) > 1:
+        raise SystemExit(f"{name} sat it twice, with different answers: attach one of them")
+    part = json.loads(found.pop())
+    if (part["who"], part["asked"]) != (WHO_IS[name], ASKED):
+        raise SystemExit(f"{name} was asked something else, or was somebody else: {part['who']} {part['asked']}")
+    keep(name, part["said"])
+HERE = [n for n in HERE if n not in DONE]
+print("from earlier runs:", list(DONE), "| to do:", HERE)
 
 # %% [markdown]
 # ## The small ones
@@ -197,14 +241,28 @@ def ask(piece, claim):
     return ("predict: " if how == "t5" else "") + piece + tok.eos_token + claim
 
 
+def batches(todo):
+    """At most 16 at once, and fewer long ones: what they take grows with the square of the longest. 300 words can be
+    1,800 tokens, and 16 of those don't fit on the card."""
+    now, longest = [], 0
+    for i, text in todo:
+        size = min(2048, len(tok(text).input_ids))
+        if now and (len(now) == 16 or (len(now) + 1) * max(longest, size) ** 2 > 16 * 700**2):
+            yield now
+            now, longest = [], 0
+        now.append((i, text))
+        longest = max(longest, size)
+    if now:
+        yield now
+
+
 scores, took = {}, []
 for part in ("choosing", "exam"):
     for call in json.load(open(f"/tmp/w/{part}.json")):
         began = time.perf_counter()
         cited = [(i, text, [call["passages"][c - 1] for c in cites]) for i, text, cites in call["statements"]]
         todo = [(i, ask(p, text)) for i, text, passages in cited for p in pieces(passages)]
-        for start in range(0, len(todo), 16):
-            batch = todo[start : start + 16]
+        for batch in batches(todo):
             for (i, _), s in zip(batch, score([t for _, t in batch]), strict=True):
                 scores[i] = max(s, scores.get(i, 0.0))
         took.append(time.perf_counter() - began)
@@ -216,14 +274,28 @@ print(name, len(scores), "scores,", round(sum(took)), "s on", device, "|", f"{si
 FAILED = {}
 
 
-def small(name, card):
-    repo, revision, how = SMALL[name]
-    env = ENV | {"CUDA_VISIBLE_DEVICES": str(card)}
-    cmd = [sys.executable, f"{W}/small.py", name, repo, revision, how, f"{W}/{name}.json"]
-    r = subprocess.run(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env)
+def sits(name, cmd, env, out, cwd=None):
+    """Lets one of them answer everything, and keeps it."""
+    try:
+        r = subprocess.run(
+            cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, env=env, cwd=cwd, timeout=left()
+        )
+    except subprocess.TimeoutExpired:
+        FAILED[name] = "stopped for time"
+        return
     print(r.stdout[-1500:], flush=True)
     if r.returncode:
         FAILED[name] = r.stdout.strip().splitlines()[-1][:300]
+    else:
+        keep(name, json.loads(out.read_text()))
+
+
+def small(card):
+    """Whoever is next, until nobody is left."""
+    while waiting:
+        name = waiting.pop(0)
+        cmd = [sys.executable, f"{W}/small.py", name, *SMALL[name], f"{W}/{name}.json"]
+        sits(name, cmd, ENV | {"CUDA_VISIBLE_DEVICES": str(card)}, W / f"{name}.json")
 
 
 # DocuMind and the large model are fetched meanwhile
@@ -233,21 +305,18 @@ fetch = [
     f"{sys.executable} -m pip install -q uv && cd {W}/documind && uv venv -q -p 3.11 {W}/dm && "
     f"uv pip install -q -p {W}/dm/bin/python -r requirements.txt",
 ]
-if GPUS:
+fetch = fetch if {LARGE, OWN} & set(HERE) else []
+if GPUS and LARGE in HERE:
     fetch += [
         f"mkdir -p {W}/llama && " + " && ".join(f"curl -sSfL {LL}/{t} | tar xz -C {W}/llama" for t in TARS),
         f"curl -sSfL -o {W}/big.gguf https://huggingface.co/{BIG}/resolve/{BIG_REVISION}/gpt-oss-20b-MXFP4.gguf",
     ]
+waiting = [n for n in SMALL if n in HERE]
 with ThreadPoolExecutor(5) as pool:
-    fetching = [pool.submit(run, cmd) for cmd in fetch]
-    names = list(SMALL)
-    if GPUS:
-        cards = [pool.submit(lambda c=c: [small(n, c) for n in names[c::2]]) for c in (0, 1)]
-    else:
-        cards = [pool.submit(lambda: [small(n, 0) for n in names])]
-    for job in [*fetching, *cards]:
+    jobs = [pool.submit(run, cmd) for cmd in fetch] + [pool.submit(small, c) for c in range(max(1, GPUS))]
+    for job in jobs:
         job.result()
-print("did not load:", FAILED or "none")
+print("not done:", FAILED or "none")
 
 # %% [markdown]
 # ## DocuMind's own two
@@ -267,7 +336,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 sys.path.insert(0, os.getcwd())
 ports = [int(p) for p in os.environ["PORTS"].split(",")]
-until = float(os.environ["UNTIL"])
+until = time.time() + float(os.environ["SECONDS"])
 calls = {name: json.load(open(f"/tmp/w/{name}.json")) for name in ("exam", "choosing")}
 
 
@@ -353,22 +422,16 @@ class Answer(BaseHTTPRequestHandler):
 ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Answer).serve_forever()
 
 # %%
-PORTS = [8100, 8101]
-if GPUS:
-    server = run(f"find {W}/llama -name llama-server -type f | head -1").strip()
-    libs = [*sorted({str(p.parent) for p in (W / "llama").rglob("*.so*")}), os.environ.get("LD_LIBRARY_PATH", "")]
-    libs = ":".join(filter(None, [*libs, "/usr/local/nvidia/lib64"]))
-    asks = ["-np", str(SLOTS), "-c", str(8192 * SLOTS), "--jinja", "-ngl", "99"]
-    asks += ["--chat-template-kwargs", '{"reasoning_effort": "low"}']  # as DocuMind asks Groq for it
-    cmds = [[server, "-m", f"{W}/big.gguf", "--port", str(p), *asks] for p in PORTS]
-    envs = [ENV | {"CUDA_VISIBLE_DEVICES": str(c), "LD_LIBRARY_PATH": libs} for c in (0, 1)]
-else:
-    cmds, envs = [[sys.executable, f"{W}/script.py", str(p)] for p in PORTS], [ENV, ENV]
-logs = [W / f"big-{p}.log" for p in PORTS]
-servers = [
-    subprocess.Popen(c, stdout=open(log, "w"), stderr=subprocess.STDOUT, env=e)
-    for c, log, e in zip(cmds, logs, envs, strict=True)
-]
+PORTS, servers = [8100, 8101], []
+LOGS = {p: W / f"big-{p}.log" for p in PORTS}
+APP = ENV | {
+    "PORTS": ",".join(map(str, PORTS)), "AT_ONCE": str(SLOTS * len(PORTS)), "SECONDS": str(60 * MINUTES),
+    "VERIFIER_THREADS": "3", "DATABASE_URL": "sqlite:////tmp/w/app.db",
+}  # fmt: skip
+
+
+def app(part, name):
+    sits(name, [f"{W}/dm/bin/python", f"{W}/app.py", part], APP, W / f"app-{part}.json", f"{W}/documind")
 
 
 def answers(port, seconds=600):
@@ -385,90 +448,104 @@ def answers(port, seconds=600):
             return words / (time.perf_counter() - t)
         except OSError:
             if time.time() - since > seconds or any(p.poll() is not None for p in servers):
-                raise SystemExit(f"no answer on {port}\n" + logs[port - PORTS[0]].read_text()[-3000:]) from None
+                raise SystemExit(f"no answer on {port}\n" + LOGS[port].read_text()[-3000:]) from None
             time.sleep(3)
 
 
-first = [answers(p) for p in PORTS]  # the first answer of a fresh server is slow, once
-speed = [answers(p) for p in PORTS]
-print("tokens a second, alone:", [round(s, 1) for s in speed])
-if GPUS and min(speed) < 15:
-    raise SystemExit("too slow: the model is not on the cards")
-APP = ENV | {
-    "PORTS": ",".join(map(str, PORTS)), "AT_ONCE": str(SLOTS * len(PORTS)), "UNTIL": str(START + 60 * MINUTES),
-    "VERIFIER_THREADS": "3", "DATABASE_URL": "sqlite:////tmp/w/app.db",
-}  # fmt: skip
-with ThreadPoolExecutor(2) as pool:
-    list(pool.map(lambda part: run(f"cd {W}/documind && {W}/dm/bin/python {W}/app.py {part}", APP), ("small", "big")))
-for p in servers:
-    p.terminate()
+if OWN in HERE:
+    app("small", OWN)
+if LARGE in HERE:
+    if GPUS:
+        server = run(f"find {W}/llama -name llama-server -type f | head -1").strip()
+        libs = [*sorted({str(p.parent) for p in (W / "llama").rglob("*.so*")}), os.environ.get("LD_LIBRARY_PATH", "")]
+        libs = ":".join(filter(None, [*libs, "/usr/local/nvidia/lib64"]))
+        asks = ["-np", str(SLOTS), "-c", str(8192 * SLOTS), "--jinja", "-ngl", "99"]
+        asks += ["--chat-template-kwargs", '{"reasoning_effort": "low"}']  # as DocuMind asks Groq for it
+        cmds = [[server, "-m", f"{W}/big.gguf", "--port", str(p), *asks] for p in PORTS]
+        envs = [ENV | {"CUDA_VISIBLE_DEVICES": str(c), "LD_LIBRARY_PATH": libs} for c in (0, 1)]
+    else:
+        cmds, envs = [[sys.executable, f"{W}/script.py", str(p)] for p in PORTS], [ENV, ENV]
+    for port, cmd, env in zip(PORTS, cmds, envs, strict=True):
+        servers.append(subprocess.Popen(cmd, stdout=open(LOGS[port], "w"), stderr=subprocess.STDOUT, env=env))
+    first = [answers(p) for p in PORTS]  # the first answer of a fresh server is slow, once
+    speed = [answers(p) for p in PORTS]
+    print("tokens a second, alone:", [round(s, 1) for s in speed])
+    if GPUS and min(speed) < 15:
+        raise SystemExit("too slow: the model is not on the cards")
+    app("big", LARGE)
+    for p in servers:
+        p.terminate()
 
 # %% [markdown]
 # ## What came out
 
+
 # %%
-app_small, asked = json.loads((W / "app-small.json").read_text()), json.loads((W / "app-big.json").read_text())
-left_out = {c.id for c, a in zip(EXAM, asked, strict=True) if a is None}
-SAT = [c for c in EXAM if c.id not in left_out]
-print(len(left_out), "calls left out for time")
-ORIGINAL = {i: label for a in asked if a for i, label in a["said"].items()}
-SCORES = {"documind-small": app_small["scores"]}
-SCORES |= {n: json.loads((W / f"{n}.json").read_text())["scores"] for n in SMALL if n not in FAILED}
-SCORES[C.COUNTER] = {
-    s.id: C.overlap(s.text, [c.passages[n - 1] for n in s.cites]) for c in [*EXAM, *CHOOSING] for s in c.statements
-}
-SAID, CUTS = {C.ORIGINAL: ORIGINAL}, {}
-for name, scores in SCORES.items():
-    CUTS[name] = {"yes_from": C.cut(scores, of(CHOOSING)), "sure_from": C.sure(scores, of(CHOOSING))}
-    SAID[name] = {s.id: "yes" if scores[s.id] >= CUTS[name]["yes_from"] else "no" for s in of(SAT)}
-    SAID[C.then(name)] = C.first_then({s.id: scores[s.id] for s in of(SAT)}, CUTS[name]["sure_from"], ORIGINAL)
-sure_yes = {i: score if app_small["said"][i] == "yes" else 0.0 for i, score in SCORES["documind-small"].items()}
-SAID["as the app runs it"] = C.first_then({s.id: sure_yes[s.id] for s in of(SAT)}, app_small["yes_at"], ORIGINAL)
-
-
-WHO = C.compare(SAID, SAT)
-# a call that was left out for time is as good as one without an answer
-MISSING = sum(s.id not in ORIGINAL for s in of(EXAM)) / len(of(EXAM))
-VERDICT = C.decide(WHO, [n for n in SCORES if n != C.COUNTER], MISSING)
-
-
 def middle(seconds):
     s = sorted(seconds)
     return {"p50": round(s[len(s) // 2], 4), "p95": round(s[min(len(s) - 1, int(len(s) * 0.95))], 4)}
 
 
-times = {n: json.loads((W / f"{n}.json").read_text()) for n in SMALL if n not in FAILED}
-took = {n: middle(t["seconds"]) | {"on": t["on"], "parameters": t["parameters"]} for n, t in times.items()}
-took |= {"documind-small": middle(app_small["seconds"]) | {"on": "cpu"}}
-took |= {"original": middle([a["seconds"] for a in asked if a]) | {"on": f"{SLOTS} at once on each card"}}
-report = {
-    "rehearsal": REHEARSAL,
-    "plan": PLAN and PLAN.hash,
-    "exam": NAME,
-    "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),
-    "documind": DOCUMIND,
-    "wice": WICE,
-    "sizes": sizes,
-    "calls": len(EXAM),
-    "left_out_for_time": len(left_out),
-    "did_not_load": FAILED,
-    "cuts": CUTS,
-    "documind_small_yes_at": app_small["yes_at"],
-    "no_answer_of_the_original": round(MISSING, 4),
-    "verdict": {"outcome": "rehearsal"} if REHEARSAL else VERDICT,
-    "calls_saved": {n: round(C.calls_saved(s, CUTS[n]["sure_from"], SAT), 4) for n, s in SCORES.items()},
-    "tokens_a_call": [round(sum(a["tokens"][k] for a in asked if a) / len(SAT), 1) for k in (0, 1)],
-    "seconds_a_call": took,
-    "who": WHO,
-}
-with open(OUT / "said.jsonl", "w", encoding="utf-8") as f:  # ids and verdicts, without the texts
-    for c in SAT:
-        for s in c.statements:
-            row = {"id": s.id, "call": c.id, "part": c.part, "kind": s.kind, "group": s.group, "truth": s.truth}
-            row |= {"original": ORIGINAL.get(s.id), "scores": {n: round(x[s.id], 5) for n, x in SCORES.items()}}
-            f.write(json.dumps(row, ensure_ascii=False) + "\n")
-(OUT / "summary.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
-for name, parts in report["who"].items():
-    print(f"{name:44}", {p: {k: v["value"] for k, v in x["alone"].items()} for p, x in parts.items()})
-print("calls saved:", report["calls_saved"], "\ncuts:", CUTS, "\nverdict:", report["verdict"])
-print(f"{(time.time() - START) / 60:.1f} min")
+def conclude():
+    app_small, asked = DONE[OWN], DONE[LARGE]
+    left_out = {c.id for c, a in zip(EXAM, asked, strict=True) if a is None}
+    SAT = [c for c in EXAM if c.id not in left_out]
+    print(len(left_out), "calls left out for time")
+    ORIGINAL = {i: label for a in asked if a for i, label in a["said"].items()}
+    SCORES = {"documind-small": app_small["scores"]}
+    SCORES |= {n: DONE[n]["scores"] for n in SMALL}
+    SCORES[C.COUNTER] = {
+        s.id: C.overlap(s.text, [c.passages[n - 1] for n in s.cites]) for c in [*EXAM, *CHOOSING] for s in c.statements
+    }
+    SAID, CUTS = {C.ORIGINAL: ORIGINAL}, {}
+    for name, scores in SCORES.items():
+        CUTS[name] = {"yes_from": C.cut(scores, of(CHOOSING)), "sure_from": C.sure(scores, of(CHOOSING))}
+        SAID[name] = {s.id: "yes" if scores[s.id] >= CUTS[name]["yes_from"] else "no" for s in of(SAT)}
+        SAID[C.then(name)] = C.first_then({s.id: scores[s.id] for s in of(SAT)}, CUTS[name]["sure_from"], ORIGINAL)
+    sure_yes = {i: score if app_small["said"][i] == "yes" else 0.0 for i, score in SCORES["documind-small"].items()}
+    SAID["as the app runs it"] = C.first_then({s.id: sure_yes[s.id] for s in of(SAT)}, app_small["yes_at"], ORIGINAL)
+
+    WHO = C.compare(SAID, SAT)
+    # a call that was left out for time is as good as one without an answer
+    MISSING = sum(s.id not in ORIGINAL for s in of(EXAM)) / len(of(EXAM))
+    VERDICT = C.decide(WHO, [n for n in SCORES if n != C.COUNTER], MISSING)
+
+    took = {n: middle(DONE[n]["seconds"]) | {"on": DONE[n]["on"], "parameters": DONE[n]["parameters"]} for n in SMALL}
+    took |= {"documind-small": middle(app_small["seconds"]) | {"on": "cpu"}}
+    took |= {"original": middle([a["seconds"] for a in asked if a]) | {"on": f"{SLOTS} at once on each card"}}
+    report = {
+        "rehearsal": REHEARSAL,
+        "plan": PLAN and PLAN.hash,
+        "exam": NAME,
+        "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),
+        "documind": DOCUMIND,
+        "wice": WICE,
+        "sizes": sizes,
+        "calls": len(EXAM),
+        "left_out_for_time": len(left_out),
+        "cuts": CUTS,
+        "documind_small_yes_at": app_small["yes_at"],
+        "no_answer_of_the_original": round(MISSING, 4),
+        "verdict": {"outcome": "rehearsal"} if REHEARSAL else VERDICT,
+        "calls_saved": {n: round(C.calls_saved(s, CUTS[n]["sure_from"], SAT), 4) for n, s in SCORES.items()},
+        "tokens_a_call": [round(sum(a["tokens"][k] for a in asked if a) / len(SAT), 1) for k in (0, 1)],
+        "seconds_a_call": took,
+        "who": WHO,
+    }
+    with open(OUT / "said.jsonl", "w", encoding="utf-8") as f:  # ids and verdicts, without the texts
+        for c in SAT:
+            for s in c.statements:
+                row = {"id": s.id, "call": c.id, "part": c.part, "kind": s.kind, "group": s.group, "truth": s.truth}
+                row |= {"original": ORIGINAL.get(s.id), "scores": {n: round(x[s.id], 5) for n, x in SCORES.items()}}
+                f.write(json.dumps(row, ensure_ascii=False) + "\n")
+    (OUT / "summary.json").write_text(json.dumps(report, indent=1, ensure_ascii=False))
+    for name, parts in report["who"].items():
+        print(f"{name:44}", {p: {k: v["value"] for k, v in x["alone"].items()} for p, x in parts.items()})
+    print("calls saved:", report["calls_saved"], "\ncuts:", CUTS, "\nverdict:", report["verdict"])
+    print(f"{(time.time() - START) / 60:.1f} min")
+
+
+if missing := [n for n in EVERYBODY if n not in DONE]:
+    print("still to sit it:", missing, "| not done here:", FAILED or "none")
+else:
+    conclude()

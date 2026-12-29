@@ -72,3 +72,7 @@ need the big model, at a third of the cost at most and in at most 1.1 times its 
 - Not asking at all is cheaper than any small model: an honest "I can't find this" needs no check. That is a fix in
   DocuMind, and it comes first.
 - A trained student would need labels that aren't the big model's word alone. That is a decision for then.
+- **The first run ended without a result** (28 Dec 2026): DocuMind's own small checker reads on the processor and wasn't
+  done after two hours, when Kaggle stops a run and keeps nothing of it; two others had asked for more memory than the
+  card has. Nobody saw a score. Now each part is written down by itself, that one sits it on a machine without a card,
+  and long passages go in smaller batches. The exam, the models, the cuts and the rule are the same.
