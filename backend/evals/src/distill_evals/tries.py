@@ -27,7 +27,7 @@ Tries = Mapping[str, Sequence[bool | None]]  # task -> whether each try solved i
 @dataclass(frozen=True, slots=True)
 class PassK:
     k: int
-    share: Estimate
+    share: Estimate | None  # None: too few tasks could be graded to say how sure it is
     left_out: int  # tasks with fewer than k tries that could be graded
     ungraded: int  # tries. Many of them make the share a statement about the other tries only
 
@@ -72,12 +72,12 @@ def steps(e: Episode, a: Attempt) -> Steps:
 
 @dataclass(frozen=True, slots=True)
 class StepAgreement:
-    """Every run counts the same, however many calls it has."""
+    """Every run counts the same, however many calls it has. None: too few conversations to say how sure it is."""
 
     runs: int
     tool: Estimate | None  # the right tools, in an order the original's allows
     arguments: Estimate | None
-    needed: Estimate | None  # share of the calls made that were
+    needed: Estimate | None  # share of the calls made that were needed
     exact: Estimate | None  # runs with every tool and argument right and no call too many
     without_calls: int  # runs in which the original model called nothing. There only `needed` says something
 
@@ -87,7 +87,7 @@ def step_agreement(runs: Sequence[tuple[Episode, Attempt]]) -> StepAgreement:
     with_calls = [(talk, s) for talk, s in found if s.tool is not None]
 
     def over(values: Sequence[tuple[str, float]]) -> Estimate | None:
-        return mean_95([v for _, v in values], [talk for talk, _ in values]) if values else None
+        return mean_95([v for _, v in values], [talk for talk, _ in values])
 
     return StepAgreement(
         len(found),

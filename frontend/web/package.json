@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start -p 3210",
     "types": "tsc --noEmit",
-    "test": "node --test --experimental-strip-types \"tests/*.test.ts\""
+    "test": "node --test --experimental-transform-types \"tests/*.test.ts\""
   },
   "dependencies": {
     "next": "16.5.3",

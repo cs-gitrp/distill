@@ -151,7 +151,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] C6 outcome signals: an app can say how a run went and it joins its run; DocuMind doesn't send its thumbs yet
 - [ ] Review queue UI
 - [ ] 200 DocuMind human labels (Chandan)
-- [ ] P3 judge calibration + PPI (code done 26 Dec 2026, all 11 bars met on made-up judges; no real judge until there are 200 labels)
+- [ ] P3 judge calibration + PPI (code done 26 Dec 2026, repaired after a review; all 22 bars met on made-up judges; no real judge until there are 200 labels, and others for its rates)
 - [ ] S7 sampled judge in the canary
 - [ ] M5 safety tags + must-pass suites
 - [ ] D2 CardioBot through the gateway (CardioSense branch)
@@ -344,8 +344,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 2. Create free accounts when their phase starts (Neon or Supabase, Upstash, Stripe test mode, Slack workspace); keys go
    only into `.env` files on E: or Space secrets, never into chat.
 3. Say "push" for the DocuMind and CardioSense integration branches (Distill's own daily batches need no asking).
-4. Label about 200 DocuMind items (day 20) and about 200 CardioBot items (day 23), and play the user on 30 tau2 tasks
-   for each agent, blind (from day 36; about 3-4 hours in total).
+4. Label about 200 DocuMind items (day 20) and about 200 CardioBot items (day 23), which lets a judge in, and other
+   items for every rate that judge is to give (ADR-0020). Play the user on 30 tau2 tasks for each agent, blind (from day
+   36; about 3-4 hours in total).
 5. Be the approver for every promotion in the demo and dogfood.
 6. Check the Hinglish behaviour of the CardioBot student by ear.
 7. Decide the open questions below.

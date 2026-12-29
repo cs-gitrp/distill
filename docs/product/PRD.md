@@ -159,7 +159,7 @@ may be asked yet, and better instructions alone missed the bar
 
 **Built:** P4, tested on simulated models, and for the first slice the code of P1, P6 (total time, not TTFT) and P7. No
 candidate has been measured yet. The machinery of P2 and P3 is built and tried on made-up judges; it waits for a written
-question and 200 labels by people. **Planned:** P5 and P8.
+question, 200 labels by people to admit a judge, and others for each rate it gives. **Planned:** P5 and P8.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|

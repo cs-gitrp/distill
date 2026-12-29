@@ -1,8 +1,8 @@
 import numpy as np
 import pytest
-from distill_evals.corrected import A_DIFFERENCE, A_RATE, _t, difference, estimate, mean_95, rate
+from distill_evals.corrected import A_DIFFERENCE, A_RATE, _t, codes, counts_for, difference, estimate, mean_95, rate
 from distill_evals.decide import Measured, decide
-from distill_evals.labels import CANT_TELL, Label, Refused, Standing, Task, draw, standing
+from distill_evals.labels import CANT_TELL, Label, Refused, Standing, Task, Used, draw, standing
 
 Q = "right@1-abc"
 WORTH = {"yes": 1.0, "no": 0.0}
@@ -79,7 +79,7 @@ def test_the_judge_reads_everything_or_nothing_is_said():
 def test_leaving_out_the_hard_ones_is_refused():
     d, truth, judge = one_model(np.random.default_rng(6))
     easy = [Label(i, Q, truth[i], "ana", 0) for i in d.items if truth[i] == judge[i]]
-    with pytest.raises(Refused, match="have no label yet"):
+    with pytest.raises(Refused, match="still need a label"):
         rate(d, standing(d, easy), judge, WORTH)
 
 
@@ -90,6 +90,21 @@ def test_labels_of_items_somebody_picked_do_not_count():
     assert len(found.open) == 200
     with pytest.raises(Refused, match="belong to another draw"):
         rate(d, Standing(dict.fromkeys(picked, "yes"), (), (), (), 0), judge, WORTH)
+
+
+def test_labels_that_chose_a_judge_do_not_correct_its_rate():
+    d, truth, judge = one_model(np.random.default_rng(18))
+    rows = [Label(i, Q, truth[i], "ana", 0) for i in d.items]
+    for how, question in (("compared", Q), ("quoted", Q), ("compared", "right@2-abd")):  # reworded, the same answers
+        used = [Used(i, question, how, "J", 1) for i in d.items[:7]]
+        with pytest.raises(Refused, match="7 answers in the list helped to choose a judge"):
+            rate(d, standing(d, rows + used), judge, WORTH)
+    other = [Used(i, "polite@1-abc", "compared", "J", 1) for i in d.items]
+    assert rate(d, standing(d, rows + other), judge, WORTH).best.n == 1000
+    fresh = d.without(d.items)  # the next in line
+    assert len(fresh.items) == 200 and not set(fresh.items) & set(d.items)
+    rows += [Used(i, Q, "compared", "J", 1) for i in d.items] + [Label(i, Q, truth[i], "ana", 2) for i in fresh.items]
+    assert rate(fresh, standing(fresh, rows), judge, WORTH).best.n == 800
 
 
 def test_what_people_could_not_tell_widens_the_interval_both_ways():
@@ -127,8 +142,31 @@ def test_tasks_of_one_conversation_are_no_independent_evidence():
     y = np.repeat(np.random.default_rng(12).random(50) < 0.5, 8).astype(float)
     alone, together = mean_95(y.tolist(), range(400)), mean_95(y.tolist(), [n // 8 for n in range(400)])
     assert (together.high - together.low) > 2.3 * (alone.high - alone.low)
-    with pytest.raises(Refused, match="conversations"):
-        mean_95(y.tolist(), [n // 80 for n in range(400)])
+    assert mean_95(y.tolist(), [n // 80 for n in range(400)]) is None
+
+
+def test_one_long_run_makes_all_the_others_count_for_little():
+    assert counts_for(codes(range(50))) == counts_for(codes([n % 50 for n in range(500)])) == pytest.approx(50)
+    assert counts_for(codes([])) == 0
+    mostly_one = [max(0, n - 119) for n in range(200)]  # 120 labels from one run, 80 from as many others
+    assert counts_for(codes(mostly_one)) < 3
+    kinds = np.zeros(200, dtype=np.intp)
+    with pytest.raises(Refused, match="count for 2 conversations: it takes 20"):
+        estimate(np.ones(200), np.ones(200), np.ones(200, dtype=bool), codes(mostly_one), kinds, A_RATE)
+
+
+def test_the_interval_holds_the_truth_with_few_conversations_that_fail_as_a_whole():
+    """What hasn't been seen yet can be a whole conversation: one made-up task in its place held in 88 of 100."""
+    r, held, kinds, talks = np.random.default_rng(19), 0, np.zeros(1000, dtype=np.intp), np.arange(1000) // 40
+    for _ in range(500):
+        together = r.random(1000) < 0.55  # a correlation of 0.3
+        good = (np.where(together, r.random(25)[talks], r.random(1000)) < 0.95).astype(float)
+        judge = np.where(r.random(1000) < 0.1, 1 - good, good)
+        drawn = np.zeros(1000, dtype=bool)
+        drawn[r.choice(1000, 200, replace=False)] = True
+        e = estimate(good, judge, drawn, talks, kinds, A_RATE).of
+        held += e.low <= 0.95 <= e.high
+    assert held >= 475
 
 
 def test_the_interval_holds_the_truth_with_few_labels_and_rare_failures():
@@ -177,7 +215,26 @@ def test_how_many_labels_a_margin_takes():
     assert wanted is not None and 200 < wanted < 900
     assert found.labels_for(0.10) < 200
     few, truth, judge = two_models(np.random.default_rng(16), tasks=300, labels=100)
-    assert difference(few, said(few, truth), judge, WORTH).labels_for(0.005) is None
+    short = difference(few, said(few, truth), judge, WORTH)
+    assert short.labels_for(0.005) is None
+    asked = [short.labels_for(margin / 1000) for margin in range(5, 200, 5)]
+    assert all(n is None or n <= 300 for n in asked) and asked[-1]  # never more than there are
+
+
+def test_the_number_of_labels_it_asks_for_shows_the_margin_in_about_4_of_5_tries():
+    """An interval on few labels is wider than their number alone says: by the plain formula it was 1 try in 4."""
+    r, shown, kinds = np.random.default_rng(20), 0, np.zeros(1000, dtype=np.intp)
+
+    def found(labels):
+        luck, drawn = r.random(1000), np.zeros(1000, dtype=bool)
+        differ = np.where(luck < 0.025, -1.0, np.where(luck < 0.05, 1.0, 0.0))  # two equal models
+        drawn[:labels] = True
+        judge = np.where(r.random(1000) < 0.9, differ, 0.0)
+        return estimate(differ, judge, drawn, np.arange(1000), kinds, A_DIFFERENCE)
+
+    for _ in range(300):
+        shown += found(found(200).spread.labels_for(0.05, 1000)).of.low > -0.05
+    assert 0.72 < shown / 300 < 0.95
 
 
 def test_one_answer_or_two_is_never_mixed_up():

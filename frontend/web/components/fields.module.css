@@ -1,0 +1,10 @@
+.fields { margin-top: var(--near); max-width: 46em; }
+.fields dl > div { padding: 0.75rem 0; }
+.fields dl > div + div { border-top: 2px solid var(--slot); }
+.fields dt { font-weight: 800; }
+.fields dd { margin-top: 0.1rem; overflow-wrap: anywhere; }
+.fields details { border-top: 2px solid var(--slot); }
+.fields details dl { font-size: var(--note); }
+.fields ul { padding: 0; list-style: none; }
+.fields li { padding: 0.3rem 0; }
+.path { display: inline-block; max-width: 100%; }

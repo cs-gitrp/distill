@@ -718,8 +718,9 @@ the rewriter's must-pass cases, scoring job and speed test (total time, not time
 goldens opens them only for a model with one open plan in the ledger on GitHub and good enough development scores of its
 own (`exam.py`), and does so before it spends any card time. No candidate has been measured yet. For slices code can't
 grade: labels by people from a random draw (`labels.py`), a judge that has to quote what it saw (`judge.py`), the gate it
-has to pass (`agreement.py`), rates with its mistakes taken out (`corrected.py`), pass^k and step agreement (`tries.py`);
-the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020). **Planned:** the rest of this section.
+has to pass (`agreement.py`), rates with its mistakes taken out by other labels than those that chose it
+(`corrected.py`), pass^k and step agreement (`tries.py`); tried on made-up judges, and on no real one (ADR-0020).
+**Planned:** the rest of this section.
 
 - Inspect AI as the eval harness (tasks, solvers, scorers, logs), with Distill scorers wrapping the reward library and
   the judge.
@@ -737,8 +738,8 @@ the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020
 
 | Call | Whose key | What it does |
 |---|---|---|
-| `POST /v1/registry` | `DISTILL_TRAINERS` | Right before training: name, task, base, dataset, plan (the ledger entry's hash), where the files will be, and the ids of the records. Answers which to leave out, and a ticket. `made_up: true` instead of ids for data nobody real wrote |
-| `POST /v1/registry/{name}/ready` | the same | The weights' hash and the name they are served as. Only with the ticket of the last start |
+| `POST /v1/registry` | `DISTILL_TRAINERS` | Right before training: name, task, base, dataset, plan (the ledger entry's hash), where the files will be, and the ids of the records. Answers which to leave out, a ticket, and under which names earlier starts of it were put aside. `made_up: true` instead of ids for data nobody real wrote. Refuses to build on a model that a deletion has reached |
+| `POST /v1/registry/{name}/ready` | the same | The weights' hash and the name they are served as. Only with the ticket of the last start, and only for weights that aren't listed yet |
 | `POST /v1/registry/{name}/end`, `/files-gone` | the same | Out of use (not while it answers), and later: every copy of its files is deleted |
 | `GET /v1/registry` | `DISTILL_READERS` | Every model: what it learned from, its plan, how far it's rolled out, its card, how many deletions reached it, and until when it may answer |
 | `GET /v1/deletions` | the same | For each deletion: records removed, models reached, what is still to do, and when it was done |
@@ -748,8 +749,10 @@ the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020
   approval and every later move. The person who approved gets a name with accounts (ADR-0023).
 - **Two tables beside the traces,** `models` and `learned_from` (a hash for each person, conversation, source and run,
   with a salt of the model's own). What a deletion reached is a join with `blocked`, worked out each time.
-- **The watch** looks every minute at the models that answer. One whose time is over, or that learned from people and
-  isn't in the registry, is rolled back and the reason stands in its history. `/v1/slices/start` refuses both.
+- **The watch** looks every minute at the small models. One whose time is over, that has ended, that isn't in the
+  registry although it learned from people, or that is there with other weights than its card's is rolled back, and the
+  reason stands in its history. `/v1/slices/start` refuses all of these. While the store can't be read, known deadlines
+  hold and a model nobody can look up is **on hold**: asked nothing, not rolled back (`held` in `/v1/slices`).
 - **Not built:** a screen, copying to MLflow, handing out a training set, and training jobs that ask. The rewriter's
   job refuses real people's records until then.
 
@@ -1030,7 +1033,8 @@ chosen by, and the one that did best on the development questions missed the bar
   fallback) in the prototype; production uses the strongest model the tenant allows.
 - Calibration: 200 human-labelled items per slice family (Chandan labels DocuMind and CardioBot items; customers label
   their own through the review queue). Report κ, bias (judge rate − human rate), and use PPI++ for every judged rate.
-  200 labels can admit a judge and rarely prove "within 3 points": that takes about 500.
+  200 labels can admit a judge, and are used up by that: a rate is corrected with other labels, and "within 3 points"
+  often takes 500 of them or more.
 - **Distil the judge (P2):** once calibrated, train a small judge (Qwen3.5-2B) on judge labels + human labels; same
   calibration bar. Cuts eval cost; a recursive dogfood case.
 

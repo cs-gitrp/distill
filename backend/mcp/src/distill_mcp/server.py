@@ -104,13 +104,16 @@ def build(distill: Distill, keys: Keys | None = None, a_minute: int = A_MINUTE) 
         """Whether the Distill server answers, whether it records, and how many calls it recorded or lost since it was
         started. Counts only, over every app on that server."""
         theirs = keys if keys is not None else keys_in(ctx.headers or {})
-        asks(ctx, "reading" if theirs.reading else "app")
+        which = "reading" if theirs.reading else "app"
+        found = asks(ctx, which)
+        if keys is None:  # over HTTP anybody can come, and the counts are those of every app
+            await distill.let_in(which, found)
         return told(words.health, await distill.health())
 
     async def list_slices(ctx: Context) -> str:
-        """The app's tasks that have a small model: its stage (shadow, canary, production, rolled back), the share of
-        requests it answers, what the next step waits for, whether a person's approval is missing, and every move so
-        far with its reason. Needs the app's own key."""
+        """The app's tasks that have a small model: its stage (shadow, canary, production, rolled back), its share of
+        the requests that it may answer, what the next step waits for, whether a person's approval is missing, and every
+        move so far with its reason. Needs the app's own key."""
         return told(words.slices, await distill.slices(asks(ctx, "app")))
 
     async def get_board(ctx: Context) -> str:

@@ -60,6 +60,12 @@ def test_anything_but_a_clear_yes_means_no(answer, tries):
     assert len(sent) == tries
 
 
+def test_a_name_stays_one_piece_of_the_address():
+    ask, sent = asking((200, YES))
+    ask.ready("a/../b?c#d", "t", "sha256:w", "m")
+    assert sent[0][0] == "https://d.example/v1/registry/a%2F..%2Fb%3Fc%23d/ready"
+
+
 def test_a_server_that_is_back_is_asked_again():
     ask, sent = asking(ConnectionResetError(), (503, NO), (200, YES))
     assert ask.begin(ROWS)[1] == "t" and len(sent) == 3
