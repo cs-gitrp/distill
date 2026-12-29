@@ -291,6 +291,13 @@ as the teacher, within 5 points, and may fall for no goal the teacher never fall
 ([bars](../../evals/bars/2026-12-26-phase2-p8-attacks.json)). A miss keeps it in shadow. These are our own attacks, so they
 say how two models compare, not that either is safe.
 
+**`verify`, rung 1 (measured 29 Dec 2026):** five small checkers that already exist sat the exam, DocuMind's own among
+them. None is good enough alone. In front of the big model each is as good as it, and the pair that the rule chooses
+(FactCG, then gpt-oss-20b) spares it 5.0% of the exam's calls; the next step wants 20% of DocuMind's recorded ones, so
+nothing goes into DocuMind on this. The rule as registered had a hole, and we asked one checker wrongly at first: both are
+in [ADR-0026](../../adr/0026-who-checks-the-checker.md), with the table
+([everything measured](../../results/2026-12-29-documind-verify-rung-1.json)).
+
 **Headline target (pre-registered, a target):** across promoted DocuMind slices, cost per agent task at list price
 **≥ 5x lower** (stretch 10x) at the margins above. Reported as "cut DocuMind's agent cost X× at −Y points quality" only
 from measured numbers.
