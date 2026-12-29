@@ -945,7 +945,8 @@ GPU each for tutor and student. Spike B showed that both fit; how fast the tutor
   only on assistant tokens (tool results and user turns masked).
 - **Mix:** slice data + 10-20% general instruction / function-calling data (e.g. a permissively licensed tool-use set,
   DATA.md) to limit forgetting; ratio is an experiment parameter the Engineer can vary.
-- **Config defaults:** LoRA r=16-64 on all linear layers, α=2r, lr 1e-4 to 2e-4 cosine, 1-3 epochs, max seq 4096 (8192
+- **Config defaults:** LoRA r=16-64 on all linear layers (by name, so a model with parts of its own names needs its own
+  list: Qwen3.5's linear attention was missed in the first round, and the job now stops when a layer has none), α=2r, lr 1e-4 to 2e-4 cosine, 1-3 epochs, max seq 4096 (8192
   for agent slices if memory allows), packing off for multi-turn (to keep turn boundaries), fp16 on T4. The first
   slice's settings are at the top of `rewrite_sft.py`; it uses no general data.
 - **Loss:** token cross-entropy on assistant tokens.

@@ -48,7 +48,11 @@ SECOND = [
     STUDENTS[0] | {"name": "0.8b-all", "learns": "train"},
     STUDENTS[0] | {"name": "0.8b-chosen", "learns": "lessons"},
 ]
-TRAINING = {"rank": 16, "epochs": 2, "batch": 16, "rate": 2e-4, "seed": 0}
+# Where the adapters sit. Qwen3.5 mixes words by linear attention in three of every four layers, whose parts have other
+# names. The first list had only those of ordinary attention, so the first round learnt in every fourth of these layers.
+LAYERS = ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj_qkv", "in_proj_z", "out_proj"]
+LAYERS += ["gate_proj", "up_proj", "down_proj"]
+TRAINING: dict[str, Any] = {"rank": 16, "epochs": 2, "batch": 16, "rate": 2e-4, "seed": 0, "layers": LAYERS}
 SERVED = {
     "server": "llama.cpp b13683",
     "weights": "Q8_0",
@@ -141,9 +145,12 @@ def again(before: Entry, lessons: Mapping[str, Any], dataset: Mapping[str, Any])
         "training and no earlier exam has seen. The teacher is gpt-oss-20b, run by us on Kaggle's "
         "free cards.",
         "training": f"LoRA rank {TRAINING['rank']}, {TRAINING['epochs']} epochs, batch {TRAINING['batch']}, "
-        f"learning rate {TRAINING['rate']}, seed {TRAINING['seed']}, one card each: as in the first "
-        "round. The first of the two is trained a second time with another seed, only to see how much"
-        " is luck: that one is never a candidate.",
+        f"learning rate {TRAINING['rate']}, seed {TRAINING['seed']}, one card each, as in the first round. One thing "
+        "is not: in the first round the adapters sat in only every fourth of the layers that mix words, because the "
+        "parts of the others have other names in this model and the list didn't have them. Now they sit in all, in "
+        "both students. So against the first round two things are new, the lessons and this, and only what choosing "
+        "is worth can be told apart here. The first of the two is trained a second time with another seed, only to "
+        "see how much is luck: that one is never a candidate.",
         "also_reported": "On the development questions, with the result: how far trainings with different seeds lie "
         "apart, and what 8 bits cost against the 16 it was trained in. The registration of 25 Dec also promises a "
         "repeat with the same seed and the exam in 16 bits. Those aren't done.",

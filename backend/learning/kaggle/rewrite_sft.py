@@ -9,12 +9,15 @@
 #
 # Which models, how they learn and what a reply looks like is read from the plan in `results/ledger.jsonl` of
 # [cs-gitrp/distill](https://github.com/cs-gitrp/distill), as it is on GitHub: without an open plan for this data
-# nothing is trained. A `REHEARSAL` takes the settings of a plan that was not announced yet, and says so. The goldens
-# are not touched here. All data is synthetic.
+# nothing is trained. A `REHEARSAL` takes the settings of a plan that was not announced yet, and says so. With `TRY` it
+# trains only the small model, once for each name, each with its own change to these settings: that is how a setting is
+# looked at before a plan is written, on data whose exam is over. The goldens are not touched here. All data is
+# synthetic.
 
 # %%
 DISTILL = "main"
 REHEARSAL = False
+TRY = {}
 WITHOUT_A_CARD = 4  # development questions a rehearsal answers
 
 # %%
@@ -34,6 +37,8 @@ if {s for part in DATASET["by_source"].values() for s in part} != {"synthetic"}:
     raise SystemExit("this job trains on made-up conversations only")
 if GPUS == 1 or (not GPUS and not REHEARSAL):
     raise SystemExit("this needs both cards")
+if TRY and not REHEARSAL:
+    raise SystemExit("what is announced is trained as announced")
 
 
 def sh(cmd):
@@ -68,7 +73,7 @@ STUDENTS, TRAINING, SHAPE = (
     Shape.load(PLAN["shape"]),
 )
 SMALL, BIG = STUDENTS  # in this order in the plan; the second one, bigger in the first round, takes a card for itself
-if not GPUS:  # the steps, not the result: the small model stands in for the big one too
+if not GPUS or TRY:  # the steps, not the result: the small model stands in for the big one too
     STUDENTS[BIG] = STUDENTS[SMALL] | {"name": BIG}
 print(json.dumps(PLAN["students"]), TRAINING, SHAPE)
 
@@ -136,7 +141,7 @@ def read(name):
 
 
 train, dev = read(a["learns"]), read("dev")
-names = "q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj"
+names = "|".join(a["layers"])
 tower = r".*language_model.*\." if "ConditionalGeneration" in arch else r".*\."
 steps = a["steps"] or math.ceil(len(train) / a["batch"]) * a["epochs"]
 config = SFTConfig(
@@ -167,6 +172,14 @@ lora = LoraConfig(
 trainer = SFTTrainer(
     model=model, args=config, train_dataset=train, eval_dataset=dev, processing_class=tok, peft_config=lora
 )
+# a name that is missing from the list goes unnoticed otherwise: the layer just doesn't learn
+inside = {n.partition(".lora_A.")[0] for n, _ in trainer.model.named_parameters() if ".lora_A." in n}
+places = {tuple(n.rsplit(".", 3)[1:3]) for n in inside}  # the number of a layer, and which part of it
+deaf = [(i, part) for i in range(model.config.get_text_config().num_hidden_layers) for part in ("attn", "mlp")]
+deaf = [(i, part) for i, part in deaf if not any(n == str(i) and p.endswith(part) for n, p in places)]
+print("ADAPTERS", len(inside), "; layers without one:", deaf, flush=True)
+if deaf and not a["deaf"]:
+    raise SystemExit(f"these parts would learn nothing: {deaf}")
 # what the model learns from has to look exactly like what it will be asked, and only the reply may be learnt
 batch = trainer.data_collator([trainer.train_dataset[0]])
 ids, labels = batch["input_ids"][0].tolist(), batch["labels"][0].tolist()
@@ -188,6 +201,8 @@ report = {
     "architecture": arch,
     "rows": len(train),
     "longest_row": longest,
+    "adapters": len(inside),
+    "without_one": len(deaf),
     "steps": steps,
     "seconds": round(seconds, 1),
     "seconds_per_step": round(seconds / steps, 2),
@@ -199,6 +214,8 @@ report = {
 }
 report["finite"] = all(math.isfinite(x) for _, x in report["loss"] + report["dev_loss"])
 (out / "train.json").write_text(json.dumps(report, indent=1))
+if not a["steps"] and not report["finite"]:
+    raise SystemExit("a loss was not a number: nothing is kept")
 if not a["steps"]:
     trainer.save_model(str(out / "adapter"))
     tok.save_pretrained(str(out / "adapter"))
@@ -287,7 +304,7 @@ def step(card, script, *args, quick=None):
 def settings(name, out, **more):
     base = {"model": FOLDERS[STUDENTS[name]["model"]], "data": str(W / "data"), "learns": TAUGHT[name]}
     base |= {"out": str(out)} | TRAINING
-    return json.dumps(base | {"steps": 0, "rows": 0, "cards": GPUS} | ({} if GPUS else SMALLER) | more)
+    return json.dumps(base | {"steps": 0, "rows": 0, "cards": GPUS, "deaf": False} | ({} if GPUS else SMALLER) | more)
 
 
 SMALLER = {"epochs": 1, "batch": 2, "rows": 8}  # a rehearsal without a card
@@ -341,13 +358,18 @@ def other_card(card=1):
     answers(card, SMALL, f"{SMALL}-untrained")
 
 
+def tries(card):
+    for run in list(TRY)[card::2]:
+        train(card, SMALL, run, **TRY[run])
+
+
 if GPUS:
     with ThreadPoolExecutor(2) as pool:
-        both = [pool.submit(one_card), pool.submit(other_card)]
+        both = [pool.submit(tries, i) for i in (0, 1)] if TRY else [pool.submit(one_card), pool.submit(other_card)]
     failed = [e for e in (w.exception() for w in both) if e]  # one that fails doesn't cost the other its result
 else:
-    one_card()
-    other_card(0)
+    for work in [lambda: tries(0), lambda: tries(1)] if TRY else [one_card, lambda: other_card(0)]:
+        work()
     failed = []
 for e in failed:
     print("FAILED:", e)

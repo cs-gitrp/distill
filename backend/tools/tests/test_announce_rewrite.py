@@ -73,6 +73,9 @@ def test_the_second_round_changes_what_is_learnt_and_no_limit():
         ("Qwen/Qwen3.5-0.8B", "train"), ("Qwen/Qwen3.5-0.8B", "lessons"),
     ]  # fmt: skip
     assert "1200 rewrites chosen" in body["why_two"] and "2B" not in json.dumps(body["students"])
+    # both kinds of layer that Qwen3.5 mixes words with, and it is said that the first round had only one
+    assert {"q_proj", "in_proj_qkv", "in_proj_z", "out_proj"} <= set(body["training_settings"]["layers"])
+    assert "every fourth of the layers" in body["training"] and "every fourth" not in first["training"]
     with pytest.raises(NotReady, match="other training questions"):
         announce_rewrite.entry(DATASET, counts, ORIGINAL, SHAPE, (plan, lessons | {"of": "sha256:x"}))
     with pytest.raises(NotReady, match="no result yet"):

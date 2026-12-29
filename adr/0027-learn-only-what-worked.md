@@ -44,6 +44,14 @@ questions as the teacher answered them (old and new), one from the lessons above
 worth, apart from having more of them. The 2B isn't trained again: it is over the time limit in every way of serving we
 tried. Which one goes on is decided by the rule of [ADR-0025](0025-two-students-and-shorter-replies.md). No bar moves.
 
+**Adapters in every layer** (added 29 Dec, before the plan is announced). Qwen3.5 mixes words by linear attention in three
+of every four layers, and there the parts are called `in_proj_qkv`, `in_proj_z` and `out_proj`. The first round's list had
+only the names of ordinary attention, so the student learnt in 6 of 24 of these layers, and in every feed-forward part.
+A reviewer of the tau2 training found it. The names are in the announced plan now and the job reads them from there, and
+it stops when any layer has a part that would learn nothing. Whether it explains the first result we can't say: round two
+changes the lessons too. Both of its students have it, so their comparison stays clean. The two small projections of the
+gates (`in_proj_a`, `in_proj_b`, one number for each head) stay as they are: they set how fast the layer forgets.
+
 ## Options
 
 | | For | Against |
