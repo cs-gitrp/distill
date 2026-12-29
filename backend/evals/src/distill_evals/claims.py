@@ -13,7 +13,7 @@ from __future__ import annotations
 import random
 import re
 from collections import defaultdict
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from functools import lru_cache
 from typing import Any, Literal
@@ -259,14 +259,20 @@ def then(name: str) -> str:
     return f"{name}, then the {ORIGINAL}"
 
 
-def decide(who: Mapping[str, Any], small: Sequence[str], missing: float) -> dict[str, Any]:
-    """The registered rule. `small` are the small models, each tried on its own and in front of the original."""
+def decide(
+    who: Mapping[str, Any], small: Sequence[str], missing: float, never_sure: Collection[str] = ()
+) -> dict[str, Any]:
+    """The registered rule. `small` are the small models, each tried on its own and in front of the original.
+
+    One that is `never_sure` leaves everything to the original. As a pair it is the original under another name, meets
+    every bar and saves nothing, so it isn't a candidate (evals/bars/2026-12-29-phase2-verify-added-1.json)."""
     blind = [p for p in PARTS if who[ORIGINAL][p]["to_counting_words"]["right"]["low"] <= 0]
     if blind or missing > MISSING:
         why = [f"the original isn't surely better than counting words: {p}" for p in blind]
         why += [f"{missing:.1%} of the statements have no answer of the original"] if missing > MISSING else []
         return {"outcome": "undecided", "chosen": None, "why": why}
-    checks = {name: _checks(who[name]) for one in small for name in (one, then(one))}
+    idle = {then(one) for one in never_sure}
+    checks = {name: _checks(who[name]) for one in small for name in (one, then(one)) if name not in idle}
     good = [name for name, found in checks.items() if all(c["ok"] for c in found)]
     # one that does it alone saves every call; then the one that lets the least through on real claims
     good.sort(key=lambda n: (n not in small, who[n]["people"]["alone"]["lets_false_through"]["value"], n))

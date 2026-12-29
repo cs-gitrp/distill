@@ -20,6 +20,9 @@
 # written. So whoever needs no card sits it on a machine without one, and a run that ends early costs only what it was
 # at. The one that has them all, its own and the earlier ones, says what came out.
 #
+# FactCG was first asked in MiniCheck's words instead of its makers' own, and was near chance. That was our mistake, so
+# what it said then doesn't count and it is asked again (`evals/bars/2026-12-29-phase2-verify-added-1.json`).
+#
 # Without a card for those that need one, or without a plan in the ledger, it is a `REHEARSAL`, which can't become a
 # result.
 
@@ -31,7 +34,7 @@ BIG, BIG_REVISION = "ggml-org/gpt-oss-20b-GGUF", "41e8a94d15d62070b36cf4553a0250
 SMALL = {  # name: (repository, revision, how it wants to be asked)
     "minicheck-t5": ("lytang/MiniCheck-Flan-T5-Large", "96eafd01cee2d16cf81aaa2fb226b14f422a37b3", "t5"),
     "minicheck-deberta": ("lytang/MiniCheck-DeBERTa-v3-Large", "2f2d01a54fa022a7ffadb76260e1ea8bc88c82bb", "pair"),
-    "factcg": ("yaxili96/FactCG-DeBERTa-v3-Large", "0430e3509dbd28d2dff7a117c0eae25359ff3e80", "pair"),
+    "factcg": ("yaxili96/FactCG-DeBERTa-v3-Large", "0430e3509dbd28d2dff7a117c0eae25359ff3e80", "choose"),
     "hhem": ("vectara/hallucination_evaluation_model", "de9a5e6ba9ba49531a022dba17e35ffeb2a6fad8", "hhem"),
 }
 LLAMA = "b13683"
@@ -149,18 +152,21 @@ for name, calls in (("exam", EXAM), ("choosing", CHOOSING)):
     (W / f"{name}.json").write_text(json.dumps(asked))
 WHO_IS = {n: f"{r}@{v}" for n, (r, v, _) in SMALL.items()} | {LARGE: f"{BIG}@{BIG_REVISION}, {DOCUMIND}", OWN: DOCUMIND}
 ASKED = {"exam": name_of(EXAM), "choosing": name_of(CHOOSING), "rehearsal": REHEARSAL}
+HOW = {"factcg": SMALL["factcg"][2]}  # its first answers were to another question and don't count
 DONE = {}
 
 
 def keep(name, said):
     """Beside the others in the output, with what was asked and who it was."""
     DONE[name] = said
-    (OUT / f"part-{name}.json").write_text(json.dumps({"who": WHO_IS[name], "asked": ASKED, "said": said}))
+    part = {"who": WHO_IS[name], "asked": ASKED, "how": HOW.get(name), "said": said}
+    (OUT / f"part-{name}.json").write_text(json.dumps(part))
     print(f"{name} is done after {(time.time() - START) / 60:.1f} min", flush=True)
 
 
 for name in EVERYBODY:
     found = {p.read_bytes() for p in Path("/kaggle/input").rglob(f"part-{name}.json")}
+    found = {b for b in found if json.loads(b).get("how") == HOW.get(name)}
     if not found:
         continue
     if len(found) > 1:
@@ -178,7 +184,7 @@ print("from earlier runs:", list(DONE), "| to do:", HERE)
 # piece of the passages it cites.
 
 # %% file: /tmp/w/small.py
-"""python small.py <name> <repository> <revision> <t5|pair|hhem> <out.json>: a score for every statement."""
+"""python small.py <name> <repository> <revision> <t5|pair|choose|hhem> <out.json>: a score for every statement."""
 
 import json
 import sys
@@ -201,7 +207,8 @@ else:
     config = AutoConfig.from_pretrained(repo, num_labels=2, **at)
     model = AutoModelForSequenceClassification.from_pretrained(repo, config=config, **at)
 model = model.float().to(device).eval()
-MOST = {"t5": 500, "pair": 300, "hhem": 500}[how]  # words read at once; 400 tokens for those that read pairs
+# words read at once; 400 tokens for those that read pairs
+MOST = {"t5": 500, "pair": 300, "choose": 300, "hhem": 500}[how]
 
 
 def pieces(passages):
@@ -236,6 +243,9 @@ def ask(piece, claim):
     if how == "hhem":
         question = "<pad> Determine if the hypothesis is true given the premise?"
         return f"{question}\n\nPremise: {piece}\n\nHypothesis: {claim}"
+    if how == "choose":
+        question = f'Choose your answer: based on the paragraph above can we conclude that "{claim}"?'
+        return f"{piece}\n\n{question}\n\nOPTIONS:\n- Yes\n- No\nI think the answer is "
     return ("predict: " if how == "t5" else "") + piece + tok.eos_token + claim
 
 
@@ -506,7 +516,9 @@ def conclude():
     WHO = C.compare(SAID, SAT)
     # a call that was left out for time is as good as one without an answer
     MISSING = sum(s.id not in ORIGINAL for s in of(EXAM)) / len(of(EXAM))
-    VERDICT = C.decide(WHO, [n for n in SCORES if n != C.COUNTER], MISSING)
+    small = [n for n in SCORES if n != C.COUNTER]
+    VERDICT = C.decide(WHO, small, MISSING)
+    STRICTER = C.decide(WHO, small, MISSING, [n for n in small if CUTS[n]["sure_from"] is None])
 
     took = {n: middle(DONE[n]["seconds"]) | {"on": DONE[n]["on"], "parameters": DONE[n]["parameters"]} for n in SMALL}
     took |= {"documind-small": middle(app_small["seconds"]) | {"on": "cpu"}}
@@ -525,6 +537,7 @@ def conclude():
         "documind_small_yes_at": app_small["yes_at"],
         "no_answer_of_the_original": round(MISSING, 4),
         "verdict": {"outcome": "rehearsal"} if REHEARSAL else VERDICT,
+        "verdict_without_pairs_that_change_nothing": {"outcome": "rehearsal"} if REHEARSAL else STRICTER,
         "calls_saved": {n: round(C.calls_saved(s, CUTS[n]["sure_from"], SAT), 4) for n, s in SCORES.items()},
         "tokens_a_call": [round(sum(a["tokens"][k] for a in asked if a) / len(SAT), 1) for k in (0, 1)],
         "seconds_a_call": took,

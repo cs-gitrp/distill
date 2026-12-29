@@ -1,0 +1,16 @@
+{
+  "registered": "2026-12-29",
+  "phase": "2",
+  "adds_to": "evals/bars/2026-12-28-phase2-verify.json",
+  "rule": "Written after everybody had sat the exam once and all their scores were read, and before FactCG was asked again. No bar moves. What is added here can only take a pass away.",
+  "a_mistake_of_ours": {
+    "what": "FactCG was asked in the words of MiniCheck (passage, separator, claim). Its makers ask it a question of their own: 'Choose your answer: based on the paragraph above can we conclude that ...?' (factcg/utils.py in github.com/derenlei/FactCG).",
+    "found_by": "It accepted only 57% of the sentences that were copied word for word from their passage. The words with which the other three are asked were compared with their makers' code too, and are right.",
+    "what_follows": "Its first answers don't count. It sits the same exam again, asked as its makers do, with everything else as before: its weights, the statements, the 300 words it reads at once, the rule that chooses its cuts. All others keep their answers. This is the only second try, and there is no third."
+  },
+  "a_hole_in_the_rule": {
+    "what": "A pair is a small model that answers when it is sure, and the big one for the rest. If the small one is never sure, the pair is the big model under another name: it is exactly as good, meets every bar and saves nothing. The rule as registered can choose such a pair, and with the first answers it did.",
+    "added": "A pair in which the small model has no score from which it is sure is not a candidate. The rest of the rule chooses among those that are left. What the rule says without this is published beside it."
+  },
+  "after_a_pass": "As registered: at least 20% of DocuMind's own recorded calls no longer need the big model, at a cost of at most 0.3333 and a p95 time of at most 1.1 times the original's, under a plan of its own."
+}
