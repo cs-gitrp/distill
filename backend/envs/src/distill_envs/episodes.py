@@ -138,7 +138,7 @@ def read(
             out.left_out["it isn't known which run the call belongs to"] += 1
     for run in runs.values():
         try:
-            calls = [_asked(r) for r in sorted(run, key=lambda r: (r["at"], r["request_id"]))]
+            calls = [asked_of(r) for r in sorted(run, key=lambda r: (r["at"], r["request_id"]))]
         except (KeyError, TypeError, ValueError, AttributeError, IndexError):
             out.left_out["a call of the run can't be read"] += 1
             continue
@@ -162,7 +162,7 @@ def how_it_went(said: Mapping[str, str]) -> float | None:
     return min(marks, default=None)
 
 
-def _asked(row: Row) -> Asked:
+def asked_of(row: Row) -> Asked:
     request, reply = json.loads(row["request"]), json.loads(row["reply"])
     return Asked(
         row,
@@ -208,7 +208,7 @@ def _loops(calls: Sequence[Asked], out: Found) -> list[Episode | str]:
 def _go_on(loops: list[_Loop], asked: Asked) -> None:
     """Add a request that ends with tool results to the loop it continues. Agents working side by side often begin
     alike: the one it repeats to the last name goes first, and then the one whose reply it carries on."""
-    fits = [x for x in loops if _begins_with(asked.messages, x.last[0].messages)]
+    fits = [x for x in loops if begins_with(asked.messages, x.last[0].messages)]
     if not fits:
         loops.append(_Loop(0, [asked], [asked], broken="the run was recorded from the middle on"))
         return
@@ -223,7 +223,7 @@ def _go_on(loops: list[_Loop], asked: Asked) -> None:
     mine.calls.append(asked)
 
 
-def _begins_with(messages: Sequence[Message], earlier: Sequence[Message]) -> bool:
+def begins_with(messages: Sequence[Message], earlier: Sequence[Message]) -> bool:
     return len(messages) > len(earlier) and all(map(_repeats, messages, earlier))
 
 
@@ -271,13 +271,13 @@ def _missing(loop: _Loop, asked: Asked) -> str | None:
         return "a call of the run is missing"
     if len(results) != len(calls_of(turn)):
         return "a tool's result is missing"
-    if not any(_is_reply(turn, m) for x in loop.last for m, _ in x.replies):
+    if not any(is_reply(turn, m) for x in loop.last for m, _ in x.replies):
         return "the app went on with another reply than the recorded one"
     tools = {json.dumps(x.tools, sort_keys=True) for x in (*loop.last, asked) if x.tools}
     return "the tools changed on the way" if len(tools) > 1 else None
 
 
-def _is_reply(turn: Message, reply: Message) -> bool:
+def is_reply(turn: Message, reply: Message) -> bool:
     """Whether the app went on with this reply. It may leave out what was said beside the calls."""
     said = text_of(turn).strip()
     return _same_calls(turn, reply) and (not said or as_before(said, text_of(reply).strip()))
