@@ -22,12 +22,15 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
-from distill_core.alike import Far
+from distill_core.alike import Usual
 
 STEPS = (0.01, 0.05, 0.25, 0.50, 1.0)
 ALARM = 0.001
 LOOKS = (20, 50, 200)  # the newest second looks, judged side by side
 LEAST_LOOKS = 20  # per step
+# How many standard errors below the exam send a model back: chance does that once in 10,000 times, and once in a
+# million where it answers everybody, since that goes on for years. And how many keep it from going up.
+LOWER, LOWER_FOR_GOOD, DOUBT = 3.72, 4.75, 2.33
 
 
 class Stage(StrEnum):
@@ -88,7 +91,9 @@ class Rollout:
     steps: tuple[float, ...] = STEPS
     tell: Callable[[Event], None] | None = None
     has_cases: bool = False  # must-pass cases are asked of the live model, and a step waits for them
-    second: Mapping[str, Far] = field(default_factory=dict)  # what a second look compares. Without it there is none
+    second: Mapping[str, Usual] = field(
+        default_factory=dict
+    )  # how alike the answers were in the exam, or no second looks
     stage: Stage = Stage.SHADOW
     history: list[Event] = field(default_factory=list)
     checked: float | None = None  # when the live model last answered every case right, on this step
@@ -97,7 +102,7 @@ class Rollout:
     _count: int = 0
     _recent: deque[Seen] = field(default_factory=deque)
     _bad: list[int] = field(default_factory=lambda: [0, 0, 0, 0])  # how many of the recent ones, for each rule
-    _looks: deque[frozenset[str]] = field(default_factory=lambda: deque(maxlen=max(LOOKS)))  # where each was far apart
+    _looks: deque[dict[str, float]] = field(default_factory=lambda: deque(maxlen=max(LOOKS)))  # their places
     _looked: int = 0  # on this step
 
     @property
@@ -152,14 +157,14 @@ class Rollout:
         """Take in how alike the original's answer was to one that somebody got."""
         if self.stage not in LIVE or not self.second:
             return
-        self._looks.append(frozenset(name for name, far in self.second.items() if far(alike[name])))
+        self._looks.append({name: exam.place(alike[name]) for name, exam in self.second.items()})
         self._looked += 1
-        for name in self._looks[-1]:  # one that was alike can't be what breaks a limit
-            apart = [name in look for look in reversed(self._looks)]
-            for window in LOOKS:
-                n, k, allowed = min(window, len(apart)), sum(apart[:window]), self.second[name].allowed
-                if at_least(k, n, allowed) < ALARM:
-                    return self.roll_back(at, f"{_apart(name)}: {k} of the last {n}, allowed {allowed:.0%}")
+        most = LOWER_FOR_GOOD if self.stage is Stage.PRODUCTION else LOWER
+        for name, exam in self.second.items():
+            newest = [look[name] for look in reversed(self._looks)]
+            for places in (newest[:window] for window in LOOKS):
+                if exam.lower_by(places) > most:
+                    return self.roll_back(at, _unlike(name, places))
 
     def _had_enough(self, at: float) -> bool:
         return self._count >= self.limits.least_requests and at - self._since >= self.limits.least_s
@@ -191,10 +196,9 @@ class Rollout:
             out.append("the must-pass cases")
         if self.second and (m := LEAST_LOOKS - self._looked) > 0:
             out.append(f"{m} more second looks")
-        for name, far in self.second.items():
-            k, n = sum(name in look for look in self._looks), len(self._looks)
-            if k > far.allowed * n:
-                out.append(f"{_apart(name)}: {k} of the last {n}, allowed {far.allowed:.0%}")
+        for name, exam in self.second.items():
+            if exam.lower_by(places := [look[name] for look in self._looks]) > DOUBT:
+                out.append(_unlike(name, places))
         n = len(self._recent)  # the steps before count as well: 200 replies alone say little
         for k, (name, _, allowed) in zip(self._bad, self._rules(), strict=True):
             if k > allowed * n:
@@ -243,8 +247,12 @@ class Rollout:
         self.history.append(move)
 
 
-def _apart(name: str) -> str:
-    return f"answers far from the original's in “{name}”"
+def _unlike(name: str, places: Sequence[float]) -> str:
+    n, mean = len(places), sum(places) / len(places)
+    return (
+        f"answers less like the original's in “{name}” than in its exam: "
+        f"the last {n} stand at {100 * mean:.0f} of 100, and 50 is usual"
+    )
 
 
 def at_least(k: int, n: int, p: float) -> float:
