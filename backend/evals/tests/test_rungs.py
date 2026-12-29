@@ -60,13 +60,17 @@ def test_whoever_sees_the_questions_has_to_be_allowed_and_nothing_is_by_default(
 
 
 def test_the_owners_yes_is_for_one_model_at_one_company_and_never_for_a_no():
-    offer, yes = price("small", "A", 0.1, 0.1, via="Shop"), {"model": "small", "provider": "A", "via": "Shop"}
+    offer = price("small", "A", 0.1, 0.1, via="Shop")
+    yes = {"model": "small", "provider": "A", "via": "Shop", "pays": True}
     ask, no = [term("A", "ask"), term("Shop", "ask")], [term("A", "no"), term("Shop", "ask")]
     assert look([offer], ask, allows=[yes])[0].in_the_way == ()
     assert look([offer], no, allows=[yes])[0].in_the_way == ("A's terms don't allow it",)
     assert "nobody has read" in look([offer], ask[:1], allows=[yes])[0].in_the_way[0]
     for other in ({"via": None}, {"provider": "B"}, {"model": "small-2"}):
         assert len(look([offer], ask, allows=[yes | other])[0].in_the_way) == 4
+    assert look([offer], ask, allows=[yes | {"pays": False}])[0].in_the_way == (
+        "it costs money, and the owner hasn't said yes to the bill",
+    )
     dear = price("small", "A", 5, 5, via="Shop")
     assert "it costs at least" in look([dear], ask, allows=[yes])[0].in_the_way[0]
 
@@ -83,6 +87,7 @@ def test_the_lists_we_keep_are_whole():
         )
     for signed in companies["apps"]["documind"]["allows"]:
         assert signed["by"] and signed["at"] and signed["why"] and signed["model"] and signed["provider"]
+        assert isinstance(signed["pays"], bool)
     found = existing(prices, companies, "documind", TOKENS, ("openai/gpt-oss-20b", "Groq"), 1 / 3)
     assert len(found) == len(prices["models"]) + len(prices["offers"]) - 1
     assert all(x.in_the_way for x in found if "preview" in x.model or x.model == "qwen/qwen3.8-27b")
