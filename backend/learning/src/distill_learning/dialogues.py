@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import random
 import re
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
@@ -96,6 +96,11 @@ class Dialogue:
     turns: tuple[tuple[str, str], ...]  # (role, text), first and last by the person
     meant: str = ""  # the last question in full, as somebody who read the document and the chat understands it
     answer: str = ""  # the document's words that answer it; "" when there are none or they were not copied right
+
+    @classmethod
+    def read(cls, d: Mapping[str, Any]) -> Dialogue:
+        """From the JSON it was written as, where pairs are lists."""
+        return cls(**{**d, "leans": tuple(d["leans"]), "turns": tuple((role, text) for role, text in d["turns"])})
 
     def followups(self) -> list[tuple[list[dict[str, str]], str, str]]:
         """(what was said before, the follow-up, how it leans on it) for each follow-up."""

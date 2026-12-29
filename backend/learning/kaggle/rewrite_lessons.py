@@ -66,8 +66,7 @@ for path in sorted(IN.rglob("dialogues.jsonl")):
     for d in lines(path):
         # only the conversations somebody learns from: the others are left alone
         if any(f"{d['id']}-{i}" in ROWS for i in range(1, len(d["leans"]) + 1)):
-            talk = Dialogue(**d | {"leans": tuple(d["leans"]), "turns": tuple(map(tuple, d["turns"]))})
-            ENDS |= {e.id: e for e in endings(talk) if e.id in ROWS}
+            ENDS |= {e.id: e for e in endings(Dialogue.read(d)) if e.id in ROWS}
     shutil.copytree(path.parent / "docs", docs, dirs_exist_ok=True)
 if ENDS.keys() != ROWS.keys():
     raise SystemExit(f"{len(ROWS.keys() - ENDS.keys())} training questions belong to no conversation here")
