@@ -14,6 +14,7 @@
 DISTILL = "main"
 GOLDEN = 0.34
 DEV = 0.08
+REHEARSAL = False
 CUT_OFF = False  # True: a recording that was cut off will do, after somebody has looked at what is missing
 
 # %%
@@ -56,7 +57,10 @@ for name in ("rewrites.jsonl", "calls.jsonl", "conversations.jsonl"):
 abouts = [json.loads(p.read_text()) for p in Path("/kaggle/input").rglob("about.json")]
 if not CUT_OFF and not all(a["finished"] for a in abouts):
     raise SystemExit("a recording was cut off. The goldens are asked last, so that is what is missing")
-(TEACHER,) = {a["model"].rpartition("/")[2] for a in abouts if a["part"] != "agent"}
+who = {a["model"].rpartition("/")[2] for a in abouts if a["part"] != "agent"}
+if REHEARSAL and "scripted" in who:  # a made-up second round beside the real first one
+    who = {"scripted"}
+(TEACHER,) = who
 print("teacher:", TEACHER)
 
 
