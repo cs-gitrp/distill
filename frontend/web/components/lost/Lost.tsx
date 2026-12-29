@@ -1,25 +1,21 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { big, low, right, SCALE, small, upright, type Play } from "../stage";
+import { big, faces, halves, SCALE, small, type Play } from "../stage";
 import { calm, useStage, World } from "../useStage";
 import css from "./lost.module.css";
 
 type Chapter = "lost";
 const play: Play<Chapter> = {
   ground: { light: { lost: "#b9e4c9" }, dark: { lost: "#0a2a20" } },
-  pose(_, W, H) {
-    if (low(W, H)) {
-      const s = right(W, H);
-      return { big: big(s.x, H * 0.32 + s.r, s.r, { lid: 0.25, tilt: -0.1 }), small: small(s.me, s.floor, s.you) };
-    }
-    const tall = upright(W, H);
-    const tablet = tall && W > 700;
-    const r = tall ? W * 0.72 : Math.max(W * 0.33, H * 0.6);
-    return {
-      big: big(W * (tablet ? 0.31 : tall ? 0.6 : 0.62), H * (tall ? 0.6 : 0.44) + r, r, { lid: 0.25, tilt: -0.1 }),
-      small: small(W - (r / SCALE) * (tall ? 0.8 : 0.82), H - (r / SCALE) * 0.86, r / SCALE),
-    };
+  pose(_, m) {
+    const { W, H, tall } = m;
+    if (m.low) return halves(m, 0.25);
+    const asks = { lid: 0.22, tilt: -0.1, turn: -0.24 };
+    const r = tall ? Math.min(W * 0.66, H * 0.42) : Math.min(W * 0.33, H * 0.6);
+    const you = r / SCALE;
+    const him = tall ? big(W * 0.4, Math.max(H * 0.56, m.under() + H * 0.09) + r, r, asks) : m.beside(big(W * 0.68, H * 0.42 + r, r, asks), 1, W * 0.025);
+    return faces(m, { big: him, small: small(Math.min(W - you * 1.12, him.x + r * 0.86), H * 0.965 - you * 0.96, you) }, -1);
   },
 };
 const SAYS = ["Never heard of it.", "Still no.", "I’m quite sure.", "You could ask the small one."];
@@ -52,13 +48,15 @@ export function Lost() {
     <div ref={root}>
       <World {...world} />
       <section data-chapter="lost" className={css.lost}>
-        <h1><span>No such</span> <span>page here.</span></h1>
-        <p className={css.lead}>The address you asked for falls on the giant’s head. It knows 20,915 million numbers by heart, and this isn’t one of its pages.</p>
+        <h1><span data-words>No such</span> <span data-words>page here.</span></h1>
+        <div className={css.words} data-words>
+        <p>The address you asked for falls on the giant’s head. It knows 20,915 million numbers by heart, and this isn’t one of its pages.</p>
         <h2 aria-live="polite">{tries ? SAYS[Math.min(tries, SAYS.length) - 1] : "Hmm."}</h2>
         <p className={css.act}>
           <Link className="button" href="/">Back to the start</Link>
           <button className="button quiet" onClick={() => ask()}>Ask it again</button>
         </p>
+        </div>
       </section>
     </div>
   );

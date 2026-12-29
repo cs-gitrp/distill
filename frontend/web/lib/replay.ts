@@ -15,7 +15,6 @@ export type Step = {
 };
 export type Run = { id: string; question: string; steps: Step[] };
 export type Recording = {
-  label: string;
   recorded: string;
   /** Who really answered. In a rehearsal that is a far smaller model, and `giant` is false. */
   model: string;
@@ -60,11 +59,27 @@ export function said(s: Step): Said {
   return { kind: "text", text: s.said };
 }
 
-/** What the model was handed, in one line. */
-export function given(s: Step): string {
+export type Line = { item: boolean; parts: { text: string; bold: boolean }[] };
+/** An answer comes with marks for bold words and lists. Read here, so that nobody sees the marks themselves. */
+export const lines = (text: string): Line[] =>
+  text.split(/\s*\n\s*/).filter(Boolean).map((line) => ({
+    item: /^[-*•] /.test(line),
+    parts: line.replace(/^[-*•] /, "").split(/(\*\*.+?\*\*)/).filter(Boolean).map((t) => ({ text: t.replaceAll("**", ""), bold: t.length > 4 && t.startsWith("**") && t.endsWith("**") })),
+  }));
+
+const VERDICTS = [["yes", "backed"], ["partial", "partly backed"], ["no", "not backed"]] as const;
+/** The verdicts of a check counted, as one short sentence. */
+export function counted(list: { supported: string }[]): string {
+  const parts = VERDICTS.map(([is, name]) => [list.filter((c) => c.supported === is).length, name] as const).filter(([n]) => n);
+  return `${list.length} ${list.length === 1 ? "claim" : "claims"} checked${parts.length ? `: ${parts.map(([n, name]) => `${n} ${name}`).join(", ")}` : ""}.`;
+}
+
+/** What the model was handed, in one line; `pages` says where the passages stand as well. */
+export function given(s: Step, pages = true): string {
+  if (s.kind === "translate") return "the question";
   if (s.kind === "rewrite") return `the conversation so far, and “${s.query}”`;
   if (s.query) return `“${s.query}”`;
-  if (s.passages) return `${s.passages} ${s.passages === 1 ? "passage" : "passages"}${s.pages.length ? ` from page${s.pages.length > 1 ? "s" : ""} ${list(s.pages)}` : ""}`;
+  if (s.passages) return `${s.passages} ${s.passages === 1 ? "passage" : "passages"}${pages && s.pages.length ? ` from page${s.pages.length > 1 ? "s" : ""} ${list(s.pages)}` : ""}`;
   return "the question";
 }
 const list = (n: number[]) => (n.length < 2 ? String(n[0]) : `${n.slice(0, -1).join(", ")} and ${n.at(-1)}`);
