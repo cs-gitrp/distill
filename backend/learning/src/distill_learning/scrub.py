@@ -16,21 +16,20 @@ from typing import Any
 from distill_core.store import Scrubbed
 
 from distill_learning.exchange import Unreadable, mended, read_reply, read_request
-from distill_learning.names import (
+from distill_learning.names import introduced, is_nobody
+from distill_learning.pii_rules import MONTHS, UNLOCKS, Span, find, mentioned, ordinary, rare, without_overlaps
+from distill_learning.stand_ins import JOINED_ON, TITLES, Known, StandIns, plain, split_name
+from distill_learning.word_lists import (
     ALSO_WORDS,
     CALLED,
     LESS_COMMON,
     LITTLE,
     NO_NAME,
     ROLES,
-    introduced,
-    is_nobody,
     no_name,
     of_nature,
     too,
 )
-from distill_learning.pii_rules import MONTHS, UNLOCKS, Span, find, mentioned, ordinary, rare, without_overlaps
-from distill_learning.stand_ins import JOINED_ON, TITLES, Known, StandIns, plain, split_name
 from distill_learning.word_or_name import Around, is_term, spoken_of
 
 log = logging.getLogger(__name__)
@@ -288,7 +287,7 @@ def _find_again(spans: Found, finder: Names) -> None:
         for s in (s for s in found if s.kind == "PERSON"):
             places = [(m.start(), m.end()) for m in WORD.finditer(text, s.start, s.end)]
             clear.update(text[a:b].lower() for a, b in places if flats[text].around.is_person(a, b, surely=False))
-    names, stands = _names_again(values, words, said, clear, finder)
+    names, stands = _names_again(values, words, said, clear, flats.values(), finder)
     details = _details_again(values)
     kinds = {kind for text, field in spans for kind in mentioned(f"{field or ''}: {text}")}
     for (text, field), found in spans.items():
@@ -357,6 +356,7 @@ def _names_again(
     words_here: set[str],
     introduced_as: set[str],
     clear: set[str],
+    flats: Collection[_Flat],
     finder: Names,
 ) -> tuple[Again, Callable[[_Flat, Span], bool]]:
     """A name found once is hidden wherever it appears, in full or by one of its words.
@@ -380,7 +380,7 @@ def _names_again(
     """
     full, alone = dict[str, set[tuple[str, ...]]](), set[str]()
     unsure_words = set[str]()
-    people, surely, only_if_clear = set[str](), set[str](), set[str]()
+    people, surely, likely, only_if_clear = set[str](), set[str](), set[str](), set[str]()
 
     def careful(low: str) -> bool:
         return low in words_here or low in unsure_words or too(low) or no_name(low)
@@ -395,6 +395,8 @@ def _names_again(
             full.setdefault("".join(parts), set()).add(parts)
         unsure = field is not None and _holds(field) == "PERSON" and not finder(value)
         lows = {w.lower() for w in words}
+        if len(words) > 1 and value.islower() and words[0] not in CALLED and all(map(too, lows)):
+            continue  # "roz subah": words, and no first name before them
         strangers = {w for w in lows if not (careful(w) or w in LESS_COMMON)}  # no words: "Moyo"
         for w in {*words, *WORD.findall(" ".join(words))}:
             low = w.lower()
@@ -411,8 +413,17 @@ def _names_again(
                 unsure_words.add(low)
                 continue
             people.add(low)
-            if named or low in clear or not careful(low) or low in CALLED or of_nature(low):
+            if named or low in clear or not careful(low):
                 surely.add(low)
+            elif low in CALLED or of_nature(low):
+                likely.add(low)
+    # What this request itself has as a term somewhere ("Respect, Courage, Care") is one elsewhere too
+    terms = {
+        flat.text[a:b].lower()
+        for flat in flats
+        for a, b, same in flat.words
+        if same in people and same not in surely and flat.text[a].isupper() and is_term(flat.text, a, b)
+    }
 
     def is_name(flat: _Flat, start: int, end: int) -> bool:
         text, around = flat.text, flat.around
@@ -423,14 +434,15 @@ def _names_again(
         if not careful(low):
             return True
         if word.islower() or word.isupper():
-            return low in people and around.is_person(start, end, surely=low in surely and word.islower())
+            known = low in surely or low in likely
+            return low in people and around.is_person(start, end, surely=known and word.islower())
         begins = re.search(r"(?:^|[.!?:|>\n•*\"“(\[]|\s[-–—])\s*$", text[max(0, start - 9) : start])
         follows = re.match(r"\s+([a-z]+)", text[end : end + 20])
         if low in surely or low in unsure_words:
             return not (begins and follows and follows[1] in LITTLE)
-        if begins and follows:
+        if begins and follows and (low not in likely or follows[1] in LITTLE):
             return around.is_person(start, end, surely=False)
-        return not is_term(text, start, end)
+        return low not in terms
 
     def stands(flat: _Flat, found: Span) -> bool:
         """Whether a first finding is somebody, now that the whole request is known."""

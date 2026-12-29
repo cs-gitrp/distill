@@ -1,4 +1,4 @@
-# Hindi words in Latin letters, in the one spelling of `names.fold`. Made by backend/tools/hindi_words.py.
+# Hindi words in Latin letters, in the one spelling of `word_lists.fold`. Made by backend/tools/hindi_words.py.
 # Words: the English Wiktionary (https://en.wiktionary.org), extracted by https://kaikki.org, CC BY-SA 4.0. Changed:
 # only the transliterations were taken, brought to one spelling and sorted by how many people are called that. This file
 # is under the same licence. Counts of names: Wikidata and babynames, CC0.

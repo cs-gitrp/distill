@@ -8,10 +8,6 @@ import pytest
 from distill_core.events import CaptureEvent, Keep
 from distill_core.store import TraceStore
 from distill_learning.names import (
-    LESS_COMMON,
-    NO_NAME,
-    NOBODY,
-    RARELY,
     NameFinder,
     asked_again,
     introduced,
@@ -23,6 +19,7 @@ from distill_learning.names import (
 from distill_learning.pii_rules import find, iban_check
 from distill_learning.scrub import Scrubber
 from distill_learning.stand_ins import StandIns, plain
+from distill_learning.word_lists import LESS_COMMON, NO_NAME, NOBODY, RARELY
 
 PEOPLE = ["Asha Kulkarni", "Rohan", "आशा कुलकर्णी", "priya das"]
 KEY = b"k" * 32

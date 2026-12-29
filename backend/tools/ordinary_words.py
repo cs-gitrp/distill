@@ -1,10 +1,11 @@
 """List English words by how many people are called that. Makes `distill_learning/ordinary_words.txt`.
 
-    python -I tools/ordinary_words.py <american-english-small> <given.tsv> <family.tsv> <indians.tsv> <census> \\
-        <american-english> <babynames.tsv> <open-english-wordnet folder> > <out>
+    python -I tools/ordinary_words.py <word lists> <given.tsv> <family.tsv> <indians.tsv> <census> <babynames.tsv> \\
+        <open-english-wordnet folder> > <out>
 
-- The words: SCOWL's small American list, from Debian's `wamerican-small` 2020.12.07 (licence in the output's header),
-  and its normal one, from `wamerican`, for words that are less common ("homeowner", "lessee").
+- The words: SCOWL's small lists, American and British ("favour"), from Debian's `wamerican-small` and `wbritish-small`
+  2020.12.07 (licence in the output's header), and its normal ones, from `wamerican` and `wbritish`, for words that are
+  less common ("homeowner", "lessee"). The first argument is the folder with the four files.
 - The names: Wikidata (CC0), asked through qlever.dev on 26 Dec 2026. How many people have each given name and each
   family name, and the English names of 92,277 people from India, because "Lucky", "Sunny" and "Happy" are rare as
   names elsewhere. Of the last only how often a word comes first or later in a name is used. No name is written out.
@@ -70,25 +71,29 @@ def children(path: str) -> Counter[str]:
     return Counter({w: int(n) for w, n in (line.split("\t") for line in lines)})
 
 
+def words(folder: str, size: str) -> set[str]:
+    files = (Path(folder) / f"{country}-english{size}" for country in ("american", "british"))
+    return {w for f in files for w in f.read_text(encoding="utf-8").split("\n") if re.fullmatch(r"[a-z]{3,}", w)}
+
+
 def main() -> None:
-    lines = Path(sys.argv[1]).read_text(encoding="utf-8").split("\n")
-    small = {w for w in lines if re.fullmatch(r"[a-z]{3,}", w)}
+    small, more = words(sys.argv[1], "-small"), words(sys.argv[1], "")
     given, family = counts(sys.argv[2]), counts(sys.argv[3])
     first, later = indians(sys.argv[4])
     last, women, men = census(sys.argv[5])
-    born = children(sys.argv[7])
+    born = children(sys.argv[6])
     uses = Counter[str]()
-    for line in (Path(sys.argv[8]) / "cntlist.rev").read_text(encoding="utf-8").splitlines():
+    for line in (Path(sys.argv[7]) / "cntlist.rev").read_text(encoding="utf-8").splitlines():
         if m := re.match(r"([a-z]+)%\S+ \d+ (\d+)", line):
             uses[m[1]] += int(m[2])
     called, anybody = {*women, *men}, {*women, *men, *last}
-    more = {w for w in Path(sys.argv[6]).read_text(encoding="utf-8").split("\n") if re.fullmatch(r"[a-z]{3,}", w)}
     nobody, rarely, less_common, many, first_names = (list[str]() for _ in range(5))
     for w in sorted(small | more):
         kids = 0 if w in NO_NAME_GIVEN else born[w]
         few = given[w] < 100 and first[w] < 2 and later[w] < 5 and w not in called and kids < 2000
-        if w in small and few and given[w] <= 2 and family[w] <= 20 and later[w] <= 2 and w not in anybody and not kids:
-            nobody.append(w)  # "first" is 0 or 1 here
+        none = given[w] <= 2 and family[w] <= 20 and not first[w] and later[w] <= 2 and w not in anybody and not kids
+        if w in small and none:
+            nobody.append(w)
         elif few:  # "found", "return": somewhere a family name, but in small letters nearly always the word
             (rarely if w in small else less_common).append(w)
         elif given[w] < 2000 and kids < 100_000:  # not John or Harry, who are hidden whatever stands around them

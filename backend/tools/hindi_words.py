@@ -6,7 +6,7 @@
 
 - The words: every Hindi word and its forms in the English Wiktionary (CC BY-SA 4.0), as extracted by kaikki.org, with
   the transliteration given there. "ब्याज" is byāj there and byaj, byaaj or biyaj in a chat, so the list holds one
-  spelling for all of them (`names.fold`), and what somebody typed is looked up in that form.
+  spelling for all of them (`word_lists.fold`), and what somebody typed is looked up in that form.
 - The counts of names are those of `ordinary_words.py`, brought to the same form. A word is only on the first list if
   next to nobody is called that.
 - Suraj (sun), Kamal (lotus) and Sona (gold) are names that are things in nature. Which words are, their English meaning
@@ -25,11 +25,11 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
-from distill_learning.names import fold
+from distill_learning.word_lists import fold
 from ordinary_words import children, counts, indians
 
 HEADER = """\
-# Hindi words in Latin letters, in the one spelling of `names.fold`. Made by backend/tools/hindi_words.py.
+# Hindi words in Latin letters, in the one spelling of `word_lists.fold`. Made by backend/tools/hindi_words.py.
 # Words: the English Wiktionary (https://en.wiktionary.org), extracted by https://kaikki.org, CC BY-SA 4.0. Changed:
 # only the transliterations were taken, brought to one spelling and sorted by how many people are called that. This file
 # is under the same licence. Counts of names: Wikidata and babynames, CC0."""

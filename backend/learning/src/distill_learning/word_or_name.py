@@ -12,7 +12,18 @@ from __future__ import annotations
 import bisect
 import re
 
-from distill_learning.names import CALLED, LITTLE, NOBODY, ROLE, ROLE_TOO, ROLES, has_nature, no_name, of_nature, too
+from distill_learning.word_lists import (
+    CALLED,
+    LITTLE,
+    NOBODY,
+    ROLE,
+    ROLE_TOO,
+    ROLES,
+    has_nature,
+    no_name,
+    of_nature,
+    too,
+)
 
 
 def _words(text: str) -> frozenset[str]:
@@ -50,17 +61,24 @@ GIVES = BEFORE_A_NAME | _words(
 )
 AFTER_A_NAME = _words(
     """
-    says said told tells asks asked wants wanted needed lives lived works worked moved signed sent went thinks thought
-    knows knew called calls writes wrote replied agreed refuses refused doesn't didn't hasn't hadn't isn't wasn't won't
-    can't couldn't lost died left forgot gave joined joins agrees insists insisted promised texted messaged emailed
-    phoned
-    ka ki ke ko ne se ji bhi bhai didi
+    says said told tells asks asked wants wanted needed lives lived works worked moved signed sent went thinks
+    thought knows knew called calls writes wrote replied agreed refuses refused doesn't didn't hasn't hadn't isn't
+    wasn't won't can't couldn't doesnt didnt hasnt hadnt isnt wasnt wont cant couldnt lost died left forgot gave
+    joined joins agrees insists insisted promised texted messaged emailed phoned ka ki ke ko ne se ji bhi bhai didi
     """
 )
 AFTER_A_VERB = _words(
     "a an the this that these those me you him us them it my your his her our their its i we they he she"
 )
 BESIDE = _words("to with for from by about of at on than like behind beside near against without")
+# "three hours of sunshine", "a lack of courage"
+HOW_MUCH = _words(
+    """
+    minutes hours days weeks months years lot lots bit piece pieces cup cups glass bottle bag box spoon spoons pound
+    pounds kilo kilos gram grams litre litres amount level levels degree kind kinds type types sort sorts lack loss
+    source sources sense feeling act sign signs form forms full plenty enough
+    """
+)
 TO_DO = _words("have want need going like able how try wish used easy hard ability right decide decision ultimately")
 QUALITY = re.compile(r"\w{2,}(?:al|ive|ous|ful|less|able|ible|ic)$")
 NO_QUALITY = _words(
@@ -75,8 +93,13 @@ WHEN = _words("in since by until till before after from on this last next early 
 HAIL = _words("hi hello hey morning afternoon evening thanks you sorry welcome")
 # "my manager rejoice", "our new colleague, hope"
 WHOSE = _words("my our his her their mera meri mere hamara hamari hamare apna apni apne uska uski unka unki")
-IN_LAW = _words("lead starter law mate")  # "new team lead", "mother in law"
-SOMEBODY = (ROLES | ROLE | ROLE_TOO | IN_LAW) - _words("i me my he she you we they who naam of the a an and or")
+KIN = _words(  # "new team lead", "mother in law", "meri beti"
+    """
+    lead starter law mate beti beta bete bachcha bacche bachche bachchi behen behan bahen bhai bhaiya didi dost maa papa
+    pita mata pati patni biwi chacha chachi mama mami nana nani dada dadi bhabhi saas sasur padosi padosan
+    """
+)
+SOMEBODY = (ROLES | ROLE | ROLE_TOO | KIN) - _words("i me my he she you we they who naam of the a an and or")
 # "a message to hope", "lunch with hope"
 WROTE = _words(
     """
@@ -99,6 +122,8 @@ ASKED = _words(
     dear uncle aunt aunty auntie cousin nephew niece mr mrs ms miss dr named
     """
 )
+OF = _words("ka ki ke")
+NOT_DONE = _words("doesn't didn't hasn't isn't wasn't doesnt didnt hasnt isnt wasnt")
 STARTS = frozenset({"", ",", ".", "!", "?", ":", *"to and or please pls just i you we ll i'll then also".split()})
 HINDI_STARTS = _words("aur kya aap ap agar kal aaj abhi toh to lekin mujhe muje kripya zara phir")
 HELPS = _words("will may")  # they stand before nearly every other verb, so here only a clear sign makes a person
@@ -192,6 +217,10 @@ def spoken_of(text: str) -> list[tuple[int, int]]:
 def _clearly(before: list[str], after: list[str]) -> bool:
     second, first = before[-2:]
     then = after[0]
+    if first in ("called", "named") and second in SOMEBODY:
+        return True
+    if then == "here" and first in STARTS and after[1] in (",", ".", "from", "again"):  # "hope here, from flat 9"
+        return True
     if first in ("hi", "hey"):  # "aise hi" is Hindi
         return second in ("", ",", ".", "!", "?")
     if _is_introduced(before, then) or first in ASKED:
@@ -204,10 +233,10 @@ def _clearly(before: list[str], after: list[str]) -> bool:
         return True
     if then in ("ko", "ne", "se") and first in STARTS | HINDI_STARTS:  # "hope ko message karo"
         return True
-    if then in SAYS or (then in ("doesn't", "didn't", "hasn't", "isn't", "wasn't") and first in ("", ",", ".", "and")):
+    if then in SAYS or (then in NOT_DONE and first in ("", ",", ".", "and")):
         return first not in BESIDE and first not in ("and", "or", "of", "is", "was", "that")
     return (
-        first in ("did", "does", "has")
+        first in ("did", "has")
         and second in ("", ",", ".", "?", "and", "but", "when", "why", "what")
         and (then not in ("the", "a", "an", "of", "?", "") and not then.isdigit())
     )
@@ -236,14 +265,24 @@ def _signs(word: str, before: list[str], after: list[str], owns: bool) -> bool |
         return None if first == "this" and owns else False
     if first == "it" and second in ("was", "is", "isn't", "wasn't") and word not in HELPS:
         return True
+    if (
+        (first in ("does", "do") and then in ("mean", "stand"))
+        or first in ("word", "term")
+        or then in ("means", "meaning")
+    ):
+        return False
     if first in WHO_DOES or (first in MAY_DO and second in WHO_DOES):
         return False
     if first in ("called", "named") and second in SOMEBODY:
         return True
     if first == "its":  # or "it's"
         return True if then in ("again", "here") else None
-    if then in ("ka", "ki", "ke") and of_nature(word) and has_nature(later):
+    if then in OF and of_nature(word) and has_nature(later):
         return False  # "suraj ki roshni" is sunlight
+    if first in OF and of_nature(second) and has_nature(word):
+        return False
+    if then == "people" or (then.endswith("s") and then[:-1] in SOMEBODY):  # "young tenants"
+        return False
     if owns or then in AFTER_A_NAME or (then == "and" and later in ("i", "me", "my")):
         return True
     if then == "here" and later in (",", ".", "!", "from", "again") and first in ("", ",", ".", "!", *HAIL):
@@ -262,7 +301,7 @@ def _signs(word: str, before: list[str], after: list[str], owns: bool) -> bool |
         return False
     if then in AFTER_A_VERB and first not in GIVES | BESIDE:
         return False
-    if first == "to" and second in TO_DO:
+    if (first == "to" and second in TO_DO) or (first == "of" and second in HOW_MUCH):
         return False
     return None
 

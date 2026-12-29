@@ -20,7 +20,7 @@ from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 
-from distill_learning.names import NOBODY, RARELY
+from distill_learning.word_lists import NOBODY, RARELY
 
 RUN = 5  # words
 MANY = 5  # people
