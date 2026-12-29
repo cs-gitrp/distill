@@ -14,6 +14,10 @@
 # Without a GPU this is a small rehearsal with a tiny model. With one, the job stops within minutes when the model is
 # not really running on it. With `SCRIPT` a few lines of code stand in for the model: a rehearsal of everything else at
 # full size, for free. What it records says so and can't become a result.
+#
+# `ONLY_EXAM` records more questions for the second round's exam and nothing to learn from: the same way of making them,
+# other people (another `SEED`), and documents of their own. `rewrite_prepare` adds them to the finished set. No line of
+# it is printed.
 
 # %%
 PART = "both"  # "agent", "followups" or "both"
@@ -22,9 +26,10 @@ DOCUMIND = "304672c"
 CONVERSATIONS = 330
 SEED = 1
 PEOPLE = 8
-MINUTES = 90  # the agent's questions stop here, counted from the start
+MINUTES = 90  # the agent's questions stop here, counted from the start, and so does the writing for `ONLY_EXAM`
 FOLLOWUPS = 2400
 ROUND = 1  # of the follow-ups. 2: other people, new documents for the exam, and earlier questions that point back more
+ONLY_EXAM = False  # more questions for the exam of round 2 (ADR-0027): `FOLLOWUPS` conversations, all of them goldens
 WRITING = 75  # minutes at most for writing the conversations with follow-ups
 LLAMA = "b13683"
 SCRIPT = False
@@ -41,6 +46,8 @@ W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 if SCRIPT and GPUS:
     raise SystemExit("a rehearsal without a model needs no card")
+if ONLY_EXAM and (PART, ROUND) != ("followups", 2):
+    raise SystemExit("more questions for the exam are follow-ups of round 2")
 if not GPUS and not SCRIPT:
     CONVERSATIONS, PEOPLE, MINUTES, FOLLOWUPS, WRITING = 4, 2, 45, 6, 20
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf", "PYTHONUNBUFFERED": "1"}
@@ -585,12 +592,28 @@ EXAM = {
     "well": ("Home Water Testing (EPA)", "https://www.epa.gov/sites/default/files/2015-11/documents/2005_09_14_faq_fs_homewatertesting.pdf"),
     "incident": ("Computer security incidents (NIST SP 800-61)", f"{NIST}/SpecialPublications/NIST.SP.800-61r2.pdf"),
 }  # fmt: skip
-if ROUND == 1:
+# More of that exam (decided on 29 Dec 2026, before any training of the second round). The same kinds of documents, each
+# with at least 19 pieces to talk about, and none repeats more of the training documents than those above do.
+MORE_EXAM = {
+    "income": ("IRS Publication 525: taxable and nontaxable income", f"{IRS}/p525.pdf"),
+    "securities": ("IRS Publication 550: investment income and expenses", f"{IRS}/p550.pdf"),
+    "abroad": ("IRS Publication 54: tax guide for citizens and residents abroad", f"{IRS}/p54.pdf"),
+    "appeals": ("IRS Publication 556: examination of returns, appeal rights and refunds", f"{IRS}/p556.pdf"),
+    "blood-pressure": ("Lowering Your Blood Pressure With DASH (NIH)", "https://www.nhlbi.nih.gov/files/docs/public/heart/new_dash.pdf"),
+    "older-people": ("Home safety checklist for older consumers (CPSC)", "https://www.cpsc.gov/s3fs-public/701.pdf"),
+    "pests": ("Citizen's Guide to Pest Control (EPA)", "https://www.epa.gov/sites/default/files/2017-08/documents/citizens_guide_to_pest_control_and_pesticide_safety.pdf"),
+    "erasing": ("Guidelines for erasing media (NIST SP 800-88)", f"{NIST}/SpecialPublications/NIST.SP.800-88r1.pdf"),
+}  # fmt: skip
+if ONLY_EXAM:
+    DOCS, MORE, EXAM, LATE = {}, MORE_EXAM, MORE_EXAM, 0.0
+elif ROUND == 1:
     EXAM, LATE = {}, 0.38
 else:
     MORE, LATE = MORE | EXAM, 0.43
 if not GPUS and not SCRIPT:
-    DOCS, MORE = {k: DOCS[k] for k in ("small-business", "mold")}, {k: MORE[k] for k in ("lead",)}
+    DOCS, MORE = (
+        {k: v for k, v in d.items() if k in ("small-business", "mold", "lead", "pests")} for d in (DOCS, MORE)
+    )
 ALL = DOCS | MORE
 folder = W / "docs"
 folder.mkdir(exist_ok=True)
@@ -624,6 +647,7 @@ def about(**more):
         "copies": len(PORTS),
         "seed": SEED,
         "round": ROUND,
+        "only_exam": ONLY_EXAM,
         "exam": sorted(EXAM),  # the documents only the exam is about. Empty in the first round: it was the last third
     } | more
     info["minutes"] = round((time.time() - START) / 60, 1)
@@ -645,8 +669,9 @@ documind.terminate()
 # %% [markdown]
 # ## Follow-up questions
 # Short prompts, so more of them fit on a card at once. How many conversations fit in the time is worked out from a
-# first few, which are thrown away. For the conversations models will be judged on, a second call then notes what the
-# last message means and which words of the document answer it. DocuMind's own code asks for each rewrite.
+# first few, which are thrown away (not for `ONLY_EXAM`: there `FOLLOWUPS` says it, and time only stops a slow card).
+# For the conversations models will be judged on, a second call then notes what the last message means and which words
+# of the document answer it. DocuMind's own code asks for each rewrite.
 
 # %% file: /tmp/w/dialogues.py
 import json
@@ -670,7 +695,11 @@ sources = [s for s in sources if s.passages]
 api = httpx.Client(timeout=900, limits=httpx.Limits(max_connections=100))
 
 
+asked = []
+
+
 def complete(prompt):
+    asked.append(1)
     body = {"model": "writer", "messages": [{"role": "user", "content": prompt}], "temperature": 0.9}
     r = api.post("http://127.0.0.1:8100/v1/chat/completions", json=body | {"max_tokens": 1000})
     r.raise_for_status()
@@ -679,18 +708,23 @@ def complete(prompt):
 
 t = time.time()
 until = time.monotonic() + seconds
-tries = min(most, 3 * at_once)
-first = write(complete, plan(sources, tries, seed + 1000), at_once)
-each = (time.time() - t) / tries
-n = max(1, min(most, int(0.85 * (seconds - (time.time() - t)) / each)))
-print(f"{len(first)} of {tries} usable, {each:.2f} s for each: writing {n}", flush=True)
+first, n = [], most
+if late:
+    tries = min(most, 3 * at_once)
+    first = write(complete, plan(sources, tries, seed + 1000), at_once)
+    each = (time.time() - t) / tries
+    n = max(1, min(most, int(0.85 * (seconds - (time.time() - t)) / each)))
+    print(f"{len(first)} of {tries} usable, {each:.2f} s for each: writing {n}", flush=True)
+    asked.clear()
 late = int(late * n)  # from here on only the last question of each conversation: every golden is a separate one
 talks = write(complete, plan(sources, n, seed, lessons=late if second else 0), at_once, until)
 if not talks and "CPU" in os.environ:  # the tiny model of the rehearsal may not manage one
     talks = first
-print(f"{len(talks)} of {n} in {time.time() - t:.0f} s", Counter(k for d in talks for k in d.leans), flush=True)
+print(f"{len(talks)} of {len(asked)} asked for, {n} planned, in {time.time() - t:.0f} s", flush=True)
+print(Counter(k for d in talks for k in d.leans), Counter(d.language for d in talks), Counter(d.source for d in talks))
 judged = [d for d in talks if int(d.id.split("-")[1]) >= late]
 notes = {d.id: d for d in annotate(complete, judged, at_once)}
+print(f"notes after {time.time() - t:.0f} s", flush=True)
 talks = [notes.get(d.id, d) for d in talks]
 lean = sorted(left_out(d) for d in notes.values())
 print(len(notes), "to be judged,", sum(bool(d.answer) for d in notes.values()), "with an answer in the document;")
@@ -772,7 +806,8 @@ if PART != "agent" and PORTS:
     at_once = str(SHORT[0] * 2 if GPUS or SCRIPT else 2)
     more = {} if GPUS or SCRIPT else {"CPU": "1"}
     more |= {"ROUND": str(ROUND), "LATE": str(LATE), "EXAM": " ".join(EXAM)}
-    if follow([PY, f"{W}/dialogues.py", str(FOLLOWUPS), str(SEED), at_once, str(WRITING * 60)], **more):
+    seconds = int(MINUTES * 60 - (time.time() - START)) if ONLY_EXAM else WRITING * 60
+    if follow([PY, f"{W}/dialogues.py", str(FOLLOWUPS), str(SEED), at_once, str(seconds)], **more):
         follow([f"{W}/dm/bin/python", f"{W}/rewrites.py", at_once], W / "documind", **DM, ROUND=str(ROUND))
 time.sleep(5)
 for g in (gateway, gateway2):
@@ -793,7 +828,7 @@ print("runs:", len([r for r in runs if r]), Counter(tuple(v) for k, v in runs.it
 path2 = OUT / "rewrites.jsonl"
 again = [json.loads(line) for line in path2.read_text(encoding="utf-8").splitlines()] if path2.exists() else []
 print("rewrites:", len(again), Counter(c["status"] for c in again))
-for c in again[:3]:  # from the beginning: the last ones are the exam's, and people read logs
+for c in [] if ONLY_EXAM else again[:3]:  # from the beginning: the last ones are the exam's, and people read logs
     print(c["request_body"][-300:], "\n ->", (c["response_body"] or "")[:400])
 print(about(finished=True, calls=len(calls), rewrites=len(again)))
 subprocess.run("pkill llama-server; pkill -f uvicorn", shell=True)

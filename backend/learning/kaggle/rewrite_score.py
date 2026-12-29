@@ -15,6 +15,8 @@
 # synthetic. Runs on a free CPU machine, where the goldens take hours: with the output of an earlier run attached,
 # what that one already searched is not searched again. Its summary names the answers it scored by their hash, so no
 # model can pass on another's scores.
+#
+# An exam that was recorded in two goes needs both recordings: the conversations and the documents of each are used.
 
 # %%
 DISTILL = "main"
@@ -51,7 +53,11 @@ def only(name):
 
 
 # each training question has a conversation of its own, which ends with it and has a note
-TALKS, ROWS = only("endings.jsonl" if PART == "train" else "dialogues.jsonl"), only(f"{PART}.jsonl")
+ROWS = only(f"{PART}.jsonl")
+named = "endings.jsonl" if PART == "train" else "dialogues.jsonl"
+TALKS = sorted({sha(p): p for p in FILES if p.name == named}.values())
+if not TALKS:
+    raise SystemExit(f"{named}: not attached")
 DATASET = json.loads((ROWS.parent / "dataset.json").read_text())["id"]
 answered = {p.name for p in FILES if p.name.startswith(f"{PART}-") and p.suffix == ".jsonl"} - {f"{PART}-scores.jsonl"}
 MODELS = {n.removeprefix(f"{PART}-").removesuffix(".jsonl"): only(n) for n in sorted(answered)}
@@ -89,7 +95,10 @@ sys.path[:0] = [f"{W}/distill/backend/{part}/src" for part in ("learning", "core
 from distill_learning.dialogues import Dialogue, left_out
 from distill_learning.rewrite import Judge, latest_message, question_of, reply_text
 
-dialogues = {d["id"]: d for d in map(json.loads, open(TALKS, encoding="utf-8"))}
+talks = [json.loads(line) for path in TALKS for line in open(path, encoding="utf-8")]
+dialogues = {d["id"]: d for d in talks}
+if len(dialogues) != len(talks):
+    raise SystemExit("two recordings call different conversations by the same name")
 rows = [json.loads(line) for line in open(ROWS, encoding="utf-8")]
 said = {m: {a["request_id"]: a["text"] for a in map(json.loads, open(p, encoding="utf-8"))} for m, p in MODELS.items()}
 said["teacher"] = {
@@ -123,7 +132,11 @@ for r in rows:
 (W / "asks.jsonl").write_text("".join(json.dumps(a, ensure_ascii=False) + "\n" for a in asks), encoding="utf-8")
 names = sorted({a["source"] for a in asks})
 (W / "names.json").write_text(json.dumps(names))
-shutil.copytree(TALKS.parent / "docs", W / "docs", dirs_exist_ok=True)
+(W / "docs").mkdir(exist_ok=True)
+for doc in sorted({p for path in TALKS for p in (path.parent / "docs").glob("*.pdf")}):
+    if (W / "docs" / doc.name).exists() and sha(W / "docs" / doc.name) != sha(doc):
+        raise SystemExit(f"{doc.name}: two recordings read different versions of it")
+    shutil.copyfile(doc, W / "docs" / doc.name)
 (W / "indexes").mkdir(exist_ok=True)
 
 # %% [markdown]
@@ -345,7 +358,7 @@ def summary(rows):
 
 groups = {"all": out} | {k: [r for r in out if r["language"] == k] for k in sorted(set(languages))}
 groups["needs_the_chat"] = [r for r in out if (r["left_out"] or 0) >= 0.25]
-total = {"part": PART, "dataset": DATASET, "answers": {m: sha(p) for m, p in MODELS.items()}}
+total = {"part": PART, "dataset": DATASET, "rows": sha(ROWS), "answers": {m: sha(p) for m, p in MODELS.items()}}
 total |= {
     "scores": sha(OUT / f"{PART}-scores.jsonl"),
     "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),

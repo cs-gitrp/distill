@@ -8,6 +8,12 @@
 # In the second round (ADR-0027) the first round's recording and its sets are attached as well. What was trained on then
 # is trained on again. Its exam isn't: its questions only go on the list of what may never be trained on.
 #
+# An exam that turns out too small can get more questions as long as no student has seen any of it. Then two things are
+# attached, the finished set and a recording made with `ONLY_EXAM`. All of the recording goes into the goldens. The rest
+# stays as it was, letter for letter, because its calls are taken from the store where they already lie scrubbed. Only
+# a training or development question that nearly repeats a new golden, or holds its question, leaves. `dataset.json`
+# says under `before` how many left, so everybody can see whether what was measured on the smaller set still counts.
+#
 # All data is synthetic. Runs on a free CPU machine.
 
 # %%
@@ -18,7 +24,7 @@ REHEARSAL = False
 CUT_OFF = False  # True: a recording that was cut off will do, after somebody has looked at what is missing
 
 # %%
-import json, os, subprocess, sys, time
+import hashlib, json, os, subprocess, sys, time
 from pathlib import Path
 
 START = time.time()
@@ -33,7 +39,25 @@ def lines(path):
     return [json.loads(line) for line in open(path, encoding="utf-8")]
 
 
-SECOND = {p.parent for p in Path("/kaggle/input").rglob("about.json") if json.loads(p.read_text()).get("round") == 2}
+ABOUT = {p.parent: json.loads(p.read_text()) for p in Path("/kaggle/input").rglob("about.json")}
+EXTRA = sorted(folder for folder, a in ABOUT.items() if a.get("only_exam"))
+SECOND = {folder for folder, a in ABOUT.items() if a.get("round") == 2} - set(EXTRA)
+PARTS = ("train", "dev", "golden")
+BEFORE = None
+if EXTRA:
+    (BEFORE,) = {p.parent for p in Path("/kaggle/input").rglob("traces.duckdb")}
+    if len(ABOUT) > len(EXTRA) or json.loads((BEFORE / "dataset.json").read_text())["round"] != 2:
+        raise SystemExit("to add to an exam, attach the finished set of round 2 and what is added, nothing else")
+    parts = {r["run_id"]: part for part in PARTS for r in lines(BEFORE / f"{part}.jsonl")}
+    recorded = [r for folder in EXTRA for r in lines(folder / "rewrites.jsonl")]
+    for folder in EXTRA:
+        more = json.loads((folder / "parts.json").read_text())
+        if set(more.values()) != {"golden"} or more.keys() & parts.keys():
+            raise SystemExit("these aren't new goldens, or were recorded with a seed that was used before")
+        parts |= more
+    print("new calls for the exam:", len(recorded))
+    (IN / "rewrites.jsonl").write_text("".join(json.dumps(r) + "\n" for r in recorded))
+    (IN / "parts.json").write_text(json.dumps(parts))
 if SECOND:
     (new,), (sets,) = SECOND, {p.parent for p in Path("/kaggle/input").rglob("golden.jsonl")}
     (old,) = {p.parent for p in Path("/kaggle/input").rglob("rewrites.jsonl")} - SECOND
@@ -54,13 +78,15 @@ for name in ("rewrites.jsonl", "calls.jsonl", "conversations.jsonl"):
     if found:
         (IN / name).symlink_to(found[0])
 # who answered: a training set taught by a stand-in, in a rehearsal, must never be taken for the real one
-abouts = [json.loads(p.read_text()) for p in Path("/kaggle/input").rglob("about.json")]
+abouts = list(ABOUT.values())
 if not CUT_OFF and not all(a["finished"] for a in abouts):
     raise SystemExit("a recording was cut off. The goldens are asked last, so that is what is missing")
 who = {a["model"].rpartition("/")[2] for a in abouts if a["part"] != "agent"}
 if REHEARSAL and "scripted" in who:  # a made-up second round beside the real first one
     who = {"scripted"}
 (TEACHER,) = who
+if BEFORE and not REHEARSAL and TEACHER != json.loads((BEFORE / "dataset.json").read_text())["teacher"]:
+    raise SystemExit("the new questions were answered by another teacher, or by a script")
 print("teacher:", TEACHER)
 
 
@@ -87,6 +113,7 @@ PY = f"{W}/distill/backend/.venv/bin/python"
 # %% file: /tmp/w/store.py
 import json
 import os
+import shutil
 import sys
 import time
 from collections import Counter
@@ -104,6 +131,7 @@ from distill_learning.scrub import Scrubber
 
 IN, OUT, REPO = Path(sys.argv[1]), Path("/kaggle/working"), Path(sys.argv[2])
 golden, dev = float(sys.argv[3]), float(sys.argv[4])
+BEFORE = Path(sys.argv[6]) if len(sys.argv) > 6 else None  # the finished set that only gets more goldens
 
 # May a model learn from this one? Asked before the slow part, and again of every row when the set is built. In the
 # recording job one model that we run ourselves answers to both names DocuMind may ask for.
@@ -115,6 +143,8 @@ for used in teachers.check(r for r in answered if r["completed"] and r["request_
 
 where = OUT / "traces.duckdb"
 where.unlink(missing_ok=True)
+if BEFORE:
+    shutil.copyfile(BEFORE / "traces.duckdb", where)
 store = TraceStore(where, Scrubber(NameFinder(), os.urandom(32)), source="synthetic")
 t = time.time()
 for name in ("calls.jsonl", "rewrites.jsonl"):
@@ -164,13 +194,22 @@ print(f"rewrites: {len(sent)} recorded, {len(own)} came through, {len(kept)} wit
 if len(own) < 0.98 * len(sent) or len(kept) < 0.99 * len(own):
     raise SystemExit("the scrubber lost calls or changed the app's own words: no training set is made from this")
 own, changed = kept, len(own) - len(kept)
+added = [latest_message(r["request"]) for r in kept] if BEFORE else []
+if BEFORE:  # what left the set when it was made stays out
+    had = {json.loads(line)["request_id"] for p in ("train", "dev", "golden") for line in open(BEFORE / f"{p}.jsonl")}
+    own = [r for r in rows if r["request_id"] in had] + kept
+    if len(own) != len(had) + len(kept):
+        raise SystemExit("a call of the finished set isn't in its store any more")
 never = [Registered.load(p) for p in (REPO / "evals" / "exclusions").glob("*.json")]
 parts = None  # by time, in the shares above
 if (IN / "parts.json").exists():
     parts = json.loads((IN / "parts.json").read_text())
-    spent = [latest_message(json.dumps({"messages": json.loads(line)["prompt"]})) for line in open(IN / "spent.jsonl")]
+    if not BEFORE:
+        spent = IN / "spent.jsonl"
+        added = [latest_message(json.dumps({"messages": json.loads(line)["prompt"]})) for line in open(spent)]
     # "can you give an example?" is everybody's question
-    never.append(Registered.of("the first round's exam", "golden.jsonl", [q for q in spent if len(q.split()) >= 8]))
+    name = "the exam's new questions" if BEFORE else "the first round's exam"
+    never.append(Registered.of(name, "golden.jsonl", [q for q in added if len(q.split()) >= 8]))
 data = build(own, Guard(never), teachers, Settings(golden=golden, dev=dev), parts)
 unusable = Counter()
 for part in ("train", "dev", "golden"):
@@ -190,10 +229,23 @@ report = data.report | {"id": data.id, "teacher_reply_unusable": unusable, "left
 print(json.dumps(report, indent=1))
 
 # %%
-run(f"{PY} {W}/store.py {IN} {W}/distill {GOLDEN} {DEV} '{TEACHER}'")
+run(f"{PY} {W}/store.py {IN} {W}/distill {GOLDEN} {DEV} '{TEACHER}' {BEFORE or ''}")
 about = json.loads((OUT / "dataset.json").read_text())
 about["teacher"] = TEACHER
-about["round"] = 2 if SECOND else 1
+about["round"] = 2 if SECOND or EXTRA else 1
+made = {part: (OUT / f"{part}.jsonl").read_bytes() for part in PARTS}
+about["files"] = {f"{part}.jsonl": "sha256:" + hashlib.sha256(body).hexdigest() for part, body in made.items()}
+if BEFORE:
+    was, old = json.loads((BEFORE / "dataset.json").read_text()), {}
+    for part, body in made.items():
+        old[part] = (BEFORE / f"{part}.jsonl").read_bytes().splitlines()
+        if part != "golden" and set(body.splitlines()) - set(old[part]):
+            raise SystemExit(f"{part} holds what it didn't hold before, and only the goldens were to grow")
+    left = {part: len(set(old[part]) - set(body.splitlines())) for part, body in made.items()}
+    grown = len(made["golden"].splitlines()) - len(old["golden"]) + left["golden"]
+    # nothing left a part: its file is the same as before, byte for byte, and so is what was measured on it
+    about["before"] = {"id": was["id"], "rows": was["rows"], "removed": was["removed"], "left": left, "added": grown}
+    print("before:", json.dumps(about["before"]), {p: made[p] == (BEFORE / f"{p}.jsonl").read_bytes() for p in PARTS})
 about["distill"] = run(f"git -C {W}/distill rev-parse HEAD").strip()
 (OUT / "dataset.json").write_text(json.dumps(about, indent=1))
 print(f"{(time.time() - START) / 60:.1f} min")
