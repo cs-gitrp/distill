@@ -40,5 +40,9 @@ time limit of the first slice; what follows from that is in [ADR-0025](../adr/00
 
 `2026-12-28-documind-rewrite-rung-2.json`: better instructions for the untrained small model. **Missed.**
 
+`2026-12-29-documind-verify-rung-1.json`: can a small model that already exists check DocuMind's claims? **Passed by the
+letter, of no use yet:** the pair that passes spares the big model 5.0% of the calls, and the next step wants 20%.
+[ADR-0026](../adr/0026-who-checks-the-checker.md) has the table and the two mistakes that were ours.
+
 `gpu-ledger.csv` has one row per Kaggle run, failed runs included. `gpu_hours` is the session's wall time with the
 accelerator attached (Kaggle bills the session, not the number of cards).

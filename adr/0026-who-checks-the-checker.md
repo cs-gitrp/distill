@@ -1,6 +1,6 @@
 # ADR-0026: Who checks the checker: an exam that doesn't trust the big model
 
-**Status:** accepted, 28 Dec 2026 · announced in the ledger (entry 8), nobody has sat the exam yet
+**Status:** accepted, 28 Dec 2026 · sat on 29 Dec (ledger entries 8 and 9): passed by the letter, too little to use
 
 ## Context
 
@@ -69,10 +69,41 @@ need the big model, at a third of the cost at most and in at most 1.1 times its 
 - **The passages are easier than in life.** A Wikipedia page is long, so everybody gets at most eight passages, and those
   in which people found their evidence are always among them. WiCE calls that oracle retrieval, and so do we.
 - Some of these models may have seen WiCE's pages before, the big one too. We can't check that.
-- Not asking at all is cheaper than any small model: an honest "I can't find this" needs no check. That is a fix in
-  DocuMind, and it comes first.
+- Not asking at all is cheaper than any small model: an honest "I can't find this" needs no check. DocuMind does that
+  since 28 Dec (`3786b5e`). In the second recording 34 of 370 checks still held nothing but such a sentence (9%).
 - A trained student would need labels that aren't the big model's word alone. That is a decision for then.
 - **The first run ended without a result** (28 Dec 2026): DocuMind's own small checker reads on the processor and wasn't
   done after two hours, when Kaggle stops a run and keeps nothing of it; two others had asked for more memory than the
   card has. Nobody saw a score. Now each part is written down by itself, that one sits it on a machine without a card,
   and long passages go in smaller batches. The exam, the models, the cuts and the rule are the same.
+
+## What came of it (29 Dec 2026)
+
+[Everything measured](../results/2026-12-29-documind-verify-rung-1.json). In percent; the first number is how often it is
+right, the second how much of what isn't supported it lets through:
+
+| | `certain` | `people` | Calls that no longer need the big one |
+|---|---|---|---|
+| gpt-oss-20b, as DocuMind asks it | 93.7 · 4.0 | 80.6 · 9.3 | |
+| DocuMind's own small checker | 97.2 · 5.2 | 79.5 · 16.5 | |
+| FactCG | 92.8 · 12.5 | 83.3 · 9.8 | |
+| MiniCheck, T5 | 92.8 · 10.0 | 82.1 · 18.0 | |
+| MiniCheck, DeBERTa | 93.7 · 9.2 | 79.2 · 10.0 | |
+| HHEM | 92.5 · 14.0 | 79.0 · 9.8 | |
+| Counting words | 73.8 · 50.4 | 67.8 · 35.3 | |
+| DocuMind's own, then the big one | 95.9 · 4.7 | 82.6 · 10.9 | 7.6 |
+| **FactCG, then the big one** | 95.6 · 4.2 | 82.9 · 9.6 | 5.0 |
+
+- **Nobody is good enough alone.** Each lets too much through on one part or both. FactCG misses one changed number in
+  five, and the big one itself one in eight. DocuMind's own does best on sentences changed by a program, which is what it
+  was trained on, and lets 16.5% through where people wrote and judged the claims.
+- **In front of the big one all of them are as good as it, and that saves next to nothing.** A call holds several claims,
+  and it is saved only if the small one is sure of every one of them.
+- **The rule had a hole.** A pair whose small model is never sure is the big model under another name, and meets every
+  bar. As registered the rule chose such a pair (HHEM's). An [addition](../evals/bars/2026-12-29-phase2-verify-added-1.json),
+  written before FactCG sat again, says that such a pair is no candidate; then it is FactCG's.
+- **We asked FactCG wrongly the first time,** in MiniCheck's words. It accepted only 57% of sentences copied word for
+  word. Asked as its makers do, 99%. It is the only one that sat twice.
+- **What follows:** the next step wants 20% on DocuMind's own recorded calls. 5.0% here makes that unlikely, and nothing
+  goes into DocuMind on this result. The slice needs a student of its own, with labels that aren't the big model's word
+  alone: sentences changed by a program, which are free, and the ones people label.

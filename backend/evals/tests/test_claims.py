@@ -183,3 +183,11 @@ def test_of_several_the_one_that_works_alone_goes_first_then_the_strictest():
     assert decide(who, ["loose", "small", "bad"], 0.0)["chosen"] == "small"
     assert decide(who, ["loose", "bad"], 0.0)["chosen"] == "loose"
     assert decide(who, ["bad"], 0.0)["chosen"] == then("bad")
+
+
+def test_a_pair_whose_small_one_is_never_sure_is_the_original_again_and_no_candidate():
+    who = sat(small=0.5)
+    who[then("small")] = who["original"]
+    assert decide(who, ["small"], 0.0)["chosen"] == then("small")  # the rule as registered on 28 December
+    stricter = decide(who, ["small"], 0.0, never_sure=["small"])
+    assert (stricter["outcome"], stricter["chosen"], list(stricter["checks"])) == ("missed", None, ["small"])
