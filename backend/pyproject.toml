@@ -48,6 +48,8 @@ dev = [
 [tool.ruff]
 line-length = 120
 target-version = "py312"
+# a blind set: whoever works on the scrubber doesn't see a line of it before its score is out
+extend-exclude = ["evals/src/distill_evals/word_names_3.py"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "S", "ASYNC", "RUF"]
@@ -65,6 +67,10 @@ ignore = ["RUF001", "RUF002", "RUF003"]
 strict = true
 exclude = ["/tests/", "/spikes/"]
 files = ["core/src", "gateway/src", "control/src", "learning/src", "serving/src", "sdk-py/src", "mcp/src", "evals/src", "envs/src", "engineer/src", "harness/src", "tools"]
+
+[[tool.mypy.overrides]]
+module = "distill_evals.word_names_3" # the same
+ignore_errors = true
 
 [tool.pytest.ini_options]
 addopts = "--import-mode=importlib"

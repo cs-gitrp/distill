@@ -4,6 +4,7 @@
     python tools/measure_scrubber.py test                              with the model, on the half kept for the end
     python tools/measure_scrubber.py second                            the same, on the set somebody else wrote, which
                                                                        is practice since it was scored
+    python tools/measure_scrubber.py third                             the same, on a third set by a third hand: once
 
 Two kinds of mistake. Missing a person: mentions of people left in the practice sets. Swapping an ordinary word:
 replaced words in conversations that name nobody, and in recordings of an app answering questions about documents.
@@ -17,10 +18,11 @@ import subprocess
 import sys
 from collections import Counter
 from collections.abc import Iterable
+from functools import cache
 from pathlib import Path
-from typing import Any
+from typing import Any, Protocol
 
-from distill_evals import pii_set, quiet_names, word_names, word_names_2
+from distill_evals import pii_set, quiet_names, word_names, word_names_2, word_names_3
 from distill_learning.exchange import read_reply, read_request
 from distill_learning.must_pass import frame
 from distill_learning.names import NameFinder
@@ -68,8 +70,21 @@ def practice(scrubber: Scrubber) -> dict[str, Any]:
     return shares(hit, total) | {"precision": round(right / pieces, 4)}
 
 
-def words_and_names(scrubber: Scrubber, talks: Iterable[word_names.Talk], everything: bool = False) -> dict[str, Any]:
+class Talk(Protocol):
+    @property
+    def kind(self) -> str: ...
+    @property
+    def messages(self) -> tuple[str, ...]: ...
+    @property
+    def people(self) -> tuple[tuple[int, int, int], ...]: ...
+    @property
+    def words(self) -> tuple[tuple[int, int, int], ...]: ...
+
+
+def words_and_names(scrubber: Scrubber, talks: Iterable[Talk], everything: bool = False) -> dict[str, Any]:
+    """`everything`: also every miss, and the lines apart for each group of a set that has groups."""
     hit, total, lost = Counter[str](), Counter[str](), Counter[str]()
+    hit_in, total_in = Counter[str](), Counter[str]()
     missed, touched = list[str](), list[str]()
     for t in talks:
         spans = scrubber.look([read_request(ask(list(t.messages)))])
@@ -80,6 +95,11 @@ def words_and_names(scrubber: Scrubber, talks: Iterable[word_names.Talk], everyt
             ok = {i for i in range(a, b) if t.messages[n][i].isalnum()} <= hidden_in[n]
             total[name] += 1
             hit[name] += ok
+            total_in[group := f"{t.kind}, {getattr(t, 'group', '')}"] += 1
+            hit_in[group] += ok
+            if everything and text.lower() not in earlier():
+                total[f"{name}, in no earlier set"] += 1
+                hit[f"{name}, in no earlier set"] += ok
             lost[text.lower()] += not ok
             if not ok:
                 missed.append(f"{text} | {t.messages[n]}")
@@ -89,9 +109,20 @@ def words_and_names(scrubber: Scrubber, talks: Iterable[word_names.Talk], everyt
         if t.kind == "phrases":
             total["phrases touched"] += 1
             hit["phrases touched"] += any(hidden_in)
+            total_in[group := f"{t.kind}, {getattr(t, 'group', '')}"] += 1
+            hit_in[group] += any(hidden_in)
             touched += [f"{m[s.start : s.end]} | {m}" for m in t.messages for s in spans[m, "content"]]
-    more = {"every miss": missed, "every phrase touched": touched} if everything else {}
+    groups = {"by group": shares(hit_in, total_in)} if len(total_in) > 2 else {}
+    more = groups | {"every miss": missed, "every phrase touched": touched} if everything else {}
     return shares(hit, total) | {"people missed": dict((+lost).most_common(None if everything else 12))} | more
+
+
+@cache
+def earlier() -> frozenset[str]:
+    """How everybody is called in the sets that the scrubber was built on or scored with before."""
+    sets = [*word_names.build("dev", 600, 1), *word_names.build("test", 600, 2026)]
+    sets += [*quiet_names.build(400, 1), *word_names_2.build()]
+    return frozenset(t.messages[n][a:b].lower() for t in sets for n, a, b in t.people)
 
 
 def shares(hit: Counter[str], total: Counter[str]) -> dict[str, Any]:
@@ -134,6 +165,12 @@ def main() -> None:
         scores = words_and_names(Scrubber(NameFinder(), key), word_names_2.build(), everything=True)
         print(
             json.dumps({"commit": commit(), "conversations": 700, "seed": 2812} | scores, ensure_ascii=False, indent=1)
+        )
+        return
+    if sys.argv[1] == "third":  # once as well
+        scores = words_and_names(Scrubber(NameFinder(), key), word_names_3.build("third", 1200, 2912), everything=True)
+        print(
+            json.dumps({"commit": commit(), "conversations": 1200, "seed": 2912} | scores, ensure_ascii=False, indent=1)
         )
         return
     model = Saved(Path(sys.argv[1]))

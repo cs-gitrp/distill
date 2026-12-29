@@ -1,11 +1,12 @@
 name: Scrubber score
 
 # The development half runs on every change to the scrubber. The others are started by hand, once each: the test half,
-# the second set, which nobody who works on the scrubber opens before its score is out, and the names that are words, twice.
+# the second set, which nobody who works on the scrubber opens before its score is out, and the names that are words, three
+# sets of them.
 on:
   workflow_dispatch:
     inputs:
-      split: { type: choice, options: [dev, test, second, words, words-2], default: dev }
+      split: { type: choice, options: [dev, test, second, words, words-2, words-3], default: dev }
   push:
     paths:
       - backend/learning/src/distill_learning/**
@@ -32,7 +33,9 @@ jobs:
         run: uv run --no-sync python tools/measure_scrubber.py test | tee score.json
       - if: inputs.split == 'words-2'
         run: uv run --no-sync python tools/measure_scrubber.py second | tee score.json
-      - if: inputs.split != 'words' && inputs.split != 'words-2'
+      - if: inputs.split == 'words-3'
+        run: uv run --no-sync python tools/measure_scrubber.py third | tee score.json
+      - if: ${{ !startsWith(inputs.split, 'words') }}
         run: uv run --no-sync python tools/score_scrubber.py ${{ inputs.split || 'dev' }} 1000 ${{ inputs.split == 'test' && 2026 || inputs.split == 'second' && 4051 || 1 }} | tee score.json
       - uses: actions/upload-artifact@v4
         with:

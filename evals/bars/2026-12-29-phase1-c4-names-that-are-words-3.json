@@ -1,0 +1,42 @@
+{
+  "registered": "2026-12-29",
+  "phase": "1",
+  "adds_to": "2026-12-24-phase1.json",
+  "rule": "Written after the third set existed and before anybody who works on the scrubber had seen a line of it or any score on it. The bars are those of 26 Dec 2026; none moves.",
+  "why": "The second set was missed: 789 of 863 names in small letters (91.4%), and 30 of 300 conversations about nobody were touched (results/2026-12-28-c4-names-that-are-words-2.json). Since then the scrubber was changed once more (ADR-0015), with that set as practice.",
+  "expected": "On the second set, now practice, the changed scrubber hides 850 of 863 names in small letters and 809 of 810 in capitals, and touches 15 of 300 conversations about nobody. So the third bar is likely to be missed. It stays, because it says what the app loses.",
+  "set": "backend/evals/src/distill_evals/word_names_3.py, sha256 4a26e6f9c24ecfb81ce1358e0081ce761be4b41bc06a45b400638620f528f472: 600 conversations with somebody whose name is also a word and 600 that name nobody like that, in English, Hinglish and Hindi, build('third', 1200, 2912). Written by an agent that was told what to test and not how the scrubber works, and that has seen neither its code nor its lists nor any result. The maker of the scrubber copied the file unread. Some names may stand in earlier sets as well, so those that don't are also counted apart.",
+  "scored": "Once, by hand, in GitHub Actions, with the real name model, on the scrubber as it stands in the commit that the result names (backend/tools/measure_scrubber.py third). Whatever it says is published.",
+  "bars": [
+    {
+      "id": "C4.word_names_small_letters",
+      "metric": "mentions, in small letters, of a person whose name is also a word, hidden whole",
+      "op": ">=",
+      "value": 0.95,
+      "unit": "share",
+      "measured_on": "600 conversations about such a person"
+    },
+    {
+      "id": "C4.word_names_capitals",
+      "metric": "the same, written with capitals",
+      "op": ">=",
+      "value": 0.95,
+      "unit": "share",
+      "measured_on": "the same 600 conversations"
+    },
+    {
+      "id": "C4.phrases_touched",
+      "metric": "conversations without such a person in which any word was replaced",
+      "op": "<=",
+      "value": 0.01,
+      "unit": "share",
+      "measured_on": "600 conversations of all kinds that name nobody like that"
+    }
+  ],
+  "reported_without_bar": [
+    "the same for names that stand in no earlier set",
+    "each of the 20 groups of names and 17 groups of conversations about nobody",
+    "how often the same word, meant as a word, is hidden along with the person",
+    "every name on its own, and every miss"
+  ]
+}
