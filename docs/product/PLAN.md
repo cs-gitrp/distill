@@ -115,12 +115,13 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [x] C8 contamination guard, with DocuMind's test sets registered (paraphrases aren't caught yet: day 43)
 - [x] L9 ledger v1
 - [ ] Kaggle runner activity: `backend/tools/kaggle_run.py` pushes, waits and fetches, started by hand; no Temporal yet
-- [ ] L4 SFT on `rewrite`: the job is written and rehearsed
-- [ ] P1/P4/P6 evaluator v1 + decision-rule tests: the rule is tested; no candidate measured yet
-- [ ] P7 evidence card JSON: built; no card made yet
+- [x] L4 SFT on `rewrite` (28 Dec 2026, 0.58 GPU hours for two students; announced as ledger entry 7)
+- [x] P1/P4/P6 evaluator v1 + decision-rule tests: the [first candidate](../../results/2026-12-29-documind-rewrite-e2d40fea1f81.json)
+      sat its exam on 29 Dec 2026 and was turned down: 3.8 points behind, 4 of 36 must-pass cases broken
+- [x] P7 evidence card JSON: the first one is in `results/cards/`
 - [ ] S1 GGUF export + CPU serving: 8-bit packing for the exam is `rewrite_pack.py`; a 4-bit copy for a plain CPU gets a
       plan of its own after it (ADR-0025)
-- [ ] S4 static route policy + escalation: built; no student to send anything to yet
+- [ ] S4 static route policy + escalation: built; no student has passed yet, so nothing is sent to one
 - [ ] S6 shadow: copies are made and stored, and [nobody waits for them](../../results/2026-12-25-s6-shadow-isolation.json);
       pairs aren't graded
 - [x] S7 canary + rollback: approval, manual stop and state that survives a restart (`/v1/slices`) on a disk that lasts;
@@ -128,9 +129,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
       errors, hand-backs and speed, and asks the must-pass cases every hour; it doesn't judge people's own answers
       (day 21)
 - [ ] S8 sabotage drill + Slack alert (both work on simulated bad replies; a really sabotaged model is still to come)
-- [ ] U1 cost meter: Replay shows the original's bill; the small model's needs a trained model
-- [ ] U4 evidence card + approval + promotion moment: the Proof page is built, without a card; approval is an API call
-- [ ] U3 side-by-side replay: the original's side is built, with data from a rehearsal
+- [ ] U1 cost meter: Replay shows the original's bill; the small model's waits for one that passes
+- [ ] U4 evidence card + approval + promotion moment: the Proof page shows the first card, a no; approval is an API call
+- [ ] U3 side-by-side replay: the original's side is built, with a recorded run of gpt-oss-20b
 - [ ] 60-second demo video (both themes)
 - [ ] `v0.1.0`
 
@@ -151,7 +152,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] C6 outcome signals: an app can say how a run went and it joins its run; DocuMind doesn't send its thumbs yet
 - [ ] Review queue UI
 - [ ] 200 DocuMind human labels (Chandan)
-- [ ] P3 judge calibration + PPI (code done 26 Dec 2026, all 11 bars met on made-up judges; no real judge until there are 200 labels)
+- [ ] P3 judge calibration + PPI (code done 26 Dec 2026, repaired after a review; all 22 bars met on made-up judges; no real judge until there are 200 labels, and others for its rates)
 - [ ] S7 sampled judge in the canary
 - [ ] M5 safety tags + must-pass suites
 - [ ] D2 CardioBot through the gateway (CardioSense branch)
@@ -162,7 +163,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] BFCL forgetting harness
 - [ ] P8 red-team on students (480 attacks on `rewrite` built 26 Dec 2026, bars registered; no student asked yet)
 - [ ] `plan` slice card
-- [ ] `verify` slice card + M2 comparison
+- [ ] `verify` slice card + M2 comparison (exam and its rule written 28 Dec 2026, ADR-0026. Rung 1 sat it on 29 Dec, M2
+      among them: nobody is good enough alone; in front of the big one they are as good and spare it 8% of the calls at
+      most, where the next step wants 20%. Next: a student of its own)
 
 ## Phase 3: Environments and RL (days 27-36)
 
@@ -207,8 +210,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [x] L1/S5 answer cache for the same request. For other wordings, rules were tried, passed their bar (0 of 771 near-misses
       wrong) and found 3 of 337 rewordings somebody else had written, so they were taken out (ADR-0012)
 - [x] L2 cheaper-model rung (price, companies and terms first, then the same questions as everybody). In the ledger for the
-      first slice: skipped. 5 of 12 offers are cheap enough and none may be asked yet; a yes from DocuMind's owner to one
-      of them opens it again
+      first slice: skipped. 5 of 12 offers are cheap enough and none may be asked yet; DocuMind's owner
+      said yes to two of them on 29 Dec, not to a bill yet: that opens it again
 - [x] L3 GEPA rung. In the ledger for the first slice: missed. 5.9 points behind on the exact answer (limit 5), 26 of 36
       must-pass cases, and too slow
 - [ ] L6 tutor
@@ -344,8 +347,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 2. Create free accounts when their phase starts (Neon or Supabase, Upstash, Stripe test mode, Slack workspace); keys go
    only into `.env` files on E: or Space secrets, never into chat.
 3. Say "push" for the DocuMind and CardioSense integration branches (Distill's own daily batches need no asking).
-4. Label about 200 DocuMind items (day 20) and about 200 CardioBot items (day 23), and play the user on 30 tau2 tasks
-   for each agent, blind (from day 36; about 3-4 hours in total).
+4. Label about 200 DocuMind items (day 20) and about 200 CardioBot items (day 23), which lets a judge in, and other
+   items for every rate that judge is to give (ADR-0020). Play the user on 30 tau2 tasks for each agent, blind (from day
+   36; about 3-4 hours in total).
 5. Be the approver for every promotion in the demo and dogfood.
 6. Check the Hinglish behaviour of the CardioBot student by ear.
 7. Decide the open questions below.

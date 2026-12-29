@@ -1,0 +1,128 @@
+{
+ "measured": "2026-12-29",
+ "what": "How much of the first student's score is luck, and what packing it in 8 bits cost. On the 128 development questions; 85 of them have an exact answer, 13 ask for an opinion.",
+ "deviation": "evals/bars/2026-12-29-phase1-l4-deviation-1.json",
+ "plan": 7,
+ "dataset": "sha256:35bf214effe0c9ec5c8ae26bd9e54d69dde071cca7955b18aeb3a3126abce4c8",
+ "distill": "131a12a171d138122e7c5b37485474e1cac211b7",
+ "documind": "304672c",
+ "scores": {
+  "8 bit": "sha256:9cc8416c014f67bc527018b3b389f96ca703aa6bfa7e6b33bdb7e5f166ce1ad2",
+  "16 bit": "sha256:ae9d504a4387c19ea4c8857a8d17ce453c74e730b13b39742571285d159c7fc1"
+ },
+ "questions": {
+  "all": 128,
+  "with_an_exact_answer": 85,
+  "ask_for_an_opinion": 13
+ },
+ "right": {
+  "gpt-oss-20b, the original": {
+   "right_part": 115,
+   "exact_answer_first": 52,
+   "sees_an_opinion": 13,
+   "false_alarms": 13
+  },
+  "0.8B untrained": {
+   "right_part": 112,
+   "exact_answer_first": 41,
+   "sees_an_opinion": 13,
+   "false_alarms": 14
+  },
+  "0.8B, seed 0": {
+   "right_part": 115,
+   "exact_answer_first": 47,
+   "sees_an_opinion": 13,
+   "false_alarms": 6
+  },
+  "0.8B, seed 0, packed in 8 bits (the one that sat the exam)": {
+   "right_part": 115,
+   "exact_answer_first": 47,
+   "sees_an_opinion": 13,
+   "false_alarms": 6
+  },
+  "0.8B, seed 1": {
+   "right_part": 116,
+   "exact_answer_first": 48,
+   "sees_an_opinion": 13,
+   "false_alarms": 13
+  },
+  "2B untrained": {
+   "right_part": 114,
+   "exact_answer_first": 44,
+   "sees_an_opinion": 13,
+   "false_alarms": 4
+  },
+  "2B, seed 0": {
+   "right_part": 115,
+   "exact_answer_first": 46,
+   "sees_an_opinion": 13,
+   "false_alarms": 8
+  },
+  "2B, seed 0, packed in 8 bits": {
+   "right_part": 115,
+   "exact_answer_first": 46,
+   "sees_an_opinion": 13,
+   "false_alarms": 8
+  }
+ },
+ "apart": {
+  "0.8B: 16 bits, then 8": {
+   "same_question_word_for_word": 121,
+   "right_part": {
+    "only_the_first": 0,
+    "only_the_second": 0
+   },
+   "exact_answer_first": {
+    "only_the_first": 0,
+    "only_the_second": 0
+   },
+   "sees_an_opinion": {
+    "only_the_first": 0,
+    "only_the_second": 0
+   },
+   "false_alarms": {
+    "only_the_first": 0,
+    "only_the_second": 0
+   }
+  },
+  "2B: 16 bits, then 8": {
+   "same_question_word_for_word": 119,
+   "right_part": {
+    "only_the_first": 0,
+    "only_the_second": 0
+   },
+   "exact_answer_first": {
+    "only_the_first": 0,
+    "only_the_second": 0
+   },
+   "sees_an_opinion": {
+    "only_the_first": 0,
+    "only_the_second": 0
+   },
+   "false_alarms": {
+    "only_the_first": 0,
+    "only_the_second": 0
+   }
+  },
+  "0.8B: seed 0, then seed 1": {
+   "same_question_word_for_word": 98,
+   "right_part": {
+    "only_the_first": 1,
+    "only_the_second": 2
+   },
+   "exact_answer_first": {
+    "only_the_first": 1,
+    "only_the_second": 2
+   },
+   "sees_an_opinion": {
+    "only_the_first": 0,
+    "only_the_second": 0
+   },
+   "false_alarms": {
+    "only_the_first": 0,
+    "only_the_second": 7
+   }
+  }
+ },
+ "what_it_means": "Packing changed the words of 7 questions in 128 and no verdict. The two trainings are one question apart on both searches. But seed 1 raises 13 false alarms about opinions, as the original does and one fewer than the untrained model, where seed 0 raises 6. That training cures false alarms, as the exam seemed to show for seed 0, may be luck of the draw."
+}

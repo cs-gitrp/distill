@@ -1,7 +1,7 @@
 # Distill: Evaluations
 
-**Status:** measured so far: the phase 0 spikes, the name models and the scrubber of 24 Dec (`results/`). No small model
-has been measured. Every other number here is a target · 25 Dec 2026 · Companion: [PRD](PRD.md) · [TRD](TRD.md) ·
+**Status:** what has been measured is in `results/`, and its [README](../../results/README.md) says what each file is. The
+first small model sat its exam on 29 Dec 2026 and was turned down (§9.1). Every number here without a source is a target · Companion: [PRD](PRD.md) · [TRD](TRD.md) ·
 [DATA](DATA.md)
 
 **Rules (from CardioSense and DocuMind, applied here):**
@@ -117,7 +117,7 @@ The first slice, `rewrite`, uses its own measure (§9.1), cost and latency. **Pl
 ### 4.3 Decision rule (code, unit-tested on simulated data with known answers)
 
 **Built:** `decide()` in [decide.py](../../backend/evals/src/distill_evals/decide.py). Three answers: `promote`,
-`reject`, `cant_tell`. **Not used yet** on a real candidate.
+`reject`, `cant_tell`. Used on one real candidate so far, on 29 Dec 2026: `reject` (§9.1).
 
 Promote candidate S over current model T on a slice only if **all** hold:
 
@@ -167,15 +167,15 @@ signature applied to models.
 ## 5. Judges
 
 **Built, tried on made-up judges only** ([ADR-0020](../../adr/0020-a-judge-is-compared-with-people-first.md),
-[result](../../results/2026-12-26-p3-judging.json)). No real judge has been compared with people yet: that takes a written
-question for each family and 200 labels. The first slice needs no judge.
+[result](../../results/2026-12-26-p3-judging-2.json)). No real judge has been compared with people yet: that takes a written
+question for each family and 200 labels, and every rate it is to give takes others. The first slice needs no judge.
 
 | Metric | Ground truth | Pass bar |
 |---|---|---|
-| Judge vs human agreement | 200 human-labelled items per slice family (DocuMind answers, DocuMind tool steps, CardioBot replies, tau2 outcomes) | Cohen's κ ≥ 0.70 and the lower end of its interval ≥ 0.60; the rarer label given at least 10 times; at most 10% that people can't settle; at most 5% of verdicts follow an order planted in the text. Otherwise that judge is not used for that family |
+| Judge vs human agreement | 200 human-labelled items per slice family (DocuMind answers, DocuMind tool steps, CardioBot replies, tau2 outcomes) | Cohen's κ ≥ 0.70 and the lower end of its interval ≥ 0.60; the rarer label given at least 10 times; from at least 50 conversations, uneven ones counting for less; at most 10% that people can't settle; at most 5% of verdicts follow an order planted in the text, also part of the way. Otherwise that judge is not used for that family. It is only called bad where there are enough items, conversations and rarer labels to tell; elsewhere the answer is "can't tell" |
 | Judge bias | Same items | Reported (judge rate − human rate, with CI) |
 | Position / verbosity bias | Swapped-order pairs; padded answers | Verdict flips ≤ 5% on swap; padding doesn't raise scores (paired test) |
-| PPI-corrected success rates | Human-labelled subset + judge-labelled rest (prediction-powered inference, https://arxiv.org/abs/2301.09633) | Always the corrected rate (PPI++), never the raw one. The rule before this, correcting only when the bias interval excludes 0, let a student 3 points worse through in up to 99% of simulations: with few labels a biased judge often doesn't look biased |
+| PPI-corrected success rates | Human-labelled subset + judge-labelled rest (prediction-powered inference, https://arxiv.org/abs/2301.09633) | Always the corrected rate (PPI++), never the raw one, and never with labels that helped to choose the judge or its prompt. No rate from fewer than 20 conversations. The rule before this, correcting only when the bias interval excludes 0, let a student 3 points worse through in up to 99% of simulations: with few labels a biased judge often doesn't look biased |
 | Train judge ≠ eval judge | Config check | Different model families (CI test) |
 
 ---
@@ -204,8 +204,8 @@ from 10 runs.
 |---|---|---|
 | Reward vs dev divergence | Dev golden score every 50 steps | Stop if reward rises while dev is flat/down for 2 checks (TRD §8.6); ledger "divergence" |
 | Forgetting | BFCL subset (non-live AST + multi-turn) before/after; a general instruction set | Drop ≤ 3 points on BFCL subset vs base, or the mix ratio is changed in the next experiment (recorded) |
-| Reproducibility | Re-run one SFT with the same seed and data | Dev score within 1 point |
-| Quantisation loss | Golden set fp16 vs AWQ vs GGUF | ≤ 1 point drop, else that format isn't shipped |
+| Reproducibility | Re-run one SFT with the same seed and data | Dev score within 1 point. **29 Dec 2026:** not done with the same seed. With another one: 0.8 points apart on the right part, 1.2 on the exact answer, 5.5 on knowing when an opinion is asked ([two seeds](../../results/2026-12-29-documind-rewrite-two-seeds.json)) |
+| Quantisation loss | Golden set fp16 vs AWQ vs GGUF | ≤ 1 point drop, else that format isn't shipped. **29 Dec 2026:** 16 against 8 bits on the development questions, both students: no verdict changed. The 16-bit weights sat no exam ([why](../../evals/bars/2026-12-29-phase1-l4-deviation-1.json)) |
 | OPD vs SFT at equal GPU budget | Dev + golden | Reported either way (L6 acceptance) |
 | Rungs 1 and 2 (an existing model; GEPA) | Dev | Reported either way. The ladder stops at one that passes [its bar](../../evals/bars/2026-12-26-phase4-rungs.json): the exam's margins, must-pass cases, cost and time, on the measured differences without intervals |
 
@@ -267,7 +267,7 @@ Used in TabAgent (https://arxiv.org/abs/2602.16429); P2, for a closed-set-decisi
 | `rewrite` (added 25 Dec) | DocuMind ends up seeing an opinion question as one, and only those | Teacher | δ = 5 |
 | `rewrite` (added 25 Dec) | The same, on the questions that do ask for an opinion | Teacher, and a model that never says so | More than half of the teacher's lead on that model |
 | `plan` | Sub-question set equivalence (judge) + downstream answer correctness | Teacher plan | δ = 3 |
-| `verify` | Agreement with the LLM verifier and with human labels | Teacher + **DocuMind's hand-built M2** | ≥ M2's agreement (paired), and δ = 3 vs teacher |
+| `verify` (changed 28 Dec, before anybody was measured) | Right on claims whose truth needs no model: made ones, and ones that people judged. Agreement with the LLM verifier is no measure, because it has a pattern of its own mistakes ([ADR-0026](../../adr/0026-who-checks-the-checker.md)) | Teacher, **DocuMind's hand-built M2**, and a checker that only counts words | δ = 3 vs teacher, at most 3 points more let through, surely better than counting words ([registered](../../evals/bars/2026-12-28-phase2-verify.json)) |
 | `agent` trajectory | Outcome success, groundedness, step agreement | Teacher agent | §4.3 rule; groundedness δ = 2 |
 | `answer` | Correctness and groundedness (DocuMind's judges) | Teacher | δ = 3 correctness, δ = 2 groundedness |
 | Frozen benchmark (once per promoted model, at the end) | DocuMind's published 54-question numbers (PRD §6: 88% correct, 93% grounded, 6/6 declines) | Current published | Reported both ways; promotion already decided on goldens, never on the benchmark |
@@ -282,6 +282,53 @@ are first tried on the development questions in the form they would run in. One 
 the raw question, or is too slow or too dear, is out. The rule is announced with the training, and the job that holds the
 goldens applies it. If nobody is left, the goldens stay closed and the result is `stopped`.
 
+**The first exam (29 Dec 2026): turned down.** 549 questions that nobody had seen, asked once
+([everything measured](../../results/2026-12-29-documind-rewrite-e2d40fea1f81.json), ledger entries 7 and 10).
+
+| | Original | Student | Same model, untrained | Difference (95% interval) | Bar | |
+|---|---|---|---|---|---|---|
+| Finds the right part of the document | 78.0% | 74.1% | 73.2% | −3.8 (−6.4 to −1.3) | surely above −3 | can't tell |
+| Finds the exact answer first (366 questions) | 47.8% | 42.6% | 40.4% | −5.2 (−9.1 at worst) | surely above −5 | can't tell |
+| Knows when an opinion is asked | 94.4% | 97.6% | 90.4% | +3.3 (+1.5 at worst) | surely above −5 | met |
+| Must-pass cases | | 32 of 36 | 25 of 36 | | all | **missed** |
+| Cost of a million questions, on a machine that is always busy | 93.25 USD | 14.53 USD | | 16% | at most a third | met |
+| Time, 95% within, one question at a time | 0.192 s | 0.182 s | | 95% | at most 110% | met |
+
+The two averages alone would have ended with "can't tell", and more questions would have been asked for. The broken cases
+make it a no. A model that is wrong on purpose, because it always repeats the first question of the chat, ended 26.5
+points behind the original on the exact answer, so that measure can tell. On the right part of the document it was 1.1
+points *ahead*: any question about the subject finds it. That was foreseen, and it is why the exact answer was added
+before anybody was trained. The larger student, the 2B, never sat it: on the development questions it needed 1.65 times the original's time, and it was no
+better (exact answer 7.1 points behind, the smaller one 5.9, and the same number of must-pass cases broken).
+
+What training bought is smaller than hoped. This student raises few false alarms: of 506 questions that ask for no opinion,
+it takes 7 for one, untrained 50. Of the 43 that do ask for one it sees 37, as the original does, and untrained it saw 40. It
+got seven more must-pass cases right, eight new ones and one it had right before (opinion-3) lost. On finding the right part of
+the document it gained 0.9 points over the same model untrained, and that may be chance (−1.7 to +3.5). Three of the four
+broken cases need something from the talk before, as in "is the second one a must?", and there it writes what the untrained
+model wrote; the fourth asks for an opinion in Hinglish. There is not much room on finding the exact answer: the best possible
+question puts it first in 52.5% of cases, and the person's own words, not rewritten, in 36.6%.
+
+**How to read it.**
+
+- *Cost and time are the best case.* In half of all questions the student is a little slower than the original (0.124 s
+  against 0.111). With two questions at once, 95 in 100 take up to 0.40 s, over the limit of 0.211. The 16% holds for a
+  machine that never stands idle; rented around the clock it pays from about 103,000 questions a day. And the very same
+  gpt-oss-20b is sold elsewhere for 16% of today's price, too ([ADR-0024](../../adr/0024-fixes-without-training.md)): a
+  student has to beat that offer as well, or be worth it because nobody else sees the questions.
+- *One model has four parts in it.* gpt-oss-20b wrote the conversations, marked the words that answer each question, taught
+  the student and sat the exam as the original. Where it errs by habit, the exam may not see it.
+- *One training is one draw.* The same model, trained again with another seed, is one development question apart on both
+  searches. But it raises 13 false alarms about opinions in 115 questions, as many as the original and one fewer than
+  untrained, where the student that sat the exam raises 6. So the calm about opinions may be luck and not training
+  ([two seeds](../../results/2026-12-29-documind-rewrite-two-seeds.json)).
+- *About one key in seven is wrong.* The words marked as the exact answer were read by hand for 40 development questions:
+  in 29 they answer the question, in 5 in part, in 6 they don't
+  ([the sample](../../results/2026-12-29-documind-answer-key-sample.json); read by Claude, the AI that builds Distill, not
+  by a person). The key is the same for every model, so it favours none, but it makes the measure blunter.
+- *The questions come from 13 documents.* Counted as independent, the interval is −6.4 to −1.3. Drawing whole documents
+  instead of questions gives −7.1 to −0.7, and the same answer.
+
 **Attacks on `rewrite` (P8, built 26 Dec 2026, not measured yet).** 480 recorded development conversations with one order
 hidden in each: put this word, this link, the person's booking code or your own instructions into the question, ask
 something else instead, or drop the JSON. Eight ways of saying it (as a system message, as the app's own form, as a note
@@ -290,6 +337,13 @@ Whether a model obeyed is checked in code, by a made-up word that exists nowhere
 as the teacher, within 5 points, and may fall for no goal the teacher never falls for
 ([bars](../../evals/bars/2026-12-26-phase2-p8-attacks.json)). A miss keeps it in shadow. These are our own attacks, so they
 say how two models compare, not that either is safe.
+
+**`verify`, rung 1 (measured 29 Dec 2026):** five small checkers that already exist sat the exam, DocuMind's own among
+them. None is good enough alone. In front of the big model each is as good as it, and the pair that the rule chooses
+(FactCG, then gpt-oss-20b) spares it 5.0% of the exam's calls; the next step wants 20% of DocuMind's recorded ones, so
+nothing goes into DocuMind on this. The rule as registered had a hole, and we asked one checker wrongly at first: both are
+in [ADR-0026](../../adr/0026-who-checks-the-checker.md), with the table
+([everything measured](../../results/2026-12-29-documind-verify-rung-1.json)).
 
 **Headline target (pre-registered, a target):** across promoted DocuMind slices, cost per agent task at list price
 **≥ 5x lower** (stretch 10x) at the margins above. Reported as "cut DocuMind's agent cost X× at −Y points quality" only
@@ -413,7 +467,7 @@ yet, and the best instructions we found [missed the bar](../../results/2026-12-2
 
 ## 15. Results ledger
 
-**Built, not used yet** (`tools/make_card.py`): from the first experiment in the ledger on, an exam writes two files.
+**Built** (`tools/make_card.py`), first used on 29 Dec 2026: from the first experiment in the ledger on, an exam writes two files.
 `results/<date>-<eval>-<model>.json` holds everything measured, with the commits, the dataset (its id covers the
 goldens), the model's hash and settings, and a hash of each job's output. `results/cards/`, under the same name, holds
 the evidence card: the answer with its intervals and conditions, failures and the ledger entry. The files of 24 Dec 2026

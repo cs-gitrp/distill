@@ -7,7 +7,8 @@ What it guarantees, whoever calls it:
 - **Deletions stay deleted.** Deleting by user, conversation, source or run removes the rows, rewrites the file so the
   text isn't left in it, and leaves a block, so a record of the same thing arriving later (a retry, an answer that was
   still on its way) is refused. The blocks are in the same file: an old copy of the file knows nothing of deletions made
-  since, so backups of it are not made.
+  since, so backups of it are not made. A deletion happens whole or, when the server is killed in the middle of it, not
+  at all: then whoever asked for it got no answer, and asks again.
 - **Copies can be checked.** `gone` says which records of an exported set may no longer be used, and
   `distill_core.lineage` which models have learned from somebody.
 - **People read tags.** `runs` and `run` hand out the display text only, never the stand-ins made for training.
@@ -55,6 +56,7 @@ CREATE TABLE IF NOT EXISTS outcomes (
 CREATE TABLE IF NOT EXISTS blocked (
     tenant VARCHAR NOT NULL, kind VARCHAR NOT NULL, code VARCHAR NOT NULL, deleted_at DOUBLE NOT NULL);
 ALTER TABLE blocked ADD COLUMN IF NOT EXISTS removed INTEGER;
+ALTER TABLE blocked ADD COLUMN IF NOT EXISTS no BIGINT;
 CREATE TABLE IF NOT EXISTS unclean (since DOUBLE NOT NULL);
 """
 
@@ -230,31 +232,35 @@ class TraceStore:
     # forgetting
 
     def delete(self, tenant: str, kind: str, code: str) -> int:
-        """Remove every record of a user, conversation, source or run, and block it. Returns how many went."""
+        """Remove every record of a user, conversation, source or run, and block it. Returns how many went. Deletions
+        are numbered (`no`), because a clock may be put right between two of them."""
         where = FIND[kind]
         with self._held():
-            blocked = [tenant, kind, code, at := self._clock()]
-            self._db.execute("INSERT INTO blocked (tenant, kind, code, deleted_at) VALUES (?, ?, ?, ?)", blocked)
-            # what became of these runs goes too, and word of it that is still on its way is refused
-            theirs = f"SELECT DISTINCT run_id FROM requests WHERE tenant = ? AND {where} AND run_id IS NOT NULL"  # noqa: S608
-            runs = [r[0] for r in self._db.execute(theirs, [tenant, code]).fetchall()] + [code] * (kind == "run")
-            if runs:
-                late = (
-                    "INSERT INTO blocked (tenant, kind, code, deleted_at) SELECT ?, 'outcome', unnest(?::VARCHAR[]), ?"
-                )
-                self._db.execute(late, [tenant, runs, self._clock()])
-                of_these = "tenant = ? AND run_id IN (SELECT unnest(?::VARCHAR[]))"
-                self._db.execute(f"DELETE FROM outcomes WHERE {of_these}", [tenant, runs])  # noqa: S608
-            removed = self._remove(f"tenant = ? AND {where}", [tenant, code])
-            noted = "UPDATE blocked SET removed = ? WHERE tenant = ? AND kind = ? AND code = ? AND deleted_at = ?"
-            self._db.execute(noted, [removed, tenant, kind, code, at])
+            with self._together():
+                # what became of these runs goes too, and word of it that is still on its way is refused
+                theirs = f"SELECT DISTINCT run_id FROM requests WHERE tenant = ? AND {where} AND run_id IS NOT NULL"  # noqa: S608
+                runs = [r[0] for r in self._db.execute(theirs, [tenant, code]).fetchall()] + [code] * (kind == "run")
+                if runs:
+                    late = """INSERT INTO blocked (tenant, kind, code, deleted_at)
+                        SELECT ?, 'outcome', unnest(?::VARCHAR[]), ?"""
+                    self._db.execute(late, [tenant, runs, self._clock()])
+                    of_these = "tenant = ? AND run_id IN (SELECT unnest(?::VARCHAR[]))"
+                    self._db.execute(f"DELETE FROM outcomes WHERE {of_these}", [tenant, runs])  # noqa: S608
+                removed = self._remove(f"tenant = ? AND {where}", [tenant, code])
+                block = """INSERT INTO blocked (tenant, kind, code, deleted_at, removed, no)
+                    SELECT ?, ?, ?, ?, ?, coalesce(max(no), 0) + 1 FROM blocked"""
+                self._db.execute(block, [tenant, kind, code, self._clock(), removed])
+            self._clean()
             return removed
 
     def purge(self) -> int:
         """Remove everything past its keeping time."""
         with self._held():
-            self._db.execute("DELETE FROM outcomes WHERE told_at < ?", [self._clock() - self._keep_s])
-            return self._remove("started_at < ?", [self._clock() - self._keep_s])
+            with self._together():
+                self._db.execute("DELETE FROM outcomes WHERE told_at < ?", [self._clock() - self._keep_s])
+                removed = self._remove("started_at < ?", [self._clock() - self._keep_s])
+            self._clean()
+            return removed
 
     def gone(self, tenant: str, request_ids: Iterable[str]) -> set[str]:
         """Which of these records may no longer be used: deleted, or past their keeping time. Whoever holds an exported
@@ -277,11 +283,9 @@ class TraceStore:
         found = self._db.execute(f"SELECT request_id FROM requests WHERE {where}", args).fetchall()  # noqa: S608
         ids = [r[0] for r in found]
         if ids:
-            with self._together():
-                for table in ("texts", "sources", "requests"):
-                    self._db.execute(f"DELETE FROM {table} WHERE request_id IN (SELECT unnest(?::VARCHAR[]))", [ids])  # noqa: S608
-                self._db.execute("INSERT INTO unclean VALUES (?)", [self._clock()])
-        self._clean()
+            for table in ("texts", "sources", "requests"):
+                self._db.execute(f"DELETE FROM {table} WHERE request_id IN (SELECT unnest(?::VARCHAR[]))", [ids])  # noqa: S608
+            self._db.execute("INSERT INTO unclean VALUES (?)", [self._clock()])
         return len(ids)
 
     def _clean(self) -> None:

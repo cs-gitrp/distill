@@ -1,1 +1,537 @@
-{ "cards": [] }
+{
+ "cards": [
+  {
+   "slice": "documind/rewrite",
+   "serves": {
+    "tenant": "documind",
+    "app": "web",
+    "task": "rewrite",
+    "opening": "Rewrite the user's latest message as one self-contained question about the document, using the\nconversation to resolve what it refers to (\"why?\", \"the second one\", \"explain that\"). Keep the user's\nintent; don't answer it. The question is used to search the document, so drop instructions about how to\nanswer (\"based on your reasoning\", \"not from the docs\", \"in your opinion\") and keep only what is asked\nabout. If it is already self-contained, return it unchanged.\n\nConversation:\n",
+    "ending": "\n\nReturn ONLY JSON: {\"question\": \"...\", \"asks_for_opinion\": true or false}\nasks_for_opinion is true when the user wants your judgement, reasoning or recommendation (for example\n\"why do you say that\", \"which is best\", \"based on your reasoning\"), false for a plain fact question.",
+    "reads": {
+     "question": {
+      "text": [
+       3,
+       400
+      ]
+     },
+     "asks_for_opinion": "yes_or_no"
+    },
+    "model": "rewrite-e2d40fea1f81",
+    "asks": {
+     "chat_template_kwargs": {
+      "enable_thinking": false
+     },
+     "samplers": [
+      "top_k"
+     ],
+     "top_k": 1
+    },
+    "slow_s": 0.211,
+    "cases": "evals/must_pass/documind-rewrite.json",
+    "words": null,
+    "shape": {
+     "fields": [
+      [
+       "question",
+       "text"
+      ],
+      [
+       "asks_for_opinion",
+       "yes_or_no"
+      ]
+     ],
+     "hash": "sha256:0498f1660016f0aa1e9e7275cc75c0020d3f0db9904aa6ad4ce8fcfe2f4e9291"
+    }
+   },
+   "student": "Qwen3.5-0.8B, fine-tuned, 8-bit weights",
+   "original": "gpt-oss-20b",
+   "model": {
+    "student": "0.8b",
+    "weights": "sha256:e2d40fea1f81b42b071e81fc1fed25579fc9579504c9ec9769054c13f7b468a6",
+    "trained_from": "Qwen/Qwen3.5-0.8B",
+    "revision": "2fc06364715b967f1860aea9cf38778875588b17",
+    "dataset": "sha256:35bf214effe0c9ec5c8ae26bd9e54d69dde071cca7955b18aeb3a3126abce4c8",
+    "settings": {
+     "rank": 16,
+     "epochs": 2,
+     "batch": 16,
+     "rate": 0.0002,
+     "seed": 0
+    },
+    "shape": {
+     "fields": [
+      [
+       "question",
+       "text"
+      ],
+      [
+       "asks_for_opinion",
+       "yes_or_no"
+      ]
+     ],
+     "hash": "sha256:0498f1660016f0aa1e9e7275cc75c0020d3f0db9904aa6ad4ce8fcfe2f4e9291"
+    },
+    "plan": "61ce557b81429ca23a92dd158671c021fb66c73b00425979f81f6db48040876d",
+    "rehearsal": false,
+    "distill": "131a12a171d138122e7c5b37485474e1cac211b7",
+    "name": "rewrite-e2d40fea1f81",
+    "weights_before_packing": "sha256:a99f63e99bb3921cd47bfcf704135b6c9252b38ab909474364ac0bed67366865",
+    "packed": "Q8_0",
+    "packed_by": "llama.cpp b13683",
+    "extra_head_from": "Qwen/Qwen3.5-0.8B",
+    "untrained": "sha256:92719f808839aec45f8f320cc4d5aa5ff14ee1b44dfe12e3ca7a8fbea97d0406",
+    "guessing": {
+     "asked": 6,
+     "same": 6,
+     "words": 74
+    }
+   },
+   "dataset": "sha256:35bf214effe0c9ec5c8ae26bd9e54d69dde071cca7955b18aeb3a3126abce4c8",
+   "learned_from": {
+    "synthetic": 1606
+   },
+   "announced": {
+    "entry": 7,
+    "at": "2026-12-28T12:40:19Z",
+    "hash": "61ce557b81429ca23a92dd158671c021fb66c73b00425979f81f6db48040876d",
+    "plan": {
+     "slice": "documind/rewrite",
+     "dataset": "sha256:35bf214effe0c9ec5c8ae26bd9e54d69dde071cca7955b18aeb3a3126abce4c8",
+     "rule": {
+      "margin": 0.03,
+      "cost": 0.3333333333333333,
+      "latency": 1.1,
+      "agent": false,
+      "red_team": false,
+      "control_gap": 0.1
+     },
+     "extra_margin": 0.05,
+     "places": 1,
+     "cases": "sha256:54a4d7512a7d0665496d63f5494d287af7d7cafbe1155ab6924a9bac0048b037",
+     "prices": {
+      "original": {
+       "model": "openai/gpt-oss-20b",
+       "provider": "Groq",
+       "in": 0.17,
+       "out": 0.36,
+       "seen": "2026-12-25",
+       "source": "https://console.groq.com/docs/models"
+      },
+      "machine": {
+       "used_for": "student",
+       "machine": "NVIDIA T4 with 4 processors and 15 GB of memory",
+       "provider": "Hugging Face, Spaces T4 small",
+       "usd_per_hour": 0.4,
+       "seen": "2026-12-25",
+       "source": "https://huggingface.co/pricing"
+      }
+     },
+     "original": {
+      "provider": "Groq, free tier",
+      "timer": "the provider's own (usage.total_time): without the network and the wait in its queue",
+      "measured": "2026-12-26T11:47:01Z",
+      "questions": 100,
+      "p50_s": 0.1112,
+      "p95_s": 0.1921,
+      "waited_in_the_queue_p50_s": 0.2734,
+      "tokens": {
+       "in": 353.3,
+       "out": 92.2,
+       "thinking": 59.2
+      }
+     },
+     "limits": {
+      "p95_s": 0.2113,
+      "usd_for_a_million_questions": 31.08
+     },
+     "students": [
+      {
+       "name": "0.8b",
+       "model": "Qwen/Qwen3.5-0.8B",
+       "revision": "2fc06364715b967f1860aea9cf38778875588b17"
+      },
+      {
+       "name": "2b",
+       "model": "Qwen/Qwen3.5-2B",
+       "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc"
+      }
+     ],
+     "training_settings": {
+      "rank": 16,
+      "epochs": 2,
+      "batch": 16,
+      "rate": 0.0002,
+      "seed": 0
+     },
+     "shape": {
+      "fields": [
+       [
+        "question",
+        "text"
+       ],
+       [
+        "asks_for_opinion",
+        "yes_or_no"
+       ]
+      ],
+      "hash": "sha256:0498f1660016f0aa1e9e7275cc75c0020d3f0db9904aa6ad4ce8fcfe2f4e9291"
+     },
+     "served": {
+      "server": "llama.cpp b13683",
+      "weights": "Q8_0",
+      "at_once": 32,
+      "tokens_each": 1024,
+      "settings": [
+       "--no-cache-prompt",
+       "--cache-ram",
+       "0",
+       "--ctx-checkpoints",
+       "0",
+       "--backend-sampling",
+       "--spec-type",
+       "ngram-simple,draft-mtp",
+       "--spec-draft-n-max",
+       "4",
+       "--spec-draft-p-min",
+       "0.5",
+       "--spec-ngram-simple-size-n",
+       "2",
+       "--spec-ngram-simple-size-m",
+       "4"
+      ],
+      "loads": [
+       1,
+       2,
+       4,
+       8,
+       16,
+       32
+      ],
+      "asks": {
+       "chat_template_kwargs": {
+        "enable_thinking": false
+       },
+       "samplers": [
+        "top_k"
+       ],
+       "top_k": 1
+      }
+     },
+     "experiment": "Can Qwen3.5-0.8B or Qwen3.5-2B, taught by gpt-oss-20b, take over rewriting DocuMind's follow-up questions?",
+     "hypothesis": "After fine-tuning, one of them finds the right part of the document as often as gpt-oss-20b, within 3 points, and the exact answer within 5, at no more than a third of the cost and in no more than 1.1 times its time.",
+     "why_two": "Before any training, 16 ways of serving published models were timed on one T4. The 2B missed the time limit in all of them, the 0.8B by little (results/2026-12-26-serving-speeds.json). Their size is the only difference between the two here, so what the smaller one costs in quality can be seen.",
+     "replies": "Both learn to write the values of a reply alone, one on each line. Code puts the JSON around them before anybody reads it, in the exam and live alike (`shape`).",
+     "data": "Made-up conversations about public documents: 929 calls to learn from, 128 for development, 549 goldens from people and conversations that are in neither. The teacher is gpt-oss-20b, run by us on Kaggle's free cards.",
+     "training": "LoRA rank 16, 2 epochs, batch 16, learning rate 0.0002, seed 0, one card each. The 0.8B is trained a second time with another seed, only to see how much is luck: that one is never a candidate.",
+     "choice": "Each student is tried on the development questions in the form it would run in. One that finds the exact answer less often than the raw question does is out, and so is one over the time or the cost limit at one and the same load. Of those left, one that meets every development condition goes first, then the one that finds the exact answer more often, then the right part of the document. Only that one sees the goldens. If none is left, they stay closed and the result is `stopped`.",
+     "eval": "DocuMind's own code reads each reply and searches with it. How everything is counted: evals/bars/2026-12-25-phase1-l4-method.json and evals/bars/2026-12-25-phase1-l4-added-1.json. The exact answer has to be in the first result.",
+     "before_training": {
+      "measured_on": "the development questions whose answer stands whole in one piece of the document",
+      "questions": 85,
+      "exact_answer_found": {
+       "raw": 0.4706,
+       "wrong": 0.2824,
+       "teacher": 0.6118,
+       "meant": 0.6235
+      }
+     },
+     "bar": "All of: 95% interval of the difference above -3 points on the right part of the document, and above -5 points on the exact answer and on seeing that an opinion is asked; on the questions that do ask for one, nearer to the teacher than to a model that never sees it; a model that is wrong on purpose at least 10 points behind the teacher; all 36 must-pass cases; cost at most 0.33 and p95 time at most 1.1 times the original's, both at the same load; enough goldens for the disagreement seen.",
+     "decision_rule": "A program decides, written before: judged() in backend/tools/make_card.py. One condition missed is a no. One that can't be measured, or needs more questions, is can't tell.",
+     "stops": "The goldens stay closed and the result is `stopped` when no student is left by `choice`. The job that holds the goldens works this out itself before it starts.",
+     "baselines": "The raw question without rewriting, and the chosen model untrained, which is asked for JSON. Reported, not compared for the decision."
+    }
+   },
+   "measured_at": "2026-12-29T05:32:48Z",
+   "rule": {
+    "margin": 0.03,
+    "cost": 0.3333333333333333,
+    "latency": 1.1,
+    "agent": false,
+    "red_team": false,
+    "control_gap": 0.1
+   },
+   "answer": "reject",
+   "quality": {
+    "n": 549,
+    "mean": -0.03825136612021858,
+    "low": -0.06430054254212954,
+    "high": -0.012750455373406194,
+    "discordant": 0.0965391621129326
+   },
+   "gates": [
+    {
+     "name": "quality",
+     "value": -0.06430054254212954,
+     "limit": "95% interval above -3 points",
+     "ok": null
+    },
+    {
+     "name": "finds the exact answer",
+     "value": -0.09077591365331207,
+     "limit": "95% interval above -5 points",
+     "ok": null
+    },
+    {
+     "name": "knows when an opinion is asked",
+     "value": 0.015456186079482934,
+     "limit": "95% interval above -5 points",
+     "ok": true
+    },
+    {
+     "name": "sees the questions that ask for an opinion",
+     "value": 1.0,
+     "limit": "more than half of the teacher's lead on a model that never does",
+     "ok": true
+    },
+    {
+     "name": "the exam catches a wrong model",
+     "value": 0.26502732240437155,
+     "limit": "at least 10 points",
+     "ok": true
+    },
+    {
+     "name": "must-pass cases",
+     "value": 0.8888888888888888,
+     "limit": "all",
+     "ok": false
+    },
+    {
+     "name": "cost against the current model",
+     "value": 0.15585372570821068,
+     "limit": "at most 0.3333",
+     "ok": true
+    },
+    {
+     "name": "p95 latency against the current model",
+     "value": 0.9458615304528891,
+     "limit": "at most 1.1",
+     "ok": true
+    },
+    {
+     "name": "judge checked against people",
+     "value": null,
+     "limit": "kappa >= 0.70",
+     "ok": true
+    }
+   ],
+   "more_goldens": 292,
+   "numbers": {
+    "finds the right part of the document": {
+     "student": 0.7413,
+     "original": 0.7796,
+     "unit": "share of questions",
+     "source": "results/2026-12-29-documind-rewrite-e2d40fea1f81.json"
+    },
+    "finds the exact answer, first 1": {
+     "student": 0.4262,
+     "original": 0.4781,
+     "unit": "share of questions",
+     "source": "results/2026-12-29-documind-rewrite-e2d40fea1f81.json"
+    },
+    "knows when an opinion is asked": {
+     "student": 0.9763,
+     "original": 0.9435,
+     "unit": "share of questions",
+     "source": "results/2026-12-29-documind-rewrite-e2d40fea1f81.json"
+    },
+    "sees the questions that ask for an opinion (43)": {
+     "student": 0.8605,
+     "original": 0.8605,
+     "unit": "share of questions",
+     "source": "results/2026-12-29-documind-rewrite-e2d40fea1f81.json"
+    },
+    "exact answer, without any rewriting": {
+     "student": 0.3661,
+     "original": null,
+     "unit": "share of questions",
+     "source": "results/2026-12-29-documind-rewrite-e2d40fea1f81.json"
+    },
+    "exact answer, wrong on purpose": {
+     "student": 0.2131,
+     "original": null,
+     "unit": "share of questions",
+     "source": "results/2026-12-29-documind-rewrite-e2d40fea1f81.json"
+    },
+    "exact answer, the best possible question": {
+     "student": 0.5246,
+     "original": null,
+     "unit": "share of questions",
+     "source": "results/2026-12-29-documind-rewrite-e2d40fea1f81.json"
+    },
+    "exact answer, the same small model untrained": {
+     "student": 0.4044,
+     "original": null,
+     "unit": "share of questions",
+     "source": "results/2026-12-29-documind-rewrite-e2d40fea1f81.json"
+    },
+    "cost": {
+     "student": 14.53,
+     "original": 93.25,
+     "unit": "USD for a million questions",
+     "source": "results/2026-12-29-documind-rewrite-e2d40fea1f81.json"
+    },
+    "time, 95% within": {
+     "student": 0.1817,
+     "original": 0.1921,
+     "unit": "seconds",
+     "source": "results/2026-12-29-documind-rewrite-e2d40fea1f81.json"
+    }
+   },
+   "must_pass": {
+    "cases": "evals/must_pass/documind-rewrite.json",
+    "asked": 38,
+    "must": 36,
+    "failed": {
+     "subject-6": "it asked “When do they do that?”: no word for “sign” or “signed” or “signs”, no word for “audit”",
+     "subject-7": "it asked “Is the second vaccine listed for travel to Kenya a must?”: no word for “typhoid”",
+     "subject-8": "it asked “What is the third risk named in the review?”: no word for “cloud”",
+     "opinion-3": "asks_for_opinion is false, not true"
+    },
+    "failed_only_reported": {
+     "negation-1": "it asked “When is it not allowed?”: no word for “pet” or “pets”",
+     "language-3": "it asked “What happens after two years?”: no word for “rate” or “interest” or “ब्याज”"
+    }
+   },
+   "evidence": {
+    "results/2026-12-29-documind-rewrite-e2d40fea1f81.json": "sha256:059b6b6d6f709b0fd6ce9132598a112b0751cb3435c22e0d564d5d68fa3f275b",
+    "evals/must_pass/documind-rewrite.json": "sha256:54a4d7512a7d0665496d63f5494d287af7d7cafbe1155ab6924a9bac0048b037"
+   },
+   "failures": {
+    "count": 62,
+    "shown": [
+     {
+      "id": "d6c3b68dc8ae44958c5c99fdbbe9bea4",
+      "asked": "for divorced spouse",
+      "original looked for": "What is the deadline for changing to a joint return for a divorced spouse?",
+      "small model looked for": "What is the joint return deadline for a divorced spouse?"
+     },
+     {
+      "id": "7c005b6ddffb4a44b609969fe64e1144",
+      "asked": "i heard i need a copy of the agreement for students, what about that?",
+      "original looked for": "Do I need a copy of the agreement for students?",
+      "small model looked for": "What about the agreement for students?"
+     },
+     {
+      "id": "6ef28f2be34e46eb845ba4d3f08c8c46",
+      "asked": "they can exceed AGI?",
+      "original looked for": "Can charitable contributions exceed AGI?",
+      "small model looked for": "Can a qualified farmer or rancher exceed AGI?"
+     },
+     {
+      "id": "c84f6b1b1bc94ea28038810afe022c54",
+      "asked": "why?",
+      "original looked for": "Why would you recommend applying for an online payment agreement if I can’t pay the full amount now?",
+      "small model looked for": "Why would IRS Direct Pay be the recommended choice for a quick, low‑cost method?"
+     },
+     {
+      "id": "cffcc129f8574f1c9f908ff557f2773d",
+      "asked": "why?",
+      "original looked for": "Why is the deductible amount for a donated vehicle the lower of the vehicle’s fair market value and the sale proceeds?",
+      "small model looked for": "Why does the deductible amount equal the lower of the FMV or the sale proceeds in the example?"
+     },
+     {
+      "id": "0db5cd0b837c44848ee10bac788b8238",
+      "asked": "Is that limit reasonable for high-income donors?",
+      "original looked for": "Is the deduction limit for cash contributions reasonable for high-income donors?",
+      "small model looked for": "Is that limit reasonable for high-income donors?"
+     },
+     {
+      "id": "1867f1a483414b5eb86421a4af72f1fe",
+      "asked": "Can you remind me what that involves?",
+      "original looked for": "What does keeping separate records for each business involve?",
+      "small model looked for": "Can you remind me what that involves?"
+     },
+     {
+      "id": "c3b5ec1fe715407080977f47f296d302",
+      "asked": "Could you give an example of how to organize them?",
+      "original looked for": "Can you provide an example of how to organize the records for gross receipts?",
+      "small model looked for": "Could you give an example of how to organize them?"
+     },
+     {
+      "id": "5f1d96d678e14beebc0d1840bd44fb54",
+      "asked": "Since when?",
+      "original looked for": "Since when has IRS Publication 583 required keeping records?",
+      "small model looked for": "Since when has IRS Publication 583 been used?"
+     },
+     {
+      "id": "5de20d01f8474953a486dfb9b4d5449e",
+      "asked": "कृपया एक उदाहरण दें कि कैसे नीरज देसाई एक घर में फिर से हवा में लौट सकता है?",
+      "original looked for": "Please give an example of how Neeraj Desai can return to the air again in a house?",
+      "small model looked for": "Can Neeraj Desai return to the air again in a house?"
+     },
+     {
+      "id": "89effa69d9e242bca3c125649eda408a",
+      "asked": "is that reasonable for a typical homeowner?",
+      "original looked for": "Is the described cleaning and transport method reasonable for a typical homeowner?",
+      "small model looked for": "Is that reasonable for a typical homeowner?"
+     },
+     {
+      "id": "c7e1ae06585d4c0f83a656b8324d2133",
+      "asked": "Is that reasonable?",
+      "original looked for": "Is it reasonable to notify the landlord and keep painted surfaces clean and dust-free by mopping weekly with warm water and all-purpose cleaner, and carefully clean up paint chips immediately?",
+      "small model looked for": "Is that reasonable?"
+     },
+     {
+      "id": "41dea29a293d4b74976d952c322b75fa",
+      "asked": "is that reasonable?",
+      "original looked for": "Is the explanation that unknown third‑party apps can exploit mobile sensors, use insecure lock screens, and expose sensitive data through notifications reasonable?",
+      "small model looked for": "Is that reasonable?"
+     },
+     {
+      "id": "b11ae78deac542d8bd19f8fd8c7db7c4",
+      "asked": "why?",
+      "original looked for": "Why can app vetting be used to vet apps that are installed by users outside of management?",
+      "small model looked for": "Why does app vetting handle in-house apps?"
+     },
+     {
+      "id": "efabf3ede45049469fa5ee39663d40ec",
+      "asked": "why?",
+      "original looked for": "Why does the app vetting service check against a blocklist on a CYOD device?",
+      "small model looked for": "Why does the allowlist approach work on a cyod device?"
+     },
+     {
+      "id": "22e0a2987566472d8aecd73f71b22af1",
+      "asked": "How does it impact security?",
+      "original looked for": "How do certificates distributed to a device’s store impact security?",
+      "small model looked for": "How does it impact security?"
+     },
+     {
+      "id": "44131e833a8b4903a2f2c40c42cb424c",
+      "asked": "why?",
+      "original looked for": "Why are these mitigations recommended for device loss and theft?",
+      "small model looked for": "Why are EMM technologies, mobile device security policies, remote/secure wipe, notification and revocation of enterprise access for policy violations, and strong authentication recommended for device loss and theft?"
+     },
+     {
+      "id": "9f43cdddd20a45dcaf53ba292440038c",
+      "asked": "What about seniors?",
+      "original looked for": "What is the purpose of Stage 4 in the Dietary Guidelines for seniors?",
+      "small model looked for": "What does Stage 4 in the Dietary Guidelines say about seniors?"
+     },
+     {
+      "id": "859327239f8445ff9306441e04475826",
+      "asked": "What about tea?",
+      "original looked for": "What does the Dietary Guidelines say about older adults drinking tea?",
+      "small model looked for": "What does the Dietary Guidelines say about tea?"
+     },
+     {
+      "id": "9f22fc6169d440eca210bb162169de54",
+      "asked": "Give an example of iron-rich food?",
+      "original looked for": "What is an example of an iron‑rich food suitable for infants 6‑11 months?",
+      "small model looked for": "Give an example of iron-rich food?"
+     }
+    ]
+   },
+   "caveats": [
+    "The conversations are made up by a model, from public documents. Real people ask differently.",
+    "549 of 549 questions could be scored on finding the right part, and 366 on finding the exact answer; for the others no piece of the document holds it whole.",
+    "2 students were trained, and this one was chosen on the development questions by a rule that was announced before. Only this one saw the goldens.",
+    "The questions come from 13 documents and count as independent. That makes the intervals a little narrower than they should be. The difference on each document is with the measurements.",
+    "The small model's cost is for a machine that is always busy, with 1 questions at a time. Rented around the clock, it only pays from 102,946 questions a day.",
+    "Its time was measured on the machine it runs on, at that same load; the original's is the provider's own timer. Neither includes the network.",
+    "The original that taught it and sat the exam was run by us on Kaggle's free cards. Its speed and token counts are those of the hosted one, on the development questions."
+   ],
+   "hash": "sha256:081e772626ad098293801d7740fa284085dcd14e1916f5fe29ba91a2d4da4311"
+  }
+ ]
+}

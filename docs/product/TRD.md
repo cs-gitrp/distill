@@ -47,8 +47,8 @@ else is asynchronous and can fail without affecting a request.
   process of their own (`apart.py`), a route for each slice (one prompt of a named task) with shadow, canary and rollback, must-pass cases asked of the live
   model, and a webhook.
 - Run by hand: miner, dataset builder, contamination guard, decision rule, evidence card, ledger, and the Kaggle jobs
-  that record, train, serve and score the first slice. The recording job has run once for real and recorded nothing
-  ([GPU ledger](../../results/gpu-ledger.csv)); the others have only been rehearsed.
+  that record, train, serve and score the first slice. Each has run for real ([GPU ledger](../../results/gpu-ledger.csv)):
+  the first recording failed, the second gave the first student its lessons and its exam.
 - A web app with four pages ([DESIGN](DESIGN.md)).
 
 **Planned:** the rest of the diagram.
@@ -236,7 +236,7 @@ flowchart LR
 ```
 
 **Built:** stitch, scrub and store happen as calls arrive; mining, the split, training, scoring and the card are run by
-hand. Only rehearsals have gone through it so far.
+hand. One slice has gone through all of it, on made-up conversations with DocuMind, and ended with a no at the exam.
 
 ---
 
@@ -617,8 +617,10 @@ finished set, DVC and the review queue.
 
 **Built:** the cache ([ADR-0012](../../adr/0012-the-answer-cache.md)), rungs 1 and 2
 ([ADR-0024](../../adr/0024-fixes-without-training.md)) and the SFT job (§7.12). In the ledger for the first slice: rung 1
-skipped, because none of the models that are cheap enough may be asked yet; rung 2 missed, 5.9 points behind on the exact
-answer (limit 5) with 26 of 36 must-pass cases right. The SFT job hasn't run for real. **Planned:** GRPO, OPD, and a
+skipped, because none of the models that are cheap enough might be asked (two may be since 29 Dec, once somebody pays for
+the questions); rung 2 missed, 5.9 points behind on the exact
+answer (limit 5) with 26 of 36 must-pass cases right. The SFT job trained the first two students on 28 Dec;
+the one that sat the exam was turned down ([EVALS §9.1](EVALS.md)). **Planned:** GRPO, OPD, and a
 runner that climbs by itself; today each rung is started by hand.
 
 Order: **cache → cheaper existing model → prompt optimisation → SFT → GRPO → OPD.** Rules:
@@ -695,8 +697,8 @@ that is hasn't been counted.
 ### 7.12 Trainer (L4-L6)
 
 **Built:** the rewriter's SFT job (`rewrite_sft.py`: TRL + PEFT, LoRA in fp16) and a runner that pushes a job to Kaggle,
-waits and fetches the result (`tools/kaggle_run.py`), started by hand. The SFT job has only been rehearsed. The runner
-has carried spike A and the first recording, which recorded nothing ([GPU ledger](../../results/gpu-ledger.csv)).
+waits and fetches the result (`tools/kaggle_run.py`), started by hand. On 28 Dec 2026 the job trained the first two students,
+a 0.8B and a 2B side by side, in 0.58 GPU hours ([GPU ledger](../../results/gpu-ledger.csv)).
 **Planned:** the rest of this section.
 
 - Libraries: TRL (SFTTrainer, GRPOTrainer, GKDTrainer / GOLD under `trl.experimental` in current TRL: pin the version),
@@ -718,8 +720,9 @@ the rewriter's must-pass cases, scoring job and speed test (total time, not time
 goldens opens them only for a model with one open plan in the ledger on GitHub and good enough development scores of its
 own (`exam.py`), and does so before it spends any card time. No candidate has been measured yet. For slices code can't
 grade: labels by people from a random draw (`labels.py`), a judge that has to quote what it saw (`judge.py`), the gate it
-has to pass (`agreement.py`), rates with its mistakes taken out (`corrected.py`), pass^k and step agreement (`tries.py`);
-the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020). **Planned:** the rest of this section.
+has to pass (`agreement.py`), rates with its mistakes taken out by other labels than those that chose it
+(`corrected.py`), pass^k and step agreement (`tries.py`); tried on made-up judges, and on no real one (ADR-0020).
+**Planned:** the rest of this section.
 
 - Inspect AI as the eval harness (tasks, solvers, scorers, logs), with Distill scorers wrapping the reward library and
   the judge.
@@ -737,8 +740,8 @@ the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020
 
 | Call | Whose key | What it does |
 |---|---|---|
-| `POST /v1/registry` | `DISTILL_TRAINERS` | Right before training: name, task, base, dataset, plan (the ledger entry's hash), where the files will be, and the ids of the records. Answers which to leave out, and a ticket. `made_up: true` instead of ids for data nobody real wrote |
-| `POST /v1/registry/{name}/ready` | the same | The weights' hash and the name they are served as. Only with the ticket of the last start |
+| `POST /v1/registry` | `DISTILL_TRAINERS` | Right before training: name, task, base, dataset, plan (the ledger entry's hash), where the files will be, and the ids of the records. Answers which to leave out, a ticket, and under which names earlier starts of it were put aside. `made_up: true` instead of ids for data nobody real wrote. Refuses to build on a model that a deletion has reached |
+| `POST /v1/registry/{name}/ready` | the same | The weights' hash and the name they are served as. Only with the ticket of the last start, and only for weights that aren't listed yet |
 | `POST /v1/registry/{name}/end`, `/files-gone` | the same | Out of use (not while it answers), and later: every copy of its files is deleted |
 | `GET /v1/registry` | `DISTILL_READERS` | Every model: what it learned from, its plan, how far it's rolled out, its card, how many deletions reached it, and until when it may answer |
 | `GET /v1/deletions` | the same | For each deletion: records removed, models reached, what is still to do, and when it was done |
@@ -748,15 +751,17 @@ the arithmetic holds on made-up judges, and no real one has been tried (ADR-0020
   approval and every later move. The person who approved gets a name with accounts (ADR-0023).
 - **Two tables beside the traces,** `models` and `learned_from` (a hash for each person, conversation, source and run,
   with a salt of the model's own). What a deletion reached is a join with `blocked`, worked out each time.
-- **The watch** looks every minute at the models that answer. One whose time is over, or that learned from people and
-  isn't in the registry, is rolled back and the reason stands in its history. `/v1/slices/start` refuses both.
+- **The watch** looks every minute at the small models. One whose time is over, that has ended, that isn't in the
+  registry although it learned from people, or that is there with other weights than its card's is rolled back, and the
+  reason stands in its history. `/v1/slices/start` refuses all of these. While the store can't be read, known deadlines
+  hold and a model nobody can look up is **on hold**: asked nothing, not rolled back (`held` in `/v1/slices`).
 - **Not built:** a screen, copying to MLflow, handing out a training set, and training jobs that ask. The rewriter's
   job refuses real people's records until then.
 
 ### 7.15 Serving (S1-S3)
 
-**Built:** Kaggle jobs that serve the rewriter with vLLM to measure it and pack it as GGUF for a CPU, not yet run for
-real. In spike A, vLLM served one adapter for each Qwen candidate on a T4. **Planned:** everything live.
+**Built:** Kaggle jobs that pack the rewriter in 8 bits and serve it with llama.cpp for its exam
+([ADR-0025](../../adr/0025-two-students-and-shorter-replies.md)). In spike A, vLLM served one adapter for each Qwen candidate on a T4. **Planned:** everything live.
 
 - **vLLM** with `--enable-lora`, `--max-loras`, `--max-lora-rank` set per base; adapters loaded by name
   `tenant/slice@version`; LRU across GPU memory. Prefix caching on, with a **per-tenant cache salt** so prefix-cache hits
@@ -768,7 +773,8 @@ real. In spike A, vLLM served one adapter for each Qwen candidate on a T4. **Pla
   hybrid (Gated DeltaNet) architecture in the pinned vLLM before relying on it; SGLang is the alternative.
 - **Quantisation:** AWQ (4-bit) for GPU, GGUF (Q4_K_M / Q5_K_M) for CPU via llama.cpp. A quantised build ships only if it
   is within 1 point of fp16 on the golden set.
-- **Which way is quick enough on one T4:** none yet. 16 setups of vLLM and llama.cpp with untrained models were timed
+- **Which way is quick enough on one T4:** the 0.8B with short replies in llama.cpp, one question at a time: 0.182 s
+  (29 Dec, after training). The 2B needs 0.32 s. Before that, 16 setups of vLLM and llama.cpp with untrained models were timed
   against the registered limit of 0.211 s ([results](../../results/2026-12-26-serving-speeds.json)). Best for the 2B:
   0.347 s. Best for the 0.8B: 0.237 s. So two sizes are trained, replies are made shorter (next point), and a rule picks who
   sits the exam ([ADR-0025](../../adr/0025-two-students-and-shorter-replies.md)).
@@ -1030,7 +1036,8 @@ chosen by, and the one that did best on the development questions missed the bar
   fallback) in the prototype; production uses the strongest model the tenant allows.
 - Calibration: 200 human-labelled items per slice family (Chandan labels DocuMind and CardioBot items; customers label
   their own through the review queue). Report κ, bias (judge rate − human rate), and use PPI++ for every judged rate.
-  200 labels can admit a judge and rarely prove "within 3 points": that takes about 500.
+  200 labels can admit a judge, and are used up by that: a rate is corrected with other labels, and "within 3 points"
+  often takes 500 of them or more.
 - **Distil the judge (P2):** once calibrated, train a small judge (Qwen3.5-2B) on judge labels + human labels; same
   calibration bar. Cuts eval cost; a recursive dogfood case.
 

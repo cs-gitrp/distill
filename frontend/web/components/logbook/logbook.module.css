@@ -1,78 +1,94 @@
-.beads { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 2; pointer-events: none; font-family: var(--loud); }
+/* One string from top to bottom. It hangs from the full stop of the headline, at `--string`: the words and the pages are
+   left of it, the giant is right of it. */
+.beads { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; font-family: var(--loud); color: var(--ink); } /* behind the pages: what falls never covers a word */
+.book { --string: 62vw; }
 .intro, .entries, .tail { position: relative; z-index: 1; }
 
-.intro { min-height: 100svh; padding: clamp(5rem, 11.5svh, 7.5rem) var(--side) 3rem; }
-.intro h1 { font-size: min(7.6vw, 8.6vw - 10px); line-height: 0.8; letter-spacing: -0.05em; }
-.intro h1 span { display: block; white-space: nowrap; }
+.intro { min-height: 100svh; padding: max(4.8rem, 11.5svh) 0 var(--apart) var(--side); }
+.intro h1 { font-size: min(7.3vw, 14.6svh); line-height: 0.8; letter-spacing: -0.05em; }
+.intro h1 span { display: block; width: fit-content; white-space: nowrap; }
 .intro h1 span:first-child { font-stretch: 150%; margin-left: -0.04em; }
-.intro h1 span:last-child { font-stretch: 52%; font-weight: 800; letter-spacing: 0; word-spacing: 0.1em; margin-top: 0.08em; }
+.intro h1 span:last-child { font-size: 1.5em; font-stretch: 52%; font-weight: 800; letter-spacing: 0; word-spacing: 0.1em; margin-top: 0.07em; }
 /* the full stop is the bead that the string hangs from: the canvas draws it */
-.intro h1 i { display: inline-block; width: 26px; height: 26px; margin-left: 0.12em; color: transparent; vertical-align: baseline; line-height: 0; overflow: hidden; }
-.lead { margin-top: 1.4rem; max-width: 33em; font-size: clamp(1.05rem, 1.28vw, 1.3rem); }
-.act { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 0.7rem; margin-top: 1.4rem; }
-.act p { flex-basis: 100%; max-width: 30em; font-weight: 650; }
+.intro h1 i { display: inline-block; width: 26px; height: 26px; margin-left: 0.05em; color: transparent; vertical-align: baseline; line-height: 0; overflow: hidden; }
+.words { margin-top: var(--next); width: min(34em, var(--string) - var(--side) - 5vw); font-size: var(--read); }
+.note { margin-top: var(--near); font-size: var(--note); }
+.act { display: flex; flex-wrap: wrap; align-items: center; gap: var(--near); margin-top: var(--next); }
+.act p { flex: 1 1 14em; font-weight: 650; }
 
-.entries { padding: 0 var(--side); }
-.entries li { position: relative; min-height: 25rem; padding: 0 40vw 5.5rem 0; }
-.pin { position: absolute; right: calc(24vw - var(--side)); top: 1.2rem; width: 2px; height: 2px; }
-.entries article { transform-origin: 100% 0; }
-.kind b { margin-right: 0.7rem; padding: 0.3em 0.8em 0.36em; border-radius: 99px; background: var(--ink); color: var(--ground); }
-.entries h2 { margin-top: 0.9rem; font: 850 clamp(1.5rem, 2.55vw, 2.9rem)/1.06 var(--loud); font-stretch: 78%; letter-spacing: -0.015em; text-wrap: pretty; overflow-wrap: anywhere; }
-.entries dl { margin-top: 1.1rem; }
-.entries dl > div { padding: 0.6rem 0; border-top: 2px solid color-mix(in srgb, var(--ink) 32%, transparent); }
-.entries dt { font-weight: 800; }
-.entries dd { overflow-wrap: anywhere; }
-.foot { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem 1.1rem; margin-top: 1.1rem; }
-.foot code { font: 750 1.05rem/1 var(--loud); font-stretch: 84%; letter-spacing: 0.02em; }
-.entries form { margin-top: 0.9rem; }
-.entries label { font-weight: 700; }
-.entries textarea { display: block; width: 100%; margin-top: 0.4rem; padding: 0.7rem 0.9rem; border: 3px solid var(--ink); border-radius: 1rem; background: #fff; color: #0d1440; font: 800 clamp(1.3rem, 2vw, 2.2rem)/1.12 var(--loud); font-stretch: 78%; resize: vertical; }
-.entries [data-forged] h2 { text-decoration: underline wavy #ff5a1f 0.08em; text-underline-offset: 0.16em; }
+[data-theme="dark"] .entries :global(.sheet) { --sheet: #173651; --ink: #dcefff; }
+/* Every entry is a page, tied to its bead with a thread. */
+.entries { overflow-x: clip; padding: 4svh 0 14svh var(--side); --tie: 2.9rem; --hole: 1.5rem; }
+.entries li { position: relative; width: calc(var(--string) - var(--side) - 4.6vw); }
+.entries li + li { margin-top: clamp(4rem, 13svh, 9rem); }
+.pin { position: absolute; left: calc(var(--string) - var(--side)); top: var(--tie); width: 0; height: 0; }
+.entries article { position: relative; padding: calc(var(--apart) * 0.62) clamp(1.3rem, 3vw, 3.4rem) calc(var(--apart) * 0.7); border-radius: 0.5rem; transform-origin: calc(100% - var(--hole)) var(--tie); }
+.eye { position: absolute; right: calc(var(--hole) - 9px); top: calc(var(--tie) - 9px); width: 18px; height: 18px; border-radius: 50%; background: var(--air, var(--ground)); }
+.thread { position: absolute; z-index: 1; left: calc(100% - var(--hole)); top: calc(var(--tie) - 1.25px); width: calc(4.6vw + var(--hole) - 26px); height: 2.5px; border-radius: 2px; background: currentColor; transform-origin: 0 50%; }
+.kind { padding-right: 2.6rem; font-size: var(--note); }
+.kind b { margin-right: 0.5em; font: 900 1.12em/1 var(--loud); font-stretch: 112%; letter-spacing: -0.02em; }
+.entries article h2 { margin-top: var(--near); max-width: 25em; font: 800 calc(var(--say) * 1.12)/1.14 var(--loud); font-stretch: 78%; letter-spacing: -0.012em; text-wrap: pretty; overflow-wrap: anywhere; }
+.foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--near); margin-top: var(--next); }
+.foot p { font-size: var(--note); }
+.foot code { margin-left: 0.3em; font: 750 1.12em/1 var(--loud); font-stretch: 84%; letter-spacing: 0.02em; }
+
+/* What a forger writes goes on a strip of paper, over the real words. It is yours, so it is orange. */
+.entries textarea { display: block; width: 100%; margin-top: var(--in); padding: 0.5em 0.6em 0.6em; border: 0; border-radius: var(--cut); background: var(--yours); color: #180700; font: 800 calc(var(--say) * 1.12)/1.2 var(--loud); font-stretch: 78%; letter-spacing: -0.012em; resize: vertical; }
+.entries form { margin-top: var(--near); }
+.entries label { font-size: var(--note); font-weight: 700; }
+.entries [data-forged] h2 { rotate: -0.7deg; line-height: 1.36; }
+.entries [data-forged] h2 span { background: var(--yours); color: #180700; border-radius: var(--cut); padding: 0.05em 0.28em 0.12em; margin-left: -0.28em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 @media (prefers-reduced-motion: no-preference) {
-  .entries article { transition: rotate 0.9s var(--spring), translate 0.9s var(--spring); }
-  /* what hung below the break hangs crooked */
-  .entries [data-mark="after"] article { rotate: -2.2deg; translate: 0 1.6rem; }
-  .entries [data-mark="after"]:nth-child(even) article { rotate: 1.8deg; }
+  .entries article, .thread { transition: rotate 0.9s var(--spring); }
+  /* below the break the beads are gone: the pages hang crooked and their threads dangle */
+  .entries [data-mark="after"] article { rotate: calc(-2.6deg * var(--lean, 1)); }
+  .entries [data-mark="after"]:nth-child(even) article { rotate: calc(-1.2deg * var(--lean, 1)); }
+  .entries [data-mark="after"] .thread { rotate: 78deg; }
 }
-.float { position: fixed; z-index: 4; left: var(--side); bottom: 1rem; max-width: min(58vw, 46rem); padding: 0.45rem; border-radius: 2rem; background: var(--ink); color: var(--ground); }
-.float .act { margin: 0; flex-wrap: nowrap; }
-.float .act p { flex: 1; padding-right: 1.1rem; line-height: 1.25; }
-.float :global(.button) { flex: none; background: var(--ground); color: var(--ink); border-color: var(--ground); }
 
-.tail { min-height: 105svh; padding: 26svh var(--side) 0; }
-.tail h2 { font-size: clamp(2.4rem, 5.6vw, 6.4rem); font-stretch: 130%; max-width: 11em; }
+/* What became of it is said right of the string, over the head of the giant. */
+.panel { position: absolute; left: calc(var(--string) + 4vw); right: var(--side); top: max(5.2rem, 13svh); }
+.panel h2 { font-size: calc(var(--lead) * 0.92); font-stretch: 62%; font-weight: 800; letter-spacing: -0.005em; line-height: 0.92; }
+.panel p { margin-top: var(--near); max-width: 24em; font-size: var(--read); }
+.panel p + p { margin-top: var(--next); }
+
+.tail { min-height: 105svh; padding: 20svh 0 0 var(--side); }
+.tail h2 { font-size: min(4.7vw, 9.6svh); line-height: 0.88; letter-spacing: -0.05em; }
+.tail h2 span { display: block; width: fit-content; white-space: nowrap; font-stretch: 130%; }
+.tail .words { margin-top: 0; width: calc(var(--string) - var(--side) - 15vw); }
+.tail .lead { margin-top: var(--next); max-width: 32em; }
 
 @media (max-width: 819px), (max-aspect-ratio: 1/1) {
+  .book { --string: 87vw; }
   .intro { padding-top: 4.6rem; }
-  .intro h1 { font-size: 13.6vw; }
-  .intro h1 span:first-child { white-space: normal; }
-  .intro h1 span:last-child { font-size: 1.08em; margin-top: 0.12em; }
-  .intro h1 i { width: 14px; height: 14px; }
-  .lead { font-size: clamp(1rem, 2.5vw, 1.5rem); }
-  .intro .lead, .intro .act p { margin-right: 15vw; }
-  .entries li { padding-right: 18vw; }
-  .tail .lead { margin-right: 15vw; }
-  .float { inset-inline: 0.6rem; max-width: none; }
-  /* the entry itself has the buttons */
-  .float :global(.button) { display: none; }
-  .float .act p { padding: 0.35rem 0.9rem; }
-  .pin { right: calc(10vw - var(--side)); }
-}
-/* no room beside two buttons for what it says; the entry itself has the second one */
-@media (max-width: 1100px) { .float :global(.button.quiet) { display: none; } }
-/* very low windows: the words on the left, the giant on the right, and the string between them */
-@media (max-height: 560px) and (min-width: 640px) {
-  .intro { padding: 4.3rem 0 1.5rem var(--side); }
-  .intro h1 { font-size: 4.2vw; }
-  .intro h1 span:first-child { white-space: nowrap; }
-  .intro h1 span:last-child { font-size: 1.4em; }
+  .intro h1 { font-size: 13.4vw; }
+  .intro h1 span:first-child { white-space: normal; width: auto; line-height: 0.92; }
+  .intro h1 span:last-child { font-size: 1.17em; margin-top: 0.1em; }
   .intro h1 i { width: 18px; height: 18px; }
-  .intro .lead, .intro .act, .tail .lead { width: 47vw; margin-right: 0; font-size: 1rem; line-height: 1.34; }
-  .intro .lead, .intro .act { margin-top: 0.8rem; }
-  .entries li { min-height: 18rem; padding: 0 40vw 3rem 0; }
-  .float { inset-inline: var(--side) auto; bottom: 0.6rem; max-width: 56vw; }
-  .float :global(.button:not(.quiet)) { display: inline-flex; }
-  .float .act p { padding: 0 1.1rem 0 0; font-size: 0.95rem; }
-  .tail { padding-top: 14svh; }
-  .tail h2 { font-size: 4.6vw; }
+  .words { width: calc(var(--string) - var(--side) - 7vw); }
+  .entries { --tie: 2.2rem; --hole: 1.1rem; }
+  .entries li { width: calc(var(--string) - var(--side) - 27px); }
+  .thread { width: calc(27px + var(--hole) - 18px); }
+  /* no room beside the string: said at the foot of the window, when there is something to say */
+  .panel { inset: auto 0 0; padding: var(--near) var(--side) calc(var(--near) * 1.2); background: color-mix(in srgb, var(--ink) 14%, var(--air, var(--ground))); }
+  .panel:not([data-on]) { display: none; }
+  .panel h2 { font-size: calc(var(--say) * 1.15); font-stretch: 100%; letter-spacing: -0.03em; }
+  .panel p { margin-top: 0.3rem; max-width: none; font-size: var(--note); }
+  .panel p + p { display: none; } /* the page itself has the button */
+  .tail { padding-top: 13svh; }
+  .tail h2 { font-size: 7.9vw; }
+  .tail .words { width: calc(var(--string) - var(--side) - 8vw); }
 }
+/* a low window: the same, and what is said right of the string stays there */
+@media (max-height: 560px) {
+  .held { position: fixed; pointer-events: none; }
+  .entries:not([data-open]) .held { opacity: 0; }
+}
+@media (max-height: 560px) and (min-width: 640px) {
+  .intro { padding-top: 5rem; }
+  .intro h1 { font-size: 5.6vw; }
+  .tail { padding-top: 14svh; }
+  .panel { top: 1.4rem; }
+  .panel[data-on] { background: var(--air, var(--ground)); box-shadow: 0 0 0 0.7rem var(--air, var(--ground)); } /* so close to the string, loose beads would fall across the words */
+}
+@media (scripting: none) { .panel, .thread { display: none; } .entries li { width: auto; margin-right: var(--side); } }

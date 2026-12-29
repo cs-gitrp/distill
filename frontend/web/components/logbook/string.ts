@@ -3,7 +3,8 @@
  * each byte: the byte picks the colour and the size. So a changed entry changes the beads under it, and the next entry,
  * which carries the old fingerprint, can't hold on to them.
  */
-const COLOURS = ["#ffffff", "#2f45ff", "#ff5a1f", "#17a673", "#ff8fb1", "#ffd24a", "#8fa2ff", "#39407a"];
+/** Orange isn't one of them: on this site that is what somebody learnt, or what is yours. */
+const COLOURS = ["#ffffff", "#2f45ff", "#b3263f", "#17a673", "#ff8fb1", "#ffd24a", "#8fa2ff", "#39407a"];
 const GRAVITY = 1900; // px/s²
 export const BYTES = 32;
 
@@ -44,40 +45,51 @@ export class Beads {
   private held: { i: number; x: number; y: number } | null = null;
   private broken = -1;
   private floor = 0;
+  private wall = Infinity;
   /** Seconds left of pulling everything back to its place after a repair. */
   private mend = 0;
+  /** A bead that isn't on the string yet lies here. */
+  next: { x: number; y: number; label: string } | null = null;
   /** `still`: nothing moves, and what came down is simply gone. */
   constructor(private canvas: HTMLCanvasElement, private still = false) {}
 
-  /** Hangs the string from `from` through the entries, down to `end`. All places are on the page, not on the screen. */
-  hang(from: Place, pins: Place[], colours: string[], start: string, prints: string[], end: number, floor: number) {
+  /** Hangs the string from `from` through the entries, down to `end`. All places are on the page, not on the screen.
+   *  Nothing swings or falls further right than `wall`, unless somebody pulls it there: that is where the words are. */
+  hang(from: Place, pins: Place[], colours: string[], start: string, prints: string[], end: number, floor: number, wall: number) {
     const fresh = this.nodes.length !== (pins.length + 1) * (BYTES + 1);
     this.pins = [from, ...pins];
-    this.floor = floor;
+    [this.floor, this.wall] = [floor, wall];
     const all = [start, ...prints];
     const phone = innerWidth < 820;
     const nodes: Node[] = [];
+    const slacks: number[] = [];
     this.length = [];
     all.forEach((print, k) => {
       const a = this.pins[k]!;
       const b = this.pins[k + 1] ?? { x: a.x, y: Math.max(a.y + 200, end) };
       const bytes = [...Array(BYTES)].map((_, i) => parseInt(print.slice(i * 2, i * 2 + 2), 16));
       const sizes = bytes.map((v) => 3.6 + ((v >> 3) / 31) * 3.6);
-      const big = k ? (phone ? 19 : 27) : from === a ? (phone ? 6 : 13) : 0;
+      const big = k ? (phone ? 19 : 27) : phone ? 9 : 13;
       const after = k + 1 < this.pins.length ? (phone ? 19 : 27) : 0;
-      // the small ones are as large as it takes to reach the next entry, with a little to spare so it can swing
-      const fit = (Math.hypot(b.x - a.x, b.y - a.y) * 1.012 - big - after) / sizes.reduce((x, y) => x + y * 2, 0);
+      // the small ones are as large as it takes to reach the next entry: the string hangs straight
+      const way = Math.hypot(b.x - a.x, b.y - a.y) - big - after;
+      const fit = way / sizes.reduce((x, y) => x + y * 2, 0);
+      const most = phone ? 8.5 : 11;
+      const radii = sizes.map((s) => Math.max(2.4, Math.min(most, s * fit)));
+      // where that is larger than a bead may be, some of the thread shows between them
+      const slack = Math.max(0, way - radii.reduce((x, y) => x + y * 2, 0)) / (BYTES + 1);
       const put = (x: number, y: number, r: number, colour: string, label?: string) => nodes.push({ x, y, wasX: x, wasY: y, r, colour, entry: k, label, pulse: 0 });
-      put(a.x, a.y, big, k ? colours[k - 1]! : "#ff5a1f", k ? String(k) : undefined);
+      put(a.x, a.y, big, k ? colours[k - 1]! : "ink", k ? String(k) : undefined);
       bytes.forEach((v, i) => {
         const t = (i + 1) / (BYTES + 1);
-        put(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, Math.max(2.4, Math.min(11, sizes[i]! * fit)), COLOURS[v & 7]!);
+        put(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, radii[i]!, COLOURS[v & 7]!);
       });
+      slacks.push(...Array<number>(BYTES + 1).fill(slack));
     });
     if (!fresh) nodes.forEach((n, i) => Object.assign(n, { x: this.nodes[i]!.x, y: this.nodes[i]!.y, wasX: this.nodes[i]!.wasX, wasY: this.nodes[i]!.wasY }));
     else this.tied = nodes.map((_, i) => i < nodes.length - 1);
     this.nodes = nodes;
-    this.length = nodes.map((n, i) => n.r + (nodes[i + 1]?.r ?? 0));
+    this.length = nodes.map((n, i) => n.r + (nodes[i + 1]?.r ?? 0) + slacks[i]!);
   }
 
   pulse(entry: number) {
@@ -126,6 +138,7 @@ export class Beads {
     this.held = null;
   }
   sway(by: number) {
+    if (innerWidth < 820) by *= 0.35; // there the words are close
     for (const n of this.nodes) n.wasX += Math.max(-1.2, Math.min(1.2, by * 0.012)) * Math.sin(n.y / 130);
   }
 
@@ -168,6 +181,7 @@ export class Beads {
         b.x -= dx * off * (1 - wa);
         b.y -= dy * off * (1 - wa);
       }
+      if (!held) for (const n of nodes) n.x = Math.min(n.x, this.wall - n.r);
     }
   }
 
@@ -182,16 +196,32 @@ export class Beads {
     const seen = (n: Node) => n.y > scrollY - 60 && n.y < scrollY + H + 60;
     g.textAlign = "center";
     g.textBaseline = "middle";
-    const font = getComputedStyle(canvas).fontFamily;
+    const { fontFamily: font, color: ink } = getComputedStyle(canvas);
+    const number = (text: string, x: number, y: number, r: number, on: string) => {
+      g.fillStyle = ["#ffffff", "#ffd24a", "#ff5a1f"].includes(on) ? "#0d1440" : "#ffffff";
+      g.font = `900 ${r * 1.05}px ${font}`;
+      g.fillText(text, x, y + r * 0.06);
+    };
     const loose = this.still && this.broken > 0 ? this.broken * (BYTES + 1) + 1 : this.nodes.length;
+    g.beginPath();
+    for (let i = 0; i < loose - 1; i++) {
+      const [a, b] = [this.nodes[i]!, this.nodes[i + 1]!];
+      if (!this.tied[i] || !(seen(a) || seen(b))) continue;
+      g.moveTo(a.x, a.y);
+      g.lineTo(b.x, b.y);
+    }
+    Object.assign(g, { strokeStyle: ink, lineWidth: 2.5 });
+    g.stroke();
     for (const n of this.nodes.slice(0, loose)) {
       if (!seen(n) || !n.r) continue;
       const r = n.r * (1 + Math.sin(n.pulse * Math.PI) * 0.35);
-      g.drawImage(sprite(n.colour), n.x - r, n.y - r, r * 2, r * 2);
-      if (!n.label) continue;
-      g.fillStyle = ["#ffffff", "#ffd24a", "#ff5a1f"].includes(n.colour) ? "#0d1440" : "#ffffff";
-      g.font = `900 ${r * 1.05}px ${font}`;
-      g.fillText(n.label, n.x, n.y + r * 0.06);
+      g.drawImage(sprite(n.colour === "ink" ? ink : n.colour), n.x - r, n.y - r, r * 2, r * 2);
+      if (n.label) number(n.label, n.x, n.y, r, n.colour);
+    }
+    if (this.next) {
+      const [{ x, y, label }, r] = [this.next, innerWidth < 820 ? 19 : 27];
+      g.drawImage(sprite("#ffd24a"), x - r, y - r * 1.7, r * 2, r * 2);
+      number(label, x, y - r * 0.7, r, "#ffd24a");
     }
   }
 }

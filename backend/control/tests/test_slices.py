@@ -37,7 +37,7 @@ def card(answer="promote", **serves):
         "asks": {"thinking": False}, "slow_s": 1.5, "cases": "cases.json", "ending": ENDING,
     } | serves  # fmt: skip
     c = {"slice": "documind/rewrite", "serves": s, "answer": answer, "learned_from": {"synthetic": 9}}
-    c |= {"gates": [{"name": "quality", "ok": answer == "promote"}]}
+    c |= {"gates": [{"name": "quality", "ok": answer == "promote"}], "model": {"name": MODEL, "weights": "sha256:w"}}
     c |= {"evidence": {s["cases"]: "sha256:" + hashlib.sha256(json.dumps(CASES).encode()).hexdigest()}}
     return c | {"hash": digest(c)}
 
@@ -361,8 +361,19 @@ def test_a_missing_card_does_not_stop_the_server(env, caplog):
 
 
 def test_settings_that_would_be_unsafe_stop_the_server(env):
-    with pytest.raises(ValueError, match="approve itself"):
+    with pytest.raises(ValueError, match="an app holds the approver's key"):
         from_environment(env(DISTILL_APPROVER_KEY="dk"))
+    for name in ("DISTILL_READERS", "DISTILL_TRAINERS"):
+        listed = {name: json.dumps([{"tenant": "documind", "app": "web", "key_env": "X"}])}
+        with pytest.raises(ValueError, match="holds the approver's key"):
+            from_environment(env(X="boss", **listed))
+        for shown in ("S", "G"):  # to the small model's server, or to the provider
+            with pytest.raises(ValueError, match="sent to a model's server"):
+                from_environment(env(X="key", **{shown: "key"}, **listed))
+    with pytest.raises(ValueError, match="sent to a model's server"):
+        from_environment(env(S="boss"))
+    with pytest.raises(ValueError, match="one key twice"):
+        from_environment(env(K2="dk"))
     e = env()
     with pytest.raises(ValueError, match="twice"):
         from_env(e | {"DISTILL_SLICES": json.dumps(json.loads(e["DISTILL_SLICES"]) * 2)})

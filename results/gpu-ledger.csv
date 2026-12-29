@@ -20,3 +20,6 @@ date_utc,week,kernel,purpose,accelerator,gpu_hours,status,note
 2026-12-29,2026-W53,distill-round2,"record round two: 1,830 rewrites, exam about eight new documents (ADR-0027)",T4 x2,1.48,complete,
 2026-12-29,2026-W53,distill-round2-lessons,"three more tries of the teacher and a note for each of 2,056 training questions (ADR-0027)",T4 x2,0.04,error,"GitHub hung up while llama.cpp was being fetched, so nobody was asked; downloads are tried again since"
 2026-12-29,2026-W53,distill-round2-lessons,"two more tries of the teacher and a note for each of 2,056 training questions (ADR-0027)",T4 x2,1.74,complete,104.5 min on both cards; there was no time for the third try
+2026-12-29,2026-W53,distill-rewrite-golden,the exam of the rewriter's first student,T4 x2,0.20,complete,plan: ledger entry 7; 12.1 min on both cards
+2026-12-29,2026-W53,distill-claims-cards,"the exam for claim checking again, for those that need a card",T4 x2,1.42,complete,"plan: ledger entry 8; each kept as soon as it was done, 84.3 min on both cards"
+2026-12-29,2026-W53,distill-claims-factcg,"FactCG sits the claims exam again, asked in its makers' words",T4 x2,0.44,complete,"plan: ledger entry 8 and its addition of 29 Dec; 26.2 min on both cards"

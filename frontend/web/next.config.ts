@@ -7,5 +7,6 @@ const config: NextConfig = {
   basePath: process.env.BASE_PATH ?? "",
   images: { unoptimized: true },
   reactStrictMode: true,
+  devIndicators: false,
 };
 export default config;
