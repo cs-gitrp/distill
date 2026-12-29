@@ -14,12 +14,14 @@ test("it says how many records are gone, and spells the id as the run did", asyn
   assert.equal(await distill.forget({ user: 7 }), 3);
   assert.equal(await distill.forget({ conversation: " chat 1 " }), 3);
   assert.equal(await distill.forget({ source: "ré/1", user: undefined }), 3);
+  assert.equal(await distill.forget({ run: "a b/%20" }), 3); // a run is filed by the letters of its header
   assert.deepEqual(
     server.asked.map(({ body }) => JSON.parse(body)),
     [
       { kind: "user", id: "7" },
       { kind: "conversation", id: "chat%201" },
       { kind: "source", id: "r%C3%A9%2F1" },
+      { kind: "run", id: "a b/%20" },
     ],
   );
   for (const { method, path, headers } of server.asked) {
@@ -36,7 +38,7 @@ test("what names nobody is a mistake in the app", async (t) => {
   const server = await fakeServer(done);
   t.after(server.close);
   const distill = new Distill(server.url, "dk");
-  const wrong = [{}, { user: null }, { user: 1, conversation: 2 }, { user: "  " }, { user: {} }, { source: ["a"] }, { team: 1 }, { user: Promise.resolve(1) }];
+  const wrong = [{}, { user: null }, { user: 1, conversation: 2 }, { user: "  " }, { user: {} }, { source: ["a"] }, { team: 1 }, { run: "" }, { user: Promise.resolve(1) }];
   for (const whom of wrong) await assert.rejects(distill.forget(whom as never), TypeError);
   assert.equal(server.asked.length, 0);
 });

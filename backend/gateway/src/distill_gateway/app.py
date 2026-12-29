@@ -16,6 +16,7 @@ import uuid
 from collections.abc import AsyncGenerator, AsyncIterator, Awaitable, Callable
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import AsyncExitStack, asynccontextmanager
+from functools import partial
 from typing import Any
 
 import httpx
@@ -29,7 +30,7 @@ from starlette.types import Receive, Scope, Send
 
 from .answers import as_json, as_stream, counts
 from .cache import LONGEST_ANSWER, Cache, Question
-from .capture import LONGEST_ID, Capture, Sink, Unclear, keep_for, links_for, plain_id, told
+from .capture import LONGEST_ID, Capture, Sink, Unclear, keep_for, links_for, plain_id, run_of, short, told
 from .config import Settings
 from .connections import Connections, Load, Room
 from .students import (
@@ -67,7 +68,7 @@ WHOLE = re.compile(rb"(?:^|[\r\n])data: ?\[DONE\]\s*$")
 
 Held = AsyncExitStack[bool | None]  # what a call holds until its answer is out
 Forget = Callable[[str, str, str], int]  # tenant, kind, code -> how many records went
-FORGETTABLE = ("user", "conversation", "source")
+FORGETTABLE = ("user", "conversation", "source", "run")
 UNREAD = f"The id is longer than {LONGEST_ID:,} letters, or has percent codes that are not UTF-8. Send it as it is."
 
 
@@ -161,7 +162,7 @@ def create_app(
 
     @api.post("/v1/forget", response_model=None)
     async def forget_records(request: Request) -> Response:
-        """Delete everything kept about a user, conversation or source, and refuse it from now on.
+        """Delete everything kept about a user, conversation, source or run, and refuse it from now on.
 
         Says 200 only once it has happened: on anything else the caller must ask again.
         """
@@ -171,22 +172,29 @@ def create_app(
         asked = _object(await read_within(request, WITH_ID) or b"")
         kind, raw = asked.get("kind"), asked.get("id")
         try:
-            name = plain_id(raw) if isinstance(raw, str) else ""
+            # a run is filed by the very letters of its header
+            name = (short(raw) if kind == "run" else plain_id(raw)) if isinstance(raw, str) else ""
         except Unclear:
             return error(400, UNREAD, "invalid_request")
         if kind not in FORGETTABLE or not name:
             return error(400, f"Send a kind ({', '.join(FORGETTABLE)}) and an id.", "invalid_request")
+        code = name if kind == "run" else coder.code(kind, app.tenant, name)
+        return await gone(app.tenant, kind, code, partial(forget, app.tenant, kind, code) if forget else None)
+
+    async def gone(tenant: str, kind: str, code: str, delete: Callable[[], int] | None) -> Response:
+        """One deletion, from the cache and from the store."""
         try:
-            code = coder.code(kind, app.tenant, name)
-            cache.forget(app.tenant, kind, code)  # first, as it must happen even when there is no store
-            if forget is None:
+            cache.forget(tenant, kind, code)  # first, as it must happen even when there is no store
+            if delete is None:
                 return error(503, "This gateway has no store to delete from.", "store_unavailable")
-            removed = await asyncio.get_running_loop().run_in_executor(deleting, forget, app.tenant, kind, code)
-            cache.forget(app.tenant, kind, code)  # and what arrived while the store was busy: it refuses that too
+            removed = await asyncio.get_running_loop().run_in_executor(deleting, delete)
+            cache.forget(tenant, kind, code)  # and what arrived while the store was busy: it refuses that too
         except Exception as e:
             log.error("gateway: a deletion failed (%s)", type(e).__name__)
             return error(503, "The deletion did not go through. Send it again.", "store_unavailable")
         return JSONResponse({"removed": removed})
+
+    api.state.gone = gone
 
     async def forward(request: Request, endpoint: str) -> Response:
         async with AsyncExitStack() as held:  # a reply that is still being sent takes it over
@@ -218,7 +226,7 @@ def create_app(
         except Exception as e:  # nothing is kept, and the caller's own model answers
             log.warning("gateway: preparing capture failed (%s)", type(e).__name__)
             said, keep, links = {"x-distill-route": "original"}, Keep.OFF, Links()
-        task, run_id = _short(said.get("x-distill-task")), _short(said.get("x-distill-run"))
+        task, run_id = short(said.get("x-distill-task")), run_of(said)
         content = keep is Keep.CONTENT
 
         def event(sent: bytes, reply: bytes | None, **how: Any) -> CaptureEvent:
@@ -483,7 +491,3 @@ def _passes(header: str, value: str) -> bool:
         value.encode("latin-1")
         return header in REPLY_HEADERS or header.startswith(REPLY_PREFIXES)
     return False
-
-
-def _short(value: str | None) -> str | None:
-    return value[:128] if value else None

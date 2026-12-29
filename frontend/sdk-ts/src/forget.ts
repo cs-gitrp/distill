@@ -10,6 +10,8 @@ export interface Whom {
   user?: Id | null | undefined;
   conversation?: Id | null | undefined;
   source?: Id | null | undefined;
+  /** The `id` of a run. */
+  run?: string | null | undefined;
 }
 
 /** Nobody said that it was deleted, so it may still be there. Keep the id and ask again later. */
@@ -26,9 +28,9 @@ export async function forget(baseURL: string, key: string, fetch: Fetch, whom: W
   const signal = () => AbortSignal.timeout(Math.max(0, end - Date.now()));
   const named = Object.entries(whom).filter(([, id]) => id != null);
   // with two, does it mean this chat of this user, or both? And without any it is a mistake, not nobody
-  if (named.length !== 1) throw new TypeError("`forget` takes one of user, conversation and source, and it can't be empty");
+  if (named.length !== 1) throw new TypeError("`forget` takes one of user, conversation, source and run, and it can't be empty");
   const [kind, raw] = named[0]!;
-  if (!["user", "conversation", "source"].includes(kind)) throw new TypeError("`forget` takes a user, a conversation or a source");
+  if (!["user", "conversation", "source", "run"].includes(kind)) throw new TypeError("`forget` takes a user, a conversation, a source or a run");
   const id = spelled(kind, raw);
   const how = {
     method: "POST",
@@ -69,7 +71,7 @@ export async function forget(baseURL: string, key: string, fetch: Fetch, whom: W
 /** As in the headers of a run, where the records got it from. */
 function spelled(kind: string, raw: unknown): string {
   try {
-    const id = written(kind, raw);
+    const id = kind === "run" && typeof raw === "string" ? raw : written(kind, raw); // a run is filed by the letters of its header
     if (id) return id;
   } catch {}
   throw new TypeError(`the ${kind} to forget is empty, or no id`);

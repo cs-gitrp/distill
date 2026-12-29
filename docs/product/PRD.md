@@ -106,9 +106,9 @@ Priority: **P0** must ship in v1 · **P1** should ship · **P2** if time allows.
 ### 5.1 Capture: record every agent run
 
 **Built:** C1 (the first 100 of the 500 test requests come back identical), C4 (what it doesn't find yet: TRD §7.4), C8,
-and C7 but for deletion by run and by date: a deletion reaches the models as well, tried with made-up records only (TRD §7.14). C9 recorded DocuMind's agent on 26 Dec. **Built, not scored yet:** C3.
+and C7: a deletion reaches the models as well, tried with made-up records only (TRD §7.14). C9 recorded DocuMind's agent on 26 Dec. **Built, not scored yet:** C3.
 C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without spans; C5 for JSON lines, OpenTelemetry
-(JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2 and C5, and deletion by run and by date.
+(JSON) and Langfuse exports, without scores; both tried on made-up data only. **Planned:** the rest of C2 and C5.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -118,7 +118,7 @@ C6 is there on Distill's side; no app sends outcomes yet. C2 in Python, without 
 | C4 | **PII scrubbing** | P0 | Names, phones, emails, Aadhaar, PAN, UPI IDs, card numbers are replaced before storage: realistic surrogates for training, tags for display. | Recall ≥ 95% on a seeded PII set (EN, Hinglish, Devanagari); no raw PII in the store in a canary-string test. |
 | C5 | **Importers** | P1 | Bring history from Langfuse, any OTLP source, or JSONL, so training can start on day one. | DocuMind's existing Langfuse history imports with runs and scores intact. |
 | C6 | **Outcome signals** | P0 | `POST /v1/runs/{id}/outcome` (success, score, thumbs, business event) links real results to runs. | Outcomes join to runs; DocuMind's thumbs (its R1 feature) flow in. |
-| C7 | **Retention and deletion** | P0 | Per-tenant retention, never more than 90 days for anything that holds traces of people, training sets included; delete by user, run or date range; models trained on deleted data are flagged and retrained. | Erasure completes in ≤ 7 days (target) including dataset rebuild; a lineage report shows which models were touched. |
+| C7 | **Retention and deletion** | P0 | Per-tenant retention, never more than 90 days for anything that holds traces of people, training sets included; delete by user, conversation, document or run, or everything since a moment; models trained on deleted data are flagged and retrained. | Erasure completes in ≤ 7 days (target) including dataset rebuild; a lineage report shows which models were touched. |
 | C8 | **Contamination guard** (added in planning) | P0 | Exclusion lists (hashes of benchmark questions, test documents) so test data never enters training. | Zero overlap between any training set and any registered eval set, checked at every build (today by words; the embedding check for paraphrases is planned). |
 | C9 | **Traffic synthesiser** (added in planning) | P1 | For low-traffic apps (like DocuMind), drive the real agent with generated questions on non-test data; synthetic runs are labelled and kept apart in evals. | Every metric is reported separately for real and synthetic traffic. |
 

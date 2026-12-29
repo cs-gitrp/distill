@@ -134,7 +134,7 @@ import { distill } from "./distill.js";
 
 export async function deleteAccount(user: string) {
   // ... your own records first
-  return distill.forget({ user }); // or { conversation } or { source }: how many records are gone
+  return distill.forget({ user }); // or { conversation }, { source } or { run }: how many records are gone
 }
 ```
 

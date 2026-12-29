@@ -141,7 +141,7 @@ from connection import distill
 
 async def delete_account(user: str) -> int:
     # ... your own records first
-    return await distill.aforget(user=user)  # or conversation=, or source=: how many records are gone
+    return await distill.aforget(user=user)  # or conversation=, source= or run=: how many records are gone
 ```
 
 In code that isn't async it is `distill.forget(user=user)`. It is the one thing here that raises: with `NotForgotten` nobody

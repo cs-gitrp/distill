@@ -458,3 +458,27 @@ def test_a_clock_that_was_ahead_at_a_deletion_gives_no_model_more_time(tmp_path)
         assert until(lineage)[SERVED] == NOW + 8 * DAY
         assert lineage.deletions("documind")[0]["at"] == NOW + DAY
         store.close()
+
+
+def test_everything_since_a_moment_reaches_the_models_that_learned_from_it(store, lineage, clock):
+    store.write([event(1, at=NOW - 100), event(2, at=NOW - 10), event(3, at=NOW - 10, app="another")])
+    begin(lineage, "early", ["r1"])
+    begin(lineage, "late", ["r1", "r2"])
+    ready(lineage, lineage.begin_made_up(plan("made-up")), "made-up")
+    ready(lineage, lineage.begin(plan("further", base="late"), ["r1"]), "further")
+    store.delete_since("documind", "another", 0.0)
+    assert [one(lineage, name)["deletions"] for name in ("early", "late", "made-up", "further")] == [0, 0, 0, 0]
+    store.delete_since("documind", "web", NOW - 50)
+    assert [one(lineage, name)["deletions"] for name in ("early", "late", "made-up", "further")] == [0, 1, 0, 1]
+    assert one(lineage, "late")["replace_by"] == NOW + 7 * DAY
+    (last, other) = lineage.deletions("documind")
+    assert (last["kind"], last["removed"], last["done"]) == ("everything", 1, None)
+    assert {m["name"] for m in last["models"]} == {"late", "further"} and other["models"] == []
+    # one that begins now never had them
+    begin(lineage, "next", ["r1", "r2"])
+    assert one(lineage, "next")["deletions"] == 0
+
+    for name in ("further", "late"):
+        lineage.end("documind", "web", name, "replaced")
+        lineage.files_are_gone("documind", "web", name)
+    assert lineage.deletions("documind")[0]["done"] == NOW

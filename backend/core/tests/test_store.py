@@ -188,6 +188,38 @@ def test_a_user_who_deleted_everything_can_carry_on(make, clock):
     assert [r["request_id"] for r in store.training_rows("documind")] == ["r2"]
 
 
+def test_all_of_an_app_since_a_moment_goes_and_what_is_on_its_way_with_it(make, clock):
+    store = make()
+    none = Links()  # nobody it could be found by: this deletion reaches it all the same
+    store.write([
+        event(1, at=NOW - 100, run="a"), event(2, at=NOW - 50, run="a", links=none), event(3, at=NOW - 10),
+        event(4, at=NOW - 10, app="another"), event(5, at=NOW - 10, tenant="other"),
+    ])  # fmt: skip
+    assert store.note_outcome("documind", "web", "a", {"success": "true"})
+    assert store.note_outcome("documind", "another", "run4", {"success": "true"})
+    assert store.delete_since("documind", "web", NOW - 50) == 2
+    assert store.found("documind", ["r1", "r2", "r3", "r4"]).keys() == {"r1", "r4"} and store.count("other") == 1
+    assert store.outcome("documind", "web", "a") == {} and store.outcome("documind", "another", "run4")
+    assert not store.note_outcome("documind", "web", "run3", {"success": "true"})
+    clock[0] = NOW + 60
+    late = [
+        event(6, at=NOW - 51),
+        event(7, at=NOW - 50, links=none, run_id=None),
+        event(8, at=NOW),
+        event(9, at=NOW + 1),
+    ]
+    store.write(late)
+    assert store.found("documind", ["r6", "r7", "r8", "r9"]).keys() == {"r6", "r9"}  # before it, and after
+
+
+def test_everything_means_the_calls_the_clock_put_into_the_future_too(make, clock):
+    store = make()
+    store.write([event(1, at=NOW + 500)])
+    assert store.delete_since("documind", "web", 0.0) == 1
+    store.write([event(2, at=NOW + 499)])
+    assert store.count("documind") == 0 and store.knows("documind", "web") is False
+
+
 def test_tenants_never_see_or_delete_each_others_records(make):
     store = make()
     store.write([event(1), event(2, tenant="other")])
@@ -494,6 +526,7 @@ def test_a_batch_leaves_what_one_after_the_other_would(seed):
             assert store.note_outcome("a", "web", f"run{n}", {"success": "true"})
         for tenant, kind, code in gone:
             store.delete(tenant, kind, code)
+        store.delete_since("b", "web", NOW - 7)
     together, one_by_one, in_two_steps = stores
     together.write(events)
     for e in events:

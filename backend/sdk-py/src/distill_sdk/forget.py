@@ -26,11 +26,11 @@ def forget(base_url: str, key: str, about: dict[str, object], end: float, once: 
     it is asked, but the app hears sooner that nobody answered."""
     named = {kind: one for kind, one in about.items() if one is not None}
     if len(named) != 1:  # with two, does it mean this chat of this user, or both? And None is a mistake, not nobody
-        raise TypeError("`forget` takes one of user, conversation and source, and it can't be None")
+        raise TypeError("`forget` takes one of user, conversation, source and run, and it can't be None")
     [(kind, raw)] = named.items()
     try:
         # spelled as in the headers of a run, where the records got it from
-        body = {"kind": kind, "id": id_of(kind, raw)}
+        body = {"kind": kind, "id": raw if kind == "run" and isinstance(raw, str) else id_of(kind, raw)}
     except NoIds as e:
         raise TypeError(str(e)) from None
     if not body["id"]:

@@ -4,11 +4,11 @@ What it guarantees, whoever calls it:
 
 - **No raw text.** A row's text comes from a scrubber. Without one, only counts, timings and codes are stored.
 - **90 days at most.** `retention_days` cannot be set higher, `purge` removes what is older, and reads skip it anyway.
-- **Deletions stay deleted.** Deleting by user, conversation, source or run removes the rows, rewrites the file so the
-  text isn't left in it, and leaves a block, so a record of the same thing arriving later (a retry, an answer that was
-  still on its way) is refused. The blocks are in the same file: an old copy of the file knows nothing of deletions made
-  since, so backups of it are not made. A deletion happens whole or, when the server is killed in the middle of it, not
-  at all: then whoever asked for it got no answer, and asks again.
+- **Deletions stay deleted.** Deleting by user, conversation, source or run, or all of an app since a moment, removes
+  the rows, rewrites the file so the text isn't left in it, and leaves a block, so a record of the same thing arriving
+  later (a retry, an answer that was still on its way) is refused. The blocks are in the same file: an old copy of the
+  file knows nothing of deletions made since, so backups of it are not made. A deletion happens whole or, when the
+  server is killed in the middle of it, not at all: then whoever asked for it got no answer, and asks again.
 - **Copies can be checked.** `gone` says which records of an exported set may no longer be used, and
   `distill_core.lineage` which models have learned from somebody.
 - **People read tags.** `runs` and `run` hand out the display text only, never the stand-ins made for training.
@@ -30,7 +30,7 @@ from typing import Any
 import duckdb
 
 from .clock import now
-from .events import CaptureEvent, Keep
+from .events import EVERYTHING, CaptureEvent, Keep
 
 log = logging.getLogger(__name__)
 MAX_RETENTION_DAYS = 90
@@ -60,6 +60,7 @@ ALTER TABLE blocked ADD COLUMN IF NOT EXISTS removed INTEGER;
 ALTER TABLE blocked ADD COLUMN IF NOT EXISTS no BIGINT;
 ALTER TABLE blocked ADD COLUMN IF NOT EXISTS newest DOUBLE;
 ALTER TABLE blocked ADD COLUMN IF NOT EXISTS seen DOUBLE;
+ALTER TABLE blocked ADD COLUMN IF NOT EXISTS since DOUBLE;
 CREATE TABLE IF NOT EXISTS unclean (since DOUBLE NOT NULL);
 """
 
@@ -296,23 +297,29 @@ class TraceStore:
     def _blocked(self, events: Sequence[CaptureEvent]) -> tuple[list[CaptureEvent], dict[tuple[str, str, str], float]]:
         """Those that somebody has deleted before they came, and the runs among them that read a deleted document, with
         the time of that deletion."""
-        wanted = [(e.tenant, kind, code) for e in events for kind, code in _codes(e)]
-        if not wanted:
+        if not events:
             return [], {}
+        wanted = [(e.tenant, kind, code) for e in events for kind, code in _codes(e)]
         # `newest` counts too, or records come back that were deleted while the clock was behind
         found = self._db.execute(
             """SELECT tenant, kind, code, max(greatest(deleted_at, coalesce(newest, 0))) FROM blocked
             WHERE (tenant, kind, code) IN (SELECT (unnest(?::VARCHAR[]), unnest(?::VARCHAR[]), unnest(?::VARCHAR[])))
             GROUP BY ALL""",
-            [list(c) for c in zip(*wanted, strict=True)],
+            [list(c) for c in zip(*wanted, strict=True)] or [[], [], []],
         ).fetchall()
         until = {(tenant, kind, code): at for tenant, kind, code, at in found}
+        spans = self._db.execute(
+            "SELECT tenant, code, since, greatest(deleted_at, coalesce(newest, 0)) FROM blocked WHERE kind = ?",
+            [EVERYTHING],
+        ).fetchall()
 
         def refused(e: CaptureEvent) -> bool:
             # A user who deleted everything may carry on using the app: only what is older than the deletion is refused.
             # So it is with the rest of a run. Anything else that was deleted stays blocked for good.
             ends = ((kind, until.get((e.tenant, kind, code))) for kind, code in _codes(e))
-            return any(at is not None and (kind not in ("user", REST) or at >= e.at) for kind, at in ends)
+            if any(at is not None and (kind not in ("user", REST) or at >= e.at) for kind, at in ends):
+                return True
+            return any((e.tenant, e.app) == (tenant, app) and since <= e.at <= at for tenant, app, since, at in spans)
 
         read = dict[tuple[str, str, str], float]()
         for e in events:
@@ -338,26 +345,44 @@ class TraceStore:
     # forgetting
 
     def delete(self, tenant: str, kind: str, code: str) -> int:
-        """Remove every record of a user, conversation, source or run, and block it. Returns how many went. Deletions
-        are numbered (`no`), because a clock may be put right between two of them."""
-        where = FIND[kind]
+        """Remove every record of a user, conversation, source or run, and block it. Returns how many went."""
+        return self._delete(tenant, kind, code, FIND[kind], [code])
+
+    def delete_since(self, tenant: str, app: str, since: float) -> int:
+        """Remove every call that an app has made from this moment until now, and what it has told since. There is no
+        "until a moment": the calls after it repeat what was said before."""
+        return self._delete(tenant, EVERYTHING, app, "app = ? AND started_at >= ?", [app, since], since)
+
+    def knows(self, tenant: str, app: str) -> bool:
+        """Whether anything of this app is kept."""
+        with self._held():
+            sql = "SELECT 1 FROM requests WHERE tenant = ? AND app = ? LIMIT 1"
+            return self._db.execute(sql, [tenant, app]).fetchone() is not None
+
+    def _delete(
+        self, tenant: str, kind: str, code: str, where: str, args: list[Any], since: float | None = None
+    ) -> int:
+        """Deletions are numbered (`no`), because a clock may be put right between two of them."""
         with self._held():
             with self._together():
                 # what became of these runs goes too, and word of it that is still on its way is refused
                 theirs = f"SELECT DISTINCT run_id FROM requests WHERE tenant = ? AND {where} AND run_id IS NOT NULL"  # noqa: S608
-                runs = [r[0] for r in self._db.execute(theirs, [tenant, code]).fetchall()] + [code] * (kind == "run")
+                runs = [r[0] for r in self._db.execute(theirs, [tenant, *args]).fetchall()] + [code] * (kind == "run")
                 self._forget_outcomes(tenant, runs)
+                if since is not None:
+                    told = "DELETE FROM outcomes WHERE tenant = ? AND app = ? AND told_at >= ?"
+                    self._db.execute(told, [tenant, *args])
                 last = f"SELECT max(started_at) FROM requests WHERE tenant = ? AND {where}"  # noqa: S608
-                (newest,) = self._db.execute(last, [tenant, code]).fetchone() or (None,)
+                (newest,) = self._db.execute(last, [tenant, *args]).fetchone() or (None,)
                 if kind == "source":
                     rest = f"""INSERT INTO blocked (tenant, kind, code, deleted_at, newest)
                         SELECT DISTINCT tenant, ?, concat(app, ' ', run_id), ?, ?::DOUBLE FROM requests
                         WHERE tenant = ? AND {where} AND run_id IS NOT NULL"""  # noqa: S608
                     self._db.execute(rest, [REST, self._clock(), newest, tenant, code])
-                removed = self._remove(f"tenant = ? AND {where}", [tenant, code])
-                block = """INSERT INTO blocked (tenant, kind, code, deleted_at, removed, no, newest)
-                    SELECT ?, ?, ?, ?, ?, coalesce(max(no), 0) + 1, ? FROM blocked"""
-                self._db.execute(block, [tenant, kind, code, self._clock(), removed, newest])
+                removed = self._remove(f"tenant = ? AND {where}", [tenant, *args])
+                block = """INSERT INTO blocked (tenant, kind, code, deleted_at, removed, no, newest, since)
+                    SELECT ?, ?, ?, ?, ?, coalesce(max(no), 0) + 1, ?, ? FROM blocked"""
+                self._db.execute(block, [tenant, kind, code, self._clock(), removed, newest, since])
             self._clean()
             return removed
 

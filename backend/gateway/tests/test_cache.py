@@ -262,19 +262,36 @@ def test_the_size_has_a_limit_too_and_is_counted_right():
 
 
 @pytest.mark.parametrize(
-    ("kind", "code"), [("user", "asha"), ("conversation", "c1"), ("source", "d1"), ("source", "d2")]
+    ("kind", "code"),
+    [("user", "asha"), ("conversation", "c1"), ("source", "d1"), ("source", "d2"), ("run", "a"), ("everything", "web")],
 )
 def test_a_deletion_reaches_what_is_kept_and_what_is_on_its_way(desk, kind, code):
-    desk.learn()
-    desk.learn(links=Links("ravi", "c7", ("d7",)))
-    on_its_way = desk.ask(seed=1)
+    run = {"said": {"x-distill-run": "a"}}
+    desk.learn(**run)
+    ravis = {"links": Links("ravi", "c7", ("d7",)), "said": {"x-distill-run": "b"}, "of": app(name="shop")}
+    desk.learn(**ravis)
+    on_its_way = desk.ask(seed=1, **run)
     desk.cache.forget("other", kind, code)
-    assert desk.finds() == "By card."
+    assert desk.finds(**run) == "By card."
     desk.cache.forget("t", kind, code)
     desk.cache.keep(on_its_way, said_by_model(), False, bool)
     assert desk.cache.stats()["answers"] == 1  # Ravi's
     desk.time += 1
-    assert desk.finds() is None and desk.finds(seed=1) is None
+    assert desk.finds(**run) is None and desk.finds(seed=1, **run) is None and desk.finds(**ravis) == "By card."
+
+
+def test_a_run_that_was_put_together_later_may_be_behind_any_answer_without_one(desk):
+    desk.learn()
+    desk.learn(seed=1, said={"x-distill-run": "b"})
+    desk.cache.forget("t", "run", "s_0123")
+    assert desk.finds() is None and desk.finds(seed=1) == "By card."
+
+
+def test_an_app_of_which_everything_was_deleted_may_carry_on(desk):
+    desk.cache.forget("t", "everything", "web")
+    assert desk.ask() is None  # it came in before
+    desk.time += 1
+    assert desk.ask() is not None
 
 
 def test_the_two_kinds_of_code_are_not_mixed_up(desk):

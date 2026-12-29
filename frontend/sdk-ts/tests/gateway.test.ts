@@ -282,3 +282,13 @@ test("an id with any characters is the one the Python SDK sends, and a deletion 
     assert.equal((await gateway.stored(run, 0)).calls.length, 0);
   }
 });
+
+test("one run is deleted by its id", async () => {
+  const openai = new OpenAI({ baseURL: distill.baseURL, apiKey: gateway.key, fetch: distill.fetch });
+  const ask = () => distill.run("support", WHO, async (run) => (await openai.chat.completions.create({ model: "big", messages }), run.id));
+  const [one, another] = [await ask(), await ask()];
+  await gateway.stored(one);
+  assert.equal(await distill.forget({ run: one }), 1);
+  assert.equal((await gateway.stored(one, 0)).calls.length, 0);
+  assert.equal((await gateway.stored(another)).calls.length, 1);
+});

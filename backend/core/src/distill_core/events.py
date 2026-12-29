@@ -20,6 +20,11 @@ class Keep(StrEnum):
     CONTENT = "content"  # text too, after scrubbing
 
 
+# What a deletion names besides users, conversations, documents and runs: all that an app has sent since a moment. Its
+# code is the app
+EVERYTHING = "everything"
+
+
 @dataclass(frozen=True, slots=True)
 class Links:
     """Codes a deletion can find a record by."""

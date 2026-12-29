@@ -33,8 +33,8 @@ def client(make_gateway, store, upstream, recorded):
         yield c
 
 
-def ask(client, user="u1", conversation="c1", sources="d1", kept=True):
-    links = {"X-Distill-User": user, "X-Distill-Conversation": conversation, "X-Distill-Sources": sources}
+def ask(client, user="u1", conversation="c1", sources="d1", kept=True, **more):
+    links = {"X-Distill-User": user, "X-Distill-Conversation": conversation, "X-Distill-Sources": sources} | more
     body = json.dumps({"model": "m", "messages": [{"role": "user", "content": "hi"}]})
     before = client.capture.written
     assert client.post("/v1/chat/completions", content=body, headers=AUTH | KEEP | links).status_code == 200
@@ -54,6 +54,16 @@ def test_deleting_in_the_app_empties_the_training_data(client, store, kind, raw)
     assert len(store.training_rows("documind")) == 2
     r = forget(client, kind=kind, id=raw)
     assert (r.status_code, r.json()) == (200, {"removed": 1})
+    assert len(store.training_rows("documind")) == 1
+
+
+@pytest.mark.parametrize("run", ["a1b2", "50%20 off", "x" * 200])
+def test_one_run_by_the_letters_of_its_header(client, store, run):
+    ask(client, **{"X-Distill-Run": run})
+    ask(client, **{"X-Distill-Run": run})
+    ask(client, **{"X-Distill-Run": "another"})
+    assert forget(client, kind="run", id=run).json() == {"removed": 2}
+    ask(client, **{"X-Distill-Run": run})
     assert len(store.training_rows("documind")) == 1
 
 
@@ -106,7 +116,8 @@ def test_an_id_in_an_unknown_encoding_keeps_nothing(client, store, header):
         {},
         {"kind": "user"},
         {"kind": "user", "id": " "},
-        {"kind": "run", "id": "x"},
+        {"kind": "run", "id": ""},
+        {"kind": "everything", "id": "web"},
         {"kind": "user", "id": 3},
         {"kind": "user", "id": "\ud83d"},
     ],

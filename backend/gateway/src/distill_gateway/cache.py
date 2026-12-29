@@ -30,10 +30,10 @@ from typing import Any
 
 from distill_core import clock
 from distill_core.codes import Coder
-from distill_core.events import Keep, Links
+from distill_core.events import EVERYTHING, Keep, Links
 
 from .answers import Unfit, counts, read
-from .capture import can_be_found
+from .capture import can_be_found, run_of
 from .config import App, Reuse
 
 log = logging.getLogger(__name__)
@@ -53,7 +53,7 @@ class Question:
 
     key: str
     tenant: str
-    links: Links
+    names: frozenset[tuple[str, str]]  # by which a deletion can mean it
     seconds: float  # how long an answer to it may be kept
     streamed: bool
     counted: bool  # the caller is owed the token counts
@@ -100,7 +100,8 @@ class Cache:
             return None  # nobody could delete it
         if links.user is None and not terms.shared:
             return None  # nobody could say whose it is
-        if self._was_deleted(app.tenant, links, at):
+        names = _names(app, links, said)
+        if self._was_deleted(app.tenant, names, at):
             return None
         try:
             request = _readable(body)
@@ -112,7 +113,7 @@ class Cache:
         question = Question(
             key=key,
             tenant=app.tenant,
-            links=links,
+            names=names,
             seconds=terms.seconds,
             streamed=streamed,
             counted=not streamed or options.get("include_usage") is True,
@@ -162,14 +163,17 @@ class Cache:
             self._drop(next(iter(self._entries)))
 
     def forget(self, tenant: str, kind: str, code: str) -> None:
-        """Nothing that came from a call of this user, conversation or source is given again, not even an answer that is
-        still on its way. As in the store, a user may carry on afterwards; the others stay out."""
+        """Nothing that came from a call of this user, conversation, source or run is given again, not even an answer
+        that is still on its way. As in the store, a user may carry on afterwards, and so may an app of which everything
+        was deleted; the others stay out."""
         self._gone.pop((tenant, kind, code), None)
         self._gone[tenant, kind, code] = self._now()
         while len(self._gone) > GONE:
             self._gone.popitem(last=False)
         for question in list(self._known):
-            if question.tenant == tenant and (kind, code) in _names(question.links):
+            # a run that no app has named was put together later, so nobody here knows which of these calls were in it
+            perhaps = kind == "run" and not any(k == "run" for k, _ in question.names)
+            if question.tenant == tenant and (perhaps or (kind, code) in question.names):
                 question.void = True
                 entry = self._entries.get(question.key)
                 if entry and entry.question is question:
@@ -188,11 +192,11 @@ class Cache:
     def stats(self) -> dict[str, int]:
         return {"answers": len(self._entries), "bytes": self._bytes, "hits": self.hits, "misses": self.misses}
 
-    def _was_deleted(self, tenant: str, links: Links, at: float) -> bool:
+    def _was_deleted(self, tenant: str, names: frozenset[tuple[str, str]], at: float) -> bool:
         """For a user it counts when the request came in: its last byte may have come after the deletion."""
-        for kind, code in _names(links):
-            when = self._gone.get((tenant, kind, code or ""))
-            if when is not None and (kind != "user" or at <= when):
+        for kind, code in names:
+            when = self._gone.get((tenant, kind, code))
+            if when is not None and (kind not in ("user", EVERYTHING) or at <= when):
                 return True
         return False
 
@@ -204,8 +208,10 @@ class Cache:
             self._bytes -= entry.size
 
 
-def _names(links: Links) -> list[tuple[str, str | None]]:
-    return [("user", links.user), ("conversation", links.conversation), *(("source", s) for s in links.sources)]
+def _names(app: App, links: Links, said: Mapping[str, str]) -> frozenset[tuple[str, str]]:
+    run = run_of(said)
+    whose = [("user", links.user), ("conversation", links.conversation), ("run", run), (EVERYTHING, app.name)]
+    return frozenset((kind, code) for kind, code in [*whose, *(("source", s) for s in links.sources)] if code)
 
 
 def _readable(body: bytes) -> dict[str, Any]:

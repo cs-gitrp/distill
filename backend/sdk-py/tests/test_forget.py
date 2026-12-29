@@ -27,6 +27,8 @@ def test_it_says_how_many_records_are_gone(serve):
         {"kind": "conversation", "id": "chat%201"},
         {"kind": "source", "id": "r%C3%A9%2F1"},
     ]
+    assert distill.forget(run="a b/%20") == 3  # as it is: a run is filed by the letters of its header
+    assert httpx.Response(200, content=server.asked[-1][2]).json() == {"kind": "run", "id": "a b/%20"}
     assert {path for path, _, _ in server.asked} == {"/v1/forget"}
     assert server.asked[0][1]["Authorization"] == "Bearer dk_secret"
 

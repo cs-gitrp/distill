@@ -241,6 +241,14 @@ def told(headers: Iterable[tuple[str, str]]) -> dict[str, str]:
     return out
 
 
+def run_of(said: Mapping[str, str]) -> str | None:
+    return short(said.get("x-distill-run"))
+
+
+def short(value: str | None) -> str | None:
+    return value[:128] if value else None
+
+
 def plain_id(raw: str) -> str:
     """An id as its records are filed. Headers only carry ASCII safely, so an app sends other letters percent-encoded.
     A deletion may name the same id either way, and must find the same records. A name can also have such a code of its

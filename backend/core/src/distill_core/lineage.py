@@ -23,6 +23,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 
+from .events import EVERYTHING
 from .store import DAY, FOLLOWS, MAY_TEACH, TraceStore
 
 REPLACE_WITHIN_DAYS = 7.0
@@ -52,12 +53,17 @@ TRACES = """
 # When a deletion was asked for. If the clock was ahead then, the first start that saw it counts instead.
 ASKED = "least({of}deleted_at, coalesce({of}seen, {of}deleted_at))"
 MARK = "sha256(concat({salt}, ' ', {of}.kind, ' ', {of}.code))"
+# With everything of an app since a moment go the models whose newest record came after it.
 REACHED = f"""
-    SELECT m.app, m.name, b.kind, b.code, {ASKED.format(of="b.")} AS at
-    FROM models m JOIN blocked b ON b.tenant = m.tenant AND b.kind NOT IN {FOLLOWS} AND coalesce(b.no, 0) > m.after
-    JOIN learned_from l ON l.tenant = m.tenant AND l.app = m.app AND l.model = m.name
-        AND l.mark = {MARK.format(salt="m.salt", of="b")}
-    WHERE m.tenant = ?"""  # noqa: S608
+    WITH later AS (SELECT m.tenant, m.app, m.name, m.salt, m.newest AS learned_until, b.kind, b.code, b.since,
+            {ASKED.format(of="b.")} AS asked
+        FROM models m JOIN blocked b ON b.tenant = m.tenant AND b.kind NOT IN {FOLLOWS} AND coalesce(b.no, 0) > m.after
+        WHERE m.tenant = ?)
+    SELECT b.app, b.name, b.kind, b.code, b.asked FROM later b
+    JOIN learned_from l ON l.tenant = b.tenant AND l.app = b.app AND l.model = b.name
+        AND l.mark = {MARK.format(salt="b.salt", of="b")}
+    UNION ALL SELECT app, name, kind, code, asked FROM later
+    WHERE kind = '{EVERYTHING}' AND code = app AND learned_until >= since"""  # noqa: S608
 
 Id = tuple[str, str]  # a model of one tenant: the app it was trained for, and its name
 Who = tuple[str, str]  # a kind and a code

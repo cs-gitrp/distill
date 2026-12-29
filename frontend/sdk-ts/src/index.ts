@@ -202,7 +202,7 @@ export class Distill {
     }
   }
 
-  /** Deletes what is kept about one user, conversation or document, and refuses its text from now on. Gives back how many
+  /** Deletes what is kept about one user, conversation, document or run, and refuses its text from now on. Gives back how many
    * records that were. Call it where the app deletes them itself, and await it: when nobody said that it happened, after
    * `timeoutMs` at the latest, it throws `NotForgotten`, and the app has to ask again later. */
   async forget(whom: Whom, timeoutMs = 30_000): Promise<number> {

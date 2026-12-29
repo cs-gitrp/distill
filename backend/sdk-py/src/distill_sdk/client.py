@@ -155,10 +155,16 @@ class Distill:
             warn(f"an outcome could not be sent ({type(e).__name__})")
 
     def forget(
-        self, *, user: object = None, conversation: object = None, source: object = None, timeout_s: float = 30.0
+        self,
+        *,
+        user: object = None,
+        conversation: object = None,
+        source: object = None,
+        run: str | None = None,
+        timeout_s: float = 30.0,
     ) -> int:
-        """Delete what is kept about one user, conversation or document, and refuse its text from now on. Gives back how
-        many records that were.
+        """Delete what is kept about one user, conversation, document or run (`run.id`), and refuse its text from now
+        on. Gives back how many records that were.
 
         Call it where the app deletes them itself. It waits for the answer, about `timeout_s` at most, and raises
         `NotForgotten` when there was none: then nothing may have been deleted, and the app has to ask again later. In
@@ -166,16 +172,22 @@ class Distill:
         if self.off:
             warn("a deletion was not sent, because Distill is off here. What it kept while it was on is still there")
             return 0
-        about = {"user": user, "conversation": conversation, "source": source}
+        about = {"user": user, "conversation": conversation, "source": source, "run": run}
         return forget(self.base_url, self._key, about, _end(timeout_s), once=is_away(self.base_url))
 
     async def aforget(
-        self, *, user: object = None, conversation: object = None, source: object = None, timeout_s: float = 30.0
+        self,
+        *,
+        user: object = None,
+        conversation: object = None,
+        source: object = None,
+        run: str | None = None,
+        timeout_s: float = 30.0,
     ) -> int:
         """`forget` for async code: it waits in a thread. When the task is cancelled meanwhile, nobody knows whether the
         deletion happened, so ask again."""
         return await asyncio.to_thread(
-            self.forget, user=user, conversation=conversation, source=source, timeout_s=timeout_s
+            self.forget, user=user, conversation=conversation, source=source, run=run, timeout_s=timeout_s
         )
 
     def flush(self, timeout_s: float = 5.0) -> None:

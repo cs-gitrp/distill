@@ -55,6 +55,16 @@ somebody. That only brings the original back. Models of two customers never touc
 **Cards about real records show no text.** The failures on a card quote questions. With real people's records only
 their ids stay.
 
+**A run, and everything since a moment (added 29 Dec 2026).** The app's own key also deletes one run, by its id. All that
+an app has sent since a moment goes with the approver's key only, for an app that leaves, or one whose text was kept for
+a while under a wrong setting. The app's key lies on every machine of the app, and neither a mistake there nor a thief
+may wipe three months. The time has to be said, with its zone: one that was forgotten must not mean "all".
+
+There is no "until a moment". Every message of a chat brings the earlier ones along, so the calls after such a moment
+would still hold the words from before it. Old records go by the keeping time instead, which the whole store has.
+
+Such a deletion names no person, so it reaches every model whose newest record is from that time or later.
+
 ## How long the list lives
 
 | | What it means | |

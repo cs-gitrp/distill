@@ -53,6 +53,7 @@ from distill_control.alerts import Webhook
 from distill_control.apart import Apart, Jobs
 from distill_control.drift import Drift
 from distill_control.ingest import add_ingest
+from distill_control.leaving import add_leaving
 from distill_control.patrol import Patrol
 from distill_control.registry import Watch, add_registry
 from distill_control.routing import Key, Routes
@@ -113,6 +114,7 @@ def build(
         recalls.look()  # before the first request
         recalls.keep_going()
     add_controls(api, settings, routes, approver_key, diary, recalls.refuses)
+    add_leaving(api, settings, approver_key, store)
     add_registry(api, trainers, readers, Coder(settings.code_key), routes, lineage, recalls)
     add_runs(api, settings, readers, store, prices)
     add_ingest(api, settings, store, run_for)

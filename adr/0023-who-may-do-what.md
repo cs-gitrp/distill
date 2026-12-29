@@ -23,7 +23,7 @@ a person if there is one, and rights. Every endpoint names the right it needs, a
 | `read` | Runs, board, slices, cards | Yes | viewer, engineer, approver, owner |
 | `run` | Roll back, stop, start work that costs hours | Yes | engineer, owner |
 | `approve` | Start a rollout | **No.** Only a person's session, signed in within the last 15 minutes | approver |
-| `own` | Apps, keys, people, roles, budgets | No | owner |
+| `own` | Apps, keys, people, roles, budgets, deleting everything of an app | No | owner |
 
 - A person can have several roles. An owner isn't an approver by being the owner. They can make themselves one, and that
   is written down.

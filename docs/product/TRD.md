@@ -520,8 +520,8 @@ only. They keep the same rules:
   are sent as one. A field the server would refuse is left out with a warning, so the others still count. A private run's
   id begins with `private_`, and nothing is sent about one. `flush` and `close` wait for the rest; TypeScript also has
   `waitUntil`, for servers that stop when the answer is out.
-- **A deletion** (`distill.forget(user=…)`, or `conversation=` or `source=`; `distill.forget({ user })`) goes to `/v1/forget`
-  with the id spelled as the runs spelled it. It is the one thing that raises: when nobody said that it happened
+- **A deletion** (`distill.forget(user=…)`, or `conversation=`, `source=` or `run=`; `distill.forget({ user })`) goes to
+  `/v1/forget` with the id spelled as the runs spelled it. It is the one thing that raises: when nobody said that it happened
   (`NotForgotten`), the app has to ask again. It asks up to three times within 30 seconds, and once when a call found
   Distill away in the last half minute. Async Python code has `aforget`, which waits in a thread.
 - **A call outside every run** is recorded like any other, also when it was meant to be private. The first one in a
@@ -1319,7 +1319,8 @@ route_decisions(tenant_id, req_id, slice_id, policy_version, risk_score, decisio
 | POST | `/v1/responses` | OpenAI Responses-compatible pass-through; its text is not kept |
 | POST | `/v1/embeddings` | pass-through, not distilled |
 | GET | `/v1/models` | pass-through |
-| POST | `/v1/forget` | `{kind: user, conversation or source; id}`: deletes what is kept and refuses it from then on. Both SDKs have it as `forget` |
+| POST | `/v1/forget` | `{kind: user, conversation, source or run; id}`: deletes what is kept and refuses it from then on. Both SDKs have it as `forget` |
+| POST | `/v1/forget/everything` | the approver's key and `{tenant, app, since}`: every call of the app since then, or all with `null`. What comes in later is kept as before |
 | GET | `/v1/slices` | the app's own slices: prompt, student, stage, share, what the step still waits for, history |
 | POST | `/v1/slices/start` | the approver's key and `{tenant, app, task, card}`, where `card` is the card's hash |
 | POST | `/v1/slices/rollback` | the app's own key; `{"task": "..."}`, or `{"all": true}` for every task. Anything else is refused, and a slice in shadow stays as it is |
@@ -1594,12 +1595,12 @@ other controls.
 - **Retention:** at most 90 days for anything that holds traces of people, training sets made from them included. A
   tenant can ask for less, never for more. **Built:** the store refuses more. A training job has to ask right before it
   starts which records it may still use (§7.14), and `ask_first` doesn't let it train without an answer.
-- **Erasure.** **Built:** `/v1/forget` deletes the records of a user, conversation or document, for every call that
-  named them (§7.1), and keeps them out of every training set built later. A model that learned from them has 7 days to
+- **Erasure.** **Built:** `/v1/forget` deletes the records of a user, conversation, document or run, for every call that
+  named them (§7.1), and keeps them out of every training set built later. With the approver's key everything of an app
+  since a moment goes at once, for an app that leaves or that was set up wrongly for a while. A model that learned from them has 7 days to
   be replaced, then the original answers again. `/v1/deletions` reports on each deletion until the last file of the last
   model is gone (§7.14, ADR-0022). Removing a person's influence from a trained model means training again without their
-  records; Distill does that rather than claim "unlearning". **Planned:** deletion by run and by date over the API, and
-  starting the new training by itself.
+  records; Distill does that rather than claim "unlearning". **Planned:** starting the new training by itself.
 - **After the 90 days** a model's list of whom it learned from stays as long as the model or its files exist, as hashes
   that can only be asked, so that a later deletion still finds it. DocuMind's privacy page has to say so before a model
   learns from real DocuMind records.
