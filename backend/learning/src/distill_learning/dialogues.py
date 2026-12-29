@@ -34,6 +34,11 @@ LEANS: dict[str, tuple[int, str]] = {
     "whole": (3, "changes to another topic of the text and stands on its own, naming its subject"),
 }
 
+# for lessons only, never for an exam: what is hard to rewrite, and not how often people do it (ADR-0027)
+POINTING = {
+    "pronoun": 6, "short": 5, "item": 4, "back": 4, "opinion": 4, "whatif": 2, "deeper": 2, "correct": 1, "whole": 1,
+}  # fmt: skip
+
 PROMPT = """Write a realistic chat between a person and an app that answers questions about a document they opened.
 Document: {title}
 The part of the document the chat is about:
@@ -116,14 +121,16 @@ class Plan:
         )
 
 
-def plan(sources: Sequence[Source], n: int, seed: int, per_person: int = 5) -> list[Plan]:
+def plan(sources: Sequence[Source], n: int, seed: int, per_person: int = 5, lessons: int = 0) -> list[Plan]:
     """Who asks what about which document. The sources are used in the order given, each for an equal stretch, so the
-    last conversations (which become the goldens) are about documents the earlier ones never touched."""
+    last conversations (which become the goldens) are about documents the earlier ones never touched. The first
+    `lessons` conversations lean on what was said more often than people do."""
     r = random.Random(seed)  # noqa: S311 (not for secrets)
     out = []
     for i in range(n):
         source = sources[i * len(sources) // n]
-        leans = tuple(_one(r, {k: v[0] for k, v in LEANS.items()}) for _ in range(r.choice((1, 2, 2, 3))))
+        often = POINTING if i < lessons else {k: v[0] for k, v in LEANS.items()}
+        leans = tuple(_one(r, often) for _ in range(r.choice((1, 2, 2, 3))))
         if len(leans) == 1 and leans[0] == "back":  # with one question asked, there is nothing to go back to
             leans = ("pronoun",)
         person = f"p{seed}-{i // per_person}"
@@ -153,6 +160,15 @@ def write(
     random.Random(0).shuffle(order)  # noqa: S311 - when time runs out, every document has lost a few, not the last all
     _each(one, order, workers, until)
     return [d for d in out if d]
+
+
+def endings(d: Dialogue) -> list[Dialogue]:
+    """A conversation for each follow-up, which ends with it, so that each can have a note of its own. Their ids are
+    those of the runs in which DocuMind rewrote them."""
+    ends = range(1, len(d.leans) + 1)
+    return [
+        replace(d, id=f"{d.id}-{i}", turns=d.turns[: 2 * i + 1], leans=d.leans[:i], meant="", answer="") for i in ends
+    ]
 
 
 def annotate(complete: Callable[[str], str], talks: Sequence[Dialogue], workers: int = 8) -> list[Dialogue]:
@@ -212,12 +228,12 @@ def read(reply: str, questions: int) -> tuple[tuple[str, str], ...]:
 def left_out(d: Dialogue) -> float:
     """Share of what the last question means that the person did not type but had said, or been told, before: how much a
     model has to take from the chat. 0 for a question that stands alone."""
-    typed, said = _words(d.turns[-1][1]), _words(" ".join(t for _, t in d.turns[:-1]))
-    meant = _words(d.meant)
+    typed, said = words(d.turns[-1][1]), words(" ".join(t for _, t in d.turns[:-1]))
+    meant = words(d.meant)
     return len((meant - typed) & said) / len(meant) if meant else 0.0
 
 
-def _words(text: str) -> set[str]:
+def words(text: str) -> set[str]:
     return {w for w in re.findall(r"\w+", text.lower()) if (len(w) > 2 or w.isdigit()) and w not in SMALL}
 
 

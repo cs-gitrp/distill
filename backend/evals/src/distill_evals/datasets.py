@@ -20,7 +20,7 @@ import hashlib
 import json
 import math
 from collections import Counter, defaultdict
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import asdict, dataclass
 from typing import Any
 
@@ -30,6 +30,7 @@ from distill_evals.teachers import Teachers, each
 VERSION = 3
 SHINGLE = 4  # words
 SKETCH = 64  # the smallest hashes of a text stand for all of them
+PARTS = ("train", "dev", "golden")
 COMMON = 0.2  # a piece in more than this share of the rows is the app's own wording
 
 Row = dict[str, Any]
@@ -52,7 +53,15 @@ class Dataset:
     report: dict[str, Any]
 
 
-def build(rows: Sequence[Row], guard: Guard, teachers: Teachers, settings: Settings | None = None) -> Dataset:
+def build(
+    rows: Sequence[Row],
+    guard: Guard,
+    teachers: Teachers,
+    settings: Settings | None = None,
+    part_of: Mapping[str, str] | None = None,
+) -> Dataset:
+    """`part_of` names the part of each run, when a recording was made for that. Then the shares in `settings` don't
+    count, and everything else does, the order in time too."""
     s = settings or Settings()
     taught = teachers.check(rows)
     if not 0 < s.golden + s.dev < 1:
@@ -65,6 +74,10 @@ def build(rows: Sequence[Row], guard: Guard, teachers: Teachers, settings: Setti
         "dev": ordered[first_dev:first_golden],
         "golden": ordered[first_golden:],
     }
+    if part_of is not None:
+        parts = {p: [r for r in ordered if part_of[str(r["run_id"])] == p] for p in PARTS}
+        if [r for p in PARTS for r in parts[p]] != ordered:
+            raise ValueError("a model would learn from what came after its exam")
     gone: Counter[str] = Counter()
 
     def keep(part: str, why: str, bad: set[str]) -> None:

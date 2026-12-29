@@ -5,6 +5,9 @@
 # and build a training set, a development set and goldens for DocuMind's `rewrite` step. When the agent's recording is
 # there too, it also checks that none of the invented personal details typed into it is in any store.
 #
+# In the second round (ADR-0027) the first round's recording and its sets are attached as well. What was trained on then
+# is trained on again. Its exam isn't: its questions only go on the list of what may never be trained on.
+#
 # All data is synthetic. Runs on a free CPU machine.
 
 # %%
@@ -23,8 +26,27 @@ W.mkdir(exist_ok=True)
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"HF_HOME": "/tmp/hf"}
 IN = Path("/tmp/w/in")  # the recordings of several jobs side by side
 IN.mkdir(exist_ok=True)
+
+
+def lines(path):
+    return [json.loads(line) for line in open(path, encoding="utf-8")]
+
+
+SECOND = {p.parent for p in Path("/kaggle/input").rglob("about.json") if json.loads(p.read_text()).get("round") == 2}
+if SECOND:
+    (new,), (sets,) = SECOND, {p.parent for p in Path("/kaggle/input").rglob("golden.jsonl")}
+    (old,) = {p.parent for p in Path("/kaggle/input").rglob("rewrites.jsonl")} - SECOND
+    again = {r["run_id"] for r in lines(sets / "train.jsonl")}
+    before, recorded = [r for r in lines(old / "rewrites.jsonl") if r["run_id"] in again], lines(new / "rewrites.jsonl")
+    if len(before) != len(again) or max(r["at"] for r in before) > min(r["at"] for r in recorded):
+        raise SystemExit("the first round's training set isn't all in its recording, or isn't the older one")
+    print(len(before), "calls from the first round, and new ones:", len(recorded))
+    (IN / "rewrites.jsonl").write_text("".join(json.dumps(r) + "\n" for r in [*before, *recorded]))
+    parts = dict.fromkeys(again, "train") | json.loads((new / "parts.json").read_text())
+    (IN / "parts.json").write_text(json.dumps(parts))
+    (IN / "spent.jsonl").symlink_to(sets / "golden.jsonl")
 for name in ("rewrites.jsonl", "calls.jsonl", "conversations.jsonl"):
-    found = sorted(Path("/kaggle/input").rglob(name))
+    found = [] if (IN / name).exists() else sorted(Path("/kaggle/input").rglob(name))
     print(name, found)
     if len(found) > 1:
         raise SystemExit("the same recording twice: which one is meant?")
@@ -73,7 +95,7 @@ from distill_evals.teachers import Teachers, load
 from distill_learning.must_pass import frame, framed
 from distill_learning.names import NameFinder
 from distill_learning.recorded import events
-from distill_learning.rewrite import example, is_rewrite
+from distill_learning.rewrite import example, is_rewrite, latest_message
 from distill_learning.scrub import Scrubber
 
 IN, OUT, REPO = Path(sys.argv[1]), Path("/kaggle/working"), Path(sys.argv[2])
@@ -138,8 +160,14 @@ print(f"rewrites: {len(sent)} recorded, {len(own)} came through, {len(kept)} wit
 if len(own) < 0.98 * len(sent) or len(kept) < 0.99 * len(own):
     raise SystemExit("the scrubber lost calls or changed the app's own words: no training set is made from this")
 own, changed = kept, len(own) - len(kept)
-guard = Guard([Registered.load(p) for p in (REPO / "evals" / "exclusions").glob("*.json")])
-data = build(own, guard, teachers, Settings(golden=golden, dev=dev))
+never = [Registered.load(p) for p in (REPO / "evals" / "exclusions").glob("*.json")]
+parts = None  # by time, in the shares above
+if (IN / "parts.json").exists():
+    parts = json.loads((IN / "parts.json").read_text())
+    spent = [latest_message(json.dumps({"messages": json.loads(line)["prompt"]})) for line in open(IN / "spent.jsonl")]
+    # "can you give an example?" is everybody's question
+    never.append(Registered.of("the first round's exam", "golden.jsonl", [q for q in spent if len(q.split()) >= 8]))
+data = build(own, Guard(never), teachers, Settings(golden=golden, dev=dev), parts)
 unusable = Counter()
 for part in ("train", "dev", "golden"):
     made = []
@@ -161,6 +189,7 @@ print(json.dumps(report, indent=1))
 run(f"{PY} {W}/store.py {IN} {W}/distill {GOLDEN} {DEV} '{TEACHER}'")
 about = json.loads((OUT / "dataset.json").read_text())
 about["teacher"] = TEACHER
+about["round"] = 2 if SECOND else 1
 about["distill"] = run(f"git -C {W}/distill rev-parse HEAD").strip()
 (OUT / "dataset.json").write_text(json.dumps(about, indent=1))
 print(f"{(time.time() - START) / 60:.1f} min")

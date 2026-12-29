@@ -24,6 +24,7 @@ SEED = 1
 PEOPLE = 8
 MINUTES = 90  # the agent's questions stop here, counted from the start
 FOLLOWUPS = 2400
+ROUND = 1  # of the follow-ups. 2: other people, new documents for the exam, and earlier questions that point back more
 WRITING = 75  # minutes at most for writing the conversations with follow-ups
 LLAMA = "b13683"
 SCRIPT = False
@@ -571,6 +572,21 @@ MORE = {
     ),
     "education": ("IRS Publication 970: tax benefits for education", f"{IRS}/p970.pdf"),
 }  # fmt: skip
+# The exam of the second round (ADR-0027): no training and no earlier exam has seen these.
+EXAM = {
+    "estate": ("IRS Publication 559: survivors, executors and administrators", f"{IRS}/p559.pdf"),
+    "retirement": ("IRS Publication 590-B: distributions from retirement accounts", f"{IRS}/p590b.pdf"),
+    "mortgage": ("IRS Publication 936: home mortgage interest deduction", f"{IRS}/p936.pdf"),
+    "employer": ("IRS Publication 15: employer's tax guide", f"{IRS}/p15.pdf"),
+    "sleep": ("Your Guide to Healthy Sleep (NIH)", "https://www.nhlbi.nih.gov/files/docs/public/sleep/healthy_sleep.pdf"),
+    "pool": ("Safety Barrier Guidelines for Pools (CPSC)", "https://www.cpsc.gov/s3fs-public/362%20Safety%20Barrier%20Guidelines%20for%20Pools.pdf"),
+    "well": ("Home Water Testing (EPA)", "https://www.epa.gov/sites/default/files/2015-11/documents/2005_09_14_faq_fs_homewatertesting.pdf"),
+    "incident": ("Computer security incidents (NIST SP 800-61)", f"{NIST}/SpecialPublications/NIST.SP.800-61r2.pdf"),
+}  # fmt: skip
+if ROUND == 1:
+    EXAM, LATE = {}, 0.38
+else:
+    MORE, LATE = MORE | EXAM, 0.43
 if not GPUS and not SCRIPT:
     DOCS, MORE = {k: DOCS[k] for k in ("small-business", "mold")}, {k: MORE[k] for k in ("lead",)}
 ALL = DOCS | MORE
@@ -586,7 +602,11 @@ print("missing:", sorted(set(ALL) - set(have)))
 run(f"{W}/dm/bin/python {W}/read.py {W}/texts.json " + " ".join(f"{folder}/{k}.pdf" for k in have))
 texts = json.loads((W / "texts.json").read_text())
 for name, some in {"docs.json": DOCS, "all.json": ALL}.items():
-    rows = [{"id": k, "title": ALL[k][0], "text": texts[f"{folder}/{k}.pdf"]} for k in have if k in some]
+    # three stretches for each document of the second exam: eight of them are to get half of the conversations
+    often = {k: 3 if k in EXAM and name == "all.json" else 1 for k in have if k in some}
+    rows = [
+        {"id": k, "title": ALL[k][0], "text": texts[f"{folder}/{k}.pdf"]} for k, n in often.items() for _ in range(n)
+    ]
     (W / name).write_text(json.dumps(rows))
 shutil.copytree(folder, OUT / "docs", dirs_exist_ok=True)
 
@@ -601,6 +621,8 @@ def about(**more):
         "part": PART,
         "copies": len(PORTS),
         "seed": SEED,
+        "round": ROUND,
+        "exam": sorted(EXAM),  # the documents only the exam is about. Empty in the first round: it was the last third
     } | more
     info["minutes"] = round((time.time() - START) / 60, 1)
     (OUT / "about.json").write_text(json.dumps(info, indent=1))
@@ -639,6 +661,7 @@ from distill_learning.traffic import Source, passages
 
 W, OUT = Path("/tmp/w"), Path("/kaggle/working")
 most, seed, at_once, seconds = (int(x) for x in sys.argv[1:5])
+second, late, exam = os.environ["ROUND"] == "2", float(os.environ["LATE"]), set(os.environ["EXAM"].split())
 # longer pieces than the agent's: about three of DocuMind's own, so a wrong question can find the wrong one
 sources = [Source(d["id"], d["title"], passages(d["text"], 2600)) for d in json.loads((W / "all.json").read_text())]
 sources = [s for s in sources if s.passages]
@@ -659,11 +682,11 @@ first = write(complete, plan(sources, tries, seed + 1000), at_once)
 each = (time.time() - t) / tries
 n = max(1, min(most, int(0.85 * (seconds - (time.time() - t)) / each)))
 print(f"{len(first)} of {tries} usable, {each:.2f} s for each: writing {n}", flush=True)
-talks = write(complete, plan(sources, n, seed), at_once, until)
+late = int(late * n)  # from here on only the last question of each conversation: every golden is a separate one
+talks = write(complete, plan(sources, n, seed, lessons=late if second else 0), at_once, until)
 if not talks and "CPU" in os.environ:  # the tiny model of the rehearsal may not manage one
     talks = first
 print(f"{len(talks)} of {n} in {time.time() - t:.0f} s", Counter(k for d in talks for k in d.leans), flush=True)
-late = int(0.38 * n)  # from here on only the last question of each conversation: every golden is a separate one
 judged = [d for d in talks if int(d.id.split("-")[1]) >= late]
 notes = {d.id: d for d in annotate(complete, judged, at_once)}
 talks = [notes.get(d.id, d) for d in talks]
@@ -680,6 +703,7 @@ with open(W / "asks.jsonl", "w", encoding="utf-8") as f:
         rows = list(enumerate(d.followups(), 1))
         for i, (before, question, _) in rows if int(d.id.split("-")[1]) < late else rows[-1:]:
             row = {"run": f"{d.id}-{i}", "talk": d.id, "person": d.person, "source": d.source}
+            row["part"] = "golden" if d.source in exam else "train" if int(d.id.split("-")[1]) < late else "dev"
             f.write(json.dumps(row | {"before": before, "question": question}, ensure_ascii=False) + "\n")
 
 # %% file: /tmp/w/rewrites.py
@@ -722,8 +746,17 @@ def one(a):
 
 asks = [json.loads(line) for line in open("/tmp/w/asks.jsonl", encoding="utf-8")]
 t = time.time()
-with ThreadPoolExecutor(int(sys.argv[1])) as pool:
-    done = list(pool.map(one, asks))
+done = []
+for part in (
+    "train",
+    "dev",
+    "golden",
+):  # one after the other: what a model is judged on comes after what it learns from
+    with ThreadPoolExecutor(int(sys.argv[1])) as pool:
+        done += pool.map(one, [a for a in asks if a["part"] == part])
+if os.environ["ROUND"] == "2":
+    with open("/kaggle/working/parts.json", "w") as f:
+        json.dump({a["run"]: a["part"] for a in asks}, f)
 print(len(asks), "asked in", round(time.time() - t), "s:", {k: done.count(k) for k in sorted(set(done))})
 
 # %%
@@ -736,8 +769,9 @@ if PART == "both":
 if PART != "agent" and PORTS:
     at_once = str(SHORT[0] * 2 if GPUS or SCRIPT else 2)
     more = {} if GPUS or SCRIPT else {"CPU": "1"}
+    more |= {"ROUND": str(ROUND), "LATE": str(LATE), "EXAM": " ".join(EXAM)}
     if follow([PY, f"{W}/dialogues.py", str(FOLLOWUPS), str(SEED), at_once, str(WRITING * 60)], **more):
-        follow([f"{W}/dm/bin/python", f"{W}/rewrites.py", at_once], W / "documind", **DM)
+        follow([f"{W}/dm/bin/python", f"{W}/rewrites.py", at_once], W / "documind", **DM, ROUND=str(ROUND))
 time.sleep(5)
 for g in (gateway, gateway2):
     g.terminate()

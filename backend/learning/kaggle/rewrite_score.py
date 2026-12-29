@@ -10,7 +10,8 @@
 # anyone could do), and one that is wrong on purpose and always repeats the first question of the chat. If that one does
 # nearly as well as the teacher, the exam can't tell whether a follow-up was understood, and no result counts.
 #
-# `PART` is `dev`, or `golden`: goldens are read once for each candidate, after the plan is in the ledger. All data is
+# `PART` is `dev`, or `train`, to choose lessons among several rewrites of a training question (ADR-0027), or `golden`:
+# goldens are read once for each candidate, after the plan is in the ledger. All data is
 # synthetic. Runs on a free CPU machine, where the goldens take hours: with the output of an earlier run attached,
 # what that one already searched is not searched again. Its summary names the answers it scored by their hash, so no
 # model can pass on another's scores.
@@ -48,7 +49,8 @@ def only(name):
     return next(iter(found.values()))
 
 
-TALKS, ROWS = only("dialogues.jsonl"), only(f"{PART}.jsonl")
+# each training question has a conversation of its own, which ends with it and has a note
+TALKS, ROWS = only("endings.jsonl" if PART == "train" else "dialogues.jsonl"), only(f"{PART}.jsonl")
 DATASET = json.loads((ROWS.parent / "dataset.json").read_text())["id"]
 answered = {p.name for p in FILES if p.name.startswith(f"{PART}-") and p.suffix == ".jsonl"} - {f"{PART}-scores.jsonl"}
 MODELS = {n.removeprefix(f"{PART}-").removesuffix(".jsonl"): only(n) for n in sorted(answered)}
@@ -89,7 +91,9 @@ from distill_learning.rewrite import Judge, latest_message, question_of, reply_t
 dialogues = {d["id"]: d for d in map(json.loads, open(TALKS, encoding="utf-8"))}
 rows = [json.loads(line) for line in open(ROWS, encoding="utf-8")]
 said = {m: {a["request_id"]: a["text"] for a in map(json.loads, open(p, encoding="utf-8"))} for m, p in MODELS.items()}
-said["teacher"] = {r["request_id"]: reply_text(r["reply"]) for r in rows}
+said["teacher"] = {
+    r["request_id"]: r["completion"][-1]["content"] if PART == "train" else reply_text(r["reply"]) for r in rows
+}
 wanted = {r["request_id"] for r in rows}
 short = {m: len(wanted - set(s)) for m, s in said.items() if wanted - set(s)}
 if short:
@@ -98,6 +102,8 @@ if short:
 
 def talk_of(row):
     """The conversation, and which of its follow-ups this is, from 0."""
+    if PART == "train":
+        return dialogues[row["run_id"]], len(dialogues[row["run_id"]]["leans"]) - 1
     talk, _, turn = row["run_id"].rpartition("-")
     return dialogues[talk], int(turn) - 1
 
