@@ -8,9 +8,10 @@ answer is to run the same command again.
 from __future__ import annotations
 
 import json
+import math
 import time
 from collections import defaultdict
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -29,6 +30,10 @@ UTF16 = (b"\xff\xfe", b"\xfe\xff")
 
 class Stopped(Exception):
     """Why it didn't get to the end, in words for the person who ran it."""
+
+
+class TooLarge(Exception):
+    """Something on the way takes less at a time."""
 
 
 @dataclass(slots=True)
@@ -71,19 +76,36 @@ def send_file(
     pause: Callable[[float], None] = time.sleep,
 ) -> Tally:
     """Raises `Stopped` when it can't go on. What was sent until then is safe."""
-    places = sorted(_places(path), key=lambda p: (p.at, p.line))
-    url = f"{base_url.rstrip('/').removesuffix('/v1')}/v1/ingest/jsonl"
+    if not (api_key.isascii() and api_key.isprintable()):  # httpx would raise, and quote it
+        raise Stopped("The app's key has a sign that no key has, such as a curly quote or a line break. Copy it again.")
+    try:
+        url = httpx.URL(f"{base_url.rstrip('/').removesuffix('/v1')}/v1/ingest/jsonl")
+    except (httpx.InvalidURL, UnicodeError) as e:
+        raise Stopped("That is no address. One looks like https://distill.example.com") from e
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/x-ndjson"}
     tally = Tally()
+    places = sorted(_fit(_places(path), tally), key=lambda p: (p.at, p.line))
+    total = tally.lines + len(places)
     with http or httpx.Client(timeout=httpx.Timeout(ANSWER_S, connect=10.0)) as client, path.open("rb") as f:
-        for batch in _batches(places, tally):
-            lines = [_read(f, p) for p in batch]
+        known = False  # whether this server ever answered
+        for whole in _batches(places):
+            parts = [whole]
+            while parts:
+                batch = parts.pop(0)
+                body = b"\n".join(_read(f, p) for p in batch)
 
-            def post(body: bytes = b"\n".join(lines)) -> httpx.Response:
-                return client.post(url, content=body, headers=headers)
+                def post(body: bytes = body) -> httpx.Response:
+                    return client.post(url, content=body, headers=headers)
 
-            _count(tally, batch, *_until_done(post, pause, said, known=tally.lines > 0))
-            said(f"{tally.lines:,} of {len(places):,} lines")
+                try:
+                    _count(tally, batch, *_until_done(post, pause, said, known))
+                except TooLarge:
+                    if half := len(batch) // 2:
+                        parts[:0] = [batch[:half], batch[half:]]
+                    else:
+                        _refuse(tally, batch[0], "longer than a server on the way takes")
+                known = True
+                said(f"{tally.lines:,} of {total:,} lines")
     return tally
 
 
@@ -100,7 +122,8 @@ def _places(path: Path) -> Iterator[Place]:
 
 
 def _when(line: bytes) -> float:
-    """0 for a line that can't be read: the server will say what is wrong with it."""
+    """0 for a line that can't be read: the server will say what is wrong with it. NaN comes out as it is, and must not
+    get among the others: nothing is before or after it, so they would no longer be in order."""
     try:
         at = json.loads(line.decode("utf-8-sig"))["at"]
         return float(at) if isinstance(at, int | float) else datetime.fromisoformat(at).timestamp()
@@ -108,13 +131,24 @@ def _when(line: bytes) -> float:
         return 0.0
 
 
-def _batches(places: list[Place], tally: Tally) -> Iterator[list[Place]]:
-    batch: list[Place] = []
+def _refuse(tally: Tally, p: Place, why: str) -> None:
+    tally.lines += 1
+    tally.refused[f"{why}, so it was not sent"].append(p.line)
+
+
+def _fit(places: Iterable[Place], tally: Tally) -> Iterator[Place]:
     for p in places:
         if p.size > BYTES:
-            tally.lines += 1
-            tally.refused[f"longer than {BYTES:,} bytes, so it was not sent"].append(p.line)
-            continue
+            _refuse(tally, p, f"longer than {BYTES:,} bytes")
+        elif not math.isfinite(p.at):
+            _refuse(tally, p, "`at` is not a time")
+        else:
+            yield p
+
+
+def _batches(places: list[Place]) -> Iterator[list[Place]]:
+    batch: list[Place] = []
+    for p in places:
         if batch and (len(batch) == LINES or sum(b.size for b in batch) + p.size > BYTES):
             yield batch
             batch = []
@@ -140,14 +174,17 @@ def _until_done(
     while True:
         try:
             r = post()
-        except httpx.TransportError as e:
-            why = f"the server can't be reached ({type(e).__name__})"
+        except (httpx.RequestError, UnicodeError) as e:  # the second: a name that no server can have
+            what = "its answer can't be read" if isinstance(e, httpx.DecodingError) else "the server can't be reached"
+            why = f"{what} ({type(e).__name__})"
             if not known:
-                raise Stopped(f"Nothing was sent, {why}") from e
+                raise Stopped(f"It stopped at the first lines, {why}") from e
         else:
             known, answer = True, _object(r)
             if r.status_code == 200 and "kept" in answer:
                 return (*answers, answer)
+            if r.status_code == 413:
+                raise TooLarge
             why = f"it answered {r.status_code}: {_message(answer)}"
             if r.status_code not in AGAIN:
                 raise Stopped(f"Distill did not take the lines, {why}")

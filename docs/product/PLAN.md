@@ -310,7 +310,7 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] K5 weekly report
 - [ ] C7/B5 retention + deletion + privacy page (retention, deletion and its report done 26 Dec 2026; DocuMind's page needs one more sentence before a model learns from real records)
 - [ ] C2 spans and `run.tool`, which need a place on the server (Python and TypeScript SDKs, OTLP/JSONL ingest done 26 Dec 2026)
-- [ ] B6 Agent Skill + docs
+- [ ] B6 Agent Skill + docs (both written 28 Dec 2026; the exam is still to come: fresh agents that have only the skill connect sample apps)
 - [ ] U2 trace explorer
 - [ ] U5 opportunity board
 - [ ] B7 WebMCP (P2)

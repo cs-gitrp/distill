@@ -96,6 +96,12 @@ async def stored(run: str):
     return {"calls": calls, "outcome": {kind: json.loads(value) for kind, value in outcome.items()}}
 
 
+@model.get("/window/nameless")
+async def nameless():
+    with duckdb.connect(DB) as db:
+        return db.execute("SELECT count(*) FROM requests WHERE run_id IS NULL OR run_id[1:2] = 's_'").fetchone()[0]
+
+
 @model.post("/window/codes")
 async def codes(request: Request):
     return [Coder(CODES).code(kind, "t", plain_id(raw)) for kind, raw in await request.json()]
@@ -128,7 +134,8 @@ def nobody(text):
 
 model_url, *model_server = serve(model)
 app = App("t", "a", f"{model_url}/v1", "upstream-key", Keep.CONTENT)
-settings = Settings({key_digest(KEY): app}, CODES)
+dead = App("t", "dead", "http://127.0.0.1:1/v1", "upstream-key", Keep.OFF)  # its provider can't be reached
+settings = Settings({key_digest(KEY): app, key_digest("dk_dead"): dead}, CODES)
 readers = Settings({key_digest(READER): App("t", "a", "", "")}, b"")
 gateway_url, *gateway_server = serve(build(settings, DB, nobody, readers=readers))
 print(json.dumps({"url": gateway_url, "key": KEY, "reader": READER, "model": model_url}), flush=True)

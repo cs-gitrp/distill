@@ -1,0 +1,10 @@
+[
+  {"what": "a run for each call", "red": ["one_run_per_work"],
+   "change": [["app/assistant.py", "headers = headers | {", "headers = distill.run(\"x\").headers | {"]]},
+  {"what": "no word of a failed deletion", "red": ["deletion_is_honest"],
+   "change": [["app/main.py", "raise HTTPException(503, \"Not everything could be deleted. Please try again later\") from e", "print(e)"]]},
+  {"what": "no fallback", "red": ["works_when_down"],
+   "change": [["app/assistant.py", ", fallback=Fallback(PROVIDER, PROVIDER_KEY)", ""]]},
+  {"what": "thumbs the wrong way round", "red": ["outcome_reaches_run"],
+   "change": [["app/main.py", "\"up\" if said.up else \"down\"", "\"down\" if said.up else \"up\""]]}
+]

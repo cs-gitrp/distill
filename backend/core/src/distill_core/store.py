@@ -444,6 +444,7 @@ class TraceStore:
             SELECT coalesce(run_id, request_id) AS id, min(started_at) AS began,
                 CASE WHEN count(total_ms) = count(*)
                     THEN max(started_at + total_ms / 1000) - min(started_at) END AS took_s, count(*) AS calls,
+                bool_or(run_id IS NOT NULL) AS in_a_run,
                 count(*) FILTER (NOT completed OR status <> 200) AS failed,
                 list(task ORDER BY started_at, request_id) FILTER (task IS NOT NULL) AS tasks,
                 list(route ORDER BY started_at, request_id) AS routes,
@@ -465,7 +466,11 @@ class TraceStore:
         sql = """
             SELECT r.request_id AS id, r.started_at AS at, r.task, r.endpoint, r.model, r.route, r.status, r.completed,
                 r.streamed, r.total_ms, r.first_word_ms, r.overhead_ms, r.input_tokens, r.output_tokens, r.shadow_of,
-                r.no_text, q.display AS request, a.display AS reply, q.tags AS request_tags, a.tags AS reply_tags
+                r.no_text, q.display AS request, a.display AS reply, q.tags AS request_tags, a.tags AS reply_tags,
+                r.run_id IS NOT NULL AS in_a_run, r.user_code IS NOT NULL AS of_user,
+                r.conversation_code IS NOT NULL AS of_conversation,
+                (SELECT count(DISTINCT s.source_code) FROM sources s
+                 WHERE s.tenant = r.tenant AND s.request_id = r.request_id) AS documents
             FROM requests r
             LEFT JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
             LEFT JOIN texts a ON a.request_id = r.request_id AND a.tenant = r.tenant AND a.side = 'reply'

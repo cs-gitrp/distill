@@ -1,0 +1,20 @@
+{
+  "name": "orders",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22.18" },
+  "scripts": {
+    "start": "node src/server.ts",
+    "test": "node --test tests/app.test.ts",
+    "types": "tsc"
+  },
+  "dependencies": {
+    "distill-sdk": "0.0.0",
+    "openai": "^7.82.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.19.0",
+    "typescript": "^5.9.3"
+  }
+}

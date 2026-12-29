@@ -1,6 +1,7 @@
 """Langfuse exports, made up in the shapes its documentation gives, turned into lines."""
 
 import json
+import math
 
 import pytest
 from distill_sdk.__main__ import main
@@ -120,6 +121,92 @@ def test_an_answer_is_what_the_export_says_and_no_more(turn):
     assert lines[7]["request"]["tools"] == tools and lines[7]["task"] == "p"
     assert lines[8]["response"]["usage"] == {} and "user" not in lines[8]
     assert report.rewritten == 1 and "1 of the lines name no user" in str(report)
+
+
+@pytest.mark.parametrize(
+    ("said", "usage"),
+    [
+        ({"usageDetails": {"input": "60", "input_cached_tokens": "40", "output": "10"}}, (100, 10)),
+        ({"usageDetails": {"input": 60.0, "output": 10.0}}, (60, 10)),
+        ({"usageDetails": {}, "usage": {"input": 60, "output": 10, "unit": "TOKENS"}}, (60, 10)),
+        ({"usageDetails": {}, "promptTokens": 60, "completionTokens": 10}, (60, 10)),
+        ({"usageDetails": {"prompt_tokens": 60, "completion_tokens": 10}}, (60, 10)),
+        ({"usageDetails": {"promptTokens": 60, "completionTokens": 10}}, (60, 10)),
+        ({"usageDetails": {"input": 60, "input_cost": 7, "output": 10, "outputCost": "3"}}, (60, 10)),
+        ({"usageDetails": {"input": 60}, "usage": {"output": 10}}, (60, 10)),
+        ({"usageDetails": {"input": 0, "output": 0}, "usage": {"input": 9, "output": 9}}, (0, 0)),
+        ({"usageDetails": {}, "usage": {"input": 600, "output": 100, "unit": "CHARACTERS"}}, ()),
+        ({"usageDetails": {"input_cost": 7, "output_cost": 3}}, ()),
+        ({"usageDetails": {"input": "many", "output": True}, "usage": None}, ()),
+        ({"usageDetails": None}, ()),
+    ],
+)
+def test_tokens_are_counted_wherever_an_export_has_them(turn, said, usage):
+    lines, report = turn(json.dumps([ASKED_FOR | said, ASKED_FOR]))
+    assert lines[0]["response"]["usage"] == dict(zip(("prompt_tokens", "completion_tokens"), usage, strict=False))
+    assert ("1 of the lines do not say how many tokens they took" in str(report)) == (not usage)
+
+
+def test_settings_and_calls_of_every_age(turn):
+    shape = {"type": "json_schema", "json_schema": {"name": "a", "schema": {}}}
+    pick = {"type": "function", "function": {"name": "find"}}
+    old = {"name": "find", "arguments": '{"a": 1}'}
+    choice = {"message": {"content": None, "function_call": old}, "finish_reason": "function_call"}
+    lines, report = turn(
+        json.dumps(
+            [
+                ASKED_FOR | {"modelParameters": {"response_format": json.dumps(shape), "tool_choice": "auto"}},
+                ASKED_FOR | {"input": {"messages": ASKED, "response_format": shape, "tool_choice": pick, "seed": 1}},
+                ASKED_FOR | {"modelParameters": {"response_format": "", "tool_choice": 3, "temperature": math.nan}},
+                ASKED_FOR | {"input": {"messages": ASKED, "functions": [{"name": "find"}]}},
+                ASKED_FOR | {"output": {"role": "assistant", "content": None, "function_call": old}},
+                ASKED_FOR | {"output": {"choices": [choice]}},
+                ASKED_FOR | {"output": {"content": "Yes."}},
+                ASKED_FOR | {"output": {"content": "Yes.", "score": 3}},
+            ]
+        )
+    )
+    asked, said = [x["request"] for x in lines], [x["response"]["choices"][0] for x in lines]
+    assert (asked[0]["response_format"], asked[0]["tool_choice"]) == (shape, "auto")
+    assert (asked[1]["response_format"], asked[1]["tool_choice"], asked[1]["seed"]) == (shape, pick, 1)
+    assert asked[2].keys() == {"model", "messages"} and asked[3]["tools"] == [pick]
+    call = {"id": "call_1", "type": "function", "function": old}
+    assert said[4]["message"] == {"role": "assistant", "tool_calls": [call]} and said[4] == said[5]
+    assert said[4]["finish_reason"] == "tool_calls" and said[6]["message"] == {"role": "assistant", "content": "Yes."}
+    assert said[7]["message"]["content"] == '{"content": "Yes.", "score": 3}' and report.rewritten == 1  # data
+
+
+@pytest.mark.parametrize("damaged", [[1], [3, 5], [*range(2, 14)]])
+def test_lines_that_can_not_be_read_are_named(tmp_path, capsys, damaged):
+    bad = [b'{"id": "o', b'{"id": "\xff"}', b"3", b"<html>"]
+    good = json.dumps(ASKED_FOR).encode()
+    export, out = tmp_path / "e.jsonl", tmp_path / "calls.jsonl"
+    export.write_bytes(b"\n".join(bad[n % 4] if n in damaged else good for n in range(1, 16)))
+    assert main(["langfuse", str(export), "--out", str(out)]) == 0
+    named = ", ".join(map(str, damaged[:10])) + (", ..." if len(damaged) > 10 else "")
+    said = capsys.readouterr().err
+    assert f"{len(damaged)} lines of e.jsonl can't be read, and are left out (line {named})" in said
+    assert len(out.read_bytes().splitlines()) == 15 - len(damaged)
+
+
+def test_what_was_there_stays_when_it_fails(tmp_path, capsys):
+    export, out = tmp_path / "e.jsonl", tmp_path / "calls.jsonl"
+    out.write_bytes(b"old\n")
+    export.write_bytes(b'{"id": \n')
+    assert main(["langfuse", str(export), "--out", str(out)]) == 1 and "nothing in it" in capsys.readouterr().err
+    assert main(["langfuse", str(tmp_path / "none.json"), "--out", str(out)]) == 1
+    assert out.read_bytes() == b"old\n" and sorted(p.name for p in tmp_path.iterdir()) == ["calls.jsonl", "e.jsonl"]
+    export.write_text(json.dumps(ASKED_FOR), encoding="utf-8")
+    assert main(["langfuse", str(export), "--out", str(out)]) == 0 and b"old" not in out.read_bytes()
+
+
+def test_the_export_is_never_written_over(tmp_path, capsys):
+    export = tmp_path / "e.json"
+    export.write_text(json.dumps([ASKED_FOR]), encoding="utf-8")
+    (tmp_path / "sub").mkdir()
+    for same in (export, tmp_path / "sub" / ".." / "e.json"):
+        assert main(["langfuse", str(export), "--out", str(same)]) == 1
+        assert "written over" in capsys.readouterr().err and json.loads(export.read_bytes()) == [ASKED_FOR]
 
 
 def test_the_command_writes_what_any_terminal_leaves_alone(tmp_path, capsysbinary):

@@ -1,0 +1,10 @@
+[
+  {"what": "a new client for the last step without Distill", "red": ["every_call_through"],
+   "change": [["src/assistant.ts", "await openai.chat", "await (step > 1 ? new OpenAI(provider) : openai).chat"]]},
+  {"what": "one run for everybody", "red": ["runs_apart"],
+   "change": [["src/assistant.ts", "    const stream = await openai.chat.completions.create({", "    const stream = await openai.withOptions({ defaultHeaders: { \"X-Distill-Run\": \"same\" } }).chat.completions.create({"]]},
+  {"what": "a deletion that fails is only logged", "red": ["deletion_is_honest"],
+   "change": [["src/server.ts", "      return false;\n", ""], ["src/server.ts", "    if (!everywhere) return send(response, 202, { deleted: true, note: \"Copies of it follow\" });\n", ""]]},
+  {"what": "the whole text at the end", "red": ["not_slower"],
+   "change": [["src/server.ts", "(text) => line({ type: \"text\", text }));", "() => {}).then((all) => { line({ type: \"text\", text: all }); return all; });"]]}
+]

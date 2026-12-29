@@ -188,13 +188,16 @@ def _summary(r: Mapping[str, Any]) -> dict[str, Any]:
         "input_tokens": r["input_tokens"],
         "output_tokens": r["output_tokens"],
         "with_text": r["with_text"],
-        "put_together": put_together(r["id"]),
+        "put_together": put_together(r["id"], r["in_a_run"]),
         "outcome": _read_outcome(r["outcome"]),
     }
 
 
-def put_together(run_id: str) -> str:
-    """Whether the app said which calls belong together, or the stitcher worked it out."""
+def put_together(run_id: str, in_a_run: bool) -> str:
+    """Whether the app said which calls belong together, or the stitcher worked it out. A call that nothing
+    is known of stays alone."""
+    if not in_a_run:
+        return "one call by itself"
     return "worked out" if run_id.startswith("s_") else "told by the app"
 
 
@@ -221,7 +224,7 @@ def told(run_id: str, rows: Iterable[Mapping[str, Any]], prices: Prices, now: fl
         "id": run_id,
         "at": when(start),
         "took_s": round(max(ends, default=start) - start, 3) if len(ends) == len(steps) else None,
-        "put_together": put_together(run_id),
+        "put_together": put_together(run_id, any(r["in_a_run"] for r in rows)),
         "input_tokens": _sum(s["input_tokens"] for s in steps),
         "output_tokens": _sum(s["output_tokens"] for s in steps),
         "provider_usd": _sum(s["provider_usd"] for s in steps),
@@ -262,6 +265,8 @@ def _call(r: Mapping[str, Any], start: float, now: float, prices: Prices, earlie
         "small_model": r["route"].partition(":")[2] or None,
         "status": r["status"],
         "completed": r["completed"],
+        # whether the app said whose it is. Without that no deletion could find it, so its text isn't kept
+        "said": {"user": r["of_user"], "conversation": r["of_conversation"], "documents": r["documents"]},
         "input_tokens": used_in,
         "output_tokens": used_out,
         "provider_usd": usd,

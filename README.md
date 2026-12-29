@@ -81,6 +81,7 @@ They describe the whole product; "Built" and "Planned" lines say which part exis
 | [PLAN.md](docs/product/PLAN.md) | 74 day-level steps in 10 phases, the 60-second demo first (day 18), tick boxes, milestones, what Chandan does, open questions |
 | [EVALS.md](docs/product/EVALS.md) | Every metric, pre-registered pass bars, the non-inferiority rule and sample sizes, judges, tau2/BFCL protocol, CI gates |
 | [DATA.md](docs/product/DATA.md) | Every dataset, model, teacher, dependency and API with licence and production implications |
+| [Connecting an app](docs/guide/README.md) | For users: the two SDKs, plain headers, a server to try, and a guide that a coding agent can follow |
 | [DEFENSE.md](docs/product/DEFENSE.md) | 30-second pitch, original vs reused, the 15 hardest questions with answers, numbers to fill, what failed, glossary |
 | [DESIGN.md](docs/product/DESIGN.md) | Visual identity (two creatures made of beads, at true scale), the pages, motion, every state |
 | [adr/](adr/) | 0001 tutor ladder · 0002 student choice · 0003 trace store · 0004 gateway language · 0005 human approval · 0006 cheapest first · 0007 prototype host · 0008 what an approval covers · 0009 an exam that catches a wrong model · 0010 the agent harness |

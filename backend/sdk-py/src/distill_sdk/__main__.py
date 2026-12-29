@@ -17,11 +17,13 @@ import contextlib
 import json
 import os
 import sys
-from collections.abc import Sequence
+from collections.abc import Iterator, Sequence
 from pathlib import Path
+from typing import BinaryIO
+from uuid import uuid4
 
 from distill_sdk.importing import Stopped, send_file
-from distill_sdk.langfuse import Report, turned
+from distill_sdk.langfuse import NoExport, Report, turned
 
 
 def main(args: Sequence[str] | None = None) -> int:
@@ -41,8 +43,8 @@ def main(args: Sequence[str] | None = None) -> int:
         return _import(asked.file, asked.base_url) if asked.command == "import" else _langfuse(asked.export, asked.out)
     except OSError as e:
         return _sorry(f"{e.strerror}: {e.filename}")
-    except (UnicodeDecodeError, json.JSONDecodeError):
-        return _sorry("This is not an export in JSON or JSONL, in UTF-8.")
+    except NoExport:
+        return _sorry("This is not an export in JSON or JSONL, in UTF-8: nothing in it can be read.")
 
 
 def _import(file: Path, base_url: str) -> int:
@@ -59,13 +61,31 @@ def _import(file: Path, base_url: str) -> int:
 
 def _langfuse(exports: Sequence[Path], out: Path | None) -> int:
     report = Report()
-    with contextlib.ExitStack() as files:
-        to = files.enter_context(out.open("wb")) if out else sys.stdout.buffer
+    if out and out.exists() and any(out.samefile(e) for e in exports if e.exists()):
+        return _sorry("The export would be written over. Give --out another name.")
+    with _written(out) if out else contextlib.nullcontext(sys.stdout.buffer) as to:
         for line in turned(exports, report):
             to.write(json.dumps(line).encode() + b"\n")  # plain ASCII, so that no terminal can change a letter
         to.flush()
     _tell(str(report))
     return 0
+
+
+@contextlib.contextmanager
+def _written(out: Path) -> Iterator[BinaryIO]:
+    """Beside the file at first, and in its place only when all went well: whatever fails, what was there stays."""
+    out = out.resolve()  # a link stays one
+    if out.exists() and not out.is_file():  # such as a pipe
+        with out.open("wb") as f:
+            yield f
+        return
+    beside = out.with_name(f"{out.name}.{uuid4().hex[:8]}.part")
+    try:
+        with beside.open("xb") as f:
+            yield f
+        beside.replace(out)
+    finally:
+        beside.unlink(missing_ok=True)
 
 
 def _tell(text: str) -> None:

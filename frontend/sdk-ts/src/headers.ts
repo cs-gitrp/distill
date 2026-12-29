@@ -1,6 +1,7 @@
 /** What a call says about its run, written letter for letter as the Python SDK writes it: a deletion finds a record by
  * its id, so one id must not have two spellings. */
 
+/** A text or a whole number. Of an id that is an object, such as MongoDB's, `String(id)`. */
 export type Id = string | number | bigint;
 
 /** What a run is about. Text is only kept when it can be found again to be deleted, so a run has to name its user, its
@@ -19,23 +20,39 @@ const MOST_IDS = 4_000; // letters: servers on the way refuse a request whose he
 // What Python's strip() takes away. JavaScript's trim() takes a byte order mark too, and leaves the separators.
 const SPACE = /[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/;
 
-/** The headers for a run, and what is wrong with its ids, if anything. Then none is sent and the server keeps no text of
- * the run, because nobody could find it again to delete it. */
-export function saidOf(task: unknown, who: About): [Record<string, string>, string?] {
+/** The headers for a run. When something is wrong with its ids none is sent, and the server keeps no text of the run,
+ * because nobody could find it again to delete it. A task that can't be read costs only its name. */
+export function saidOf(task: unknown, who: About, warn: (message: string) => void): Record<string, string> {
   const name: Record<string, string> = {};
   try {
     name["X-Distill-Task"] = shown(String(task));
+  } catch {
+    warn(`distill: the task of a run can't be read (${kindOf(task)}), so it has none`);
+  }
+  try {
     const { user, conversation, sources } = who;
-    const [u, c] = [written(user), written(conversation)];
-    const ids = sources == null ? [""] : (one(sources) ? [sources] : [...(sources as Iterable<unknown>)]).map(written);
+    const [u, c] = [written("user", user), written("conversation", conversation)];
+    const listed = sources == null || one(sources) ? [sources] : [...(sources as Iterable<unknown>)];
+    const ids = listed.map((source) => written("sources", source));
     const s = ids.length ? ids.filter(Boolean).join(",") : "none";
-    if (u.length + c.length + s.length > MOST_IDS) return [name, "are too long to send"];
+    if (u.length + c.length + s.length > MOST_IDS) throw new NoIds("are too long to send");
     const said = { ...name, ...(u && { "X-Distill-User": u }), ...(c && { "X-Distill-Conversation": c }), ...(s && { "X-Distill-Sources": s }) };
     // "none" is the word for no documents, so one that is called that can't be named
     const all = u && c && s && !ids.includes("") && !ids.includes("none");
-    return [all ? { ...said, "X-Distill-Capture": "content" } : said];
+    return all ? { ...said, "X-Distill-Capture": "content" } : said;
   } catch (e) {
-    return [name, e instanceof NoId ? e.message : "can't be read"];
+    const why = e instanceof NoIds ? e.message : "can't be read";
+    warn(`distill: the ids of a run ${why}, so the server keeps no text of it`);
+    return name;
+  }
+}
+
+/** The name of its class or type, never what is in it. */
+function kindOf(it: unknown): string {
+  try {
+    return (typeof it === "object" && it?.constructor?.name) || typeof it;
+  } catch {
+    return typeof it;
   }
 }
 
@@ -51,16 +68,25 @@ export function quoted(text: string): string {
   return escaped.replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
 }
 
-class NoId extends Error {}
+class NoIds extends Error {}
 
-function written(raw: unknown): string {
+/** An id as a header carries it. */
+export function written(field: string, raw: unknown): string {
   if (raw == null) return "";
-  const text = String(raw);
-  // A forgotten `await` or `.id` would file everybody's calls under this one name
-  if (typeof raw === "object" ? text.startsWith("[object ") : !["string", "number", "bigint"].includes(typeof raw)) {
-    throw new NoId(`include something that is no id (${typeof raw})`);
+  let text = "";
+  try {
+    text = String(raw);
+  } catch {}
+  let kind = kindOf(raw);
+  let fits = ["string", "number", "bigint"].includes(typeof raw);
+  if (typeof raw === "object") {
+    // A forgotten `await` or `.id` would file everybody's calls under one name, and a list or an error is no name either
+    fits = !(!text || text.startsWith("[object ") || Symbol.iterator in raw || raw instanceof Error);
+  } else if (typeof raw === "number" && !Number.isSafeInteger(raw)) {
+    fits = false;
+    kind = "a number that isn't whole, or too long to be exact";
   }
-  if (Number.isNaN(raw)) throw new NoId("include something that is no id (NaN)");
+  if (!fits) throw new NoIds(`include something that is no id (${field}: ${kind})`);
   return quoted(strip(text));
 }
 

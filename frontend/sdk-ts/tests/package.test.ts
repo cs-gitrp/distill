@@ -53,14 +53,18 @@ test("installed from its file, it works with import and with require, and both k
     import { Distill } from "distill-sdk";
     const { Distill: Required } = createRequire(import.meta.url)("distill-sdk");
     const seen = [];
-    const fetch = async (url, init) => (seen.push(new Headers(init?.headers).get("x-distill-capture")), new Response());
+    const fetch = async (url, init) => (seen.push(new Headers(init?.headers)), new Response());
     const [a, b] = [Distill, Required].map((D) => new D("https://x.org", "dk", { fetch }));
     await a.run("t", { private: true }, () => b.run("u", () => b.fetch(b.baseURL + "/x")));
-    console.log(Distill === Required, seen);`,
+    const id = a.run("t", async function* (run) { await b.fetch(b.baseURL + "/x"); yield run.id; });
+    for await (const mine of id) console.log(mine === seen[1].get("x-distill-run"));
+    console.log(Distill === Required, seen[0].get("x-distill-capture"));`,
   );
-  assert.equal(run(folder, "both.mjs"), "false [ 'off' ]\n");
+  assert.equal(run(folder, "both.mjs"), "true\nfalse off\n");
   const uses = `import { Distill, type Run } from "distill-sdk";
-    const distill = new Distill("https://x.org", "dk", { fetch, waitUntil: (sent) => void sent });
+    const fallback = { baseURL: "https://api.x.org/v1", apiKey: "pk" };
+    const distill = new Distill("https://x.org", "dk", { fetch, fallback, waitUntil: (sent) => void sent });
+    distill.run("t", async function* () { yield 1; }) satisfies AsyncGenerator<number>;
     distill.run("t", { user: 7, sources: new Set(["a"]) }, async (run) => run.id) satisfies Promise<string>;
     distill.run("t", (run: Run) => run.outcome({ thumbs: "up" })) satisfies void;
     distill.fetch satisfies typeof fetch;
@@ -91,7 +95,7 @@ test("a page or a phone app gets a refusal and nothing else, and a server gets i
   for (const conditions of [["workerd", "worker", "browser"], ["edge-light", "browser"], ["node"]]) {
     const code = await bundled(conditions);
     assert.match(code, /from\s*"node:async_hooks"/);
-    assert.ok(gzipSync(code).length < 4_000, `${gzipSync(code).length} bytes`);
+    assert.ok(gzipSync(code).length < 7_000, `${gzipSync(code).length} bytes`);
   }
   assert.equal(JSON.parse(readFileSync(new URL("package.json", HERE), "utf8")).dependencies, undefined);
 });

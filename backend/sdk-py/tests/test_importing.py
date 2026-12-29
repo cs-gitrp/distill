@@ -108,7 +108,7 @@ def test_it_gives_up_when_nothing_moves(calls):
     assert importing.PATIENCE_S <= sum(waited) < importing.PATIENCE_S + importing.LONGEST_PAUSE_S
 
 
-@pytest.mark.parametrize("status", [401, 404, 413, 415])
+@pytest.mark.parametrize("status", [401, 404, 415])
 def test_what_waiting_does_not_cure_stops_at_once(calls, status):
     waited = []
     with pytest.raises(Stopped, match=str(status)):
@@ -122,6 +122,58 @@ def test_a_line_that_is_too_long_is_not_sent(calls, monkeypatch):
     tally = send(calls(*[line(n, note="x" * 300) for n in range(5)], line(9, note="x" * 2_000)), server)
     assert [len(b) for b in server.batches] == [2, 2, 1] and tally.kept == 5
     assert tally.refused == {"longer than 1,000 bytes, so it was not sent": [6]}
+
+
+def test_a_time_that_is_none_does_not_disturb_the_others(calls):
+    """`json.loads` takes NaN and 1e999, and nothing is before or after NaN: sorted with it, no order is left."""
+    odd = {4: b"NaN", 11: b"1e999", 17: b"-Infinity"}
+    lines = [
+        json.dumps(line(100 - n, at="?")).encode().replace(b'"?"', odd.get(n, b"%d" % (1_900_000_000 - n)))
+        for n in range(1, 21)
+    ]
+    server = Distill()
+    tally = send(calls(*lines), server)
+    assert server.batches == [[f"c{100 - n}" for n in range(20, 0, -1) if n not in odd]] and tally.kept == 17
+    assert tally.refused == {"`at` is not a time, so it was not sent": [4, 11, 17]} and tally.lines == 20
+
+
+@pytest.mark.parametrize("fits", [1, 7, 49])
+def test_a_proxy_that_takes_less_at_a_time_gets_less(calls, fits):
+    """Two of the lines are too long for it on their own. They are named, and the others arrive in their order."""
+    distill = Distill()
+
+    def proxy(request):
+        lines = [json.loads(x) for x in request.content.split(b"\n")]
+        too_large = len(lines) > fits or any("note" in x for x in lines)
+        return httpx.Response(413, text="<html>") if too_large else distill(request)
+
+    long = (20, 41)
+    path = calls(*[line(n) | ({"note": "x"} if n in long else {}) for n in range(1, 61)])
+    tally = send(path, proxy)
+    assert [i for batch in distill.batches for i in batch] == [f"c{n}" for n in range(1, 61) if n not in long]
+    assert tally.refused == {"longer than a server on the way takes, so it was not sent": [20, 41]}
+    assert (tally.lines, tally.kept) == (60, 58)
+
+
+def test_an_answer_that_is_broken_on_the_way(calls):
+    broken = httpx.Response(200, headers={"Content-Encoding": "gzip"}, stream=httpx.ByteStream(b"no gzip"))
+    with pytest.raises(Stopped, match="its answer can't be read"):
+        send(calls(line(1)), lambda r: broken)
+
+
+@pytest.mark.parametrize("key", ["dk_\u201csecret\u201d", "dk_secret\nX: y", "dk_secret\x00"])
+def test_a_key_that_no_header_can_hold_is_not_shown(calls, key):
+    with pytest.raises(Stopped, match="Copy it again") as e:
+        send_file(calls(line(1)), "https://d.example.com", key, [].append)
+    assert "secret" not in str(e.value)
+
+
+@pytest.mark.parametrize(
+    "url", ["https://[", "https://d.example.com:x", "https://xn--/", "https://" + "a" * 70 + ".com"]
+)
+def test_an_address_that_no_server_can_have(calls, url):
+    with pytest.raises(Stopped, match=r"no address|can't be reached"):
+        send_file(calls(line(1)), url, "dk", [].append)
 
 
 def test_files_as_windows_writes_them(calls, tmp_path):

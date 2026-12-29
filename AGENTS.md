@@ -6,6 +6,8 @@
   ruff, mypy, pytest, and the bar, GPU-ledger, link, ledger and evidence-card checks in `backend/tools/`. For
   `frontend/web`, run `npm test`, `npm run build` and `npm run types` there; for `frontend/sdk-ts`, `npm test`. CI also
   scans for secrets.
+- **The guide for coding agents** that connect an app is `skills/connect-distill`. Whoever changes an SDK, a header or a
+  route changes it too.
 - **Packages:** one per folder in `backend/` (`core/`, `gateway/`, `control/`, `learning/`, `engineer/`, `envs/`,
   `serving/`, `sdk-py/`, `mcp/`, `evals/`), each `src/distill_<name>`. `core` imports nothing else from this repo; everything may import `core`.
   `harness/` is `src/meridian_harness`: it will be shared with other projects, so it never imports anything of Distill's.

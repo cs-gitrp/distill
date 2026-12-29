@@ -115,14 +115,14 @@ test("when Distill is away, slow or broken, the app sees what it would see witho
   const gone = await fakeServer();
   gone.close();
   for (const [name, server] of [["away", gone], ["slow", await fakeServer({ takesMs: 400 })], ["broken", await fakeServer({ status: 500 })]] as const) {
-    const mine = new Distill(server.url, "dk", { warn: () => {}, timeoutMs: 100 });
+    const mine = new Distill(server.url, "dk");
     const ask = async (fetch: typeof globalThis.fetch) => {
       const openai = new OpenAI({ baseURL: mine.baseURL, apiKey: "dk", fetch, maxRetries: 1, timeout: 200 });
       const e = await openai.chat.completions.create({ model: "big", messages }).then(() => assert.fail(), (e: Error) => e);
       return [e.constructor.name, e.message, (e.cause as Error | undefined)?.message, server.asked.splice(0).length];
     };
     const without = await ask(fetch);
-    const within = await mine.run("t", async (run) => (run.outcome({ success: false }), await mine.flush(), server.asked.splice(0), ask(mine.fetch)));
+    const within = await mine.run("t", () => ask(mine.fetch));
     assert.deepEqual(within, without, name);
     if (name !== "away") server.close();
   }
@@ -139,10 +139,66 @@ test("an app that stops reading a stream is recorded as that", async () => {
 });
 
 test("what the server refuses is a warning in its own words", async () => {
-  distill.outcome("a-run", { score: 5 });
-  distill.outcome("a-run", { event: "Somebody's words" });
+  const wrong = new Distill(gateway.url, "dk_wrong", { warn: (m) => warned.push(m) });
+  wrong.outcome("a-run", { score: 1 });
+  await wrong.flush();
+  assert.match(warned.pop()!, /^distill: an outcome was not taken \(401\): .*Unknown Distill key/);
+});
+
+test("what an outcome may say is decided here as the server does it", async () => {
+  const events = ["ticket_reopened", "_", "A1", "a".repeat(40), "a".repeat(41), "", "1a", "a-b", "a b", "a.b", "é", "ſ", "K", "a\n", "class", "नमस्ते", "a\u200d", 7, ["a"]];
+  const cases: Record<string, unknown[]> = { event: events, score: [0, 1, 0.5, -0.1, 1.1, "1", true], success: [true, false, 0, "yes"], thumbs: ["up", "down", "UP", ""] };
+  for (const [kind, values] of Object.entries(cases)) {
+    for (const value of values) {
+      const run = `says-${JSON.stringify([kind, value])}`;
+      const body = JSON.stringify({ [kind]: value });
+      const headers = { Authorization: `Bearer ${gateway.key}` };
+      const { status } = await fetch(`${distill.baseURL}/runs/${encodeURIComponent(run)}/outcome`, { method: "POST", headers, body });
+      distill.outcome(`here-${run}`, { [kind]: value });
+      assert.equal(warned.splice(0).length, status === 200 ? 0 : 1, run);
+    }
+  }
   await distill.flush();
-  for (const warning of warned.splice(0, 2)) assert.match(warning, /not taken \(400\): .*0\.0 to 1\.0/);
+});
+
+test("every answer of the gateway has its mark, and then nobody else is asked", async () => {
+  const provider = await fakeServer();
+  const ask = async (key: string, path = "chat/completions", mine = distill) => {
+    const response = await mine.fetch(`${mine.baseURL}/${path}`, { method: "POST", headers: { Authorization: `Bearer ${key}` }, body: JSON.stringify({ model: "big", messages }) });
+    return [response.status, response.headers.get("x-distill-route"), response.headers.get("x-distill-error")];
+  };
+  const safe = new Distill(gateway.url, gateway.key, { warn: (m) => warned.push(m), fallback: { baseURL: provider.url, apiKey: "pk" } });
+  assert.deepEqual(await ask(gateway.key), [200, "original", null]);
+  assert.deepEqual(await ask(gateway.key, "embeddings"), [404, "original", null]); // which the made-up provider hasn't got
+  assert.deepEqual(await ask("dk_wrong"), [401, null, "invalid_api_key"]);
+  assert.deepEqual(await ask("dk_dead", "chat/completions", safe), [502, null, "upstream_unreachable"]); // Distill is there, its provider isn't
+  assert.equal(provider.asked.length, 0);
+  provider.close();
+});
+
+test("a private run that streams its answer leaves nothing behind", async () => {
+  const openai = new OpenAI({ baseURL: distill.baseURL, apiKey: gateway.key, fetch: distill.fetch });
+  const model = createOpenAICompatible({ baseURL: distill.baseURL, apiKey: gateway.key, fetch: distill.fetch, name: "d" })("big");
+  const words = (what: string) =>
+    async function* () {
+      for await (const chunk of await openai.chat.completions.create({ model: "big", stream: true, messages: [{ role: "user", content: what }] })) {
+        yield chunk.choices[0]?.delta.content ?? "";
+      }
+      const { textStream } = streamText({ model, prompt: "and more" });
+      yield* textStream;
+    };
+  const [asked, nameless] = [(await gateway.asked()).length, await gateway.nameless()];
+  const ids: string[] = [];
+  for (const secret of [true, false]) {
+    const who = { ...WHO, private: secret };
+    for await (const _ of distill.run("chat", who, (run) => (ids.push(run.id), words("secret")())));
+    const answer = distill.run("chat", who, (run) => (ids.push(run.id), new Response(ReadableStream.from(words("secret")()).pipeThrough(new TextEncoderStream()))));
+    assert.equal(await answer.text(), "You said: secret You said: and more ");
+  }
+  assert.equal((await gateway.asked()).length, asked + 8);
+  for (const id of ids.slice(2)) assert.deepEqual((await gateway.stored(id, 2)).calls.map(({ texts }) => texts), [2, 2]);
+  for (const id of ids.slice(0, 2)) assert.deepEqual(await gateway.stored(id, 0), { calls: [], outcome: {} });
+  assert.equal(await gateway.nameless(), nameless); // nor under no name at all
 });
 
 const tools = {
@@ -230,9 +286,7 @@ test("an id with any characters is the one the Python SDK sends, and a deletion 
       return run.id;
     });
     assert.equal((await gateway.stored(run)).calls[0]!.texts, 2);
-    const body = JSON.stringify({ kind: "user", id: id.replace(/\p{Surrogate}/gu, "?") });
-    const gone = await fetch(`${distill.baseURL}/forget`, { method: "POST", headers: auth, body });
-    assert.ok(((await gone.json()) as { removed: number }).removed >= 1, id);
+    assert.ok((await distill.forget({ user: id })) >= 1, id);
     assert.equal((await gateway.stored(run, 0)).calls.length, 0);
   }
 });
