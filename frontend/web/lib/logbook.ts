@@ -92,6 +92,7 @@ export function paths(text: string): { text: string; path?: string }[] {
 
 /** The entry's stored text with its sentence changed, the way a forger would. */
 export function forge(text: string, e: Entry, to: string): string {
+  if (to === headline(e)) return text; // nothing was changed: a result is shown in other words than it is stored
   const key = JSON.stringify(HEADLINE[e.kind]);
   return text.replace(`${key}:${JSON.stringify(e.body[HEADLINE[e.kind]])}`, () => `${key}:${JSON.stringify(to)}`);
 }

@@ -4,9 +4,10 @@ import { ball, Creature, girth, painter, rgb, type Draw, type Pointer, type Rgb,
 import { plain } from "@/lib/flat";
 import { Room, touches, type Box } from "@/lib/room";
 
-/** Millions of parameters: openai/gpt-oss-20b and Qwen/Qwen3.5-2B, from their files on Hugging Face. */
+/** Millions of parameters: openai/gpt-oss-20b and Qwen/Qwen3.5-0.8B, the one that sits the exam (ADR-0025), from their
+ *  files on Hugging Face. */
 export const BIG = 20_915;
-export const SMALL = 2_274;
+export const SMALL = 873;
 /** One bead has one size, so the small one's radius follows from the big one's. */
 export const SCALE = Math.sqrt(BIG / SMALL);
 
