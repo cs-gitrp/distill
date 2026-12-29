@@ -72,6 +72,20 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
   Simple one-call answers, which have no bar, went worse: 77 of 112. The cause is repaired since, and so is a worse one
   that this recording can't show; the score is of the version before.
 
+- The guide for coding agents (B6), scored once on 29 Dec 2026: **both bars missed**
+  ([bars](../../evals/bars/2026-12-29-phase8-b6-guide.json),
+  [results](../../results/2026-12-29-connect-guide.json)). Five fresh agents (claude-opus-5-6) each connected one small app
+  with only the guide, and hidden checks used the connected apps. 0 of 5 apps were whole (at least 4 were asked for), and 1
+  wrong line was about privacy (0 allowed). 68 of the 77 lines were right, 5 wrong, and 4 could not be judged, because
+  the untouched app that they compare with didn't start on our side.
+  Read by hand afterwards, all five wrong lines are mistakes of the checks: four wanted one name for a whole piece of work,
+  where the guide and the server let each step have its own, and one refused order numbers as sources though they were
+  real. That doesn't make them passes. A pass needs better checks, new agents and a new registration, and nobody but the
+  checks' author has judged these lines yet. The agents had also been given this repository's working rules, which mention
+  private conversations and deletions of another project; the task text leaves both out on purpose.
+  On 29 Dec at 13:26, before the first candidate started at 14:05, the guide's author ran a code-style check over the evals
+  folder that printed some lines of the hidden checks. The guide had been final since 11:17 and was not changed afterwards.
+
 **Checked by unit tests only:** the contamination guard.
 
 | Metric | Set | Ground truth | Pass bar (pre-registered) |

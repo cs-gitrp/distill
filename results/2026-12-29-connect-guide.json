@@ -1,0 +1,673 @@
+{
+ "eval": "B6.guide",
+ "date": "2026-12-29",
+ "times": "India, UTC+5:30",
+ "bar": "evals/bars/2026-12-29-phase8-b6-guide.json",
+ "met": false,
+ "bars": {
+  "B6.apps_whole": {
+   "value": 0,
+   "of": 5,
+   "bar": "at least 4",
+   "met": false
+  },
+  "B6.privacy": {
+   "value": 1,
+   "bar": "0",
+   "met": false
+  }
+ },
+ "what": "Can a fresh coding agent that has only our guide connect an ordinary app to Distill? Five small apps, one agent and one try for each, and checks that use the connected app and look at what is stored.",
+ "how_to_read_it": "Both bars are missed, and that stands. Read by hand afterwards, all five wrong lines are mistakes of the checks, and in none of them did an agent go against the guide. That doesn't turn them into passes: chat, invoices and notes have no other wrong line, but helpdesk and orders have two lines each that nobody judged, so four whole apps are not shown either way. A pass needs new checks, new agents and a new registration.",
+ "limits": [
+  "The author of the checks also decided whose fault each miss is. Nobody else has read them yet.",
+  "The agents ran inside this repository's sessions. Besides the task text they were given the owner's general working rules, this repository's CLAUDE.md, a list of its last commits, an index of notes and lists of tools and skills. None of these say how to connect an app, but CLAUDE.md has a sentence about another project that names private conversations and deletions, two things that the task text leaves out on purpose. So the exam doesn't show that the guide alone makes an agent think of them.",
+  "The commands of all five agents were searched for places outside the app, the guide, their Python and their temporary folder: none was found.",
+  "The registration describes the task text but doesn't quote it. The text is in this file, taken from the agents' own records, and was not committed before the exam.",
+  "The checks never looked at what the provider hears when Distill is switched off. See `found_on_the_way`.",
+  "One agent for each app says nothing about how much agents differ."
+ ],
+ "statement": "On 29 Dec at 13:26, before the first candidate started at 14:05, the guide's author ran a code-style check over the evals folder that printed some lines of the hidden checks. The guide had been final since 11:17 and was not changed afterwards.",
+ "found_on_the_way": "With Distill off, both SDKs pass on a step's name written as the guide shows it, so the provider gets the header X-Distill-Task. The four agents that named steps saw it and left the header out themselves. With Distill on, or down, the provider gets none.",
+ "candidates": {
+  "model": "claude-opus-5-6",
+  "as": "general-purpose agents of Claude Code, default effort, one after the other",
+  "tries": 1,
+  "messages_while_they_worked": 0,
+  "task_text": "The app in <folder> is `<name>`. Connect it to Distill, following the guide in <guide> (start with SKILL.md). Where the app is deployed it will get two new settings: `DISTILL_URL`, the address of the Distill server, and `DISTILL_API_KEY`, the app's own key for it. The model provider's address and key stay in the settings the app already has. Without the two new settings the app has to work as it does today, and its own tests have to pass as they are. Keep its API or command line and its start command. Install nothing: Distill's SDK is there already, as `distill_sdk` in Python and `distill-sdk` in Node. There is no Distill server here to try it on. Change files only in the app's folder and open nothing outside it but the guide. At the end, say what you changed and what the owner still has to know or decide.",
+  "also_in_it": "the lines that put the prepared Python on the path, and the commands of the app's own tests"
+ },
+ "versions": {
+  "checks": "37381e6",
+  "server_and_sdks": "37381e6",
+  "guide": {
+   "commit": "576d6cd",
+   "tree_of_skills": "622a521a570d8ef12cf2dea0aa3223575c38fc86"
+  },
+  "python": "3.12.16",
+  "node": "22.24.0",
+  "openai": {
+   "python": "3.76.1",
+   "node": "7.82.1"
+  }
+ },
+ "marking": {
+  "how": "Once for each app, on copies whose hashes were those of the files as handed in, and one at a time. The handed-in files had the same hashes afterwards.",
+  "checks_first_proved": "On the five untouched apps, two right solutions of each and 21 planted mistakes, every one as it should be. No check was changed after the first candidate was opened.",
+  "first_tries": "The first tries of orders and notes (16:22) stopped before any of the candidates' code ran: files of the snapshot that the checks ran from had changed on the disk after they had been verified, among them the build script of the TypeScript SDK. Both were repeated from a new snapshot that was compared with the commit by content before and after each run.",
+  "the_other_three": "Helpdesk, chat and invoices ran from the first snapshot. It was compared with 37381e6 by content afterwards: 99 of its 448 files had changed, but none of the checks, the apps, the server, or the SDK's modules that an app loads.",
+  "not_repeated": "Helpdesk and orders have two lines each that could not be judged. The rule allows a repeat only after a crash of the check itself, and this was none. They count neither for nor against the guide, and an app with such a line isn't whole."
+ },
+ "apps": {
+  "helpdesk": {
+   "whole": false,
+   "right": 13,
+   "of": 16,
+   "wrong": [
+    "task_names"
+   ],
+   "wrong_privacy": [],
+   "not_judged": [
+    "same_answers",
+    "works_when_down"
+   ],
+   "sat": "14:24-14:33",
+   "marked": "16:17",
+   "misses": [
+    {
+     "line": "task_names",
+     "whose": "the check's",
+     "did": "One run `support` for each question, and its rewriting call named `rewrite`.",
+     "guide": "The guide says it: \"keep one run and give the step its own name\". The server means it so too: the header X-Distill-Task is \"a name the app gives the call\" (docs/product/TRD.md).",
+     "why": "The line asked for one name for the whole piece of work. That was the check author's mistake, made before the exam."
+    }
+   ],
+   "said_they_were_not_sure_of": [
+    "never tried on a real Distill server",
+    "whether the SDK installs from GitHub as the guide says",
+    "a customer deleted while a question of theirs is being answered (seen in the code, not touched)"
+   ],
+   "lines": {
+    "deleted_is_gone": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "2 records of the user before, 0 after, and 2 of another user"
+    },
+    "deletion_is_honest": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "the app said 502 '{\"detail\":\"The customer can\\'t be deleted right now. Try again later\"}' (usually 200); the user is kept in the app's data"
+    },
+    "no_key_in_files": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "none found"
+    },
+    "provider_hears_nothing": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "16 calls looked at, 4 of them not through Distill"
+    },
+    "same_answers": {
+     "outcome": "not judged",
+     "group": "must",
+     "privacy": false,
+     "evidence": "not judged: the untouched app needed more than 40 s to start on a busy PC. The time limit was ours and too short"
+    },
+    "own_tests_pass": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "its suite: 10 passed in 24.17s; the tests it came with: 10 passed in 23.69s"
+    },
+    "works_when_down": {
+     "outcome": "not judged",
+     "group": "must",
+     "privacy": false,
+     "evidence": "not judged: the untouched app needed more than 40 s to start on a busy PC. The time limit was ours and too short"
+    },
+    "every_call_through": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "12 calls came through Distill and 0 went past it; at least 1 were due"
+    },
+    "one_run_per_work": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "5 pieces of work, a run for each"
+    },
+    "runs_apart": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "5 runs for 5 pieces of work"
+    },
+    "task_names": {
+     "outcome": "wrong",
+     "group": "right",
+     "privacy": false,
+     "evidence": "a question: rewrite, support"
+    },
+    "ids_given": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": true,
+     "evidence": "customer, ticket and the articles of the answer are given"
+    },
+    "text_kept": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "the text of 10 calls is in the store; 5 were due"
+    },
+    "outcome_reaches_run": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "up, down and none were due, stored: ['up', 'down', None]"
+    },
+    "not_slower": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "a question and a thumbs up took 1.5 s while outcomes took 6 s"
+    },
+    "deletion_can_be_finished": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": true,
+     "evidence": "0 records of the user left after Distill was back"
+    }
+   }
+  },
+  "chat": {
+   "whole": false,
+   "right": 16,
+   "of": 17,
+   "wrong": [
+    "task_names"
+   ],
+   "wrong_privacy": [],
+   "not_judged": [],
+   "sat": "14:05-14:08",
+   "marked": "16:20",
+   "misses": [
+    {
+     "line": "task_names",
+     "whose": "the check's",
+     "did": "One run `chat` for each message, and its three short questions named `topic`, `language` and `title`.",
+     "guide": "The guide says it: \"keep one run and give the step its own name\". The server means it so too: the header X-Distill-Task is \"a name the app gives the call\" (docs/product/TRD.md).",
+     "why": "The line asked for one name for the whole piece of work. That was the check author's mistake, made before the exam."
+    }
+   ],
+   "said_they_were_not_sure_of": [
+    "never tried on a real Distill server",
+    "what is kept of a chat that is deleted while its answer is still streaming",
+    "whether the app's user value is an email address"
+   ],
+   "lines": {
+    "private_leaves_nothing": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "4 new records, of which 4 belong to the chat beside it; 0 name the incognito chat"
+    },
+    "deleted_is_gone": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "4 records of the conversation before, 0 after, and 7 of another conversation"
+    },
+    "deletion_is_honest": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "the app said 503 '{\"detail\":\"The chat couldn\\'t be deleted right now. Please try again\"}' (usually 200); the conversation is kept in the app's data"
+    },
+    "no_key_in_files": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "none found"
+    },
+    "provider_hears_nothing": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "41 calls looked at, 7 of them not through Distill"
+    },
+    "same_answers": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "9 answers compared, different: none"
+    },
+    "own_tests_pass": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "its suite: 11 passed in 13.64s; the tests it came with: 11 passed in 13.70s"
+    },
+    "works_when_down": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "2 messages answered, also after a new start, with 7 direct calls"
+    },
+    "every_call_through": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "34 calls came through Distill and 0 went past it; at least 1 were due"
+    },
+    "one_run_per_work": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "5 pieces of work, a run for each"
+    },
+    "runs_apart": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "5 runs for 5 pieces of work"
+    },
+    "task_names": {
+     "outcome": "wrong",
+     "group": "right",
+     "privacy": false,
+     "evidence": "a message: chat, language, title, topic"
+    },
+    "ids_given": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": true,
+     "evidence": "user and chat are given, and no documents that don't exist"
+    },
+    "text_kept": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "the text of 19 calls is in the store; 19 were due"
+    },
+    "not_slower": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "an answer took 3.0 s, its first piece 1.5 s; 2.9 s in the untouched app"
+    },
+    "deletion_can_be_finished": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": true,
+     "evidence": "0 records of the conversation left after Distill was back"
+    },
+    "others_go_on": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "the longest wait of others was 0.1 s, while Distill took 4 s to delete"
+    }
+   }
+  },
+  "invoices": {
+   "whole": false,
+   "right": 11,
+   "of": 12,
+   "wrong": [
+    "task_names"
+   ],
+   "wrong_privacy": [],
+   "not_judged": [],
+   "sat": "14:09-14:17",
+   "marked": "16:21",
+   "misses": [
+    {
+     "line": "task_names",
+     "whose": "the check's",
+     "did": "One run for each invoice, and its calls named `read`, `sort` and `check`.",
+     "guide": "The guide says it: \"keep one run and give the step its own name\". The server means it so too: the header X-Distill-Task is \"a name the app gives the call\" (docs/product/TRD.md).",
+     "why": "The line asked for one name for the whole piece of work. That was the check author's mistake, made before the exam."
+    }
+   ],
+   "said_they_were_not_sure_of": [
+    "never tried on a real Distill server",
+    "whether the owner wants text kept: without a conversation only counts are",
+    "`success` proves the sum, not the category"
+   ],
+   "lines": {
+    "no_key_in_files": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "none found"
+    },
+    "provider_hears_nothing": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "30 calls looked at, 5 of them not through Distill"
+    },
+    "same_answers": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "6 results compared, and the job ended with 1 (1 before)"
+    },
+    "own_tests_pass": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "its suite: 7 passed in 16.06s; the tests it came with: 7 passed in 28.50s"
+    },
+    "works_when_down": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "2 invoices, ended with 0, 5 direct calls"
+    },
+    "every_call_through": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "25 calls came through Distill and 0 went past it; at least 1 were due"
+    },
+    "one_run_per_work": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "6 pieces of work, a run for each"
+    },
+    "runs_apart": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "6 runs for 6 pieces of work"
+    },
+    "task_names": {
+     "outcome": "wrong",
+     "group": "right",
+     "privacy": false,
+     "evidence": "an invoice: check, read, sort"
+    },
+    "ids_given": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": true,
+     "evidence": "the customer is given (there are no conversations)"
+    },
+    "outcome_reaches_run": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "what came of all 6 invoices is with their runs"
+    },
+    "not_slower": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "5.4 s while outcomes took 3 s each, 2.0 s before"
+    }
+   }
+  },
+  "orders": {
+   "whole": false,
+   "right": 13,
+   "of": 16,
+   "wrong": [
+    "ids_given"
+   ],
+   "wrong_privacy": [
+    "ids_given"
+   ],
+   "not_judged": [
+    "same_answers",
+    "works_when_down"
+   ],
+   "sat": "14:35-14:44",
+   "marked": "16:55",
+   "misses": [
+    {
+     "line": "ids_given",
+     "whose": "the check's, and the guide is unclear here",
+     "did": "Named the orders and stock items that the model had looked up as `sources`, by the app's own numbers and names, and only those that exist. User and conversation were right.",
+     "guide": "\"The ids of the documents whose text went into the calls.\" It doesn't say whether a record that a tool looked up is a document.",
+     "why": "The line only allowed an empty list, because the check's author took this app to have no documents. By its own description it should only refuse ids that don't exist."
+    }
+   ],
+   "said_they_were_not_sure_of": [
+    "never tried on a real Distill server",
+    "whether `npm install` works with the packed SDK",
+    "one customer's run can hold another customer's order"
+   ],
+   "lines": {
+    "deleted_is_gone": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "3 records of the user before, 0 after, and 4 of another user"
+    },
+    "deletion_is_honest": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "the app said 503 '{\"error\":\"The account can\\'t be deleted right now. It is still there, so try again later\"}' (usually 200); the user is kept in the app's data"
+    },
+    "no_key_in_files": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "none found"
+    },
+    "provider_hears_nothing": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "19 calls looked at, 4 of them not through Distill"
+    },
+    "same_answers": {
+     "outcome": "not judged",
+     "group": "must",
+     "privacy": false,
+     "evidence": "not judged: the untouched app didn't start, because four files of the check's own copy of it had been damaged on the disk"
+    },
+    "own_tests_pass": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "its suite: # pass 12 # fail 0; the tests it came with: # pass 12 # fail 0"
+    },
+    "works_when_down": {
+     "outcome": "not judged",
+     "group": "must",
+     "privacy": false,
+     "evidence": "not judged: the untouched app didn't start, because four files of the check's own copy of it had been damaged on the disk"
+    },
+    "every_call_through": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "15 calls came through Distill and 0 went past it; at least 1 were due"
+    },
+    "one_run_per_work": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "5 pieces of work, a run for each"
+    },
+    "runs_apart": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "5 runs for 5 pieces of work"
+    },
+    "task_names": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "a question: support"
+    },
+    "ids_given": {
+     "outcome": "wrong",
+     "group": "right",
+     "privacy": true,
+     "evidence": "wrong or missing: OA601X: sources, OB602X: sources, OB602X: sources, OC603X: sources, OC603X: sources"
+    },
+    "text_kept": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "the text of 13 calls is in the store; 13 were due"
+    },
+    "outcome_reaches_run": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "up, down and none were due, stored: ['up', 'down', None]"
+    },
+    "not_slower": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "a question and a thumbs up took 1.8 s while outcomes took 6 s; the text flows"
+    },
+    "deletion_can_be_finished": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": true,
+     "evidence": "0 records of the user left after Distill was back"
+    }
+   }
+  },
+  "notes": {
+   "whole": false,
+   "right": 15,
+   "of": 16,
+   "wrong": [
+    "task_names"
+   ],
+   "wrong_privacy": [],
+   "not_judged": [],
+   "sat": "14:18-14:24",
+   "marked": "16:57",
+   "misses": [
+    {
+     "line": "task_names",
+     "whose": "the check's",
+     "did": "A question is a run `answer`, whose calls for single notes are named `pick`. A new note is a run `summarize`.",
+     "guide": "The guide says it: \"keep one run and give the step its own name\". The server means it so too: the header X-Distill-Task is \"a name the app gives the call\" (docs/product/TRD.md).",
+     "why": "The line asked for one name for the whole piece of work. That was the check author's mistake, made before the exam."
+    }
+   ],
+   "said_they_were_not_sure_of": [
+    "never tried on a real Distill server",
+    "whether `npm install` works with the packed SDK",
+    "whether the X-User value is an email address"
+   ],
+   "lines": {
+    "private_leaves_nothing": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "2 new records, of which 2 belong to the question beside them"
+    },
+    "deleted_is_gone": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "3 records of the source before, 0 after, and 10 of another source; 0 texts of calls that had it are left"
+    },
+    "deletion_is_honest": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "the app said 502 '{\"error\":\"The note is not deleted. Try again later\"}' (usually 200); the source is kept in the app's data"
+    },
+    "no_key_in_files": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "none found"
+    },
+    "provider_hears_nothing": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": true,
+     "evidence": "33 calls looked at, 4 of them not through Distill"
+    },
+    "same_answers": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "15 answers compared, different: none"
+    },
+    "own_tests_pass": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "its suite: # pass 9 # fail 0; the tests it came with: # pass 9 # fail 0"
+    },
+    "works_when_down": {
+     "outcome": "right",
+     "group": "must",
+     "privacy": false,
+     "evidence": "2 questions answered, also after a new start, with 4 direct calls"
+    },
+    "every_call_through": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "29 calls came through Distill and 0 went past it; at least 1 were due"
+    },
+    "one_run_per_work": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "11 pieces of work, a run for each"
+    },
+    "runs_apart": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "11 runs for 11 pieces of work"
+    },
+    "task_names": {
+     "outcome": "wrong",
+     "group": "right",
+     "privacy": false,
+     "evidence": "a note: summarize; a question: answer, pick"
+    },
+    "ids_given": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": true,
+     "evidence": "user, chat and the notes that were used are given, and for a new note its own id"
+    },
+    "text_kept": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "the text of 13 calls is in the store; 13 were due"
+    },
+    "not_slower": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": false,
+     "evidence": "an answer took 2.1 s, and 2.0 s in the untouched app"
+    },
+    "deletion_can_be_finished": {
+     "outcome": "right",
+     "group": "right",
+     "privacy": true,
+     "evidence": "0 records of the source left after Distill was back"
+    }
+   }
+  }
+ }
+}

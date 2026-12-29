@@ -55,5 +55,8 @@ time limit of the first slice; what follows from that is in [ADR-0025](../adr/00
 
 `2026-12-28-documind-rewrite-rung-2.json`: better instructions for the untrained small model. **Missed.**
 
+`2026-12-29-connect-guide.json`: whether a coding agent with only our guide connects five small apps rightly.
+**Both bars missed.**
+
 `gpu-ledger.csv` has one row per Kaggle run, failed runs included. `gpu_hours` is the session's wall time with the
 accelerator attached (Kaggle bills the session, not the number of cards).
