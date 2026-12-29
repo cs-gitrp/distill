@@ -502,11 +502,11 @@ only. They keep the same rules:
   over plain http when Distill's address is https. An id is a text or a whole number (in Python also a UUID or an object
   with a `__str__` of its own). With anything else, such as a forgotten `await`, the run is sent without ids. Then, and
   with a document that has no id, it also says `metadata`, so the server keeps no text, whatever the app is set up for.
-- **Documents found during a run** (`run.add_sources(…)`, `run.addSources(…)`) are named by every call from there on, and
-  they add up; an empty list says that none was used until now. The calls before stay as they were sent: without sources
-  they are counts. In a run that has named some, or none, a document has to be named before the call that reads it: named
-  later, that call's text can't be found by it, and the SDK can't know. A run inside another names its own. What can't be
-  named keeps text out of the rest of the run, whatever is added later.
+- **Documents found during a run** (`run.add_sources(…)`, `run.addSources(…)`) are named by every call from there on,
+  and they add up; an empty list says that none was used until now. The calls before stay as they were sent: without
+  sources they are counts. Name a document before the call that reads it all the same: named later, a deletion still
+  takes that call with the rest of its run (§7.5), but until then nobody can see what the call was about. A run inside
+  another names its own. What can't be named keeps text out of the rest of the run, whatever is added later.
 - **When Distill can't be reached, calls to the model fail,** because they go through it. An app can give a `fallback`, its
   provider's address and its own key there. Then a call that got no answer (no connection, or a 502, 503 or 504 that
   Distill didn't write) goes straight to the provider, and so does everything in the next 30 seconds. After that one call
