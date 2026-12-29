@@ -38,4 +38,4 @@ echo "stopped in $((($(date +%s%N) - began) / 1000000)) ms"
 if docker run --rm "${common[@]}" -e DISTILL_KEEP_TEXT=0 -e DISTILL_APPROVER_KEY=one "$image" >/tmp/refused 2>&1; then
   echo "an app may approve itself" && exit 1
 fi
-grep -q "could approve itself" /tmp/refused && echo "an app's key is refused as the approver's"
+grep -q "so it could approve a model by itself" /tmp/refused && echo "an app's key is refused as the approver's"
