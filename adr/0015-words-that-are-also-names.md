@@ -253,6 +253,10 @@ Hinglish-TOP. In its test part alone, 258 of 5,845 lines were touched before and
 **What it costs.** Text in small letters with such a word in it is read twice. In English, words like "mark", "rock" and
 "echo" are hidden a little more often.
 
+**What the rules let through,** measured as above: of 10,000 full names 2 or fewer, as before; "Dancing Uncle" is new
+among them. The single names, the two recordings of app text and the half put aside have not been measured with this
+yet.
+
 **What is still open.** Nothing here helps the third bar: ordinary words are hidden as often as before, and most are
 Hindi. No rule about single words can fix that, only something that reads the sentence. A model that has read much
 Hinglish, asked whether a person stands in the gap where the word was, is being tried. Until a fourth set, written by
