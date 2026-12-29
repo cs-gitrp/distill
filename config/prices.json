@@ -18,6 +18,10 @@
   {"model": "gemini-3.1-flash-lite", "provider": "Google", "in": 0.25, "out": 1.50, "seen": "2026-12-26", "source": "https://aistudio.google.com/docs/pricing"},
   {"model": "gemini-3.5-flash-lite", "provider": "Google", "in": 0.30, "out": 2.50, "seen": "2026-12-26", "source": "https://aistudio.google.com/docs/pricing"}
  ],
+ "discounts_note": "What a provider takes off the price of text it has just read. `off` is a share of the price for `in`.",
+ "discounts": [
+  {"provider": "Groq", "models": ["openai/gpt-oss-20b", "openai/gpt-oss-120b"], "off": 0.5, "says": "There is a 50% discount for cached input tokens.", "but": "Groq tries to maximize cache hits, but this is not guaranteed.", "seen": "2026-12-29", "source": "https://console.groq.com/docs/prompt-caching"}
+ ],
  "machines": [
   {"used_for": "student", "machine": "NVIDIA T4 with 4 processors and 15 GB of memory", "provider": "Hugging Face, Spaces T4 small", "usd_per_hour": 0.40, "seen": "2026-12-25", "source": "https://huggingface.co/pricing"},
   {"used_for": "comparison", "machine": "NVIDIA T4, the card only", "provider": "Google Cloud, on demand", "usd_per_hour": 0.35, "seen": "2026-12-25", "source": "https://cloud.google.com/products/compute/pricing/accelerator-optimized"}
