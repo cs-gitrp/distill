@@ -17,3 +17,4 @@ date_utc,week,kernel,purpose,accelerator,gpu_hours,status,note
 2026-12-28,2026-W53,distill-rewrite-sft,"train the two students of the follow-up rewriter, the smaller one twice",T4 x2,0.58,complete,plan: ledger entry 7; 34.4 min on both cards
 2026-12-29,2026-W53,distill-rewrite-dev,"try both trained students on a card: speed, must-pass and development questions",T4 x2,0.25,complete,plan: ledger entry 7; 14.7 min on both cards
 2026-12-29,2026-W53,distill-claims-exam,the exam for claim checking,T4 x2,2.00,cancelled,"plan: ledger entry 8; hit its limit of 2 h with one checker still at work on the processor; Kaggle keeps nothing then, and no score was seen"
+2026-12-29,2026-W53,distill-round2,"record round two: 1,830 rewrites, exam about eight new documents (ADR-0027)",T4 x2,1.48,complete,
