@@ -2,8 +2,8 @@
 
 **For interviews.** Plain answers first, detail after. The present tense is only for what exists today; what is planned
 is said as planned. Numbers marked *(to fill)* come only from real runs in `results/`; never say a number that isn't
-there. On 25 Dec 2026 no small model has been trained on recorded work, so there is no saving and no quality result to
-quote.
+there. On 29 Dec 2026 the first small model has sat its exam and was turned down, so there is a quality result to quote and
+still no saving.
 
 ## 1. The 30-second pitch
 
@@ -52,13 +52,16 @@ high-volume: a 2-4B model that only does "rewrite this follow-up" may match a la
 cheap GPU or even a CPU, and is yours (no price changes, no rate limits, no data leaving). The answer is to be measured
 per slice, not argued.
 
-**2. "How do you know the small model is as good?"** I don't yet; no model has been through it. The test has four parts.
+**2. "How do you know the small model is as good?"** The first one isn't, and the test said so. It cost 16% of the original
+and was as quick, but it was 3.8 points behind (95% interval 1.3 to 6.4) and broke 4 of 36 cases that nobody may miss. On a demo it
+would have looked fine. The test has four parts.
 (a) Held-out work: the golden set is the newest calls, from other end users, never trained on. For the first slice those
-will be made-up conversations run through my real app. (b) A non-inferiority test: the lower end of the 95% interval of
+are made-up conversations run through my real app. (b) A non-inferiority test: the lower end of the 95% interval of
 (student − current) must be above −δ, with δ written in the ledger before training. (c) Must-pass cases must all pass,
 regardless of the average. (d) Then shadow and canary on live traffic with automatic rollback, which today notices
 answers the app can't read, errors and slowness, but not a well-formed wrong answer. If the golden set is too small to
-prove the margin, it says "can't tell yet" and won't promote. The rule is code, tested on simulated models. I can show
+prove the margin, it says "can't tell yet" and won't promote. The rule is code, tested on simulated models before it met
+a real one. I can show
 the sample-size table: proving a 3-point margin with 10% disagreement needs about 870 tasks.
 
 **3. "What about reward hacking?"** Expected, so it's designed for; no RL has run yet. The training judge and the
@@ -169,6 +172,8 @@ of full fine-tuning.)
 
 | Number | Value | Source file |
 |---|---|---|
+| First student, DocuMind's follow-up rewriter: quality | **turned down**: 74.1% against 78.0%, −3.8 points (−6.4 to −1.3), and 32 of 36 must-pass cases | `2026-12-29-documind-rewrite-e2d40fea1f81.json` |
+| The same: cost and time | 14.53 against 93.25 USD for a million questions (16%), on a machine that is always busy; 0.182 against 0.192 s for 95 of 100 | the same |
 | DocuMind headline: cost per agent task, before vs after (list price) | *(to fill)* | |
 | DocuMind quality change on promoted slices (with CI) | *(to fill)* | |
 | DocuMind frozen benchmark before vs after (once) | *(to fill)* | |
@@ -184,7 +189,7 @@ of full fine-tuning.)
 | People whose name is also a word, in small letters | 590 of 659 (89.5%): misses its bar of 95% | `2026-12-26-c4-names-that-are-words.json` |
 | The 2B student on a CPU, in 4 bits | reads 37.2 and writes 11.8 tokens a second, on Kaggle's machine | `2026-12-24-spike-a.json` |
 | Router: failure rate at α, share sent to student | *(to fill)* | |
-| GPU hours spent per promotion | *(to fill)* | |
+| GPU hours spent per promotion | no promotion yet; training, trying and examining the first student took 1.03 | `gpu-ledger.csv` |
 | CardioBot hard gates (numbers, invented facts, red flags, helpful) | *(to fill)* | |
 
 ## 5. What failed and why
@@ -199,6 +204,7 @@ One line per failure: what was tried, what happened, what changed.
 | 25 Dec 2026 | The first recording that got through, scrubbed | 6 of 534 prompts had words of the app's own instructions swapped, because "Authorized Provider" was taken for a person. The job refused the set, as it should | Words that nobody is called are no longer names. A list of them had to be checked against real people first: Lucky and Honey are words and names |
 | 25 Dec 2026 | The first GPU recording of DocuMind's traffic | 2.75 GPU hours and nothing recorded: the model ran on the processor, and nothing in the job checked | The job has to check the cards and its speed before it records anything |
 | 26 Dec 2026 | Giving a cached answer to a question in other words, by rules | No wrong answer in 1,260 near-misses. It found 14% of the rewordings I had written, and 1% of those written by somebody who didn't know the rules | Taken out again. A test set by the author of the rules had measured the author |
+| 29 Dec 2026 | The first student, a 0.8B trained on 929 of the original's rewrites | Cheap and quick, and turned down: 3.8 points behind and 4 of 36 must-pass cases broken. On the main question it gained 0.9 points over the same model untrained, which may be chance | It hands on questions like "is that a must?" as they came. In a third of such lessons its teacher had done the same. In the next round DocuMind's search decides what is a good lesson, and the exam gets new questions |
 
 ## 6. Explain it: glossary in plain words
 

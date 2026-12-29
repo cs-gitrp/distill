@@ -7,7 +7,7 @@ confirmed from a primary source yet; check the LICENSE file or model card before
 
 ## 1. Data Distill trains or evaluates on
 
-**In use:** the synthetic traffic (rehearsals only, no usable recording yet), DocuMind's test sets as an exclusion list,
+**In use:** the synthetic traffic (recorded on 26 Dec 2026), DocuMind's test sets as an exclusion list,
 the seeded PII set and spike A's chat set. **Planned:** the other rows. No trace of a real person has been taken in.
 
 | Data | Source / link | Licence | Size | Used for | Production implication |

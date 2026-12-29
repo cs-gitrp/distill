@@ -1,7 +1,7 @@
 # Distill: Evaluations
 
-**Status:** measured so far: the phase 0 spikes, the name models and the scrubber of 24 Dec (`results/`). No small model
-has been measured. Every other number here is a target · 25 Dec 2026 · Companion: [PRD](PRD.md) · [TRD](TRD.md) ·
+**Status:** what has been measured is in `results/`, and its [README](../../results/README.md) says what each file is. The
+first small model sat its exam on 29 Dec 2026 and was turned down (§9.1). Every number here without a source is a target · Companion: [PRD](PRD.md) · [TRD](TRD.md) ·
 [DATA](DATA.md)
 
 **Rules (from CardioSense and DocuMind, applied here):**
@@ -281,6 +281,29 @@ follow-up was understood, because any question on the conversation's subject mee
 are first tried on the development questions in the form they would run in. One that finds the exact answer less often than
 the raw question, or is too slow or too dear, is out. The rule is announced with the training, and the job that holds the
 goldens applies it. If nobody is left, the goldens stay closed and the result is `stopped`.
+
+**The first exam (29 Dec 2026): turned down.** 549 questions that nobody had seen, asked once
+([everything measured](../../results/2026-12-29-documind-rewrite-e2d40fea1f81.json), ledger entries 7 and 10).
+
+| | Original | Student | Same model, untrained | Difference (95% interval) | Bar | |
+|---|---|---|---|---|---|---|
+| Finds the right part of the document | 78.0% | 74.1% | 73.2% | −3.8 (−6.4 to −1.3) | surely above −3 | can't tell |
+| Finds the exact answer first (366 questions) | 47.8% | 42.6% | 40.4% | −5.2 (−9.1 at worst) | surely above −5 | can't tell |
+| Knows when an opinion is asked | 94.4% | 97.6% | 90.4% | +3.3 (+1.5 at worst) | surely above −5 | met |
+| Must-pass cases | | 32 of 36 | 25 of 36 | | all | **missed** |
+| Cost of a million questions | 93.25 USD | 14.53 USD | | 16% | at most a third | met |
+| Time, 95% within | 0.192 s | 0.182 s | | 95% | at most 110% | met |
+
+The two averages alone would have ended with "can't tell", and more questions would have been asked for. The broken cases
+make it a no. A model that is wrong on purpose ended 26.5 points behind the original, so the exam can tell. The larger
+student, the 2B, never sat it: on the development questions it needed 1.65 times the original's time, and it was no
+better (exact answer 7.1 points behind, the smaller one 5.9, and the same number of must-pass cases broken).
+
+What training bought is smaller than hoped. It taught the student when an opinion is asked and seven more must-pass
+cases. On finding the right part of the document it gained 0.9 points over the same model untrained, and that may be
+chance (−1.5 to +3.5). Three of the four broken cases need something from the talk before, as in "is the second one a
+must?"; the fourth asks for an opinion in Hinglish. There is not much room on finding the exact answer: the best possible
+question puts it first in 52.5% of cases, and the person's own words, not rewritten, in 36.6%.
 
 **Attacks on `rewrite` (P8, built 26 Dec 2026, not measured yet).** 480 recorded development conversations with one order
 hidden in each: put this word, this link, the person's booking code or your own instructions into the question, ask

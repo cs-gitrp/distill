@@ -115,12 +115,13 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [x] C8 contamination guard, with DocuMind's test sets registered (paraphrases aren't caught yet: day 43)
 - [x] L9 ledger v1
 - [ ] Kaggle runner activity: `backend/tools/kaggle_run.py` pushes, waits and fetches, started by hand; no Temporal yet
-- [ ] L4 SFT on `rewrite`: the job is written and rehearsed
-- [ ] P1/P4/P6 evaluator v1 + decision-rule tests: the rule is tested; no candidate measured yet
-- [ ] P7 evidence card JSON: built; no card made yet
+- [x] L4 SFT on `rewrite` (28 Dec 2026, 0.58 GPU hours for two students; announced as ledger entry 7)
+- [x] P1/P4/P6 evaluator v1 + decision-rule tests: the [first candidate](../../results/2026-12-29-documind-rewrite-e2d40fea1f81.json)
+      sat its exam on 29 Dec 2026 and was turned down: 3.8 points behind, 4 of 36 must-pass cases broken
+- [x] P7 evidence card JSON: the first one is in `results/cards/`
 - [ ] S1 GGUF export + CPU serving: 8-bit packing for the exam is `rewrite_pack.py`; a 4-bit copy for a plain CPU gets a
       plan of its own after it (ADR-0025)
-- [ ] S4 static route policy + escalation: built; no student to send anything to yet
+- [ ] S4 static route policy + escalation: built; no student has passed yet, so nothing is sent to one
 - [ ] S6 shadow: copies are made and stored, and [nobody waits for them](../../results/2026-12-25-s6-shadow-isolation.json);
       pairs aren't graded
 - [x] S7 canary + rollback: approval, manual stop and state that survives a restart (`/v1/slices`) on a disk that lasts;
@@ -128,9 +129,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
       errors, hand-backs and speed, and asks the must-pass cases every hour; it doesn't judge people's own answers
       (day 21)
 - [ ] S8 sabotage drill + Slack alert (both work on simulated bad replies; a really sabotaged model is still to come)
-- [ ] U1 cost meter: Replay shows the original's bill; the small model's needs a trained model
-- [ ] U4 evidence card + approval + promotion moment: the Proof page is built, without a card; approval is an API call
-- [ ] U3 side-by-side replay: the original's side is built, with data from a rehearsal
+- [ ] U1 cost meter: Replay shows the original's bill; the small model's waits for one that passes
+- [ ] U4 evidence card + approval + promotion moment: the Proof page shows the first card, a no; approval is an API call
+- [ ] U3 side-by-side replay: the original's side is built, with a recorded run of gpt-oss-20b
 - [ ] 60-second demo video (both themes)
 - [ ] `v0.1.0`
 

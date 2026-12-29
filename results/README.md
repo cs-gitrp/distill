@@ -1,13 +1,17 @@
 # results
 
-From the first experiment in the ledger on, each exam is to write two files (`backend/tools/make_card.py`; no exam has
-run yet). `<date>-<eval>-<model>.json` holds everything measured, with the commits, the dataset (its id covers the
-goldens), the model's hash and settings, and a hash of each job's output. `cards/`, under the same name, holds the
-evidence card: the answer with its confidence intervals and conditions, failures and the ledger entry. The files of
-24 Dec 2026 are older and lack some of these.
+From the first experiment in the ledger on, each exam of a small model writes two files (`backend/tools/make_card.py`).
+`<date>-<eval>-<model>.json` holds everything measured, with the commits, the dataset (its id covers the goldens), the
+model's hash and settings, and a hash of each job's output. `cards/`, under the same name, holds the evidence card: the
+answer with its confidence intervals and conditions, failures and the ledger entry. The files of 24 Dec 2026 are older
+and lack some of these.
 
-The Proof page shows only cards made from these files. Home and Replay also show a rehearsal and a simulated drill, from
-`frontend/web/data/`.
+The Proof page shows only cards made from these files. Home also shows a simulated drill, from `frontend/web/data/`, and
+says so.
+
+`2026-12-29-documind-rewrite-e2d40fea1f81.json`: **the first trained small model, turned down.** It was to rewrite DocuMind's
+follow-up questions in the place of gpt-oss-20b. 3.8 points behind (1.3 to 6.4) where it had to be surely under 3, and
+4 of 36 must-pass cases broken; the cost (16%) and the time (95% of the original's) were met. The card is in `cards/`.
 
 `2026-12-26-c4-second-set.json` scores today's scrubber on a second set that its builder had not opened: both bars met.
 `2026-12-26-c4-names-that-are-words.json` is about people called Lucky or Star: **one bar of the three is missed**, for

@@ -47,8 +47,8 @@ else is asynchronous and can fail without affecting a request.
   process of their own (`apart.py`), a route for each slice (one prompt of a named task) with shadow, canary and rollback, must-pass cases asked of the live
   model, and a webhook.
 - Run by hand: miner, dataset builder, contamination guard, decision rule, evidence card, ledger, and the Kaggle jobs
-  that record, train, serve and score the first slice. The recording job has run once for real and recorded nothing
-  ([GPU ledger](../../results/gpu-ledger.csv)); the others have only been rehearsed.
+  that record, train, serve and score the first slice. Each has run for real ([GPU ledger](../../results/gpu-ledger.csv)):
+  the first recording failed, the second gave the first student its lessons and its exam.
 - A web app with four pages ([DESIGN](DESIGN.md)).
 
 **Planned:** the rest of the diagram.
@@ -236,7 +236,7 @@ flowchart LR
 ```
 
 **Built:** stitch, scrub and store happen as calls arrive; mining, the split, training, scoring and the card are run by
-hand. Only rehearsals have gone through it so far.
+hand. One slice has gone through all of it, on made-up conversations with DocuMind, and ended with a no at the exam.
 
 ---
 
@@ -695,8 +695,8 @@ that is hasn't been counted.
 ### 7.12 Trainer (L4-L6)
 
 **Built:** the rewriter's SFT job (`rewrite_sft.py`: TRL + PEFT, LoRA in fp16) and a runner that pushes a job to Kaggle,
-waits and fetches the result (`tools/kaggle_run.py`), started by hand. The SFT job has only been rehearsed. The runner
-has carried spike A and the first recording, which recorded nothing ([GPU ledger](../../results/gpu-ledger.csv)).
+waits and fetches the result (`tools/kaggle_run.py`), started by hand. On 28 Dec 2026 the job trained the first two students,
+a 0.8B and a 2B side by side, in 0.58 GPU hours ([GPU ledger](../../results/gpu-ledger.csv)).
 **Planned:** the rest of this section.
 
 - Libraries: TRL (SFTTrainer, GRPOTrainer, GKDTrainer / GOLD under `trl.experimental` in current TRL: pin the version),
@@ -758,8 +758,8 @@ has to pass (`agreement.py`), rates with its mistakes taken out by other labels 
 
 ### 7.15 Serving (S1-S3)
 
-**Built:** Kaggle jobs that serve the rewriter with vLLM to measure it and pack it as GGUF for a CPU, not yet run for
-real. In spike A, vLLM served one adapter for each Qwen candidate on a T4. **Planned:** everything live.
+**Built:** Kaggle jobs that pack the rewriter in 8 bits and serve it with llama.cpp for its exam
+([ADR-0025](../../adr/0025-two-students-and-shorter-replies.md)). In spike A, vLLM served one adapter for each Qwen candidate on a T4. **Planned:** everything live.
 
 - **vLLM** with `--enable-lora`, `--max-loras`, `--max-lora-rank` set per base; adapters loaded by name
   `tenant/slice@version`; LRU across GPU memory. Prefix caching on, with a **per-tenant cache salt** so prefix-cache hits
