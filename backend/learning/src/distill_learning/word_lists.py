@@ -109,8 +109,8 @@ def fold(word: str) -> str:
 
 
 def no_name(word: str) -> bool:
-    """Whether hardly anybody is called this."""
-    return word in NO_NAME
+    """Whether hardly anybody is called this: "provider", "lenders", "preparer"."""
+    return word in NO_NAME or (one := word.removesuffix("s")) in ROLE or (one.endswith("er") and one[:-1] in NOBODY)
 
 
 def in_hindi(text: str, start: int, end: int) -> bool:

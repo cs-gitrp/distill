@@ -11,6 +11,7 @@ import logging
 import re
 from collections import OrderedDict
 from collections.abc import Callable, Collection, Iterable, Iterator
+from itertools import pairwise
 from typing import Any
 
 from distill_core.store import Scrubbed
@@ -398,13 +399,20 @@ def _names_again(
         if len(words) > 1 and value.islower() and words[0] not in CALLED and all(map(too, lows)):
             continue  # "roz subah": words, and no first name before them
         strangers = {w for w in lows if not (careful(w) or w in LESS_COMMON)}  # no words: "Moyo"
+        first = {w.lower() for w, then in pairwise(words) if then.lower() in strangers}  # "Evidence Makoni"
         for w in {*words, *WORD.findall(" ".join(words))}:
             low = w.lower()
             if len(w) < 3 or (unsure and w.islower()):
                 continue
-            named = low in introduced_as or bool(strangers - {low}) or (low in ALSO_WORDS and _two_names(words))
+            named = low in introduced_as or (low in ALSO_WORDS and _two_names(words))
+            named = named or (low in first if no_name(low) else bool(strangers - {low}))
             if low in NEVER_ALONE or no_name(low):
-                if unsure or low in ROLES or low in TITLES or not (low in MAY or named or low in clear):
+                if (
+                    unsure
+                    or low in ROLES
+                    or low in TITLES
+                    or not (low in MAY or named or (low in clear and len(words) == 1))
+                ):
                     continue
                 if low in MAY:
                     only_if_clear.add(low)

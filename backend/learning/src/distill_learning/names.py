@@ -139,6 +139,16 @@ def is_role(text: str, start: int, end: int) -> bool:
     return no_name(words[-1]) or bool(GOES_ON.match(text, end))
 
 
+def is_group(found: str) -> bool:
+    """ "IRS agents", "staff with cybersecurity duties": the one word that isn't on a list is no name either."""
+    words = found.split()
+    if len(words) < 2 or not no_name(words[-1].casefold()):
+        return False
+    if words[-1].endswith("s") and all(w.isupper() and len(w) < 7 for w in words[:-1]) and not words[-1].isupper():
+        return True
+    return len(words) > 2 and found.islower() and no_name(words[0]) and words[-1] not in ROLES | ROLE
+
+
 def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
     """What of a finding can be a name. Of "kamal ka phool" (lotus flower) that is at most "kamal": the other words are
     nobody's name, and all are words."""
@@ -147,6 +157,8 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
     if text[start:end].casefold() in NOBODY - ROLES - ROLE and Around(text).clearly(start, end):
         return [(start, end)]  # "my nephew Marvellous": some are called what we know nobody to be called
     if is_nobody(text[start:end]) or is_description(text, start, end) or is_role(text, start, end):
+        return []
+    if is_group(text[start:end]):
         return []
     words = [(m.start(), m.end(), m[0].casefold()) for m in A_NAME_WORD.finditer(text, start, end)]
     names = [(a, b) for a, b, w in words if not no_name(w)]

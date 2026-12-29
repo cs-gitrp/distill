@@ -100,13 +100,15 @@ KIN = _words(  # "new team lead", "mother in law", "meri beti"
     """
 )
 SOMEBODY = (ROLES | ROLE | ROLE_TOO | KIN) - _words("i me my he she you we they who naam of the a an and or")
-# "a message to hope", "lunch with hope"
+# "a message to hope", "a gift for hope", "lunch with hope"
 WROTE = _words(
+    "message messages email emails mail mails text texts reply letter letters note call calls gift present card"
+)
+MET = WROTE | _words(
     """
-    message messages email emails mail mails text texts reply letter letters note call calls chat talk talked talking
-    speak spoke spoken speaking write wrote written writing meeting lunch dinner coffee breakfast appointment birthday
-    gift present card married engaged live lives living lived moved work works worked working share shared sharing trip
-    sessions session shift
+    chat talk talked talking speak spoke spoken speaking write wrote written writing meeting lunch dinner coffee
+    breakfast appointment married engaged live lives living lived moved work works worked working share shared sharing
+    trip sessions session shift
     """
 )
 SAYS = _words(
@@ -125,6 +127,9 @@ ASKED = _words(
 OF = _words("ka ki ke")
 NOT_DONE = _words("doesn't didn't hasn't isn't wasn't doesnt didnt hasnt isnt wasnt")
 STARTS = frozenset({"", ",", ".", "!", "?", ":", *"to and or please pls just i you we ll i'll then also".split()})
+CLAUSE = _words(
+    "but so if when that because bc since as while says said think thought why what where how yes no hope and"
+)
 HINDI_STARTS = _words("aur kya aap ap agar kal aaj abhi toh to lekin mujhe muje kripya zara phir")
 HELPS = _words("will may")  # they stand before nearly every other verb, so here only a clear sign makes a person
 SMALL = re.compile(r"(?<![\w'’@/.-])[a-z]{3,}(?![\w@/-])")
@@ -234,7 +239,7 @@ def _clearly(before: list[str], after: list[str]) -> bool:
     if then in ("ko", "ne", "se") and first in STARTS | HINDI_STARTS:  # "hope ko message karo"
         return True
     if then in SAYS or (then in NOT_DONE and first in ("", ",", ".", "and")):
-        return first not in BESIDE and first not in ("and", "or", "of", "is", "was", "that")
+        return first in STARTS | CLAUSE  # not "the architecture doc says"
     return (
         first in ("did", "has")
         and second in ("", ",", ".", "?", "and", "but", "when", "why", "what")
@@ -252,7 +257,7 @@ def _is_introduced(before: list[str], then: str) -> bool:
         near = further[-3:]
         if any(w in WHOSE for w in near) or (first == "," and any(w in ("a", "an", "new") for w in near)):
             return True
-    if second in WROTE and first in ("to", "from", "with", "for"):
+    if (second in WROTE and first in ("to", "from", "for")) or (second in MET and first in ("to", "with")):
         return True
     return (first == "and" and second == "me") or (first == "," and second == "me" and then in (",", "and"))
 
