@@ -8,6 +8,9 @@ Going back and going up ask different questions. Back: is it as good as certain 
 out of ten is noise for a model that may fail 1 in 200, five out of fifty are not, so that is a binomial test, and
 `ALARM` is how unlikely the count must be. Up: is the share seen so far within the limit? A model that is only somewhat
 too bad can go unproven for long, but it rarely climbs meanwhile.
+
+Some of its answers get a second look: the original is asked the same afterwards, and both answers are compared as they
+were in the exam (`distill_core.alike`). They are counted apart from the requests, because there are few of them.
 """
 
 from __future__ import annotations
@@ -19,8 +22,12 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
 
+from distill_core.alike import Far
+
 STEPS = (0.01, 0.05, 0.25, 0.50, 1.0)
 ALARM = 0.001
+LOOKS = (20, 50, 200)  # the newest second looks, judged side by side
+LEAST_LOOKS = 20  # per step
 
 
 class Stage(StrEnum):
@@ -81,6 +88,7 @@ class Rollout:
     steps: tuple[float, ...] = STEPS
     tell: Callable[[Event], None] | None = None
     has_cases: bool = False  # must-pass cases are asked of the live model, and a step waits for them
+    second: Mapping[str, Far] = field(default_factory=dict)  # what a second look compares. Without it there is none
     stage: Stage = Stage.SHADOW
     history: list[Event] = field(default_factory=list)
     checked: float | None = None  # when the live model last answered every case right, on this step
@@ -89,6 +97,8 @@ class Rollout:
     _count: int = 0
     _recent: deque[Seen] = field(default_factory=deque)
     _bad: list[int] = field(default_factory=lambda: [0, 0, 0, 0])  # how many of the recent ones, for each rule
+    _looks: deque[frozenset[str]] = field(default_factory=lambda: deque(maxlen=max(LOOKS)))  # where each was far apart
+    _looked: int = 0  # on this step
 
     @property
     def share(self) -> float:
@@ -138,6 +148,19 @@ class Rollout:
             last = self._step == len(self.steps) - 1
             self._move(Stage.PRODUCTION if last else Stage.CANARY, self._step + (not last), s.at, "step held")
 
+    def looked(self, at: float, alike: Mapping[str, float]) -> None:
+        """Take in how alike the original's answer was to one that somebody got."""
+        if self.stage not in LIVE or not self.second:
+            return
+        self._looks.append(frozenset(name for name, far in self.second.items() if far(alike[name])))
+        self._looked += 1
+        for name in self._looks[-1]:  # one that was alike can't be what breaks a limit
+            apart = [name in look for look in reversed(self._looks)]
+            for window in LOOKS:
+                n, k, allowed = min(window, len(apart)), sum(apart[:window]), self.second[name].allowed
+                if at_least(k, n, allowed) < ALARM:
+                    return self.roll_back(at, f"{_apart(name)}: {k} of the last {n}, allowed {allowed:.0%}")
+
     def _had_enough(self, at: float) -> bool:
         return self._count >= self.limits.least_requests and at - self._since >= self.limits.least_s
 
@@ -166,6 +189,12 @@ class Rollout:
             out.append(f"{math.ceil(s / 60)} more minutes")
         if self.has_cases and self.checked is None:
             out.append("the must-pass cases")
+        if self.second and (m := LEAST_LOOKS - self._looked) > 0:
+            out.append(f"{m} more second looks")
+        for name, far in self.second.items():
+            k, n = sum(name in look for look in self._looks), len(self._looks)
+            if k > far.allowed * n:
+                out.append(f"{_apart(name)}: {k} of the last {n}, allowed {far.allowed:.0%}")
         n = len(self._recent)  # the steps before count as well: 200 replies alone say little
         for k, (name, _, allowed) in zip(self._bad, self._rules(), strict=True):
             if k > allowed * n:
@@ -202,15 +231,20 @@ class Rollout:
             self.tell(move)
 
     def _go(self, move: Event, step: int) -> None:
-        self.stage, self._step, self._since, self._count = move.stage, step, move.at, 0
+        self.stage, self._step, self._since, self._count, self._looked = move.stage, step, move.at, 0, 0
         if (
             move.stage not in LIVE
         ):  # between steps the newest results stay: a leak must not start from nothing each time
             self._recent.clear()
+            self._looks.clear()
             self._bad = [0, 0, 0, 0]
         if move.stage is Stage.CANARY:
             self.checked = None
         self.history.append(move)
+
+
+def _apart(name: str) -> str:
+    return f"answers far from the original's in “{name}”"
 
 
 def at_least(k: int, n: int, p: float) -> float:

@@ -2,6 +2,7 @@ import random
 
 import pytest
 from distill_control.rollout import STEPS, Limits, Rollout, Seen, Stage, WrongCard, at_least
+from distill_core.alike import Far
 
 CARD = "sha256:card"
 
@@ -157,3 +158,57 @@ def test_someone_is_told_about_every_move():
 def test_the_binomial_tail():
     assert at_least(0, 10, 0.1) == 1 and at_least(1, 10, 0.1) == pytest.approx(1 - 0.9**10)
     assert at_least(10, 10, 0.5) == pytest.approx(0.5**10, rel=1e-3)
+
+
+SECOND = {"question": Far(0.3, 0.22), "asks_for_opinion": Far(0.0, 0.12)}
+SAME = {"question": 0.9, "asks_for_opinion": 1.0}
+
+
+def looked_at(**limits):
+    r = Rollout("rewrite", "student-1", CARD, Limits(**limits), second=SECOND)
+    r.start(0.0, CARD)
+    return r
+
+
+def test_answers_that_read_well_and_are_wrong_send_a_model_back():
+    r = looked_at()
+    for n in range(5):
+        r.saw(Seen(float(n)))  # nothing is wrong with them as far as anybody can see
+        r.looked(float(n), SAME | {"question": 0.1})
+    assert r.stage is Stage.ROLLED_BACK and r.history[-1].why == (
+        "answers far from the original's in “question”: 5 of the last 5, allowed 22%"
+    )
+    assert r.waits_for(9.0) == [] and not r._looks
+
+
+def test_as_many_far_answers_as_in_the_exam_are_no_reason():
+    rng = random.Random(1)
+    back = 0
+    for _ in range(100):
+        r = looked_at()
+        for n in range(300):
+            far = {"question": 0.1 if rng.random() < 0.1 else 0.9, "asks_for_opinion": float(rng.random() > 0.05)}
+            r.looked(float(n), far)
+        back += r.stage is Stage.ROLLED_BACK
+    assert back <= 1
+
+
+def test_a_step_waits_for_its_second_looks_and_for_their_share():
+    r = looked_at(least_requests=10, least_s=0.0)
+    feed(r, 10)
+    assert r.share == STEPS[0] and r.waits_for(50.0) == ["20 more second looks"]
+    for n in range(20):
+        r.looked(float(n), SAME | {"asks_for_opinion": float(n % 5 > 0)})
+    assert r.waits_for(50.0) == ["answers far from the original's in “asks_for_opinion”: 4 of the last 20, allowed 12%"]
+    for n in range(20):
+        r.looked(float(n), SAME)
+    feed(r, 1, start=60.0)
+    assert r.share == STEPS[1] and "20 more second looks" in r.waits_for(61.0)  # the new step wants its own
+    assert len(r._looks) == 40  # and the newest from before still count
+
+
+def test_a_model_without_an_exam_to_compare_with_gets_no_second_looks():
+    r = started()
+    for n in range(50):
+        r.looked(float(n), {"question": 0.0})
+    assert r.stage is Stage.CANARY and not any("second" in w for w in r.waits_for(0.0))
