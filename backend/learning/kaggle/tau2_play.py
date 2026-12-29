@@ -8,8 +8,13 @@
 #
 # `PART` says which tasks: `train` (to learn from), `practice` (for every choice before the exam) or `exam` (once for
 # each agent). No trouble is in two of them. `WHO` plays the agent: `teacher` is gpt-oss-20b, any other name a small
-# model that another job left behind. The customer is always gpt-oss-20b, with the same seeds for every agent
+# model that `tau2_sft.py` left behind, trained (`2b`) or not (`2b-untrained`). The customer is always gpt-oss-20b, with
+# the same seeds for every agent
 # ([ADR-0028](https://github.com/cs-gitrp/distill/blob/main/adr/0028-a-public-agent-exam-on-tau2-telecom.md)).
+#
+# For the exam `WHO` is `teacher`, `student` or `student-untrained`. Which student that is, how long the teacher thinks
+# and how often a task is tried isn't set here: it follows from the plan in `results/ledger.jsonl` and the practice.
+# Without an open plan, or with another game than the plan's, the exam stays closed (`tools/tau2_exam.py`).
 #
 # The agent's calls go through Distill's gateway like those of any app. Each finished conversation is written down at
 # once. A run that is out of time stops by itself, and the next one goes on from what it left (`--from`).
@@ -29,6 +34,7 @@ TAU2 = "989d3285ae669e49503324bdb9981bf14fccedeb"  # version 2.0.0
 LLAMA = "b13683"
 PEOPLE = 8  # conversations at once
 ROOM = 81920  # tokens that all conversations on a card share
+ROOM_SMALL = 163840  # the same for a small model
 MOST = 2048  # tokens of one reply
 
 # %%
@@ -44,10 +50,9 @@ if SCRIPT and (GPUS or PART == "exam"):
     raise SystemExit("a rehearsal needs no card and never sees the exam")
 if GPUS == 1 or (PART == "exam" and not GPUS):
     raise SystemExit("this needs both cards")
-if PART == "exam":
-    raise SystemExit("the exam isn't announced yet")  # the check of the plan in the ledger comes with the plan
 ENV = {k: v for k, v in os.environ.items() if k != "PYTHONPATH"} | {"PYTHONUNBUFFERED": "1", "PYTHONUTF8": "1"}
-print("GPUs:", GPUS, "|", PART, WHO, EFFORT, "| tries:", TRIES)
+people = PEOPLE if GPUS or SCRIPT else 2
+print("GPUs:", GPUS, "|", PART, WHO)
 
 
 def run(cmd):
@@ -109,9 +114,57 @@ PY, TAU = f"{W}/distill/backend/.venv/bin/python", f"{W}/tau2/.venv/bin/python"
 print(f"installed after {(time.time() - START) / 60:.1f} min")
 
 # %% [markdown]
+# ## Who plays, and may the exam be opened?
+
+# %%
+LOW = {"chat_template_kwargs": {"reasoning_effort": "low"} if GPUS else {"enable_thinking": False}}
+GAME = {
+    "customer": {"model": "gpt-oss-20b", "args": {"temperature": 0.7, "extra_body": {} if SCRIPT else LOW}},
+    "task": "telecom", "tau2": TAU2, "llama_cpp": LLAMA, "most_tokens": MOST, "people": people,
+}  # fmt: skip
+PLAN = None
+if PART == "exam":
+    (W / "game.json").write_text(json.dumps(GAME))
+    said = run(f"cd {W}/distill/backend && {PY} tools/tau2_exam.py sit {IN} {WHO} {W}/game.json")
+    seat = json.loads(said.splitlines()[-1])
+    WHO, EFFORT, TRIES, PLAN = seat["who"], seat["effort"], seat["tries"], seat["plan"]
+
+
+def sha(path):
+    whole = hashlib.sha256()
+    with open(path, "rb") as f:
+        while part := f.read(1 << 22):
+            whole.update(part)
+    return f"sha256:{whole.hexdigest()}"
+
+
+STUDENT = TEMPLATE = None
+if SCRIPT:
+    GAME["agent"] = {"model": "scripted", "weights": None, "args": {"temperature": 0.0}}
+elif WHO == "teacher":
+    asks = {"chat_template_kwargs": {"reasoning_effort": EFFORT} if GPUS else {"enable_thinking": False}}
+    GAME["agent"] = {
+        "model": TEACHER[1].removesuffix("-MXFP4.gguf"), "weights": CUSTOMER[1],
+        "args": {"temperature": 0.0, "extra_body": asks},
+    }  # fmt: skip
+else:
+    (STUDENT,), name = IN.rglob(f"{WHO}.gguf"), WHO.removesuffix("-untrained")
+    model = json.loads((STUDENT.parent / f"{name}.json").read_text())
+    TEMPLATE = STUDENT.parent / f"run-{name}" / "chat_template.jinja"  # earlier turns stay as they were
+    weights = model["weights" if WHO == name else "untrained"]
+    if (sha(STUDENT), sha(TEMPLATE)) != (weights, model["template"]):
+        raise SystemExit(f"{WHO} isn't the model that was packed")
+    GAME["agent"] = {
+        "model": f"{'tau2' if WHO == name else 'untrained'}-{weights[7:19]}", "weights": weights,
+        "args": {"temperature": 0.0, "extra_body": {"chat_template_kwargs": {"enable_thinking": False}}},
+    }  # fmt: skip
+GAME |= {"part": PART, "who": "scripted" if SCRIPT else WHO if GPUS or STUDENT else "rehearsal", "plan": PLAN}
+print(json.dumps(GAME, indent=1), "| tries:", TRIES)
+
+# %% [markdown]
 # ## Who talks to whom
-# Both cards hold the same two models in the same way, whoever is tried: the teacher plays on one card while its
-# customers sit on the other, and the other way round. A small model has a card for itself.
+# The teacher and the customers are the same model, so both cards hold it: an agent on one card serves customers on the
+# other, and the other way round. A small model has a card for itself, and all customers sit on the other one.
 
 # %% file: /tmp/w/script.py
 """Plays both sides from the solution of the task, which the player leaves in a file: some conversations go well, some
@@ -236,27 +289,28 @@ if not SCRIPT:
         raise SystemExit("llama.cpp does not see the cards, so nobody has played")
 
 
-def serve(port, file, card, *more):
+def serve(port, file, card, room, *more):
     """A model on a card, with as much room for conversations as fits beside it."""
-    for people, room in (
-        ((PEOPLE, ROOM), (PEOPLE, ROOM * 3 // 4), (PEOPLE * 3 // 4, ROOM // 2)) if GPUS else ((2, 24576),)
-    ):
+    sizes = ((people, room), (people, room * 3 // 4), (people * 3 // 4, room // 2)) if GPUS else ((2, 24576),)
+    for slots, room in sizes:
         log = OUT / f"llama-{port}.log"
         cmd = (
-            f"exec {SERVER} -m {file} --host 127.0.0.1 --port {port} -np {people} -c {room} --kv-unified --jinja "
+            f"exec {SERVER} -m {file} --host 127.0.0.1 --port {port} -np {slots} -c {room} --kv-unified --jinja "
             f"-n {MOST} {'-ngl 99' if GPUS else ''} {' '.join(more)}"
         )
         p = start(cmd, log, LD_LIBRARY_PATH=LIBS, CUDA_VISIBLE_DEVICES=str(card))
         if up(f"http://127.0.0.1:{port}/health", p, log):
-            print(f"port {port}: {people} conversations share {room} tokens", flush=True)
-            return p, people, room
+            print(f"port {port}: {slots} conversations share {room} tokens", flush=True)
+            return p, slots, room
         p.kill()
         p.wait()
     raise SystemExit("the model did not start")
 
 
-if WHO != "teacher":
-    raise SystemExit("only the teacher can play so far")
+def small():
+    return serve(8101, STUDENT, 0, ROOM_SMALL, "--chat-template-file", str(TEMPLATE))
+
+
 if SCRIPT:
     (W / "steps").mkdir(exist_ok=True)
     log = OUT / "script.log"
@@ -265,11 +319,14 @@ if SCRIPT:
     if not up("http://127.0.0.1:8101/health", p, log, 60):
         raise SystemExit("the script did not start")
 else:
+    big = [0, 1][: max(1, GPUS)] if STUDENT is None else [1]
     with ThreadPoolExecutor(2) as pool:
-        found = list(pool.map(lambda i: serve(8101 + i, f"{W}/customer.gguf", i), range(max(1, GPUS))))
+        sat = [pool.submit(small)] if STUDENT else []
+        sat += [pool.submit(serve, 8101 + i, f"{W}/customer.gguf", i, ROOM) for i in big]
+        found = [f.result() for f in sat]
     servers, SERVED = [p for p, _, _ in found], [[n, room] for _, n, room in found]
-    AGENTS = [8101 + i for i in range(len(found))]
-    CUSTOMERS = AGENTS[::-1]
+    AGENTS = [8101] if STUDENT else [8101 + i for i in big]
+    CUSTOMERS = [8101 + i for i in big[::-1]]
 
 
 def hello(port):
@@ -285,7 +342,7 @@ def hello(port):
 
 
 if GPUS:
-    rates = list(map(hello, AGENTS))
+    rates = list(map(hello, sorted({*AGENTS, *CUSTOMERS})))
     print("tokens a second:", rates, run("nvidia-smi --query-gpu=memory.used,memory.total --format=csv,noheader"))
     if min(rates) < 15:
         raise SystemExit("a model is not running on its card, so nobody has played")
@@ -485,7 +542,7 @@ short = {
     "solved": share(said),
     "by_kind": {k: share([r for r in said if r["kind"] == k]) for k in sorted({r["kind"] for r in said})},
     "ended": Counter(r["ended"] for r in said), "customer_replaced": sum(r["again"] for r in said),
-    "failed": failed,
+    "failed": failed, "played_s": round(time.time() - began, 1),
 }  # fmt: skip
 if said:
     whole = ("seconds", "agent_turns", "agent_in", "agent_read_before", "agent_out", "customer_turns", "customer_out")
@@ -495,23 +552,12 @@ print(json.dumps(short, indent=1), flush=True)
 os._exit(1 if failed else 0)
 
 # %%
-ASKS = {"chat_template_kwargs": {"reasoning_effort": EFFORT}} if GPUS else {}
-if not GPUS and not SCRIPT:
-    ASKS = {"chat_template_kwargs": {"enable_thinking": False}}
-LOW = {"chat_template_kwargs": {"reasoning_effort": "low"}} if GPUS else ASKS
-GAME = {
-    "part": PART, "who": WHO if GPUS else "scripted" if SCRIPT else "rehearsal",
-    "agent": {"model": "scripted" if SCRIPT else TEACHER[1].removesuffix("-MXFP4.gguf"),
-              "args": {"temperature": 0.0, "extra_body": ASKS}},
-    "customer": {"model": "gpt-oss-20b", "args": {"temperature": 0.7, "extra_body": LOW}},
-    "task": "telecom", "tau2": TAU2, "llama_cpp": LLAMA, "most_tokens": MOST,
-    "weights": None if SCRIPT else CUSTOMER[1],
-}  # fmt: skip
 SAME = hashlib.sha256(json.dumps(GAME, sort_keys=True).encode()).hexdigest()
-earlier = [json.loads(p.read_text()) | {"at": p.parent} for p in IN.rglob("about.json")]
-if odd := [a for a in earlier if a.get("same") != SAME]:
-    raise SystemExit(f"{len(odd)} of the attached runs were played with other settings")
-people = PEOPLE if GPUS or SCRIPT else 2
+# earlier runs of this very game are gone on from. For the exam the practice is attached too: it chose the student
+attached = [json.loads(p.read_text()) | {"at": p.parent} for p in IN.rglob("about.json")]
+earlier = [a for a in attached if a["part"] == PART and a["who"] == GAME["who"]]
+if any(a["same"] != SAME for a in earlier) or (PART != "exam" and len(earlier) != len(attached)):
+    raise SystemExit("some of the attached runs were played with other settings")
 plan = GAME | {
     "tries": TRIES, "people": people, "places": len(AGENTS), "customers": CUSTOMERS, "until": START + 60 * MINUTES,
     "most": 0 if GPUS or SCRIPT else 2, "script": SCRIPT, "out": str(OUT), "steps": str(W / "steps"),
@@ -531,6 +577,7 @@ gateway.terminate()
 gateway.wait(60)
 for s in servers:
     s.terminate()
+    s.wait(60)
 
 # %%
 for a in earlier:  # so the last run holds all of it
@@ -538,10 +585,87 @@ for a in earlier:  # so the last run holds all of it
         f.write((a["at"] / "calls.jsonl").read_text(encoding="utf-8"))
 played = json.loads((OUT / "played.json").read_text()) if (OUT / "played.json").exists() else {"finished": False}
 about = GAME | {
-    "same": SAME, "tries": TRIES, "finished": played["finished"], "served": SERVED, "people": people,
+    "same": SAME, "tries": TRIES, "finished": played["finished"], "served": SERVED, "replay": None,
+    "played_s": round(played.get("played_s", 0) + sum(a["played_s"] for a in earlier), 1),
     "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(), "minutes": round((time.time() - START) / 60, 1),
 }  # fmt: skip
 (OUT / "about.json").write_text(json.dumps(about, indent=1))
 print(json.dumps(about, indent=1))
 if code:
     raise SystemExit("something of ours broke; what was finished before is kept")
+
+# %% [markdown]
+# ## What does a conversation take on the small model's card?
+# During the exam that card also waits for customers. So the calls of the first try of every task are sent again, in
+# their order and as many conversations at once as before, to a server that hasn't seen them. Nobody reads the replies.
+
+# %% file: /tmp/w/replay.py
+import json
+import queue
+import sys
+import threading
+import time
+import urllib.request
+from pathlib import Path
+
+a = json.loads(sys.argv[1])
+first = {m["run_id"] for m in map(json.loads, open(a["marks"], encoding="utf-8")) if m["trial"] == 0}
+talks = {}
+for call in map(json.loads, open(a["calls"], encoding="utf-8")):
+    if call["run_id"] in first:
+        talks.setdefault(call["run_id"], []).append((call["at"], call["request_body"]))
+todo, took, failed = queue.Queue(), [], []
+for run in sorted(talks):
+    todo.put([body for _, body in sorted(talks[run])])
+
+
+def work():
+    while not failed:
+        try:
+            bodies = todo.get_nowait()
+        except queue.Empty:
+            return
+        for body in bodies:
+            t = time.time()
+            req = urllib.request.Request(a["url"], body.encode(), {"content-type": "application/json"})
+            try:
+                with urllib.request.urlopen(req, timeout=900) as r:
+                    r.read()
+            except urllib.error.HTTPError as e:  # a reply that can't be read took its time all the same
+                e.read()
+            except OSError as e:
+                failed.append(str(e))
+                return
+            took.append(time.time() - t)
+
+
+crew = [threading.Thread(target=work) for _ in range(a["at_once"])]
+t = time.time()
+for c in crew:
+    c.start()
+for c in crew:
+    c.join()
+seconds, took = time.time() - t, sorted(took)
+if failed or not took:
+    raise SystemExit(f"the server broke: {failed}")
+found = {
+    "conversations": len(first), "at_once": a["at_once"], "seconds": round(seconds, 1), "turns": len(took),
+    "turn_p50_s": round(took[len(took) // 2], 3), "turn_p95_s": round(took[int(0.95 * (len(took) - 1))], 3),
+}  # fmt: skip
+Path(a["out"]).write_text(json.dumps(found))
+print(json.dumps(found))
+
+# %%
+if STUDENT and played["finished"]:
+    p, slots, _ = small()
+    hello(8101)
+    ask = {
+        "marks": str(OUT / "marks.jsonl"), "calls": str(OUT / "calls.jsonl"), "at_once": people,
+        "url": "http://127.0.0.1:8101/v1/chat/completions", "out": str(W / "replay.json"),
+    }  # fmt: skip
+    (W / "ask.json").write_text(json.dumps(ask))
+    run(f'{PY} {W}/replay.py "$(cat {W}/ask.json)"')
+    about["replay"] = json.loads((W / "replay.json").read_text()) | {"slots": slots}
+    (OUT / "about.json").write_text(json.dumps(about, indent=1))
+    print(about["replay"])
+    p.terminate()

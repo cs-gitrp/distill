@@ -10,23 +10,19 @@
 # learnt words alone, a piece at a time, and `FIT` first tries only the longest lessons: do they fit on a card, and how
 # long will all of it take?
 #
+# Which models and how they learn is read from the plan in `results/ledger.jsonl` of
+# [cs-gitrp/distill](https://github.com/cs-gitrp/distill): without an open plan for these lessons nothing is trained.
+# `FIT` and `REHEARSAL` take the settings of a plan that wasn't announced yet, and what they leave can't sit the exam.
+#
 # The exam isn't touched here, and no exam task is among the lessons: `tools/tau2_lessons.py` looked. All customers are
 # invented.
 
 # %%
 DISTILL = "main"
-FIT = False  # True: two steps with the longest lessons, nothing is kept
+FIT = False  # True: two steps with lessons as long as they may be, nothing is kept
 REHEARSAL = False  # without a card: the smallest model, two short lessons, two steps
-RANK = 16
-RATE = 1e-4
-EPOCHS = 3
-BATCH = 4  # lessons for each step
-LONGEST = 16384  # tokens. A longer lesson is left out and counted
-SEED = 1
 LLAMA = "b13683"
 PACKED = "q8_0"
-SMALLER = "Qwen/Qwen3.5-2B"
-BIGGER = "Qwen/Qwen3.5-4B"
 
 # %%
 import hashlib, json, os, shutil, subprocess, sys, time
@@ -58,6 +54,22 @@ def run(cmd):
 
 
 run(f"git clone -q https://github.com/cs-gitrp/distill {W}/distill && cd {W}/distill && git checkout -q {DISTILL}")
+SRC = [f"{W}/distill/backend/{d}" for d in ("tools", "envs/src", "learning/src", "core/src", "evals/src")]
+sys.path[:0] = SRC
+from tau2_exam import STUDENTS, TRAINING, Closed, open_plan, read
+
+if not (FIT or REHEARSAL):
+    try:
+        plan = open_plan(read(W / "distill" / "results" / "ledger.jsonl"))
+    except Closed as e:
+        raise SystemExit(f"nothing is trained: {e}") from None
+    if plan.body["dataset"] != DATASET["id"]:
+        raise SystemExit("nothing is trained: these aren't the announced lessons")
+    print("plan: entry", plan.seq, "of", plan.at)
+    STUDENTS, TRAINING = plan.body["students"], plan.body["training_settings"]
+if not GPUS:
+    STUDENTS = [{"name": "small", "model": "Qwen/Qwen3.5-0.8B", "revision": "2fc06364715b967f1860aea9cf38778875588b17"}]
+print(json.dumps(STUDENTS), json.dumps(TRAINING))
 run(f"{sys.executable} -m pip install -q transformers==5.27.1 peft==0.22.0 accelerate==1.16.0 sentencepiece")
 if GPUS:  # the quick kernels for these models' linear attention; without them a long lesson takes minutes
     run(f"{sys.executable} -m pip install -q --no-deps --target {W}/quick fla-core==0.6.2 triton==3.6.0 einops")
@@ -108,8 +120,12 @@ if a["short"]:  # a rehearsal reads no long policy
 lessons = [labelled(r, render, encode) for r in rows]
 lengths = sorted(len(ids) for ids, _ in lessons)
 lessons = [x for x in lessons if len(x[0]) <= a["longest"]]
-if a["steps"]:  # only a trial: the hardest ones
+if a["steps"]:  # only a trial: the hardest ones, and on a card each is made as long as a lesson may be
     lessons = sorted(lessons, key=lambda x: -len(x[0]))[: a["steps"] * a["batch"]]
+    if a["cards"]:
+        lessons = [
+            tuple((side * (a["longest"] // len(ids) + 1))[: a["longest"]] for side in (ids, y)) for ids, y in lessons
+        ]
 ids, labels = lessons[0]
 print("LEARNT", repr(tok.decode([y for y in labels if y != NOTHING])[:600]), flush=True)
 middle = lengths[len(lengths) // 2]
@@ -151,6 +167,16 @@ def lesson_loss(ids, labels):
     ]
     return torch.stack(parts).sum()
 
+
+if a["short"]:  # a rehearsal has the room to work it out the plain way too
+    ids, labels = lessons[0]
+    with torch.no_grad():
+        logits = whole(input_ids=torch.tensor([ids], device=at), use_cache=False).logits[0, :-1]
+        plain = F.cross_entropy(logits, torch.tensor(labels[1:], device=at), reduction="sum", ignore_index=NOTHING)
+        ours = lesson_loss(ids, labels)
+    print("the loss by pieces", round(ours.item(), 3), "and the plain way", round(plain.item(), 3), flush=True)
+    if abs(ours - plain) > 1e-3 * abs(plain):
+        raise SystemExit("the loss is worked out wrongly")
 
 order = random.Random(a["seed"])
 epochs = 1 if a["steps"] else a["epochs"]
@@ -223,16 +249,17 @@ if a["keep"]:
 # %%
 from huggingface_hub import snapshot_download
 
-MODELS = {"2b": SMALLER, "4b": BIGGER} if GPUS else {"small": "Qwen/Qwen3.5-0.8B"}
-FOLDERS = {n: Path(snapshot_download(m, cache_dir="/tmp/hf/hub")) for n, m in MODELS.items()}
-SRC = [f"{W}/distill/backend/{d}/src" for d in ("envs", "learning", "core")]
+MODELS = {s["name"]: s for s in STUDENTS}
+FOLDERS = {
+    n: Path(snapshot_download(s["model"], revision=s["revision"], cache_dir="/tmp/hf/hub")) for n, s in MODELS.items()
+}
 print(f"{(time.time() - START) / 60:.1f} min")
 
 
 def train(card, name):
     settings = {
         "model": str(FOLDERS[name]), "lessons": str(LESSONS), "out": str(OUT / f"run-{name}"), "cards": GPUS,
-        "rank": RANK, "rate": RATE, "epochs": EPOCHS, "batch": BATCH if GPUS else 1, "longest": LONGEST, "seed": SEED,
+        **TRAINING, "batch": TRAINING["batch"] if GPUS else 1,
         "steps": 2 if FIT or REHEARSAL else 0, "short": 0 if GPUS else 2,
         "keep": "" if FIT else str(W / f"merged-{name}"),
     }  # fmt: skip
@@ -302,11 +329,11 @@ def pack(name):
         run(f"{sys.executable} {W}/llama.cpp/convert_hf_to_gguf.py {folder} --outtype {PACKED} --outfile {OUT}/{file}")
     weights = sha(OUT / f"{name}.gguf")
     model = {
-        "student": name, "name": f"tau2-{weights[:12]}", "weights": f"sha256:{weights}", "trained_from": MODELS[name],
-        "revision": published.name, "untrained": f"sha256:{sha(OUT / f'{name}-untrained.gguf')}",
+        "student": name, "name": f"tau2-{weights[:12]}", "weights": f"sha256:{weights}",
+        "trained_from": MODELS[name]["model"], "revision": published.name,
+        "untrained": f"sha256:{sha(OUT / f'{name}-untrained.gguf')}",
         "dataset": DATASET["id"], "packed": PACKED, "packed_by": f"llama.cpp {LLAMA}", "rehearsal": REHEARSAL,
-        "settings": {"rank": RANK, "rate": RATE, "epochs": EPOCHS, "batch": BATCH, "longest": LONGEST, "seed": SEED},
-        "template": f"sha256:{sha(template)}", "distill": DISTILL,
+        "settings": TRAINING, "template": f"sha256:{sha(template)}", "distill": DISTILL,
     }  # fmt: skip
     (OUT / f"{name}.json").write_text(json.dumps(model, indent=1))
     print(json.dumps(model, indent=1), flush=True)
