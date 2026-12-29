@@ -143,6 +143,9 @@ if __name__ == "__main__":
     names = json.load(open("/tmp/w/names.json"))
     with ProcessPoolExecutor(2) as pool:
         print(list(pool.map(one, names)))
+    from services.retrieval import get_reranker
+
+    get_reranker()  # downloaded here, once: searches that start side by side delete each other's half-loaded copy
 
 # %% file: /tmp/w/languages.py
 """How many questions DocuMind would translate before it searches."""

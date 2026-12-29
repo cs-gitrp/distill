@@ -26,6 +26,7 @@ def card(m=None, **more):
         "original": "gpt-oss-20b",
         "model": {"name": "rewrite-abc", "weights": "sha256:abc"},
         "dataset": "sha256:d",
+        "learned_from": {"synthetic": 1200},
         "ledger": [ANNOUNCED],
         "entry": 1,
         "measured_at": LATER,
@@ -45,6 +46,16 @@ def test_a_passed_card_can_be_approved_and_survives_a_round_trip():
     assert c["answer"] == "promote" and approvable(c) == c["hash"] == digest(c)
     assert c["failures"]["count"] == 30 and len(c["failures"]["shown"]) == 20
     assert c["announced"]["at"] < c["measured_at"] and c["announced"]["plan"] == PLAN
+
+
+def test_a_card_about_real_people_shows_none_of_their_questions():
+    failures = [{"id": "r1", "asked": "how do I tell my mother"}]
+    assert card(failures=failures)["failures"]["shown"] == failures
+    for real in ({"real": 900}, {"real": 1, "synthetic": 900}, {"import": 5}):
+        c = card(failures=failures, learned_from=real)
+        assert c["failures"] == {"count": 1, "shown": [{"id": "r1"}]} and c["learned_from"] == real
+    with pytest.raises(NotReady, match="whose records"):
+        card(learned_from={})
 
 
 def test_changing_a_number_undoes_the_approval():
