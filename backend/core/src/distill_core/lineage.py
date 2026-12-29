@@ -46,7 +46,9 @@ TRACES = """
     SELECT 'user' AS kind, user_code AS code FROM those WHERE user_code IS NOT NULL
     UNION SELECT 'conversation', conversation_code FROM those WHERE conversation_code IS NOT NULL
     UNION SELECT 'run', run_id FROM those WHERE run_id IS NOT NULL
-    UNION SELECT 'source', s.source_code FROM sources s JOIN those t USING (tenant, request_id)"""
+    UNION SELECT 'source', s.source_code FROM sources s JOIN those t USING (tenant, request_id)
+    UNION SELECT 'source', s.source_code FROM sources s JOIN requests r USING (tenant, request_id)
+        JOIN those t ON t.tenant = r.tenant AND t.app = r.app AND t.run_id = r.run_id"""
 # When a deletion was asked for. If the clock was ahead then, the first start that saw it counts instead.
 ASKED = "least({of}deleted_at, coalesce({of}seen, {of}deleted_at))"
 MARK = "sha256(concat({salt}, ' ', {of}.kind, ' ', {of}.code))"
@@ -119,7 +121,8 @@ class Lineage:
             raise NotNow("a model learns from records, or from made-up data and says so")
         those = f"""
             CREATE OR REPLACE TEMP TABLE those AS
-            SELECT r.tenant, r.request_id, r.user_code, r.conversation_code, r.run_id, r.started_at FROM requests r
+            SELECT r.tenant, r.app, r.request_id, r.user_code, r.conversation_code, r.run_id, r.started_at
+            FROM requests r
             WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ? AND {MAY_TEACH}
                 AND r.request_id IN (SELECT unnest(?::VARCHAR[]))
                 AND r.request_id IN (SELECT request_id FROM texts WHERE tenant = r.tenant)"""  # noqa: S608

@@ -615,6 +615,8 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
 
 **Built:** one DuckDB file with its own small schema (`requests`, `sources`, `texts`, `outcomes`, `blocked`). It refuses
 to keep a record longer than 90 days, and a deletion removes the text from the file too, with what became of those runs.
+A deletion of a document takes every call of the runs that named it, because an agent may have read it a call before its
+app said so. The same holds for the models that learned from such a run (§7.14).
 A call without text says why it has none: counts only, no whole answer, not safely scrubbed, too much at once (there was
 no room for it), or not scrubbed yet, which after an hour reads "not scrubbed in time" (the server was stopped, or had no
 room for it). There is no Parquet, and no backup until

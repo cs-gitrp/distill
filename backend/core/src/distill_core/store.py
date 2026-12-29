@@ -72,7 +72,10 @@ FIND = {
     "user": "user_code = ?",
     "conversation": "conversation_code = ?",
     "run": "run_id = ?",
-    "source": "request_id IN (SELECT request_id FROM sources WHERE source_code = ?)",
+    # the whole run: an agent may have read the document before its app named it, and quoted it after
+    "source": """(tenant, app, coalesce(run_id, request_id)) IN (
+        SELECT (r.tenant, r.app, coalesce(r.run_id, r.request_id)) FROM requests r
+        JOIN sources s ON s.tenant = r.tenant AND s.request_id = r.request_id WHERE s.source_code = ?)""",
 }
 
 
@@ -284,9 +287,9 @@ class TraceStore:
 
         def refused(e: CaptureEvent) -> bool:
             # A user who deleted everything may carry on using the app: only what is older than the deletion is refused.
-            # Anything else that was deleted stays blocked for good.
+            # So it is with a run that lost calls to a deletion. Anything else that was deleted stays blocked for good.
             ends = ((kind, until.get((e.tenant, kind, code))) for kind, code in _codes(e))
-            return any(at is not None and (kind != "user" or at >= e.at) for kind, at in ends)
+            return any(at is not None and (kind not in ("user", "outcome") or at >= e.at) for kind, at in ends)
 
         return [e for e in events if refused(e)]
 
@@ -601,7 +604,7 @@ def _texts(e: CaptureEvent, sides: tuple[Scrubbed, ...]) -> list[Row]:
 
 def _codes(e: CaptureEvent) -> list[tuple[str, str]]:
     """What a deletion could name to reach this record."""
-    whose = [("user", e.links.user), ("conversation", e.links.conversation), ("run", e.run_id)]
+    whose = [("user", e.links.user), ("conversation", e.links.conversation), ("run", e.run_id), ("outcome", e.run_id)]
     return [(kind, code) for kind, code in [*whose, *(("source", s) for s in e.links.sources)] if code]
 
 

@@ -58,6 +58,8 @@ Put a run around it, as near to the start as the ids are known, so that all of i
   can't know them yet, leave it out, and say them as soon as they are found, before the call that reads them (the guides
   show how). When the app has no such ids, leave it out for good: Distill then keeps counts, not text. Never say "none"
   to make it keep more.
+- **Earlier answers count too.** A chat that sends its history along sends the documents' words in it: name the documents of
+  the earlier turns as well.
 - **Never make up an id.** No `"anonymous"`, no `"default"`: a deletion would hit everybody.
 
 ## 4. Private means nothing is kept

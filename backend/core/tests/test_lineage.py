@@ -115,6 +115,17 @@ def test_a_deletion_reaches_the_models_that_learned_from_it(store, lineage, cloc
     assert [m["name"] for m in report["models"]] == ["with"]
 
 
+def test_a_document_that_only_another_call_of_the_run_named_reaches_the_model_too(store, lineage):
+    """The store deletes the whole run then, so a model that learned from any call of it has to be replaced."""
+    first = event(1, run_id="a", links=Links("asha", "talk1", ()))
+    store.write(
+        [first, event(2, run_id="a"), event(3, run_id="a", app="another app", links=Links("ben", "t", ("d9",)))]
+    )
+    begin(lineage, "with", ["r1"])
+    assert lineage.who_learned_from("documind", "web", "source", "doc2") == ["with"]
+    assert lineage.who_learned_from("documind", "web", "source", "d9") == []  # that app has a run "a" of its own
+
+
 def test_everything_that_can_be_deleted_is_on_the_list():
     assert set(KINDS) == set(FIND)
 

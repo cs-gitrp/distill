@@ -145,6 +145,26 @@ def test_a_deletion_removes_the_records_and_they_cannot_come_back(make, clock, k
     assert [r["request_id"] for r in store.training_rows("documind")] == left
 
 
+def test_a_document_that_was_named_late_takes_the_whole_run_with_it(make, clock):
+    """An agent reads it, and its app names it with the next call only. The first one has its words all the same."""
+    links = {"named": Links("u1", "c1", ("d9",)), "not yet": Links("u1", "c1", ())}
+    store = make()
+    store.write([
+        event(1, run="a", links=links["not yet"]), event(2, run="a", links=links["named"]),
+        event(3, run="b", links=links["not yet"]), event(4, run="a", links=links["not yet"], app="another"),
+        event(5, run="a", links=links["not yet"], tenant="other"),
+    ])  # fmt: skip
+    assert store.delete("documind", "source", "d9") == 2
+    assert store.found("documind", ["r1", "r2", "r3", "r4"]).keys() == {"r3", "r4"} and store.count("other") == 1
+    clock[0] = NOW + 60
+    late = [
+        event(6, run="a", links=links["not yet"], at=NOW - 1),
+        event(7, run="a", links=links["not yet"], at=NOW + 50),
+    ]
+    store.write(late)
+    assert store.found("documind", ["r6", "r7"]).keys() == {"r7"}  # it was on its way, and a new one
+
+
 def test_a_user_who_deleted_everything_can_carry_on(make, clock):
     store = make()
     store.write([event(1)])
