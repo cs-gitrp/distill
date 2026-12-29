@@ -64,6 +64,7 @@ export async function answer(
     if (!calls.length) break;
     messages.push({ role: "assistant", content: text || null, tool_calls: calls });
     for (const { id, function: asked } of calls) {
+      if (asked.name === "find_order") run.addSources(/\d+/.exec(asked.arguments)?.[0] ?? []); // what it is about to read
       messages.push({ role: "tool", tool_call_id: id, content: use(asked.name, asked.arguments) });
     }
   }

@@ -543,8 +543,10 @@ only. They keep the same rules:
 **The guide for coding agents (B6):** [`skills/connect-distill`](../../skills/connect-distill/SKILL.md) tells an agent how
 to connect an app: read it first, one Distill for all of it, runs, private mode, outcomes, deletions, and how to check.
 It holds a page for each language, `check.py`, which asks a server what it recorded, and `local_server.py`, which starts one
-for a try. A test keeps its links, its Python and both scripts working. Whether an agent that has only this gets an app
-right is not measured yet.
+for a try. A test keeps its links, its Python and both scripts working. **Whether an agent that has only this gets an app
+right is not shown:** five agents tried on 29 Dec 2026, both registered bars were missed, and most of the fault seems to be
+the checks' (EVALS §2). Since then the guide's words, the checks and the SDKs were repaired: with Distill off, a header that
+an app wrote for Distill itself used to reach the provider.
 
 ### 7.3 Stitcher (C3, added in planning)
 

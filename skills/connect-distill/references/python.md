@@ -6,6 +6,8 @@ Python 3.12 or later. It isn't on PyPI yet:
 pip install "distill-sdk @ git+https://github.com/cs-gitrp/distill@main#subdirectory=backend/sdk-py"
 ```
 
+In the app's own list of packages write the full commit in the place of `main`, or it changes by itself one day.
+
 ## One Distill, one client
 
 ```python
@@ -51,7 +53,7 @@ with distill.run("support", user=user.id, conversation=chat.id, sources=[d.id fo
   sure, not even in earlier answers that are sent along, begin with `sources=[]`, and they are kept too.
 - **A step with a name of its own**, in the same run:
   `client.chat.completions.create(..., extra_headers={"X-Distill-Task": "rewrite"})`. What a call says of itself stands, and the
-  run adds the rest.
+  run adds the rest. The provider never sees it, also when Distill is off or down.
 - **`private=chat.incognito`** keeps nothing of it, not even counts.
 
 ## A streamed answer
@@ -86,7 +88,8 @@ requests.post(
 ```
 
 Such a call has **no fallback**: when Distill is down it fails. If the app can use `httpx` instead, that is better. If not,
-catch the connection error and ask the provider's own address, without `run.headers`.
+catch the connection error and ask the provider's own address, without `run.headers`. When Distill is off, `run.headers` is
+empty; a header that you wrote yourself, such as a step's name, you have to leave out yourself then.
 
 ## How it went, later
 

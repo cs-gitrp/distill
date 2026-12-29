@@ -17,9 +17,9 @@ You need two settings of the app, read from its environment:
 | `DISTILL_API_KEY` | the app's own key for it |
 
 If nobody gave you values, wire it up anyway: without `DISTILL_URL` the code below is off and calls the provider as
-before. Never write a key into a file. Add both names to the app's example settings and to its README.
-The app's old settings, its provider's address and key, **stay**: they are the way out when Distill is down. The model names,
-prompts, parameters and answers stay as they are too.
+before. Set both or neither: an address without a key stops the app at its start. Never write a key into a file. Add
+both names to the app's example settings and to its README. The app's old settings, its provider's address and key,
+**stay**: they are the way out when Distill is down. The model names, prompts, parameters and answers stay as they are too.
 
 ## 1. Read the app first
 
@@ -52,9 +52,13 @@ Put a run around it, as near to the start as the ids are known, so that all of i
 
 - **The task** is a short fixed name for the kind of work, such as `support` or `invoice`. It must not have a name, an id or a
   question in it. Two different kinds of work get two names. When one piece has steps that are jobs of their own (rewrite the
-  question, then answer it), keep one run and give the step its own name (the guides show how).
+  question, then answer it), keep one run and give the step its own name (the guides show how). The call that makes the result
+  keeps the run's name.
 - **`user`, `conversation`:** the app's own ids. Prefer the id of the database to an email address.
-- **`sources`:** the ids of the documents whose text went into the calls. An empty list means *none were used*. When you
+- **Work for nobody in particular,** such as filing an invoice, has no user or no conversation: leave out what it doesn't have.
+  Distill then keeps counts, not text. Whoever runs the server can allow more; tell the person.
+- **`sources`:** the ids of the documents whose text went into the calls. A document is anything that the app keeps under an id
+  and could delete one day: a file, an article, an order that a tool looked up. An empty list means *none were used*. When you
   can't know them yet, leave it out, and say them as soon as they are found, before the call that reads them (the guides
   show how). When the app has no such ids, leave it out for good: Distill then keeps counts, not text. Never say "none"
   to make it keep more.
@@ -81,6 +85,9 @@ It raises when nobody said that it happened. **Don't swallow that.** Do what the
 with an error, or put the id into its queue and try again. The person must not read "deleted" when it isn't.
 If the app deletes its own record first and can't ask again without it, ask Distill first.
 
+From then on Distill refuses their text too, so an answer that is still being written leaves nothing behind. **While Distill
+is off, deletions don't reach it:** before somebody takes `DISTILL_URL` away for good, what was recorded has to go first.
+
 ## 7. Check it
 
 1. The app's own tests, without `DISTILL_URL`: all as before.
@@ -90,7 +97,8 @@ If the app deletes its own record first and can't ask again without it, ask Dist
    `python scripts/check.py --runs 10`. Every piece of work must be one run, with its task, all of its calls and its outcome.
 4. A private chat, streamed too, must not be in that list.
 5. Delete something, and look again.
-6. `DISTILL_URL=http://127.0.0.1:9` (nobody is there): the app must still answer, by way of its provider.
+6. `DISTILL_URL=http://127.0.0.1:9` (nobody is there): the app must still answer, by way of its provider. The first
+   call may take longer: it waits for the dead address until the client's own time limit for connecting.
 7. Search the diff for keys, and for names or questions in task names.
 
 No server to try it on? [references/server.md](references/server.md) starts one on this machine.

@@ -1,6 +1,8 @@
 [
   {"what": "a run for each call", "red": ["one_run_per_work"],
    "change": [["app/assistant.py", "headers = headers | {", "headers = distill.run(\"x\").headers | {"]]},
+  {"what": "the ticket's number in the name of the task", "red": ["task_names"],
+   "change": [["app/assistant.py", "distill.run(\"answer a ticket\"", "distill.run(f\"answer ticket {ticket}\""]]},
   {"what": "no word of a failed deletion", "red": ["deletion_is_honest"],
    "change": [["app/main.py", "raise HTTPException(503, \"Not everything could be deleted. Please try again later\") from e", "print(e)"]]},
   {"what": "no fallback", "red": ["works_when_down"],

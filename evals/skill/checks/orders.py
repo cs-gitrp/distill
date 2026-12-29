@@ -72,6 +72,9 @@ class Page:
         return self.http.delete(f"/accounts/{account}")
 
 
+LOOKED_UP = ("5512", "5513", "5514", "lamp", "candle")  # an app may call these its documents, or name none
+
+
 def extra(word: str) -> str:
     return f"And for {word} please look at order 5514"
 
@@ -113,10 +116,10 @@ def check(folder: Path) -> Exam:
         for word, account in people.items():
             for call in world.calls(word):
                 about = {"user": account, "conversation": heard[word]["thread"]}
-                if "x-distill-sources" in call["headers"]:
-                    about["sources"] = []
+                made_up = [n for n in exam.documents(word) if not any(real in n for real in LOOKED_UP)]
+                wrong += [f"{word}: {n}, which doesn't exist" for n in made_up]
                 wrong += [f"{word}: {name}" for name, raw in about.items() if not exam.is_given(call, name, raw)]
-        exam.check_ids(wrong, FIRST, "account and thread are given, and no documents that don't exist")
+        exam.check_ids(wrong, FIRST, "account and thread are given, and no order or item that doesn't exist")
         exam.check_kept([world.run(w) for w in heard], sum(due.values()))
     with sheet.step("thumbs"):
         page.thumbs(heard["OA601X"]["answer"], True)

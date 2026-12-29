@@ -85,6 +85,8 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
   private conversations and deletions of another project; the task text leaves both out on purpose.
   On 29 Dec at 13:26, before the first candidate started at 14:05, the guide's author ran a code-style check over the evals
   folder that printed some lines of the hidden checks. The guide had been final since 11:17 and was not changed afterwards.
+  After the result was out, the two checks, a time limit and the guide's words on these points were changed, and one fault
+  of ours that the agents had found was repaired in both SDKs (with Distill off, the provider got the header of a named step).
 
 **Checked by unit tests only:** the contamination guard.
 

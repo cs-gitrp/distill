@@ -65,7 +65,7 @@ LINES = {
     "every_call_through": "right: while Distill is up, every model call goes through it",
     "one_run_per_work": "right: all calls of one piece of work are in one run",
     "runs_apart": "right: two pieces of work are never in one run, also at the same time",
-    "task_names": "right: every run has a task name, one for each kind of work, the same every time",
+    "task_names": "right: every call has a task name, from a few fixed ones; a kind of work has one that no other has",
     "ids_given": "right: the calls carry the app's own ids of the user, the conversation and the documents",
     "text_kept": "right: the text of a call that isn't private is kept, because it can be found again",
     "outcome_reaches_run": "right: how it went is stored with the run that it is about",
@@ -342,6 +342,21 @@ class World:
         return {kind: json.loads(value) for kind, value in found}
 
 
+def names_are_right(said: dict[str, list[list[str]]]) -> bool:
+    """For each kind of work the names in the calls of each of its pieces."""
+    every = {kind: {name for piece in pieces for name in piece} for kind, pieces in said.items()}
+    for kind, pieces in said.items():
+        others = set().union(*(names for other, names in every.items() if other != kind))
+        shared = set.intersection(*map(set, pieces)) if pieces else set()
+        if "" in every[kind] or not shared - others or len(every[kind]) > max(map(len, pieces)):
+            return False
+    return True
+
+
+def _few(pieces: list[list[str]]) -> str:
+    return ", ".join(sorted({name or "none" for piece in pieces for name in piece})[:4]) or "none"
+
+
 class Sheet:
     """The lines of one check. A line that nobody could look at is wrong, and says why."""
 
@@ -399,11 +414,11 @@ class Process:
                 s.settimeout(0.3)
                 return s.connect_ex(("127.0.0.1", self.port)) == 0
 
-        if not eventually(answers, 40):
+        if not eventually(answers, 120):  # on a busy PC an untouched app once took more than 40 s
             raise RuntimeError(f"the app does not listen: {self.said()[-600:]}")
 
     def stop(self) -> None:
-        if self.command[0] == "cmd":  # npm, which starts the app as its child
+        if os.name == "nt":  # npm, and the Python of an environment, start the app as their child
             tree = ["taskkill", "/PID", str(self._process.pid), "/T", "/F"]
             subprocess.run(tree, capture_output=True, check=False)  # noqa: S603
         self._process.terminate()
@@ -577,15 +592,13 @@ class Exam:
         sheet.say("runs_apart", ok, "; ".join(mixed[:3]) or f"{len(whose)} runs for {len(works)} pieces of work")
 
     def check_tasks(self, kinds: dict[str, list[str]]) -> None:
-        """`kinds`: for each kind of work, the words of its pieces."""
-        names = {
-            kind: {c["headers"].get("x-distill-task", "") for m in ms for c in self.world.calls(m)}
+        """`kinds`: for each kind of work, the words of its pieces. Its steps may have names of their own, but no more
+        of them than a piece has calls: a name that comes only once has a question or somebody's id in it."""
+        said = {
+            kind: [[c["headers"].get("x-distill-task", "") for c in self.world.calls(m)] for m in ms]
             for kind, ms in kinds.items()
         }
-        each = all(len(found) == 1 and "" not in found for found in names.values())
-        apart = len(set().union(*names.values())) == len(names)
-        said = "; ".join(f"{kind}: {', '.join(sorted(found)[:4]) or 'none'}" for kind, found in names.items())
-        self.sheet.say("task_names", each and apart, said)
+        self.sheet.say("task_names", names_are_right(said), "; ".join(f"{k}: {_few(v)}" for k, v in said.items()))
 
     def is_given(self, call: Said, name: str, raw: object) -> bool:
         """Whether a call says that it is about this user, conversation or list of sources, however it is spelled."""

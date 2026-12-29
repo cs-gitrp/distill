@@ -33,10 +33,11 @@ class Reply:
     run: str
 
 
-def complete(system: str, user: str) -> str:
+def complete(system: str, user: str, step: str | None = None) -> str:
     reply = client.chat.completions.create(
         model=MODEL,
         temperature=0,
+        extra_headers={"X-Distill-Task": step} if step else None,
         messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
     )
     return (reply.choices[0].message.content or "").strip()
@@ -45,7 +46,7 @@ def complete(system: str, user: str) -> str:
 def answer(customer: int, ticket: int, earlier: list[str], question: str) -> Reply:
     asked = "\n".join([*(f"Earlier: {e}" for e in earlier[-3:]), f"Last question: {question}"])
     with distill.run("ticket", user=customer, conversation=ticket) as run:
-        full = complete(REWRITE, asked) or question
+        full = complete(REWRITE, asked, "rewrite") or question
         articles = search(full)
         run.add_sources(a.id for a in articles)
         shown = "\n\n".join(f"# {a.title}\n{a.text}" for a in articles)

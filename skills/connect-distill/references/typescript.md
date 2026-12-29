@@ -53,7 +53,7 @@ const text = await distill.run(
   sure, not even in earlier answers that are sent along, begin with `sources: []`, and they are kept too.
 - **A step with a name of its own**, in the same run:
   `openai.chat.completions.create({...}, { headers: { "X-Distill-Task": "rewrite" } })`. What a call says of itself stands,
-  and the run adds the rest.
+  and the run adds the rest. The provider never sees it, also when Distill is off or down.
 - **`private: chat.incognito`** keeps nothing of it, not even counts.
 - Ids are texts or whole numbers. Of an object, such as MongoDB's, `String(id)`.
 
