@@ -7,8 +7,10 @@ from dataclasses import replace
 
 import httpx
 import pytest
+from distill_control import routing
 from distill_control.rollout import Limits, Rollout, Stage
 from distill_control.routing import Route, Routes
+from distill_core.alike import Usual
 from distill_core.events import Keep
 from distill_gateway.app import create_app
 from distill_gateway.config import App, Settings, key_digest
@@ -20,9 +22,9 @@ SETTINGS = Settings({key_digest("dk"): App("t", "a", "http://up/v1", "k", Keep.M
 
 
 class World:
-    def __init__(self, broken=0.0, seed=1, stage=Stage.CANARY, steps=(1.0,)):
-        self.rng, self.broken = random.Random(seed), broken
-        self.rollout = Rollout("rewrite", "s1", CARD, Limits(least_s=0), steps)
+    def __init__(self, broken=0.0, seed=1, stage=Stage.CANARY, steps=(1.0,), wrong=False, second=None):
+        self.rng, self.broken, self.wrong = random.Random(seed), broken, wrong
+        self.rollout = Rollout("rewrite", "s1", CARD, Limits(least_s=0), steps, second=second or {})
         if stage is Stage.CANARY:
             self.rollout.start(0.0, CARD)
         student = Student("s1", "http://student/v1", "tiny")
@@ -36,6 +38,8 @@ class World:
         text = '{"question": "what is owed?"}'
         if request.url.host == "student" and self.rng.random() < self.broken:
             text = "Sure! Here is your question: what is owed?"
+        if request.url.host == "student" and self.wrong:
+            text = '{"question": "how is the weather in Pune?"}'
         body = json.dumps({"choices": [{"message": {"content": text}, "finish_reason": "stop"}]}).encode()
 
         async def chunks():
@@ -62,6 +66,31 @@ def test_a_sabotaged_student_is_sent_back_and_no_bad_answer_gets_out(broken):
         assert w.rollout.stage is Stage.ROLLED_BACK and "can't read" in w.rollout.history[-1].why
         assert w.ask(9_999)[0] == "original"
         assert time.monotonic() - started < 30
+
+
+EXAM = {"question": Usual((0.3,) * 20 + (0.6,) * 40 + (1.0,) * 140)}  # as alike as two good models are
+
+
+def test_a_model_whose_answers_read_well_and_are_wrong_is_sent_back(monkeypatch):
+    """Nothing about them is slow, broken or unreadable. Only the original's own answers give it away."""
+    monkeypatch.setattr(routing.random, "random", random.Random(4).random)
+    w = World(wrong=True, second=EXAM)
+    with w.client:
+        for n in range(1_000):
+            w.ask(n)
+            if w.rollout.stage is Stage.ROLLED_BACK:
+                break
+    assert 5 * 8 < n < 200  # one answer in ten is looked at, and about eight looks are enough
+    assert "answers less like the original's in “question” than in its exam" in w.rollout.history[-1].why
+
+
+def test_a_good_student_is_looked_at_too_and_stays(monkeypatch):
+    monkeypatch.setattr(routing.random, "random", random.Random(5).random)
+    w = World(second={"question": Usual((0.9,) * 100 + (1.0,) * 100)}, steps=(0.5, 1.0))
+    with w.client:
+        for n in range(2_500):
+            w.ask(n)
+    assert w.rollout.stage is Stage.PRODUCTION and len(w.rollout._looks) > 40
 
 
 def test_a_good_student_goes_all_the_way():

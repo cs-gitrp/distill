@@ -155,6 +155,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] Review queue UI
 - [ ] 200 DocuMind human labels (Chandan)
 - [ ] P3 judge calibration + PPI (code done 26 Dec 2026, repaired after a review; all 22 bars met on made-up judges; no real judge until there are 200 labels, and others for its rates)
+- [x] S7 a second look at live answers, compared with the original's, without a judge (added 29 Dec 2026, ADR-0011): two of
+      its three bars met, the third missed by a little (`results/2026-12-29-s7-second-look-2.json`)
 - [ ] S7 sampled judge in the canary
 - [x] M5 safety tags: found by a list of words or said by the app's owner; 60 cases of its own for each thing a job touches,
       and one wrong answer is a no. Tried on made-up jobs; the first real suite is CardioBot's (D2)

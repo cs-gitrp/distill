@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import logging
+import random
 import threading
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
+from functools import partial
 from typing import Any
 
 from distill_core import clock
+from distill_core.alike import alike
 from distill_core.replies import fits
 from distill_gateway.students import ORIGINAL, Ask, Plan, Result, Student
 
@@ -78,11 +81,13 @@ class Routes:
             return ORIGINAL
         with self._lock:
             stage, takes = route.rollout.stage, route.rollout.takes(ask.key)
+            again = takes and route.rollout.wants_a_look(random.random())  # noqa: S311 - a draw, no secret
             held = self._held and (ask.app.tenant, ask.app.name, ask.task or "") in self._held
         if held:
             return Plan(readable=route.readable)
         if takes:
-            return Plan(student=route.student, readable=route.readable, seen=lambda r: self._note(route, r))
+            second = partial(self._compare, route) if again else None
+            return Plan(route.student, readable=route.readable, seen=partial(self._note, route), second=second)
         if stage is Stage.SHADOW:
             return Plan(shadow=route.student, readable=route.readable)
         return Plan(readable=route.readable)  # the original answers; the cache keeps it only if the app can read it
@@ -164,6 +169,11 @@ class Routes:
                 for (t, a, task), r in self._routes.items()
                 if (t, a) == (tenant, app)
             ]
+
+    def _compare(self, route: Route, given: str, original: str) -> None:
+        how = alike(given, original, route.reads)
+        with self._lock:
+            route.rollout.looked(clock.now(), how)
 
     def _note(self, route: Route, r: Result) -> None:
         with self._lock:

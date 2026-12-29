@@ -3,7 +3,8 @@
 The student is never the last word: a reply that is late, broken or not in the shape the app reads is thrown away and
 the original model answers, as if the student had not been asked. Whether that counts against the student is known only
 once the original has answered: a request that both refuse, or that asks for fewer words than any answer needs, is not
-the student's fault. The shadow copy runs after the reply has gone out.
+the student's fault. The shadow copy runs after the reply has gone out, and so does a second look: then the original is
+asked what the student has answered, to compare the two.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from .config import App
 
 log = logging.getLogger(__name__)
 MAX_SHADOWS = 8  # at the same time; more are skipped, not queued
+SECOND_LOOK_S = 60.0  # nobody waits for it
 CUT = re.compile(rb'"finish_reason"\s*:\s*"length"')
 
 
@@ -95,6 +97,8 @@ class Plan:
     shadow: Student | None = None  # gets a copy of it
     readable: Callable[[str], bool] = bool  # whether the app could read this answer
     seen: Callable[[Result], None] | None = None
+    # gets the student's answer and the original's to the same request, a moment after somebody was given the first
+    second: Callable[[str, str], None] | None = None
 
 
 ORIGINAL = Plan()
@@ -136,6 +140,17 @@ async def ask_student(
     )
 
 
+def the_original(app: App, model: object) -> Student:
+    """The app's own model as somebody who can be asked in the background, with every setting of the app."""
+    return Student("original", app.base_url, str(model), app.upstream_key, timeout_s=SECOND_LOOK_S, drop=())
+
+
+def compare(plan: Plan, given: Answer, other: Answer) -> None:
+    """Only two answers that the app can read say something about each other."""
+    if plan.second and given.result.used and other.result.used:
+        plan.second(_text(given.reply), _text(other.reply))
+
+
 def note(plan: Plan, result: Result) -> None:
     """Tell the rollout how it went. Keeping count must not cost anyone their answer."""
     if plan.seen:
@@ -157,6 +172,10 @@ def _heard(student: Student, reply: bytes) -> bytes:
         return json.dumps(whole).encode()
     except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
         return reply
+
+
+def _text(reply: bytes) -> str:
+    return str(json.loads(reply)["choices"][0]["message"].get("content") or "")
 
 
 def _readable(plan: Plan, reply: bytes) -> bool:

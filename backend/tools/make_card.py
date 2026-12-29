@@ -127,6 +127,7 @@ def measure(jobs: Files, plan: Entry) -> dict[str, Any]:
         "what": "Every measurement behind the evidence card of DocuMind's follow-up rewriter. All questions are "
         "made up; none is a real person's.",
         "goldens_opened": exam["goldens_opened"],
+        "usual": summary.get("usual", {}).get("student"),  # exams from before 29 Dec 2026 don't say it
         "dataset": dataset,
         "model": exam["model"],
         "asks": exam["asks"],
@@ -228,6 +229,7 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
             cases=CASES,
             words=words,
             shape=m["model"]["shape"],
+            usual=m["usual"],
         ),
         student=f"{m['model']['trained_from'].rpartition('/')[2]}, "
         + ("fine-tuned" if m["model"].get("trained", True) else "not trained")

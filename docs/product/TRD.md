@@ -925,9 +925,13 @@ its limit. The must-pass cases (`patrol.py`) are asked of the live model on ever
 left before they pass, and a case that fails twice in a row rolls back. One about something nobody can put right (§7.8)
 does so the first time. Every 30 seconds the patrol also asks the server
 which model it has: other weights, twice in a row, roll back. When nobody could check for 3 hours, people get an alert.
-**Not connected yet:** the sampled judge (PLAN
-day 21), user feedback and tool errors in the table below, and grading of shadow pairs. So an answer that is readable but
-wrong is noticed only when it breaks a must-pass case.
+**A second look** ([ADR-0011](../../adr/0011-a-second-look-at-live-answers.md)) goes to one in ten answers on trial and
+one in fifty after it: the original is asked the same once the person has their answer, and how alike the two are is
+compared with the exam (`distill_core.alike`; the numbers are on the card, as `usual`). A model that is wrong in every
+third answer is sent back within 200 looks in 94% of rollouts, which is just under its bar of 95%
+([results](../../results/2026-12-29-s7-second-look-2.json)).
+**Not connected yet:** the sampled judge (PLAN day 21), user feedback and tool errors in the table below, and grading of
+shadow pairs.
 
 - **Shadow:** the gateway mirrors a sampled share of the slice's requests to the student after the original response is
   sent (no user latency). Pairs land in `shadow_pairs`, graded asynchronously by the reward library + judge.

@@ -172,7 +172,13 @@ def _cursor(text: str) -> tuple[float, str]:
 
 def by(route: str) -> str:
     """Who answered: the original model, a small one, the cache, or the original after a small one's try was no use."""
-    who = {"student": "small", "escalated": "handed back", "shadow": "small", "import": "original"}
+    who = {
+        "student": "small",
+        "escalated": "handed back",
+        "shadow": "small",
+        "import": "original",
+        "second": "original",
+    }
     return who.get(route.partition(":")[0], route)
 
 

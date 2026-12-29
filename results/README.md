@@ -57,3 +57,7 @@ time limit of the first slice; what follows from that is in [ADR-0025](../adr/00
 
 `gpu-ledger.csv` has one row per Kaggle run, failed runs included. `gpu_hours` is the session's wall time with the
 accelerator attached (Kaggle bills the session, not the number of cards).
+
+`2026-12-29-s7-second-look.json` and `-2.json`: whether a second look at live answers notices a model that is wrong, on
+made-up rollouts of real answers. The first rule missed two bars of three and isn't used. The second misses one by a
+little: 943 of 1,000 where 950 were needed.

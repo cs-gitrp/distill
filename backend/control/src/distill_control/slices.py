@@ -37,6 +37,7 @@ from pathlib import Path
 from typing import Any
 
 from distill_core import clock
+from distill_core.alike import Usual
 from distill_core.events import Kind
 from distill_core.frames import Frame, Swap
 from distill_core.replies import check_reads
@@ -74,6 +75,8 @@ class Slice:
     weights: str = ""  # which ones it is about, from the card
     tools: tuple[Mapping[str, Any], ...] | None = None  # the ones of its exam, from the card
     learnt: tuple[float, float] | None = None  # the time its model learnt from
+    # how alike its answers and the original's were in the exam, from the card. Without it nobody looks twice
+    usual: Mapping[str, Usual] = field(default_factory=dict, repr=False)
 
     @property
     def key(self) -> Key:
@@ -175,7 +178,10 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path, owner_says: Sequen
     exact = {"opening": serves["opening"], "ending": serves["ending"]}
     people = set(card["learned_from"]) != {MADE_UP}
     out = replace(s, card=print_, slow_s=float(serves["slow_s"]), cases=asked, from_people=people, **exact)
-    return replace(out, weights=str(card["model"]["weights"]), tools=tuple(serves.get("tools", ())))
+    usual = {name: Usual.load(counted) for name, counted in (serves.get("usual") or {}).items()}
+    if usual and usual.keys() != s.reads.keys():
+        raise NotReady("its card says how alike the answers were in other fields than the app reads")
+    return replace(out, weights=str(card["model"]["weights"]), tools=tuple(serves.get("tools", ())), usual=usual)
 
 
 class Diary:
@@ -279,7 +285,7 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
     routes = {}
     for s in slices:
         limits = Limits(slow_s=s.slow_s) if s.slow_s else Limits()
-        rollout = Rollout(s.name, s.student.model, s.card, limits, has_cases=bool(s.cases))
+        rollout = Rollout(s.name, s.student.model, s.card, limits, has_cases=bool(s.cases), second=s.usual)
         try:
             rollout.resume(diary.moves(s) if s.card else [], clock.now())
         except ValueError as e:

@@ -41,6 +41,7 @@ class Stage(StrEnum):
 
 
 LIVE = (Stage.CANARY, Stage.PRODUCTION)
+LOOKED_AT = {Stage.CANARY: 0.10, Stage.PRODUCTION: 0.02}  # share of its answers. Each costs one call to the original
 
 
 @dataclass(frozen=True, slots=True)
@@ -158,6 +159,10 @@ class Rollout:
         elif self.stage is Stage.CANARY and self._had_enough(s.at) and not self.waits_for(s.at):
             last = self._step == len(self.steps) - 1
             self._move(Stage.PRODUCTION if last else Stage.CANARY, self._step + (not last), s.at, "step held")
+
+    def wants_a_look(self, chance: float) -> bool:
+        """Whether this answer gets one. `chance` is drawn evenly between 0 and 1."""
+        return bool(self.second) and chance < LOOKED_AT.get(self.stage, 0.0)
 
     def looked(self, at: float, alike: Mapping[str, float]) -> None:
         """Take in how alike the original's answer was to one that somebody got."""

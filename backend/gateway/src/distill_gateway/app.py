@@ -32,7 +32,20 @@ from .cache import LONGEST_ANSWER, Cache, Question
 from .capture import LONGEST_ID, Capture, Sink, Unclear, keep_for, links_for, plain_id, told
 from .config import Settings
 from .connections import Connections, Load, Room
-from .students import ORIGINAL, Answer, Ask, Plan, Result, Router, Shadows, Student, ask_student, note
+from .students import (
+    ORIGINAL,
+    Answer,
+    Ask,
+    Plan,
+    Result,
+    Router,
+    Shadows,
+    Student,
+    ask_student,
+    compare,
+    note,
+    the_original,
+)
 
 log = logging.getLogger(__name__)
 
@@ -293,6 +306,11 @@ def create_app(
                 shadow_of=shadow_of,
             )
 
+        async def look_again(given: Answer) -> None:
+            other = await ask_student(http, the_original(app, model), plan, parsed, shadow=True)
+            capture.put(tried(other, "second:original", request_id))
+            compare(plan, given, other)
+
         failed: Result | None = None  # of a student whose answer was thrown away
         # a streamed answer can't be checked before it is shown, so only the original streams
         if plan.student and not parsed.get("stream"):
@@ -303,6 +321,8 @@ def create_app(
                     note(plan, answer.result)
                     by = f"student:{plan.student.name}"
                     capture.put(tried(answer, by))
+                    if plan.second:
+                        shadows.run(look_again(answer))
                     return Response(answer.reply, 200, {"Content-Type": "application/json", "X-Distill-Route": by})
                 failed = answer.result
             except Exception as e:  # fail open, whatever is wrong with this step

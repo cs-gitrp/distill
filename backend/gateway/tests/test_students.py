@@ -294,3 +294,35 @@ def test_a_short_reply_that_does_not_fit_is_the_originals_to_answer(world, bad):
         r = post(c)
     assert "the original?" in r.text and r.headers["X-Distill-Route"] == "escalated:rewrite-1"
     assert not world.results[0].used
+
+
+def test_a_second_look_asks_the_original_afterwards_and_nobody_waits_for_it(world):
+    pairs, slow = [], threading.Event()
+    with world(student=STUDENT, second=lambda *both: pairs.append(both)) as c:
+        reply = post(c)
+        assert reply.headers["x-distill-route"] == "student:rewrite-1"
+        until(lambda: pairs)
+    assert pairs == [('{"question": "what does the student say?"}', '{"question": "the original?"}')]
+    (asked,) = world.models.asked["up"]
+    assert asked["model"] == "big" and not asked["stream"]
+    given, other = world.sink.events
+    assert (other.route, other.shadow_of, other.links) == ("second:original", given.request_id, given.links)
+    assert len(world.results) == 1 and not slow.is_set()  # it is no result of the small model
+
+
+@pytest.mark.parametrize("original", [(429, {"error": "busy"}), (200, said("no JSON")), (200, said("{", "length"))])
+def test_an_original_that_does_not_answer_says_nothing_about_the_small_model(world, original):
+    pairs = []
+    world.models.original = original
+    with world(student=STUDENT, second=lambda *both: pairs.append(both)) as c:
+        assert post(c).status_code == 200
+        until(lambda: len(world.sink.events) == 2)
+    assert pairs == [] and world.sink.events[1].route == "second:original"
+
+
+def test_what_the_original_had_to_answer_itself_gets_no_second_look(world):
+    pairs = []
+    world.models.student = lambda: httpx.Response(200, json=said("not what the app reads"))
+    with world(student=STUDENT, second=lambda *both: pairs.append(both)) as c:
+        assert post(c).headers["x-distill-route"] == "escalated:rewrite-1"
+    assert pairs == [] and len(world.models.asked["up"]) == 1

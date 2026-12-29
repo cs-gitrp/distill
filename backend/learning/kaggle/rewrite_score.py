@@ -83,8 +83,9 @@ with ThreadPoolExecutor(2) as pool:
 
 # %%
 sys.path[:0] = [f"{W}/distill/backend/{part}/src" for part in ("learning", "core")]
+from distill_core.alike import alike, usual
 from distill_learning.dialogues import Dialogue, left_out
-from distill_learning.rewrite import Judge, latest_message, question_of, reply_text
+from distill_learning.rewrite import READS, Judge, latest_message, question_of, reply_text
 
 dialogues = {d["id"]: d for d in map(json.loads, open(TALKS, encoding="utf-8"))}
 rows = [json.loads(line) for line in open(ROWS, encoding="utf-8")]
@@ -343,6 +344,11 @@ total |= {
 }
 total |= {name: summary(some) for name, some in groups.items()}
 total["minutes"] = round((time.time() - START) / 60, 1)
+if PART != "train":  # how alike each one's replies and the original's are, for second looks when it is live (ADR-0011)
+    total["usual"] = {}
+    for m in MODELS:
+        pairs = [alike(said[m][r["request_id"]], said["teacher"][r["request_id"]], READS) for r in rows]
+        total["usual"][m] = {field: u.counted() for field, u in usual(pairs, READS).items()}
 (OUT / f"{PART}-summary.json").write_text(json.dumps(total, indent=1))
 print(json.dumps(total, indent=1))
 subprocess.run("pkill llama-server", shell=True)

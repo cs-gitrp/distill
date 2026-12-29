@@ -1,0 +1,98 @@
+{
+ "date": "2026-12-29",
+ "what": "A second look at live answers, second rule: the place of a live answer among those of the exam. Scored once, on made-up rollouts of real answers to the 549 goldens of the rewriter's first round.",
+ "commit": "e147ad4d50709c80f10fbf011140f8d69dacc58d",
+ "run": "Kaggle job distill-second-look, on a processor",
+ "eval": "S7.second_look",
+ "rule": "evals/bars/2026-12-29-phase7-second-look-2.json",
+ "seed": 20261230,
+ "trials": 1000,
+ "part": "golden",
+ "questions": 549,
+ "bars": {
+  "S7.good_model_sent_off": {
+   "bar": "<= 0.01",
+   "got": 0.009,
+   "passed": true
+  },
+  "S7.wrong_model_caught": {
+   "bar": ">= 0.99",
+   "got": 1.0,
+   "passed": true
+  },
+  "S7.third_wrong_caught": {
+   "bar": ">= 0.95",
+   "got": 0.943,
+   "passed": false
+  }
+ },
+ "models": {
+  "the examined model itself": {
+   "sent_off": 0.009,
+   "within_looks": 500,
+   "looks_it_took": {
+    "half_of_the_time": 234,
+    "slowest_tenth": 318
+   }
+  },
+  "wrong on purpose": {
+   "sent_off": 1.0,
+   "within_looks": 60,
+   "looks_it_took": {
+    "half_of_the_time": 8.0,
+    "slowest_tenth": 10
+   }
+  },
+  "wrong in every third answer": {
+   "sent_off": 0.943,
+   "within_looks": 200,
+   "looks_it_took": {
+    "half_of_the_time": 63,
+    "slowest_tenth": 142
+   }
+  },
+  "hands every question on as typed": {
+   "sent_off": 0.811,
+   "within_looks": 500,
+   "looks_it_took": {
+    "half_of_the_time": 139,
+    "slowest_tenth": 358
+   }
+  },
+  "untrained in its place": {
+   "sent_off": 0.739,
+   "within_looks": 500,
+   "looks_it_took": {
+    "half_of_the_time": 157,
+    "slowest_tenth": 376
+   }
+  },
+  "answers everybody: the examined model itself": {
+   "sent_off": 0.004,
+   "within_looks": 5000,
+   "looks_it_took": {
+    "half_of_the_time": 2969.5,
+    "slowest_tenth": 3517
+   }
+  },
+  "answers everybody: wrong in every third answer": {
+   "sent_off": 0.997,
+   "within_looks": 5000,
+   "looks_it_took": {
+    "half_of_the_time": 155,
+    "slowest_tenth": 445
+   }
+  }
+ },
+ "answers": {
+  "student": "sha256:d98117f4a4e8aea4bf3e888b93f2a9e442a46319869c2e7219b0b6774db2927a",
+  "untrained": "sha256:e98435011a3a84f37219c41ac842d6a274f1f0277cb46fca1731a59f3d4a2994"
+ },
+ "what_it_means": "A model that is wrong every time is sent off after 8 looks, half of the time. One that is wrong in every third answer is sent off within 200 looks in 943 of 1,000 rollouts: under the bar of 950, so one bar of three is missed. The good model itself is sent off in 9 of 1,000 rollouts of 500 looks. With the stricter alarm of a model that answers everybody it is 4 of 1,000 in 5,000 looks, and the one that is wrong in every third answer goes in 997 of 1,000.",
+ "honest_limits": [
+  "one job, one pair of models, made-up conversations",
+  "each half of the goldens stood for a whole exam: a real one has twice as many questions, which makes the comparison surer",
+  "in life one answer in ten gets a look on trial, so 200 looks are 2,000 answers",
+  "the rule was built on the 128 development questions of the same round"
+ ]
+}

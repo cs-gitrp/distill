@@ -60,6 +60,8 @@ class Serves:
     words: Mapping[str, str] | None = None  # `opening` and `ending` in place of the app's, if it was examined so
     tools: Sequence[Mapping[str, Any]] = ()  # what the requests of the exam offered, word for word. None but these
     shape: Mapping[str, Any] | None = None  # how its short replies become the app's (distill_core.shapes)
+    # for each field, how alike its answers and the original's were in the exam (distill_core.alike), for second looks
+    usual: Mapping[str, Sequence[Sequence[float]]] | None = None
 
 
 def named_after(name: str, weights: str) -> bool:
