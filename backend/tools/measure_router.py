@@ -3,10 +3,11 @@
     python tools/measure_router.py <folder of jobs> <out.json> [--seed 0] [--without <other folder of jobs>]
 
 The jobs are made by `tools/router_jobs.py`. In each, the best model plays the original, and the best three of those
-that write less than half as much play small ones. A small one's answer is worse where the original was right and it was
-not. Then the same thing twenty times: of the questions, 60 in 100, drawn anew, are what was seen in shadow. The router
-learns from them, and the other 40 say what it does. Beside it stands one that draws lots, under the same promise, and
-one that has to choose before the small one answers, from the question alone.
+that write less than half as much play small ones. Where nobody writes that little there is nothing to route, and the
+job counts as one in which the router is no better than a draw. A small one's answer is worse where the original was
+right and it was not. Then the same thing twenty times: of the questions, 60 in 100, drawn anew, are what was seen in
+shadow. The router learns from them, and the other 40 say what it does. Beside it stands one that draws lots, under the
+same promise, and one that has to choose before the small one answers, from the question alone.
 Questions that are in the `--without` folder too are left out: a third of one exam job had been practised on.
 """
 
@@ -102,7 +103,7 @@ def tried(job: dict[str, Any], seed: int) -> dict[str, Any]:
         "left_out": job.get("left_out", 0),
         "original": original,
         "right": round(right[original], 4),
-        **mean_of(pairs),
+        **(mean_of(pairs) if pairs else {}),
         "pairs": pairs,
     }
 
@@ -183,18 +184,20 @@ def mean_of(pairs: list[dict[str, Any]]) -> dict[str, Any]:
 
 def together(jobs: list[dict[str, Any]]) -> dict[str, Any]:
     pairs = [p for j in jobs for p in j["pairs"]]
-    times = [j["times_a_draw"] for j in jobs if j["times_a_draw"]]
+    held = [j for j in jobs if j["pairs"]]
+    times = [j["times_a_draw"] for j in held if j["times_a_draw"]]
     return {
         "jobs": len(jobs),
+        "jobs_without_a_pair": len(jobs) - len(held),
         "pairs": len(pairs),
-        "most_worse_in_a_job": max(j["worse"] for j in jobs),
+        "most_worse_in_a_job": max(j["worse"] for j in held),
         "rounds_over_the_promise": sum(p["rounds_over_the_promise"] for p in pairs) / (ROUNDS * len(pairs)),
         "rounds_surely_over": sum(p["rounds_surely_over"] for p in pairs) / (ROUNDS * len(pairs)),
         "times_a_draw": round(math.exp(statistics.fmean(map(math.log, times))), 3),
         "jobs_better_than_a_draw": sum(t > 1 for t in times),
-        "keeps": _round([j["keeps"] for j in jobs]),
-        "a_draw_keeps": _round([j["a_draw_keeps"] for j in jobs]),
-        "keeps_by_the_question_alone": _round([j["keeps_by_the_question_alone"] for j in jobs]),
+        "keeps": _round([j["keeps"] for j in held]),
+        "a_draw_keeps": _round([j["a_draw_keeps"] for j in held]),
+        "keeps_by_the_question_alone": _round([j["keeps_by_the_question_alone"] for j in held]),
     }
 
 

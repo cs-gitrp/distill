@@ -1,0 +1,9 @@
+{
+  "registered": "2026-12-29",
+  "phase": "4",
+  "deviates_from": "2026-12-29-phase4-s4-router.json",
+  "what": "The exam is run a second time, from the start, with the same seed and the same rounds. The measuring code now goes on when a job has no pair. Nothing else of it changed, and nothing of the router.",
+  "why": "The first run crashed at the fifth of seven jobs, meld/test. No model there writes less than half as much as the best one, so nobody can play the small one, and the code took the mean of nothing. The registration says `as many as there are` and didn't think of none.",
+  "known_before_this_was_written": "The first run had printed the first four jobs. Times a draw: hle/test 1.51, korbench/test 4.09, livecodebench/test 3.43, medqa/test 1.36; worse answers 2.5, 2.0, 1.6 and 1.9 in 100. Of meld/test, mmlupro/test_3000 and simpleqa/test no result is known. An earlier start on Chandan's PC, the same day, was stopped after some minutes without a line of output, because it held up everything else there.",
+  "consequence": "meld/test counts as a job in which the router is no better than a draw, so S4.better_in_most_jobs (6 of 7) allows no other. The other bars are read off the jobs that have a pair. The four jobs above have to come out as they did the first time; if they don't, the result doesn't count."
+}

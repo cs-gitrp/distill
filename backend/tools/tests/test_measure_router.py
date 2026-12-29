@@ -49,3 +49,14 @@ def test_surely_more_than_promised_needs_more_than_bad_luck() -> None:
     assert not measure_router._surely_more(3, 100)
     assert not measure_router._surely_more(6, 100)
     assert measure_router._surely_more(8, 100)
+
+
+def test_a_job_in_which_nobody_writes_little_counts_as_no_better_than_a_draw() -> None:
+    all_long = job()
+    models = {m: r for m, r in all_long["models"].items() if m != "small"}  # type: ignore[attr-defined]
+    none = measure_router.tried({**all_long, "models": models}, seed=0)
+    assert none["pairs"] == []
+    some = measure_router.tried(job(), seed=0)
+    both = measure_router.together([none, some])
+    assert (both["jobs"], both["jobs_without_a_pair"], both["jobs_better_than_a_draw"]) == (2, 1, 1)
+    assert both["most_worse_in_a_job"] == some["worse"]
