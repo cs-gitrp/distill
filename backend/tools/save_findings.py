@@ -3,8 +3,9 @@
     python tools/save_findings.py <out.jsonl> [recordings...]     where the model fits: Kaggle or GitHub Actions
     python tools/measure_scrubber.py <out.jsonl> [recordings...]  anywhere
 
-Reads the practice halves of our own sets and every `rewrites.jsonl` it is given (synthetic recordings only). One line
-per piece of text the model was asked about: its hash, and where it saw a person, with how sure it was.
+Reads the practice halves of our own sets, the second set of names that are words (scored on 28 Dec 2026, practice since
+then), and every recording it is given (made-up people and public documents only). One line per piece of text the model
+was asked about: its hash, and where it saw a person, with how sure it was.
 """
 
 from __future__ import annotations
@@ -17,7 +18,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from distill_evals import pii_set, quiet_names, word_names
+from distill_evals import pii_set, quiet_names, word_names, word_names_2
 from distill_learning.names import MODEL, NameFinder
 from distill_learning.recorded import events
 from distill_learning.scrub import Scrubber
@@ -38,7 +39,7 @@ def ask(messages: list[str]) -> bytes:
 
 def practice() -> list[bytes]:
     """The same conversations `measure_scrubber.py` asks about."""
-    talks = [*word_names.build("dev", 600, 1), *quiet_names.build(400, 1)]
+    talks = [*word_names.build("dev", 600, 1), *quiet_names.build(400, 1), *word_names_2.build()]
     return [ask([s.text]) for s in pii_set.build("dev", 1000, 1)] + [ask([m]) for t in talks for m in t.messages]
 
 
