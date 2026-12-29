@@ -125,7 +125,8 @@ NOT_A_NAME = (
 TWO_SMALL = re.compile(
     r"(?:^|[.,;:!?\n] ?|\b(?i:of|for|by|with|from|to|is|and|about|against|ask|tell|call|hi|hello|hey|dear|mrs?|ms|miss"
     r"|dr|friend|brother|sister|son|daughter|wife|husband|mother|father|mom|mum|dad|cousin|uncle|aunt|neighbou?r|colleague"
-    r"|flatmate|roommate|tenant|landlord|patient|customer|client|guest|member|named?|called|naam|main) )"
+    r"|flatmate|roommate|tenant|landlord|patient|customer|client|guest|member|named?|called|naam|main|mein"
+    r"|beti|beta|bete|bhai|behen|didi|im|i['’]m|am|did|does|has) )"
     r"([a-z]{3,}) ([a-z]{3,})(?![\w@/'’-])"
 )
 FIRST_NAME = re.compile(r"(?<![\w'’-])([A-Z][a-z]{2,}) $")
@@ -269,7 +270,10 @@ def asked_again(text: str) -> tuple[str, list[tuple[int, int]]]:
     places = []
     for m in TWO_SMALL.finditer(text):
         one, two = m[1], m[2]
-        if one in AS_A_WORD and not (two in AS_A_WORD or two in LESS_COMMON or two in NO_NAME or two in NO_FAMILY):
+        word = one in AS_A_WORD or one in CALLED or of_nature(one)
+        if not word or two in AS_A_WORD or two in LESS_COMMON or two in NO_NAME or two in NO_FAMILY:
+            continue
+        if not (is_hindi(two) and in_hindi(text, m.start(1), m.end(2))):  # "sona girvi", gold as a security
             places.append((m.start(1), m.end(2)))
     letters = list(text)
     for a, b in places:
