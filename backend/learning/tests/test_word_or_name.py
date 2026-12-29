@@ -1,6 +1,8 @@
+import re
 import time
 
 import pytest
+from distill_learning.scrub import Scrubber
 from distill_learning.word_or_name import Around, is_person, is_term, spoken_of
 
 LONG = (
@@ -105,6 +107,14 @@ def test_a_line_is_read_alone():
         "[daisy] ko message karo",
         "when [daisy] says yes we sign",
         "me and [daisy] share the flat",
+        "hi this is [daisy] i have a question",
+        "what is [daisy]'s phone number",
+        "what is the birthday of [daisy]?",
+        "a meeting on friday with [daisy]",
+        "message [daisy] that i am late",
+        "wish [daisy] a happy birthday",
+        "kal tak [daisy] ko ek mail bhejo",
+        "kya ye [daisy] ke ghar ka bill hai",
     ],
 )
 def test_people_nobody_has_found_yet(text):
@@ -124,6 +134,11 @@ def test_people_nobody_has_found_yet(text):
         "daisy-chain the lamps",
         "@daisy",
         "a message from the pilot",
+        "ask key questions",  # some are called Key
+        "a friend, colleague, boss or other authority",
+        "a login page, banner or similar",
+        "my customers hope that it is paid",
+        "pencil box mein daisy ko lagao",
     ],
 )
 def test_words_that_are_nobody_as_long_as_nobody_was_found(text):
@@ -155,3 +170,12 @@ def test_any_length_is_read_in_no_time():
     spoken_of(text)
     assert all(around.is_person(at, at + 4) in (True, False) for at in range(0, len(text), 5))
     assert time.perf_counter() - begin < 3  # here it takes 0.5 s; with a look at the whole line each time, minutes
+
+
+@pytest.mark.parametrize("text", ["hope ", "Hope ", "hope, ", "hope's ", "Respect, Courage, Hope and "])
+def test_a_long_line_full_of_somebody_is_scrubbed_in_no_time(text):
+    line = text * (100_000 // len(text))
+    scrubber = Scrubber(lambda t: [m.span() for m in re.finditer("(?i)hope", t)], b"0" * 32)
+    begin = time.perf_counter()
+    scrubber.find(line)
+    assert time.perf_counter() - begin < 6  # here it takes 1 s; with a set of words made anew each time, 27 s

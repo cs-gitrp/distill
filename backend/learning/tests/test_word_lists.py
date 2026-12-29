@@ -1,0 +1,84 @@
+"""What the word lists say, and what is left of a finding once they were asked."""
+
+import pytest
+from distill_learning.names import narrowed
+from distill_learning.word_lists import CALLED, NO_NAME, builds, in_hindi, is_hindi, is_little_hindi, too
+
+
+@pytest.mark.parametrize("word", ["provider", "lenders", "preparer", "policyholder", "firefighters", "verifier"])
+def test_a_word_for_what_people_do_is_no_name(word):
+    assert word in NO_NAME
+
+
+@pytest.mark.parametrize(
+    "word", ["hicks", "weaver", "glover", "carver", "samer", "tamer", "singer", "poppy", "serenity"]
+)
+def test_a_name_that_only_looks_made_from_a_word_is_one(word):
+    assert word not in NO_NAME
+
+
+@pytest.mark.parametrize("word", ["daisy", "poppy", "donna", "bobby"])
+def test_first_names_more_than_a_word(word):
+    assert word in CALLED
+
+
+@pytest.mark.parametrize("word", ["thoda", "thora", "ladka", "byaaj", "subah", "bheje"])
+def test_hindi_words_in_any_spelling(word):
+    assert is_hindi(word) or builds(word)
+
+
+@pytest.mark.parametrize("word", ["sharma", "rohan", "kiran", "suraj", "aarti"])
+def test_hindi_names_are_not_only_words(word):
+    assert not is_hindi(word)
+    assert not is_little_hindi(word, "")
+
+
+def test_things_in_nature_are_names_too():
+    assert too("suraj")
+    assert too("kiran")
+
+
+@pytest.mark.parametrize(
+    ("text", "hindi"),
+    [
+        ("[Khans] ka ghar", True),
+        ("kal subah [maine] form bhara", True),
+        ("The [Khans] moved to the first floor to be near us", False),
+        ("Give it to me, [Khans] said", False),
+    ],
+)
+def test_whether_the_words_around_are_hindi(text, hindi):
+    start, end = text.index("["), text.index("]") - 1
+    assert in_hindi(text.replace("[", "").replace("]", ""), start, end) is hindi
+
+
+@pytest.mark.parametrize(
+    ("text", "left"),
+    [
+        # What people do or are, alone or as a group
+        ("ask the [Fire Warden] for a key", []),
+        ("does the [mason] have a key", []),
+        ("send it to [IRS agents] today", []),
+        ("we train [staff with cybersecurity duties] twice", []),
+        ("help for [families with young children] is new", []),
+        ("[3 young tenants] called", []),
+        ("[housekeeper] ko kab paise dene hain", []),
+        # Words in a Hindi sentence
+        ("[maine] kal form bhara tha", []),
+        ("mujhe [thoda] time chahiye", []),
+        # Somebody
+        ("the lease is for [Mason]", ["Mason"]),
+        ("ask [Grace Warden]", ["Grace Warden"]),
+        ("please call [Mr Seller]", ["Mr Seller"]),
+        ("signed by [A. Seller]", ["A. Seller"]),
+        ("my nephew [marvellous] says so", ["marvellous"]),
+        ("[sharma] ko kal bulao", ["sharma"]),
+        ("is it [Weaver] who signed", ["Weaver"]),
+        ("the [Hicks] family moved", ["Hicks"]),
+        ("[tenant hope] says no", ["hope"]),  # of a finding, what can be a name
+    ],
+)
+def test_what_of_a_finding_can_be_a_name(text, left):
+    start, end = text.index("["), text.index("]") - 1
+    text = text.replace("[", "").replace("]", "")
+    assert [text[a:b] for a, b in narrowed(text, start, end)] == left

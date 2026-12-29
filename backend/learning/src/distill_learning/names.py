@@ -21,10 +21,11 @@ from distill_learning.word_lists import (
     LITTLE,
     NO_FAMILY,
     NO_NAME,
+    NO_ROLE,
     NOBODY,
+    PEOPLE,
     RARELY,
-    ROLE,
-    ROLE_TOO,
+    ROLE_OR_NOBODY,
     ROLES,
     in_hindi,
     is_hindi,
@@ -72,7 +73,7 @@ FIRST_NAME = re.compile(r"(?<![\w'’-])([A-Z][a-z]{2,}) $")
 DOES = re.compile(r"(?:['’]s| (?:is|was|has|had|says|said|asks|asked|wants|told|called|signed|sent|lives|works)\b)")
 ONE_OF = re.compile(r"\b(?:an?|the|each|every|any|no|another|this|that)\s+$", re.I)
 GOES_ON = re.compile(
-    r"\s*(?:$|[.,;:!?)\n]|['’]s\b)|\s+(?:is|are|was|were|has|had|of|in|on|at|to|for|and|or|by|as|from|with|who|that|shall"
+    r"\s*(?:$|[.,;:!?)\n]|['’]s\b)|\s+(?:is|are|was|were|has|have|had|of|in|on|at|to|for|and|or|by|as|from|with|who|that|shall"
     r"|will|must|may|can|could|should|would|does|did)\b"
 )
 INITIAL = re.compile(r"\b[A-Z]\.")
@@ -134,7 +135,7 @@ def is_role(text: str, start: int, end: int) -> bool:
     words = [w.casefold() for w in A_NAME_WORD.findall(text[start:end])]
     if not words or not ONE_OF.search(text[max(0, start - 12) : start]):
         return False
-    if not all(w in NO_NAME or too(w) or w in LESS_COMMON for w in words) or words[-1] not in NO_NAME | ROLE_TOO:
+    if not all(w in NO_NAME or too(w) or w in LESS_COMMON for w in words) or words[-1] not in ROLE_OR_NOBODY:
         return False
     return words[-1] in NO_NAME or bool(GOES_ON.match(text, end))
 
@@ -146,7 +147,7 @@ def is_group(found: str) -> bool:
         return False
     if words[-1].endswith("s") and all(w.isupper() and len(w) < 7 for w in words[:-1]) and not words[-1].isupper():
         return True
-    return len(words) > 2 and found.islower() and words[0] in NO_NAME and words[-1] not in ROLES | ROLE
+    return len(words) > 2 and found.islower() and words[0] in NO_NAME and words[-1] not in PEOPLE
 
 
 def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
@@ -154,7 +155,7 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
     nobody's name, and all are words."""
     if TITLED.search(text[max(0, start - 12) : start]) or INITIAL.search(text[start:end]):  # "Mr Seller", "A. Seller"
         return [(start, end)]
-    if text[start:end].casefold() in NOBODY - ROLES - ROLE and Around(text).clearly(start, end):
+    if text[start:end].casefold() in NO_ROLE and Around(text).clearly(start, end):
         return [(start, end)]  # "my nephew Marvellous": some are called what we know nobody to be called
     if is_nobody(text[start:end]) or is_description(text, start, end) or is_role(text, start, end):
         return []
@@ -196,7 +197,7 @@ def with_first_name(text: str, start: int, end: int) -> int:
     """Where a name begins of which the model saw only the last word: "Praise Joseph is my neighbour"."""
     if m := FIRST_NAME.search(text[max(0, start - 30) : start]):
         begins = re.search(r"(?:^|[.!?:|>\n•*\"“(\[])\s*$", text[: start - len(m[0])][-9:])
-        known = m[1].lower() in (AS_A_WORD - NOBODY if begins else AS_A_WORD)  # not "Yesterday Joseph called"
+        known = m[1].lower() in AS_A_WORD and not (begins and m[1].lower() in NOBODY)  # not "Yesterday Joseph called"
         if known and (not begins or DOES.match(text, end)):  # nor "Call Joseph"
             return start - len(m[0])
     return start

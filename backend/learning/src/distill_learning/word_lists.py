@@ -93,6 +93,10 @@ NO_FAMILY = frozenset(
     off only also here now then than
     """.split()
 )
+# What people do or are, whether or not somebody is also called that; and the words that mean nobody and no role
+PEOPLE = ROLES | ROLE
+ROLE_OR_NOBODY = NO_NAME | ROLE_TOO
+NO_ROLE = NOBODY - PEOPLE
 # Little words inside a description, as in "I am a renter" and "both spouses"
 AROUND = frozenset("i'm am is are was were aren't isn't don't ex non yr yrs both else".split())
 # Looked for in small letters even if the model sees nobody. Not "sang" or "found", which stand where "says" does
@@ -100,16 +104,18 @@ CALLED = (FIRST_NAMES | ROLE_NAMES) - LITTLE - ROLES - ROLE - NO_FAMILY - AROUND
 HINDI_LITTLE = frozenset("ka ki ke ko ne se me mein mai par pe hi bhi to hai hain ho hoon tha thi ek do aur ya".split())
 ONLY_HINDI = frozenset("ka ki ke ko ne".split())
 CASE = ONLY_HINDI | {"se"}  # they stand behind whoever does something, has it or gets it
+ENGLISH_LITTLE = frozenset("me main par to ho do ya hi pe".split())
 A_NAME_WORD = re.compile(r"(?:[^\W\d_]|[\u0900-\u0963])+")
 
 
 def in_hindi(text: str, start: int, end: int) -> bool:
-    """Whether the words close by are Hindi: one that is nothing else, "ka", or two that are ("par"). In an English
-    sentence "Khans" are people and no cough."""
+    """Whether the words close by are Hindi: one that is nothing else, "ka", or two of which one is no English word. In
+    "to me the Khans" they are people and no cough."""
     around = [*A_NAME_WORD.findall(text[max(0, start - 60) : start]), *A_NAME_WORD.findall(text[end : end + 60])]
     lows = [*map(str.casefold, around)]
     clear = any(w in ONLY_HINDI or (len(w) > 2 and builds(w) and not is_english(w)) for w in lows)
-    return clear or sum(w in HINDI_LITTLE or is_hindi(w) for w in lows) > 1
+    hindi = [w for w in lows if w in HINDI_LITTLE or is_hindi(w)]
+    return clear or (len(hindi) > 1 and any(w not in ENGLISH_LITTLE for w in hindi))
 
 
 def is_english(word: str) -> bool:

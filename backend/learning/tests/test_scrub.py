@@ -783,7 +783,7 @@ def test_a_description_is_no_name(before, found):
     ("before", "found"),
     [
         ("", "young"), ("ask ", "hill"), ("", "simple"), ("is ", "housekeeper"), ("my ", "divine"),  # a word alone
-        ("", "Young"), ("the ", "Hill"), ("", "Grace Hill"), ("", "Tax Preparer"), ("", "SENIOR LEADERSHIP"),
+        ("", "Young"), ("the ", "Hill"), ("", "Grace Hill"), ("", "Tax Harper"), ("", "SENIOR LEADERSHIP"),
         ("", "simple bisht"), ("", "my friend rohan"), ("the ", "sharma"), ("", "mr young"), ("", "राघव"), ("", ""),
         ("", "rohan99"), ("", "42 Asha"),
     ],
