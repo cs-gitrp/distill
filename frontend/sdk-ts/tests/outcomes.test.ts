@@ -194,6 +194,7 @@ test("ten thousand can wait, and what is lost is counted", async () => {
   distill.outcome("run-0", { score: 1 }); // more about one that waits has its place already
   assert.ok(performance.now() - began < 1_000);
   assert.deepEqual(warned.splice(0), [1, 101, 201].map((n) => `distill: 10000 outcomes are waiting already, and ${n} were dropped so far`));
+  while (server.asked.length < 8) await sleep(1);
   await distill.close(50);
   assert.deepEqual(warned, [
     "distill: 10000 outcomes were not sent in time",

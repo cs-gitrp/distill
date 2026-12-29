@@ -68,7 +68,7 @@ test("after trouble it asks again, and it throws when nobody said that it happen
 
   const slow = await fakeServer({ ...done, takesMs: 2_000 });
   t.after(slow.close);
-  await assert.rejects(new Distill(slow.url, "dk").forget({ user: "asha" }, 30), /TimeoutError/);
+  await assert.rejects(new Distill(slow.url, "dk").forget({ user: "asha" }, 300), /TimeoutError/);
   assert.equal(slow.asked.length, 1); // the limit is for all tries together
 });
 
