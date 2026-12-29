@@ -60,7 +60,7 @@ HERE = [] if PARTS == "none" else PARTS.split()
 if strange := set(HERE) - set(EVERYBODY):
     raise SystemExit(f"nobody is called {strange}")
 CARDS = bool(set(HERE) - {OWN})  # whether somebody here needs one
-REHEARSAL = REHEARSAL or (CARDS and not GPUS)
+REHEARSAL |= CARDS and not GPUS
 if CARDS and GPUS == 1:
     raise SystemExit("this needs both cards")
 print("GPUs:", GPUS, "| rehearsal:", REHEARSAL, "| here:", HERE)
