@@ -231,7 +231,9 @@ def answered(part, rows):
         with open(path, "w", encoding="utf-8") as f:
             f.writelines(json.dumps(a, ensure_ascii=False) + "\n" for a in said)
         out[name] = sha(path)
-        print(part, name, len(said), "answers; for example:", [a["text"] for a in said[:2]], flush=True)
+        # nobody reads an exam's questions or answers, and people read logs
+        shown = [] if part == "golden" else [a["text"] for a in said[:2]]
+        print(part, name, len(said), "answers; for example:", shown, flush=True)
     return out
 
 

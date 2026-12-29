@@ -791,7 +791,7 @@ print("runs:", len([r for r in runs if r]), Counter(tuple(v) for k, v in runs.it
 path2 = OUT / "rewrites.jsonl"
 again = [json.loads(line) for line in path2.read_text(encoding="utf-8").splitlines()] if path2.exists() else []
 print("rewrites:", len(again), Counter(c["status"] for c in again))
-for c in again[:3] + again[-3:]:
+for c in again[:3]:  # from the beginning: the last ones are the exam's, and people read logs
     print(c["request_body"][-300:], "\n ->", (c["response_body"] or "")[:400])
 print(about(finished=True, calls=len(calls), rewrites=len(again)))
 subprocess.run("pkill llama-server; pkill -f uvicorn", shell=True)
