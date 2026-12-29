@@ -106,10 +106,13 @@ export async function realGateway() {
   };
   return {
     ...told,
-    /** What is in the store about a run, once so many calls and outcomes are there. */
+    /** What is in the store about a run, once so many calls and outcomes are there, and the texts that follow them. */
     async stored(run: string, calls = 1, outcomes = 0): Promise<Stored> {
       const found = () => ask(`stored?run=${run}`) as Promise<Stored>;
-      return until(found, (s) => s.calls.length >= calls && Object.keys(s.outcome).length >= outcomes);
+      await until(found, (s) => s.calls.length >= calls && Object.keys(s.outcome).length >= outcomes);
+      const health = async () => (await (await fetch(`${told.url}/v1/health`)).json()) as { capture: { waiting: number; texts_waiting: number } };
+      await until(health, ({ capture }) => capture.waiting + capture.texts_waiting === 0);
+      return found();
     },
     /** How many calls are in the store that belong to no run of an app. */
     nameless: () => ask("nameless") as Promise<number>,

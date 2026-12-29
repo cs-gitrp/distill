@@ -215,7 +215,7 @@ def test_requests_that_hang_do_not_pile_up(by_hand, connect, monkeypatch):
         most = max(most, len(open_ones))
         if n > 60 and most > 8:  # a slow machine takes longer to get there
             break
-    assert 8 < most <= 16
+    assert 8 < most <= 24  # eight at once, and some that ended a moment ago and whose thread doesn't know it yet
 
 
 def test_an_endless_reply_is_not_read_to_its_end(by_hand, connect, warned):
