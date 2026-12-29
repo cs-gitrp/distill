@@ -86,7 +86,7 @@ export function Logbook() {
       root.current!.style.setProperty("--string", `${from.x}px`);
       for (const li of list.current!.children as HTMLCollectionOf<HTMLElement>) li.style.setProperty("--lean", String(Math.min(1, 620 / li.offsetHeight))); // a long page swings its foot as far as a short one
       const tall = innerWidth < 820 && innerHeight > 560 || innerHeight > innerWidth;
-      b.hang(from, pins.map((p) => ({ ...p, x: from.x })), book.map((l) => COLOUR[read(l).kind]), START, prints, tail.current!.getBoundingClientRect().top + scrollY + innerHeight * (tall ? END.tall : END.wide), document.documentElement.scrollHeight - 6);
+      b.hang(from, pins.map((p) => ({ ...p, x: from.x })), book.map((l) => COLOUR[read(l).kind]), START, prints, tail.current!.getBoundingClientRect().top + scrollY + innerHeight * (tall ? END.tall : END.wide), document.documentElement.scrollHeight - 6, tall ? Infinity : from.x + innerWidth * 0.04 - 5);
       if (calm()) (stage.current?.redraw(), b.draw());
     };
     hang();

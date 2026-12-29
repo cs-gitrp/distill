@@ -16,6 +16,10 @@ cost (16%, on a machine that is always busy) and the time (95% of the original's
 same gpt-oss-20b wrote the conversations, marked the exact answers, taught the student and sat the exam as the original,
 so where that model errs by habit, the exam may not see it. The card is in `cards/`.
 
+`2026-12-29-documind-rewrite-two-seeds.json`: the same small model trained twice, and packed in 8 bits, on the development
+questions. Packing changed no verdict. The two trainings find equally well, but the second raises as many false alarms
+about opinions as the original, 13 against 6.
+
 `2026-12-26-c4-second-set.json` scores today's scrubber on a second set that its builder had not opened: both bars met.
 `2026-12-26-c4-names-that-are-words.json` is about people called Lucky or Star: **one bar of the three is missed**, for
 such names in small letters. `2026-12-24-c4-scrubber.json` is the version of that day; it has changed since.

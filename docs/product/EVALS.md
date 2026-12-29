@@ -204,8 +204,8 @@ from 10 runs.
 |---|---|---|
 | Reward vs dev divergence | Dev golden score every 50 steps | Stop if reward rises while dev is flat/down for 2 checks (TRD §8.6); ledger "divergence" |
 | Forgetting | BFCL subset (non-live AST + multi-turn) before/after; a general instruction set | Drop ≤ 3 points on BFCL subset vs base, or the mix ratio is changed in the next experiment (recorded) |
-| Reproducibility | Re-run one SFT with the same seed and data | Dev score within 1 point |
-| Quantisation loss | Golden set fp16 vs AWQ vs GGUF | ≤ 1 point drop, else that format isn't shipped |
+| Reproducibility | Re-run one SFT with the same seed and data | Dev score within 1 point. **29 Dec 2026:** not done with the same seed. With another one: 0.8 points apart on the right part, 1.2 on the exact answer, 5.5 on knowing when an opinion is asked ([two seeds](../../results/2026-12-29-documind-rewrite-two-seeds.json)) |
+| Quantisation loss | Golden set fp16 vs AWQ vs GGUF | ≤ 1 point drop, else that format isn't shipped. **29 Dec 2026:** 16 against 8 bits on the development questions, both students: no verdict changed. The 16-bit weights sat no exam ([why](../../evals/bars/2026-12-29-phase1-l4-deviation-1.json)) |
 | OPD vs SFT at equal GPU budget | Dev + golden | Reported either way (L6 acceptance) |
 | Rungs 1 and 2 (an existing model; GEPA) | Dev | Reported either way. The ladder stops at one that passes [its bar](../../evals/bars/2026-12-26-phase4-rungs.json): the exam's margins, must-pass cases, cost and time, on the measured differences without intervals |
 
@@ -301,8 +301,8 @@ points *ahead*: any question about the subject finds it. That was foreseen, and 
 before anybody was trained. The larger student, the 2B, never sat it: on the development questions it needed 1.65 times the original's time, and it was no
 better (exact answer 7.1 points behind, the smaller one 5.9, and the same number of must-pass cases broken).
 
-What training bought is smaller than hoped. It cured false alarms: of 506 questions that ask for no opinion, the student
-takes 7 for one, untrained 50. Of the 43 that do ask for one it sees 37, as the original does, and untrained it saw 40. It
+What training bought is smaller than hoped. This student raises few false alarms: of 506 questions that ask for no opinion,
+it takes 7 for one, untrained 50. Of the 43 that do ask for one it sees 37, as the original does, and untrained it saw 40. It
 got seven more must-pass cases right, eight new ones and one it had right before (opinion-3) lost. On finding the right part of
 the document it gained 0.9 points over the same model untrained, and that may be chance (−1.7 to +3.5). Three of the four
 broken cases need something from the talk before, as in "is the second one a must?", and there it writes what the untrained
@@ -318,6 +318,10 @@ question puts it first in 52.5% of cases, and the person's own words, not rewrit
   student has to beat that offer as well, or be worth it because nobody else sees the questions.
 - *One model has four parts in it.* gpt-oss-20b wrote the conversations, marked the words that answer each question, taught
   the student and sat the exam as the original. Where it errs by habit, the exam may not see it.
+- *One training is one draw.* The same model, trained again with another seed, is one development question apart on both
+  searches. But it raises 13 false alarms about opinions in 115 questions, as many as the original and one fewer than
+  untrained, where the student that sat the exam raises 6. So the calm about opinions may be luck and not training
+  ([two seeds](../../results/2026-12-29-documind-rewrite-two-seeds.json)).
 - *About one key in seven is wrong.* The words marked as the exact answer were read by hand for 40 development questions:
   in 29 they answer the question, in 5 in part, in 6 they don't
   ([the sample](../../results/2026-12-29-documind-answer-key-sample.json); read by Claude, the AI that builds Distill, not

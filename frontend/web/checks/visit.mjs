@@ -46,7 +46,7 @@ async function visit({ name, path, size, theme, play, quiet = () => false }) {
       const now = document.querySelector(`section[data-chapter="${document.documentElement.dataset.chapter}"]`);
       for (const e of document.querySelectorAll("main :is(h1 span, h2, h3, p, a, button, [role=button], li, dd, legend, label, textarea)")) {
         const r = e.getBoundingClientRect();
-        if (r.width < 2 || r.bottom < 0 || r.top > innerHeight || getComputedStyle(e).visibility === "hidden" || e.closest("[data-may-overflow]")) continue; // or only for somebody who listens
+        if (r.width < 2 || r.bottom < 0 || r.top > innerHeight || getComputedStyle(e).visibility === "hidden" || !e.checkVisibility() || e.closest("[data-may-overflow]")) continue; // or only for somebody who listens, or still folded away
         const name = `"${e.textContent.trim().slice(0, 30)}"`;
         if (r.left < -1 || r.right > innerWidth + 1) out.push(`cut at the side: ${name}`);
         if (low || !now?.contains(e) || !e.closest("[data-held]")) continue; // the rest scrolls

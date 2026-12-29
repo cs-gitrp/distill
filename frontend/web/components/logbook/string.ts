@@ -45,6 +45,7 @@ export class Beads {
   private held: { i: number; x: number; y: number } | null = null;
   private broken = -1;
   private floor = 0;
+  private wall = Infinity;
   /** Seconds left of pulling everything back to its place after a repair. */
   private mend = 0;
   /** A bead that isn't on the string yet lies here. */
@@ -52,11 +53,12 @@ export class Beads {
   /** `still`: nothing moves, and what came down is simply gone. */
   constructor(private canvas: HTMLCanvasElement, private still = false) {}
 
-  /** Hangs the string from `from` through the entries, down to `end`. All places are on the page, not on the screen. */
-  hang(from: Place, pins: Place[], colours: string[], start: string, prints: string[], end: number, floor: number) {
+  /** Hangs the string from `from` through the entries, down to `end`. All places are on the page, not on the screen.
+   *  Nothing swings or falls further right than `wall`, unless somebody pulls it there: that is where the words are. */
+  hang(from: Place, pins: Place[], colours: string[], start: string, prints: string[], end: number, floor: number, wall: number) {
     const fresh = this.nodes.length !== (pins.length + 1) * (BYTES + 1);
     this.pins = [from, ...pins];
-    this.floor = floor;
+    [this.floor, this.wall] = [floor, wall];
     const all = [start, ...prints];
     const phone = innerWidth < 820;
     const nodes: Node[] = [];
@@ -179,6 +181,7 @@ export class Beads {
         b.x -= dx * off * (1 - wa);
         b.y -= dy * off * (1 - wa);
       }
+      if (!held) for (const n of nodes) n.x = Math.min(n.x, this.wall - n.r);
     }
   }
 
