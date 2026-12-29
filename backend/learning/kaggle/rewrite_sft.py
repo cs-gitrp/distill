@@ -67,7 +67,7 @@ STUDENTS, TRAINING, SHAPE = (
     PLAN["training_settings"],
     Shape.load(PLAN["shape"]),
 )
-SMALL, BIG = STUDENTS  # in this order in the plan; the bigger one takes a card for itself
+SMALL, BIG = STUDENTS  # in this order in the plan; the second one, bigger in the first round, takes a card for itself
 if not GPUS:  # the steps, not the result: the small model stands in for the big one too
     STUDENTS[BIG] = STUDENTS[SMALL] | {"name": BIG}
 print(json.dumps(PLAN["students"]), TRAINING, SHAPE)
@@ -77,9 +77,16 @@ print(json.dumps(PLAN["students"]), TRAINING, SHAPE)
 # Each has to come back exactly as it was, or it isn't taught.
 
 # %%
-for part in ("train", "dev"):
+TAUGHT = {name: s.get("learns", "train") for name, s in STUDENTS.items()}  # the file each student learns from
+SETS = {part: IN / f"{part}.jsonl" for part in ("train", "dev")}
+if "lessons" in TAUGHT.values():  # chosen among several rewrites (ADR-0027)
+    (SETS["lessons"],) = Path("/kaggle/input").rglob("lessons.jsonl")
+    chosen = "sha256:" + hashlib.sha256(SETS["lessons"].read_bytes()).hexdigest()
+    if not REHEARSAL and chosen != PLAN["lessons"]["id"]:
+        raise SystemExit("these aren't the lessons of the plan")
+for part, path in SETS.items():
     with open(W / "data" / f"{part}.jsonl", "w", encoding="utf-8") as f:
-        for row in map(json.loads, open(IN / f"{part}.jsonl", encoding="utf-8")):
+        for row in map(json.loads, open(path, encoding="utf-8")):
             if "completion" in row:
                 short = SHAPE.shorten(row["completion"][0]["content"])
                 if short is None:
@@ -121,14 +128,14 @@ model = load(a["model"], dtype=torch.float16 if gpu else torch.float32).to("cuda
 
 def read(name):
     rows = [json.loads(line) for line in open(f"{a['data']}/{name}.jsonl", encoding="utf-8")]
-    if name != "train":  # development rows whose teacher reply was no use have nothing to compare a loss with
+    if name == "dev":  # development rows whose teacher reply was no use have nothing to compare a loss with
         rows = [r for r in rows if "completion" in r]
     rows = rows[: a["rows"]] if a["rows"] else rows
     keep = [{"prompt": r["prompt"], "completion": r["completion"]} for r in rows]
     return Dataset.from_list([r | {"chat_template_kwargs": {"enable_thinking": False}} for r in keep])
 
 
-train, dev = read("train"), read("dev")
+train, dev = read(a["learns"]), read("dev")
 names = "q_proj|k_proj|v_proj|o_proj|gate_proj|up_proj|down_proj"
 tower = r".*language_model.*\." if "ConditionalGeneration" in arch else r".*\."
 steps = a["steps"] or math.ceil(len(train) / a["batch"]) * a["epochs"]
@@ -278,7 +285,8 @@ def step(card, script, *args, quick=None):
 
 
 def settings(name, out, **more):
-    base = {"model": FOLDERS[STUDENTS[name]["model"]], "data": str(W / "data"), "out": str(out)} | TRAINING
+    base = {"model": FOLDERS[STUDENTS[name]["model"]], "data": str(W / "data"), "learns": TAUGHT[name]}
+    base |= {"out": str(out)} | TRAINING
     return json.dumps(base | {"steps": 0, "rows": 0, "cards": GPUS} | ({} if GPUS else SMALLER) | more)
 
 
@@ -366,7 +374,7 @@ for name, student in STUDENTS.items():
     model = {
         "student": name, "weights": weights_of(merged), "trained_from": student["model"],
         "revision": student["revision"], "dataset": DATASET["id"], "settings": TRAINING, "shape": SHAPE.body(),
-        "plan": HASH, "rehearsal": REHEARSAL, "distill": DISTILL,
+        "plan": HASH, "rehearsal": REHEARSAL, "distill": DISTILL, "learnt_from": TAUGHT[name],
     }  # fmt: skip
     (merged / "distill.json").write_text(json.dumps(model, indent=1))
     print(json.dumps(model, indent=1))
