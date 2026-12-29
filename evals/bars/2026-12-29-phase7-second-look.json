@@ -1,0 +1,18 @@
+{
+  "registered": "2026-12-29",
+  "phase": "7",
+  "rule": "Written before the comparison was run on any recorded answer.",
+  "why": "A live small model whose answers can be read and are wrong is noticed only by the must-pass cases today. Now the original is asked some of the same questions afterwards, and the two answers are compared (ADR-0011).",
+  "how_it_decides": "For each field of a reply, the exam says how alike the two models' answers were. `far` is an answer less alike than 90% of the exam's (or simply another one, where a field is a yes or a no). Live, twice the exam's share of far answers and two points more are allowed, and never less than 5%. More than that, by a binomial test at 0.001 over the last 20, 50 and 200 looks, ends the rollout.",
+  "set": "The 128 development questions of DocuMind's rewriter, with the real answers of gpt-oss-20b, of Qwen3.5-0.8B and Qwen3.5-2B after their first training, and of a model that is wrong on purpose (it repeats the first question of the chat). Each of 1,000 trials splits the questions in two halves: one stands for the exam, the live answers are drawn from the other.",
+  "scored": "Once, by backend/tools/measure_second_look.py, seed 20261229.",
+  "bars": [
+    {"id": "S7.good_model_sent_off", "metric": "trials in which the examined model itself is sent off within 500 looks", "op": "<=", "value": 0.01, "unit": "share", "measured_on": "Qwen3.5-0.8B against its own exam"},
+    {"id": "S7.wrong_model_caught", "metric": "trials in which the model that is wrong on purpose is sent off within 60 looks", "op": ">=", "value": 0.99, "unit": "share", "measured_on": "its answers against the exam of Qwen3.5-0.8B"},
+    {"id": "S7.third_wrong_caught", "metric": "trials in which a model that is wrong in every third answer is sent off within 200 looks", "op": ">=", "value": 0.95, "unit": "share", "measured_on": "answers of Qwen3.5-0.8B, one in three replaced by the wrong model's"}
+  ],
+  "reported_without_bar": [
+    "how many looks it takes, half of the time and in the slowest tenth",
+    "what happens to a model that hands every question on as it was typed, and to Qwen3.5-2B in the place of the 0.8B"
+  ]
+}
