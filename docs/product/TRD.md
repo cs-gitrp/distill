@@ -412,7 +412,8 @@ says; 4 by unit tests; 6 in the trace store; 8 and 11 in the first slice's card.
    hash-chained (`prev_hash`); CI verifies the chain on every pull request and on main. A missed bar is recorded, not
    rerun.
 3. **Test data never trains.** Goldens are the newest calls. DocuMind's test questions and documents are on the
-   exclusion list (`evals/exclusions/`); CardioBot's 300, tau2 and BFCL are added before any data from them is used.
+   exclusion list (`evals/exclusions/`), and so are the fingerprints of tau2's 40 telecom exam tasks; CardioBot's 300 and
+   BFCL are added before any data from them is used.
    Every build removes and counts the training and dev rows that hold a registered text, most of its 3-word pieces, or
    13 words in a row from a registered document, and fails if any are left. Paraphrases aren't caught yet (embedding
    check: PLAN day 43).

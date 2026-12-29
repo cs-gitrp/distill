@@ -1,9 +1,13 @@
-"""Write the hash list of DocuMind's test data to evals/exclusions/ (C8).
+"""Write the hash list of a test set to evals/exclusions/ (C8).
 
     python tools/register_test_set.py <documind-backend checkout> <commit>
+    python tools/register_test_set.py --tau2 <tau2-bench checkout>
 
 Reads every question in its `evals/` folder at that commit (also those written in the scripts), the right answers, and
 the documents of the frozen benchmark. Answers a model gave are left out: DocuMind's "I cannot find this" is among them.
+
+tau2's telecom tasks are put together by a program, so their texts are the same in training and in the exam. What tells
+them apart is which things are broken: of the exam's tasks only the fingerprints of that are written down.
 """
 
 from __future__ import annotations
@@ -16,6 +20,7 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
+from distill_envs.tau2 import code
 from distill_evals.contamination import Registered, words
 
 QUESTIONS = {"question", "query", "q", "question_hi", "followup"}
@@ -67,6 +72,21 @@ def main(repo: Path, commit: str) -> None:
     print(f"{len(done.texts)} texts, {len(done.documents)} document pieces -> {done.save(OUT)}")
 
 
+def tau2(repo: Path) -> None:
+    commit = git(repo, "rev-parse", "HEAD").decode().strip()
+    where = "data/tau2/domains/telecom/split_tasks.json"
+    exam = json.loads(git(repo, "show", f"{commit}:{where}"))["test"]
+    body = {
+        "name": "tau2-telecom",
+        "source": f"sierra-research/tau2-bench@{commit}, {where}, the split `test`",
+        "troubles": sorted({code(t) for t in exam}),
+    }
+    path = OUT / "tau2" / "telecom.json"
+    path.parent.mkdir(exist_ok=True)
+    path.write_text(json.dumps(body, indent=1) + "\n", encoding="utf-8", newline="\n")
+    print(f"{len(body['troubles'])} fingerprints of {len(exam)} tasks -> {path}")
+
+
 def pdf_text(raw: bytes) -> str:
     import pymupdf  # type: ignore[import-untyped, import-not-found, unused-ignore]
 
@@ -74,4 +94,7 @@ def pdf_text(raw: bytes) -> str:
 
 
 if __name__ == "__main__":
-    main(Path(sys.argv[1]), sys.argv[2])
+    if sys.argv[1] == "--tau2":
+        tau2(Path(sys.argv[2]))
+    else:
+        main(Path(sys.argv[1]), sys.argv[2])
