@@ -5,11 +5,37 @@
   --loud: var(--font-anybody), "Arial Black", sans-serif;
   --sans: var(--font-rethink), system-ui, sans-serif;
   --side: clamp(1.1rem, 3.2vw, 3.6rem);
+  /* Five sizes of words, for every page. One lead on a screen; what you act on comes second; the rest is for reading. */
+  --title: min(9.4vw, 19svh);
+  --lead: clamp(2rem, min(4.7vw, 8.4svh), 6rem);
+  --say: clamp(1.3rem, min(2.05vw, 3.6svh), 2.6rem);
+  --read: clamp(1.05rem, min(1.24vw, 2.2svh), 1.5rem);
+  --note: clamp(0.94rem, min(1vw, 1.8svh), 1.15rem);
+  /* Four distances: inside one thing, between two that belong together, between two thoughts, between two parts. */
+  --u: clamp(5px, 1.02svh, 12px);
+  --in: var(--u);
+  --near: calc(var(--u) * 2);
+  --next: calc(var(--u) * 3.6);
+  --apart: calc(var(--u) * 6);
+  /* What people say is on white paper, what is yours is orange, and a place where something is missing is a slot in the ground. */
+  --paper: #ffffff;
+  --print: #0d1440;
+  --yours: #ff5a1f;
+  --slot: color-mix(in srgb, var(--ink) 16%, var(--air, var(--ground)));
+  --cut: 0.24em;
+  /* the outline of the two, lying down: rounder above than below. Everything you press has it. */
+  --body: 1.6em 1.6em 1.3em 1.3em / 1.75em 1.75em 1.05em 1.05em;
   --spring: linear(0, 0.36 9%, 0.78 19%, 1.02 29%, 1.09 38%, 1.06 48%, 1 62%, 0.99 74%, 1);
   --out: cubic-bezier(0.16, 1, 0.3, 1);
   color-scheme: light;
 }
+@media (max-width: 819px), (max-aspect-ratio: 1/1) {
+  :root { --lead: min(9.4vw, 5.6svh); --say: min(5.5vw, 3svh); --read: clamp(1rem, 2.5vw, 1.5rem); --note: clamp(0.92rem, 2.1vw, 1.2rem); --u: clamp(5px, 0.84svh, 11px); }
+}
 [data-theme="dark"] { --ground: #0a2a20; --ink: #dcf7e6; --focus: #a9b7ff; color-scheme: dark; }
+/* a page of paper keeps its own colours, whatever the ground around it does */
+.sheet { --sheet: #ffffff; --ink: #0d1440; --slot: color-mix(in srgb, var(--ink) 20%, var(--sheet)); background: var(--sheet); color: var(--ink); }
+[data-theme="dark"] .sheet { --sheet: #1c3a30; --ink: #dcf7e6; }
 /* the ground of each chapter: the same colours as in the pages' own poses. The first lines are for before the page has started. */
 html:is([data-chapter="watch"], [data-chapter="end"], [data-chapter="meals"]), html:not([data-chapter]):has([data-chapter="meals"]) { --ground: #ffc6d6; }
 html:is([data-chapter="hundred"], [data-chapter="string"], [data-chapter="beads"]), html:not([data-chapter]):has([data-chapter="string"]) { --ground: #bfe0ff; }
@@ -23,14 +49,53 @@ html[data-theme="dark"]:is([data-chapter="broken"], [data-chapter="key"]) { --gr
 *, *::before, *::after { box-sizing: border-box; }
 html { -webkit-text-size-adjust: 100%; }
 body {
-  margin: 0; background: var(--ground); color: var(--ink); font: 500 1.0625rem/1.42 var(--sans);
+  margin: 0; background: var(--ground); color: var(--ink); font: 500 1.0625rem/1.42 var(--sans); text-wrap: pretty;
   transition: color 0.35s; -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
 }
 h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
 ul, ol { list-style: none; }
+:lang(hi) { line-height: 1.5; }
 h1, h2, h3 { font-family: var(--loud); font-weight: 900; font-stretch: 118%; letter-spacing: -0.04em; line-height: 0.9; text-wrap: balance; }
 h2 { font-size: clamp(2.5rem, 6.1vw, 7rem); }
-p { text-wrap: pretty; }
+/* a folded part of a page: its corner points down when it lies open */
+summary { width: fit-content; padding: 0.75rem 0; font-weight: 800; cursor: pointer; list-style: none; }
+summary::-webkit-details-marker { display: none; }
+summary::after { content: ""; display: inline-block; width: 0.5em; height: 0.5em; margin: 0 0 0.12em 0.6em; border: solid currentColor; border-width: 0 0.17em 0.17em 0; border-radius: 0.06em; rotate: -45deg; transition: rotate 0.35s var(--spring); }
+[open] > summary::after { rotate: 45deg; margin-bottom: 0.25em; }
+/* a word that stands between the two: see components/Through.tsx */
+[data-through] { position: relative; display: inline-block; white-space: nowrap; }
+[data-cut="ground"] { display: block; }
+[data-cut="giant"] { position: absolute; inset: 0; color: var(--print); clip-path: polygon(0 0, 0 0, 0 0); }
+.piece { background: var(--yours); color: #180700; border-radius: var(--cut); padding: 0 0.28em 0.08em; }
+/* A chapter is a stretch of the page. Its words don't travel: they stand in their place while the two stand in theirs, go
+   before the two walk on, and the next ones come when they have arrived. */
+[data-held] { position: fixed; inset: 0; z-index: 1; pointer-events: none; opacity: 0; transition: opacity 0.14s; }
+[data-open] > [data-held] { opacity: 1; transition: opacity 0.3s; }
+[data-open] > [data-held] :is(button, a, label, input, [role="button"]) { pointer-events: auto; }
+@media (prefers-reduced-motion: no-preference) {
+  [data-held] > * > * { translate: 0 22px; transition: translate 0s 0.14s; }
+  [data-open] > [data-held] > * > * { translate: 0; transition: translate 0.7s var(--out); }
+  [data-open] > [data-held] > * > :nth-child(2) { transition-delay: 0.05s; }
+  [data-open] > [data-held] > * > :nth-child(n + 3) { transition-delay: 0.1s; }
+}
+/* words of a chapter that scrolls, next to its paper: they come when the two have made room */
+[data-arrives] { opacity: 0; transition: opacity 0.14s; }
+[data-open] [data-arrives] { opacity: 1; transition: opacity 0.3s; }
+/* in a window this low, and without scripts, they scroll like paper */
+@media (max-height: 560px) {
+  body { transition: none; }
+  [data-held] { position: static; opacity: 1; }
+  section:has(> [data-held]) { position: relative; z-index: 1; }
+  [data-held] > * > * { translate: none !important; }
+  [data-held] :is(button, a, label, input, [role="button"]) { pointer-events: auto; }
+}
+@media (scripting: none) {
+  [data-arrives] { opacity: 1; }
+  [data-held] { position: static; opacity: 1; pointer-events: auto; }
+  [data-held] > * > * { translate: 0; }
+}
+/* the name of a model stays in one piece */
+.name { white-space: nowrap; }
 a { color: inherit; text-underline-offset: 0.18em; text-decoration-thickness: 2px; }
 button, input { font: inherit; color: inherit; }
 :focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; border-radius: 4px; }
@@ -40,39 +105,39 @@ button, input { font: inherit; color: inherit; }
 .sign { margin-right: 0.04em; }
 
 .button {
-  display: inline-flex; align-items: center; min-height: 48px; padding: 0.6rem 1.35rem 0.65rem; border: 2px solid var(--ink); border-radius: 99px;
-  background: var(--ink); color: var(--ground); font-size: clamp(1.0625rem, 1.15vw, 1.4rem); font-weight: 700; text-decoration: none; cursor: pointer; transition: scale 0.3s var(--spring), background-color 0.2s, color 0.2s;
+  display: inline-flex; align-items: center; min-height: 48px; padding: 0.6rem 1.35rem 0.65rem; border: 2px solid var(--ink); border-radius: var(--body);
+  background: var(--ink); color: var(--ground); font-size: clamp(1.0625rem, 1.15vw, 1.4rem); font-weight: 700; text-decoration: none; cursor: pointer;
+  transform-origin: 50% 100%; transition: scale 0.45s var(--spring);
 }
 .button.quiet { background: transparent; color: var(--ink); }
-.button:hover { scale: 1.045; }
-.button:active { scale: 0.96; }
-.button:disabled { cursor: default; opacity: 0.6; scale: 1; }
+/* stretches under a hand and is pressed flat, like the two */
+.button:hover { scale: 1.015 1.07; }
+.button:active { scale: 1.05 0.86; transition-duration: 0.08s; }
+.button:disabled { cursor: default; background: var(--slot); color: var(--ink); scale: 1; } /* pressed flat into the ground until it can be used again */
 
-.head { position: fixed; inset: 0 0 auto; z-index: 5; pointer-events: none; }
-/* while the big one hangs over the page, the menu lies on its forehead */
-@media (min-height: 561px) { html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .head { --ink: #ffffff; --ground: #101a8f; color: #ffffff; } }
-.head { transition: color 0.35s; }
+.head { position: fixed; inset: 0 0 auto; z-index: 5; pointer-events: none; color: var(--over, var(--ink)); }
 /* pages that scroll like paper pass under it */
-html:is([data-chapter="receipt"], [data-chapter="sheet"], [data-chapter="beads"]) .head { background: var(--ground); }
-.head .wrap { transition: padding 0.7s var(--spring); }
-.head .wrap { display: flex; align-items: center; gap: 1rem; padding: 0.9rem var(--side); }
-@media (min-height: 561px) { html:is([data-chapter="watch"], [data-chapter="copy"], [data-chapter="exam"]) .head .wrap { padding-inline: max(var(--side), 50vw - var(--brow, 50vw)); } }
+html:is([data-chapter="receipt"], [data-chapter="sheet"], [data-chapter="string"], [data-chapter="beads"], [data-chapter="tail"]) .head { background: var(--air, var(--ground)); }
+.head .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: 0.9rem calc(var(--side) - 0.8rem); }
+/* The menu lies on two plates of the ground's own colour, the one the stage is drawing at this moment. On the ground
+   nobody sees them. When one of the two passes behind, they are two clean tabs, and the menu can always be read. */
+.plate { display: flex; align-items: center; gap: 1rem; min-height: 46px; border-radius: 23px; background: var(--air, var(--ground)); }
 .head a, .head button { pointer-events: auto; }
-.mark { font: 900 1.55rem/1 var(--loud); font-stretch: 130%; letter-spacing: -0.05em; text-decoration: none; margin-right: auto; }
+.mark { font: 900 1.55rem/1 var(--loud); font-stretch: 130%; letter-spacing: -0.05em; text-decoration: none; padding: 0 0.8rem 0.1em; }
 .head nav { display: flex; gap: 0.15rem; }
-.head nav a { padding: 0.5rem 0.9rem; border-radius: 99px; font-weight: 650; text-decoration: none; transition: background-color 0.2s, color 0.2s; }
-.head nav a:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
-.head nav a[aria-current] { background: var(--ink); color: var(--ground); }
+.head nav a { padding: 0.5rem 0.9rem; border-radius: var(--body); font-weight: 650; text-decoration: none; }
+.head nav a:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
+.head nav a[aria-current] { background: var(--over, var(--ink)); color: var(--air, var(--ground)); }
 .tools { display: flex; gap: 0.2rem; }
 .tool { width: 42px; height: 42px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; font-weight: 700; font-size: 1.1rem; cursor: pointer; }
-.tool:hover { background: color-mix(in srgb, var(--ink) 14%, transparent); }
+.tool:hover { background: color-mix(in srgb, currentColor 14%, transparent); }
 .tool svg { width: 21px; }
 @media (max-width: 819px) {
   .head .wrap { padding-block: 0.6rem; gap: 0.2rem; }
   .mark { font-size: 1.3rem; }
   .head nav a:not([aria-current]) { padding-inline: 0.5rem; }
   .head nav a { font-size: 0.86rem; padding-inline: 0.65rem; }
-  .head nav a[aria-current] { display: none; }
+  .head nav a[aria-current], .head nav:not(:has([aria-current])) a:first-child { display: none; } /* the name of the site leads home as well */
   .tool { width: 38px; }
 }
 /* a low window has no room for a menu that stays */

@@ -1,0 +1,4 @@
+/* the bar is drawn by the stage: this is only the place to take hold of it */
+.grip { position: fixed; left: 0; top: 0; right: 0; z-index: 2; cursor: ns-resize; touch-action: none; pointer-events: auto; }
+.grip:active { cursor: grabbing; }
+.read { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
