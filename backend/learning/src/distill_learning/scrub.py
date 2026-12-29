@@ -16,10 +16,22 @@ from typing import Any
 from distill_core.store import Scrubbed
 
 from distill_learning.exchange import Unreadable, mended, read_reply, read_request
-from distill_learning.names import ALSO_WORDS, LITTLE, NO_NAME, NOBODY, RARELY, introduced, is_nobody
+from distill_learning.names import (
+    ALSO_WORDS,
+    CALLED,
+    LESS_COMMON,
+    LITTLE,
+    NO_NAME,
+    ROLES,
+    introduced,
+    is_nobody,
+    no_name,
+    of_nature,
+    too,
+)
 from distill_learning.pii_rules import MONTHS, UNLOCKS, Span, find, mentioned, ordinary, rare, without_overlaps
 from distill_learning.stand_ins import JOINED_ON, TITLES, Known, StandIns, plain, split_name
-from distill_learning.word_or_name import is_person
+from distill_learning.word_or_name import Around, is_term, spoken_of
 
 log = logging.getLogger(__name__)
 Names = Callable[[str], list[tuple[int, int]]]
@@ -196,10 +208,11 @@ class Scrubber:
         # the field counts as the words before the text: {"account_number": "5010..."} reads "account number: 5010..."
         said = f"{re.sub(r'(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|[_-]+', ' ', field)}: " if field else ""
         found = [Span(max(s.start - len(said), 0), s.end - len(said), s.kind) for s in find(said + text)]
-        names = [Span(a, b, "PERSON") for a, b in self._names(text)]
+        names = [Span(a, b, "PERSON") for a, b in dict.fromkeys([*self._names(text), *spoken_of(text)])]
         whole = without_overlaps([*(s for s in found if s.end > 0), *names])
         # "Bhai rohan.gill@upi" can be one finding: without the address only "Bhai" is left, which is nobody
-        return [s for s in whole if s.kind != "PERSON" or s in names or not is_nobody(text[s.start : s.end])]
+        as_found = set(names)
+        return [s for s in whole if s.kind != "PERSON" or s in as_found or not is_nobody(text[s.start : s.end])]
 
 
 Found = dict[tuple[str, str | None], list[Span]]  # by text and the field it stands in
@@ -246,6 +259,7 @@ class _Flat:
     def __init__(self, text: str) -> None:
         self.text = text
         self.words = [(m.start(), m.end(), plain(m[0])) for m in WORD.finditer(text)]
+        self.around = Around(text)
 
     def places(self, wanted: _Wanted) -> Iterator[tuple[int, int, str]]:
         """Every place of these, where it isn't a part of a longer word or number.
@@ -268,11 +282,19 @@ def _find_again(spans: Found, finder: Names) -> None:
     values = _values(spans)
     words = {w for text, _ in spans for w in USED_AS_A_WORD.findall(text)}
     said = {w.lower() for text, _ in spans for a, b in introduced(text) for w in WORD.findall(text[a:b])}
-    names, details = _names_again(values, words, said, finder), _details_again(values)
+    flats = {text: _Flat(text) for text, _ in spans}
+    clear = set[str]()  # words that somewhere speak of somebody clearly
+    for (text, _), found in spans.items():
+        for s in (s for s in found if s.kind == "PERSON"):
+            places = [(m.start(), m.end()) for m in WORD.finditer(text, s.start, s.end)]
+            clear.update(text[a:b].lower() for a, b in places if flats[text].around.is_person(a, b, surely=False))
+    names, stands = _names_again(values, words, said, clear, finder)
+    details = _details_again(values)
     kinds = {kind for text, field in spans for kind in mentioned(f"{field or ''}: {text}")}
     for (text, field), found in spans.items():
-        flat = _Flat(text)
-        people = sorted([*(s for s in found if s.kind == "PERSON"), *names(flat)])
+        flat = flats[text]
+        whole = _holds(field) == "PERSON"
+        people = sorted([*(s for s in found if s.kind == "PERSON" and (whole or stands(flat, s))), *names(flat)])
         joined: list[Span] = []
         for s in people:  # "Sharma" inside "ROHAN SHARMA" is not a second person
             if joined and s.start < joined[-1].end:
@@ -331,28 +353,38 @@ def _details_again(values: set[tuple[str | None, str, str]]) -> Again:
 
 
 def _names_again(
-    values: set[tuple[str | None, str, str]], words_here: set[str], introduced_as: set[str], finder: Names
-) -> Again:
+    values: set[tuple[str | None, str, str]],
+    words_here: set[str],
+    introduced_as: set[str],
+    clear: set[str],
+    finder: Names,
+) -> tuple[Again, Callable[[_Flat, Span], bool]]:
     """A name found once is hidden wherever it appears, in full or by one of its words.
 
     - In full ("Rohan Sharma") it is hidden in any capitals and spacing: ROHAN SHARMA, rohan_sharma, rohansharma99.
     - One word of it is hidden in any capitals too (Sharma, SHARMA, sharma), unless it is an ordinary word as well.
       What is written onto its end stays: "Sharmaji", "रोहनने".
-    - Ordinary words are those in `ALSO_WORDS` (Rose, Mark, Will), in `RARELY` (Found, Return: a name of few people) and
-      any this request itself uses after "a" or "the". They are hidden where they are written like a name: with a
-      capital in the middle of a sentence ("ask Mark"), or at its start when no little word follows ("Mark said", but
-      not "Mark the page" or "Will you"). In small letters `word_or_name.py` decides by what stands around them.
-    - That can be unclear ("is mark here"). Then they are hidden as well if somebody surely has that name: people often
-      do, or it was found with a family name or behind "my name is".
-    - A month ("May") is hidden only where it is clear. So is a word that nobody is known to be called ("Trust Moyo") in
-      small letters. Titles and little words (Dr, van) are never hidden alone.
+    - Ordinary words are those of the lists in `names.py`, in English and Hindi, and any this request itself uses after
+      "a" or "the". For them it counts what is known in this request. Somebody surely has that name if they were
+      introduced by it, it was found with a family name, or the words around it clearly speak of somebody once.
+    - Then the word is hidden wherever nothing says that it is only the word: with a capital, but at the start of a
+      sentence only if no little word follows ("Mark said", not "Mark the page"), and in small letters where
+      `word_or_name.py` doesn't see the word.
+    - If the name model only saw it somewhere and nothing else speaks for a person ("hours of sunshine", "Talent helps
+      at the start"), it is hidden where the words around it are clear, and with a capital inside a sentence.
+    - A month ("May") is hidden only where it is clear. Titles and little words (Dr, van) are never hidden alone.
     - A tool's "name" field is as often the name of a file or a product. Unless the name model sees a person in it, its
       words count as ordinary ones, and those in small letters are left out.
+
+    Gives what finds these names again, and what says whether a first finding stands.
     """
     full, alone = dict[str, set[tuple[str, ...]]](), set[str]()
-    careful = {*words_here, *ALSO_WORDS, *RARELY}
-    no_name = careful | NO_NAME
+    unsure_words = set[str]()
     people, surely, only_if_clear = set[str](), set[str](), set[str]()
+
+    def careful(low: str) -> bool:
+        return low in words_here or low in unsure_words or too(low) or no_name(low)
+
     for field, kind, value in values:
         if kind != "PERSON":
             continue
@@ -363,32 +395,54 @@ def _names_again(
             full.setdefault("".join(parts), set()).add(parts)
         unsure = field is not None and _holds(field) == "PERSON" and not finder(value)
         lows = {w.lower() for w in words}
+        strangers = {w for w in lows if not (careful(w) or w in LESS_COMMON)}  # no words: "Moyo"
         for w in {*words, *WORD.findall(" ".join(words))}:
             low = w.lower()
             if len(w) < 3 or (unsure and w.islower()):
                 continue
-            named = low in introduced_as or not lows - {low} <= no_name  # "Bright Moyo", but not "Bright Star"
-            if low in NEVER_ALONE:
-                if unsure or not (low in MAY or (low in NOBODY and named)):
+            named = low in introduced_as or bool(strangers - {low}) or (low in ALSO_WORDS and _two_names(words))
+            if low in NEVER_ALONE or no_name(low):
+                if unsure or low in ROLES or low in TITLES or not (low in MAY or named or low in clear):
                     continue
-                (only_if_clear if low in MAY else careful).add(low)
+                if low in MAY:
+                    only_if_clear.add(low)
             alone.add(plain(w))
-            (careful if unsure else people).add(low)
-            if not unsure and (low in ALSO_WORDS or (named and low not in NOBODY) or low not in RARELY | NOBODY):
+            if unsure:
+                unsure_words.add(low)
+                continue
+            people.add(low)
+            if named or low in clear or not careful(low) or low in CALLED or of_nature(low):
                 surely.add(low)
 
-    def is_name(text: str, start: int, end: int) -> bool:
+    def is_name(flat: _Flat, start: int, end: int) -> bool:
+        text, around = flat.text, flat.around
         word = text[start:end]
         low = word.lower()
         if low in only_if_clear:
-            return is_person(text, start, end, surely=False)
-        if low not in careful:
+            return around.is_person(start, end, surely=False)
+        if not careful(low):
             return True
         if word.islower() or word.isupper():
-            return low in people and is_person(text, start, end, surely=low in surely and word.islower())
+            return low in people and around.is_person(start, end, surely=low in surely and word.islower())
         begins = re.search(r"(?:^|[.!?:|>\n•*\"“(\[]|\s[-–—])\s*$", text[max(0, start - 9) : start])
         follows = re.match(r"\s+([a-z]+)", text[end : end + 20])
-        return not (begins and follows and follows[1] in LITTLE)
+        if low in surely or low in unsure_words:
+            return not (begins and follows and follows[1] in LITTLE)
+        if begins and follows:
+            return around.is_person(start, end, surely=False)
+        return not is_term(text, start, end)
+
+    def stands(flat: _Flat, found: Span) -> bool:
+        """Whether a first finding is somebody, now that the whole request is known."""
+        text = flat.text
+        words = [(m.start(), m.end()) for m in WORD.finditer(text, found.start, found.end)]
+        lows = [text[a:b].lower() for a, b in words]
+        if not words or not all(careful(w) or w in LITTLE for w in lows):
+            return True
+        if len(words) > 1:
+            small = text[found.start : found.end].islower()
+            return not small or (lows[0] in CALLED and not any(flat.around.is_word(a, b) for a, b in words))
+        return is_name(flat, *words[0])
 
     def is_whole(text: str, joined: str) -> bool:
         one_word = WORD.fullmatch(text) and len(joined) >= 8  # "rohansharma" is nobody else, "joan" is not Jo An
@@ -399,17 +453,22 @@ def _names_again(
     def places(flat: _Flat) -> list[Span]:
         text, found = flat.text, list[Span]()
         for start, end, same in flat.places(wanted):
-            if (same in full and is_whole(text[start:end], same)) or (same in alone and is_name(text, start, end)):
+            if (same in full and is_whole(text[start:end], same)) or (same in alone and is_name(flat, start, end)):
                 found.append(Span(start, end, "PERSON"))
         for start, end, _ in flat.words:
             tail = JOINED_ON.fullmatch(text, start, end) or NUMBERED.fullmatch(text, start, end)
             if tail and (same := plain(tail[1])) in wanted.details:
                 stop = tail.end(1)
-                if (same in full and is_whole(tail[1], same)) or (same in alone and is_name(text, start, stop)):
+                if (same in full and is_whole(tail[1], same)) or (same in alone and is_name(flat, start, stop)):
                     found.append(Span(start, stop, "PERSON"))
         return found
 
-    return places
+    return places, stands
+
+
+def _two_names(words: list[str]) -> bool:
+    """ "Mark Rose", but not "Bright Star": both are first names."""
+    return len(words) > 1 and all(w.lower() in CALLED for w in words)
 
 
 def _labelled(node: dict[str, Any], key: str) -> str | None:

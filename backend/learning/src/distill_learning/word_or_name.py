@@ -9,7 +9,10 @@ would have written the name with one.
 
 from __future__ import annotations
 
+import bisect
 import re
+
+from distill_learning.names import CALLED, LITTLE, NOBODY, ROLE, ROLE_TOO, ROLES, has_nature, no_name, of_nature
 
 
 def _words(text: str) -> frozenset[str]:
@@ -19,8 +22,9 @@ def _words(text: str) -> frozenset[str]:
 # A word follows these, and hardly ever a name
 BEFORE_A_WORD = _words(
     """
-    a an the these those this each every any no some another other such which whose my your his her its our their
+    a an the these those this each every any no some another other such which whose my your his her our their
     more most much many few less very too two three four five six same own
+    har koi kuch kitna kitni kitne pehla pahla pehli pahli
     """
 )
 WHO_DOES = _words("i you he she we they it i'll you'll we'll they'll there")
@@ -48,7 +52,8 @@ AFTER_A_NAME = _words(
     """
     says said told tells asks asked wants wanted needed lives lived works worked moved signed sent went thinks thought
     knows knew called calls writes wrote replied agreed refuses refused doesn't didn't hasn't hadn't isn't wasn't won't
-    can't couldn't lost died left forgot
+    can't couldn't lost died left forgot gave joined joins agrees insists insisted promised texted messaged emailed
+    phoned
     ka ki ke ko ne se ji bhi bhai didi
     """
 )
@@ -68,39 +73,184 @@ NO_QUALITY = _words(
 MONTHS = _words("january february march april may june july august september october november december")
 WHEN = _words("in since by until till before after from on this last next early late mid during between through")
 HAIL = _words("hi hello hey morning afternoon evening thanks you sorry welcome")
+# "my manager rejoice", "our new colleague, hope"
+WHOSE = _words("my our his her their mera meri mere hamara hamari hamare apna apni apne uska uski unka unki")
+IN_LAW = _words("lead starter law mate")  # "new team lead", "mother in law"
+SOMEBODY = (
+    (ROLES | ROLE | ROLE_TOO | IN_LAW) - NOBODY - _words("i me my he she you we they who naam of the a an and or")
+)
+# "a message to hope", "lunch with hope"
+WROTE = _words(
+    """
+    message messages email emails mail mails text texts reply letter letters note call calls chat talk talked talking
+    speak spoke spoken speaking write wrote written writing meeting lunch dinner coffee breakfast appointment birthday
+    gift present card married engaged live lives living lived moved work works worked working share shared sharing trip
+    sessions session shift
+    """
+)
+SAYS = _words(
+    """
+    says said told tells asks asked thinks thought knows knew wants wanted replied replies agreed agrees refuses refused
+    insists insisted promised promises forgot forgets hates loves apologised texted messaged emailed phoned joined
+    joins gave sent sends
+    """
+)
+ASKED = _words(
+    """
+    ask asks asked asking tell told telling remind reminded inform informed notify notified invite invited hi hello hey
+    dear uncle aunt aunty auntie cousin nephew niece mr mrs ms miss dr named
+    """
+)
+STARTS = frozenset({"", ",", ".", "!", "?", ":", *"to and or please pls just i you we ll i'll then also".split()})
+HINDI_STARTS = _words("aur kya aap ap agar kal aaj abhi toh to lekin mujhe muje kripya zara phir")
 HELPS = _words("will may")  # they stand before nearly every other verb, so here only a clear sign makes a person
-LINE = re.compile(r"[^\n]*")
-PIECE = re.compile(r"[^\W_]+(?:['’][^\W\d_]+)?|[^\w\s]")
+SMALL = re.compile(r"(?<![\w'’@/.-])[a-z]{3,}(?![\w@/-])")
+PIECE = re.compile(r"[^\W_]+(?:['’][^\W\d_]+)?|[^\w\s]|\n")
 LONG = 150  # letters. A shorter line may be somebody's own, whose phone puts a capital at the start and nowhere else
 
 
+class Around:
+    """The words around places in one text. It is cut into words once and what is found out about its lines is kept, so
+    a line of any length costs no more than its letters."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self._lines = [0, *(m.end() for m in re.finditer("\n", text)), len(text) + 1]
+        self._with_care: dict[int, bool] = {}
+        self._pieces: list[tuple[int, int]] = []
+        self._known: dict[tuple[int, int], bool | None] = {}
+
+    def is_person(self, start: int, end: int, surely: bool = True) -> bool:
+        """Whether the word at this place, which somebody is called, is about somebody. Unless `surely` somebody is,
+        only when it is clear."""
+        signs = self._signs(start, end)
+        return signs if signs is not None else surely and not self._careful(start)
+
+    def is_word(self, start: int, end: int) -> bool:
+        """Whether what stands around it says that this is only the word."""
+        return self._signs(start, end) is False
+
+    def clearly(self, start: int, end: int) -> bool:
+        """Whether the words around it speak of somebody even if nothing else says that there is such a person. Fewer
+        signs than in `is_person`, only those that hardly ever stand at a word: "a message to rejoice"."""
+        return self._signs(start, end) is not False and _clearly(*self._beside(start, end))
+
+    def _signs(self, start: int, end: int) -> bool | None:
+        if (start, end) not in self._known:
+            joined = "-" in (self.text[end : end + 1], self.text[max(0, start - 1) : start])  # "best-selling"
+            owns = self.text[end : end + 2].lower() in ("'s", "’s")
+            signs = False if joined else _signs(self.text[start:end].lower(), *self._beside(start, end), owns)
+            self._known[start, end] = signs
+        return self._known[start, end]
+
+    def _beside(self, start: int, end: int) -> tuple[list[str], list[str]]:
+        """The six words and marks of the same line before this place, and the two after it."""
+        if not self._pieces:
+            self._pieces = [m.span() for m in PIECE.finditer(self.text)]
+        at = bisect.bisect_left(self._pieces, (start, 0))
+        before = [self.text[a:b] for a, b in self._pieces[max(0, at - 6) : at] if b <= start]
+        while at < len(self._pieces) and self._pieces[at][1] <= end:
+            at += 1
+        after = [self.text[max(a, end) : b] for a, b in self._pieces[at : at + 3]]
+        after = [w for w in after if w[0] not in "'’" or len(w) == 1][:2]  # not what is left of "hope's"
+        if "\n" in before:
+            before = before[len(before) - before[::-1].index("\n") :]
+        if "\n" in after:
+            after = after[: after.index("\n")]
+        before, after = ([w.lower().replace("’", "'") for w in words] for words in (before, after))
+        return [""] * (6 - len(before)) + before, [*after, "", ""][:2]
+
+    def _careful(self, at: int) -> bool:
+        line = bisect.bisect_right(self._lines, at) - 1
+        if line not in self._with_care:
+            self._with_care[line] = _with_care(self.text[self._lines[line] : self._lines[line + 1] - 1])
+        return self._with_care[line]
+
+
 def is_person(text: str, start: int, end: int, surely: bool = True) -> bool:
-    """Whether the word at this place, which somebody is called, is about somebody. Unless `surely` somebody is, only
-    when it is clear."""
-    begin = text.rfind("\n", 0, start) + 1
-    line = LINE.match(text, begin)
-    assert line  # noqa: S101 - it matches everywhere
-    signs = _signs(line[0], start - begin, end - begin)
-    return signs if signs is not None else surely and not _with_care(line[0])
+    return Around(text).is_person(start, end, surely)
 
 
-def _signs(line: str, start: int, end: int) -> bool | None:
-    """None when what stands around the word fits both."""
-    word = line[start:end].lower()
-    before = [w.lower().replace("’", "'") for w in PIECE.findall(line[max(0, start - 40) : start])][-3:]
-    after = [w.lower().replace("’", "'") for w in PIECE.findall(line[end : end + 40])][:2]
-    third, second, first = ["", "", "", *before][-3:]
-    then, later = [*after, "", ""][:2]
-    owns = line[end : end + 2].lower() in ("'s", "’s")
-    if (then == "-" and line[end] == "-") or (first == "-" and line[start - 1] == "-"):
+def is_term(text: str, start: int, end: int) -> bool:
+    """Whether a word with a capital is part of a term or a list of terms: "the Buddy Scheme", "Fire Warden",
+    "Respect, Courage, Care and Honesty"."""
+    then = re.match(r" ([A-Z][a-z]+)\b", text[end : end + 30])
+    if then and (low := then[1].lower()) not in ROLES | ROLE | LITTLE and no_name(low):
+        return True
+    if text[start:end].lower() in ROLE_TOO and (m := re.search(r"\b([A-Z][a-z]+) $", text[max(0, start - 30) : start])):
+        return no_name(m[1].lower()) and m[1].lower() not in LITTLE
+    before = re.search(r"\b([A-Z][a-z]+)(?:,| and| or|, and|, or) $", text[max(0, start - 40) : start])
+    after = re.match(r"(?:,| and| or|, and|, or) ([A-Z][a-z]+)\b", text[end : end + 40])
+    beside = {m[1].lower() for m in (before, after) if m}
+    return any(w in NOBODY and w not in ROLES for w in beside)
+
+
+def spoken_of(text: str) -> list[tuple[int, int]]:
+    """People in small letters who are called like a word, where the words around it are clear."""
+    around = Around(text)
+    return [m.span() for m in SMALL.finditer(text) if m[0] in CALLED and around.clearly(*m.span())]
+
+
+def _clearly(before: list[str], after: list[str]) -> bool:
+    second, first = before[-2:]
+    then = after[0]
+    if first in ("hi", "hey"):  # "aise hi" is Hindi
+        return second in ("", ",", ".", "!", "?")
+    if _is_introduced(before, then) or first in ASKED:
+        return True
+    if first in ("text", "message", "email", "call", "phone") and second in STARTS:
+        return then not in ("of", "from", "for", "?")
+    if (first in ("send", "give", "show", "owe", "lend", "pay") and then in ("a", "an", "the", "my", "this")) or (
+        first == "let" and then == "know"
+    ):
+        return True
+    if then in ("ko", "ne", "se") and first in STARTS | HINDI_STARTS:  # "hope ko message karo"
+        return True
+    if then in SAYS or (then in ("doesn't", "didn't", "hasn't", "isn't", "wasn't") and first in ("", ",", ".", "and")):
+        return first not in BESIDE and first not in ("and", "or", "of", "is", "was", "that")
+    return (
+        first in ("did", "does", "has")
+        and second in ("", ",", ".", "?", "and", "but", "when", "why", "what")
+        and (then not in ("the", "a", "an", "of", "?", "") and not then.isdigit())
+    )
+
+
+def _is_introduced(before: list[str], then: str) -> bool:
+    """ "my manager hope says", "a friend, hope, and", "an email to hope", "hope here, from the third floor"."""
+    second, first = before[-2:]
+    if then in AFTER_A_VERB:  # "my tenant found the"
         return False
+    who, further = (second, before[:-2]) if first == "," else (first, before[:-1])
+    if who in SOMEBODY and further[-1:] != ["the"]:
+        near = further[-3:]
+        if any(w in WHOSE for w in near) or (first == "," and any(w in ("a", "an", "new") for w in near)):
+            return True
+    if second in WROTE and first in ("to", "from", "with", "for"):
+        return True
+    return (first == "and" and second == "me") or (first == "," and second == "me" and then in (",", "and"))
+
+
+def _signs(word: str, before: list[str], after: list[str], owns: bool) -> bool | None:
+    """None when what stands around the word fits both."""
+    third, second, first = before[-3:]
+    then, later = after
     if first in BEFORE_A_WORD:
         return None if first == "this" and owns else False
     if first == "it" and second in ("was", "is", "isn't", "wasn't") and word not in HELPS:
         return True
     if first in WHO_DOES or (first in MAY_DO and second in WHO_DOES):
         return False
+    if first in ("called", "named") and second in SOMEBODY:
+        return True
+    if first == "its":  # or "it's"
+        return True if then in ("again", "here") else None
+    if then in ("ka", "ki", "ke") and of_nature(word) and has_nature(later):
+        return False  # "suraj ki roshni" is sunlight
     if owns or then in AFTER_A_NAME or (then == "and" and later in ("i", "me", "my")):
+        return True
+    if then == "here" and later in (",", ".", "!", "from", "again") and first in ("", ",", ".", "!", *HAIL):
+        return True
+    if word not in HELPS and _is_introduced(before, then):
         return True
     if first == "," and second in HAIL and then in ("", ".", "!", "?", ","):
         return True
@@ -123,5 +273,5 @@ def _with_care(line: str) -> bool:
     """Long, every sentence with a capital, and no "i" for "I"."""
     if len(line) < LONG or re.search(r"(?<![\w.])i(?![\w.])", line):
         return False
-    begins = re.findall(r"(?:^|[.!?]\s+)[^\w]*(\w)", line)
+    begins = re.findall(r"(?:^|[.!?]\s{1,3})[^\w]{0,5}(\w)", line)
     return sum(c.isupper() or c.isdigit() for c in begins) >= 0.8 * len(begins) > 0

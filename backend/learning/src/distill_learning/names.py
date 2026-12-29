@@ -46,11 +46,22 @@ LITTLE = frozenset(
     van der den von de del bin ibn
     """.split()
 )
-# Common English words that nobody is called, and those that are a name of few people. How that was found out is in
-# tools/ordinary_words.py and ADR-0015
-_LISTS = (Path(__file__).parent / "ordinary_words.txt").read_text(encoding="utf-8")
-NOBODY, RARELY, LESS_COMMON = (frozenset(part.split()) for part in re.split(r"^\[.*\]$", _LISTS, flags=re.M)[1:])
-NO_NAME = ROLES | LITTLE | NOBODY
+
+
+def _lists(file: str) -> list[frozenset[str]]:
+    text = (Path(__file__).parent / file).read_text(encoding="utf-8")
+    return [frozenset(part.split()) for part in re.split(r"^\[.*\]$", text, flags=re.M)[1:]]
+
+
+# Words by how many people are called that: how it was found out is in the tool of the same name in backend/tools, and
+# in ADR-0015. English words that nobody is called, that few people are, and that many are ("sunshine")
+NOBODY, RARELY, LESS_COMMON, MANY, FIRST_NAMES = _lists("ordinary_words.txt")
+# What people do or are ("policyholder"), and such words that are names too ("mason")
+ROLE, ROLE_TOO = _lists("role_words.txt")
+# Hindi in Latin letters, in the spelling of `fold`: "subah"; "suraj" (sun), which is a name first; and "roshni"
+# (light), which the sun has and a person hasn't
+HINDI, HINDI_TOO, HINDI_HAS = _lists("hindi_words.txt")
+NO_NAME = ROLES | LITTLE | NOBODY | ROLE
 # Names that are ordinary words too
 ALSO_WORDS = frozenset(
     """
@@ -67,6 +78,7 @@ ALSO_WORDS = frozenset(
     woods wright young
     """.split()
 )
+ALSO_WORDS |= MANY - LITTLE - ROLES
 AS_A_WORD = (ALSO_WORDS | RARELY | NOBODY) - LITTLE - ROLES
 # No family names, but not on the lists above either: what stands behind "price" in "price kitna hai" and "price can"
 NO_FAMILY = frozenset(
@@ -85,6 +97,8 @@ NO_FAMILY = frozenset(
 )
 # Little words inside a description, as in "I am a renter" and "both spouses"
 AROUND = frozenset("i'm am is are was were aren't isn't don't ex non yr yrs both else".split())
+# Looked for in small letters even if the model sees nobody. Not "sang" or "found", which stand where "says" does
+CALLED = (FIRST_NAMES & (ALSO_WORDS | RARELY | LESS_COMMON)) - LITTLE - ROLES - ROLE - NO_FAMILY - AROUND
 # not "my": a mother may write "my divine is five"
 BEFORE = re.compile(r"\b(?:an?|the|this|that|these|those|each|every|any|no|another|some|other)\s+$", re.I)
 A_CODE = re.compile(r"(?=.*\d)[A-Z]{1,3}(?:[.-][A-Z0-9]{1,4})+")  # "PR.PS-02", a paragraph of a standard
@@ -104,7 +118,9 @@ SAID = [
         rf"(?:^|[,.;:!?]\s)\s*{WORDS} k[aie] (?:pan|aadhaa?r|number|phone|mobile|account|upi|email)\b",
     )
 ]
-NOT_A_NAME = NO_NAME | set("kya kaun kis galat sahi nahi nahin bhi toh to abhi yahan wahan pe par mein me aur".split())
+NOT_A_NAME = (
+    ROLES | LITTLE | set("kya kaun kis galat sahi nahi nahin bhi toh to abhi yahan wahan pe par mein me aur".split())
+)
 # Two words in small letters, where a name often begins
 TWO_SMALL = re.compile(
     r"(?:^|[.,;:!?\n] ?|\b(?i:of|for|by|with|from|to|is|and|about|against|ask|tell|call|hi|hello|hey|dear|mrs?|ms|miss"
@@ -114,7 +130,29 @@ TWO_SMALL = re.compile(
 )
 FIRST_NAME = re.compile(r"(?<![\w'’-])([A-Z][a-z]{2,}) $")
 DOES = re.compile(r"(?:['’]s| (?:is|was|has|had|says|said|asks|asked|wants|told|called|signed|sent|lives|works)\b)")
+SAME_SOUND = [
+    pair.split(":")
+    for pair in "ei:e ai:e ay:e ey:e au:o ou:o ee:i oo:u eh:ah w:v ph:f chh:ch z:j q:k x:ksh iy:y ie:e".split()
+]
+DOUBLE = re.compile(r"(.)\1+")
+HINDI_LITTLE = frozenset("ka ki ke ko ne se me mein mai par pe hi bhi to hai hain ho hoon tha thi ek do aur ya".split())
+A_NAME_WORD = re.compile(r"(?:[^\W\d_]|[\u0900-\u0963])+")
+ONE_OF = re.compile(r"\b(?:an?|the|each|every|any|no|another|this|that)\s+$", re.I)
+GOES_ON = re.compile(
+    r"\s*(?:$|[.,;:!?)\n]|['’]s\b)|\s+(?:is|are|was|were|has|had|of|in|on|at|to|for|and|or|by|as|from|with|who|that|shall"
+    r"|will|must|may|can|could|should|would|does|did)\b"
+)
+INITIAL = re.compile(r"\b[A-Z]\.")
+TITLED = re.compile(r"\b(?:mrs?|ms|miss|mx|dr|prof|shri|shree|smt|kumari)\.?\s+$", re.I)
 SPLIT = re.compile(r"[\s.,;:!?()\[\]{}\"“”/|*_#-]+")
+
+
+def fold(word: str) -> str:
+    """One spelling for the many ways the same Hindi word is typed: "byaaj", "byaj"; "pehli", "pahlee"."""
+    word = word.lower()
+    for typed, one in SAME_SOUND:
+        word = word.replace(typed, one)
+    return DOUBLE.sub(r"\1", word)
 
 
 def windows(text: str, size: int = WINDOW, overlap: int = OVERLAP) -> list[tuple[int, str]]:
@@ -135,10 +173,42 @@ def _bare(words: str) -> list[str]:
     return [w for part in SPLIT.split(words.casefold()) if (w := re.sub(r"['’](?:s|re|ll|ve|d|m)?$", "", part))]
 
 
+def no_name(word: str) -> bool:
+    """Whether hardly anybody is called this."""
+    return word in NO_NAME
+
+
+def in_hindi(text: str, start: int, end: int) -> bool:
+    """Whether at least two words close by are Hindi. In an English sentence "Khans" are people and no cough."""
+    around = [*A_NAME_WORD.findall(text[max(0, start - 60) : start]), *A_NAME_WORD.findall(text[end : end + 60])]
+    return sum(w in HINDI_LITTLE or is_hindi(w) for w in map(str.casefold, around)) > 1
+
+
+def is_hindi(word: str) -> bool:
+    """Whether this is a Hindi word in Latin letters, no English one, that hardly anybody is called."""
+    return len(word) > 2 and word.isascii() and fold(word) in HINDI and not (word in NOBODY or too(word))
+
+
+def has_nature(word: str) -> bool:
+    """Whether this is a Hindi word for what such a thing has, and no English one: not "pan", which is also a card."""
+    english = word in NOBODY or word in LESS_COMMON or word in ALSO_WORDS or word in RARELY
+    return word.isascii() and fold(word) in HINDI_HAS and not english
+
+
+def of_nature(word: str) -> bool:
+    """Whether this is a Hindi word for a thing in nature that people are called after."""
+    return word.isascii() and fold(word) in HINDI_TOO
+
+
+def too(word: str) -> bool:
+    """Whether this is a word, and people are called that too."""
+    return word in ALSO_WORDS or word in RARELY or word in ROLE_TOO or of_nature(word)
+
+
 def is_nobody(text: str) -> bool:
     """Whether this has only words that nobody is called, or that mean people in general."""
     words = _bare(text)
-    return bool(words) and all(w in NO_NAME for w in words)
+    return bool(words) and all(map(no_name, words))
 
 
 def is_description(text: str, start: int, end: int) -> bool:
@@ -163,6 +233,33 @@ def is_description(text: str, start: int, end: int) -> bool:
     if not words or not all(ordinary(w, several and n == 0) for n, w in enumerate(words)):
         return False
     return several or bool(BEFORE.search(text[max(0, start - 12) : start]))
+
+
+def is_role(text: str, start: int, end: int) -> bool:
+    """ "the Fire Warden", "a mason": a word for people behind "a" or "the". If people are called that too, only where a
+    sentence goes on as it does behind a noun: "the Mason lease" may be about somebody."""
+    words = [w.casefold() for w in A_NAME_WORD.findall(text[start:end])]
+    if not words or not ONE_OF.search(text[max(0, start - 12) : start]):
+        return False
+    if not all(no_name(w) or too(w) or w in LESS_COMMON for w in words) or words[-1] not in NO_NAME | ROLE_TOO:
+        return False
+    return no_name(words[-1]) or bool(GOES_ON.match(text, end))
+
+
+def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
+    """What of a finding can be a name. Of "kamal ka phool" (lotus flower) that is at most "kamal": the other words are
+    nobody's name, and all are words."""
+    if TITLED.search(text[max(0, start - 12) : start]) or INITIAL.search(text[start:end]):  # "Mr Seller", "A. Seller"
+        return [(start, end)]
+    if is_nobody(text[start:end]) or is_description(text, start, end) or is_role(text, start, end):
+        return []
+    words = [(m.start(), m.end(), m[0].casefold()) for m in A_NAME_WORD.finditer(text, start, end)]
+    names = [(a, b) for a, b, w in words if not no_name(w)]
+    if in_hindi(text, start, end):
+        names = [(a, b) for a, b in names if (w := text[a:b].casefold()) not in HINDI_LITTLE and not is_hindi(w)]
+    if len(names) < len(words) and all(too(text[a:b].casefold()) for a, b in names):
+        return names
+    return [(start, end)]
 
 
 def asked_again(text: str) -> tuple[str, list[tuple[int, int]]]:
@@ -196,9 +293,13 @@ def introduced(text: str) -> list[tuple[int, int]]:
     out = []
     for m in (m for pattern in SAID for m in pattern.finditer(text)):
         end = m.start(1)
-        for w in re.finditer(r"\S+", m[1]):
+        said = list(re.finditer(r"\S+", m[1]))
+        for w, then in zip(said, [*said[1:], None], strict=True):
             if w[0].casefold() in NOT_A_NAME or (m[1][0].isupper() and w[0].islower()):
                 break
+            if no_name(w[0].casefold()) and not w[0].istitle():  # "wrong", but "evidence makoni"
+                if not then or no_name(low := then[0].casefold()) or too(low) or low in LESS_COMMON:
+                    break
             end = m.start(1) + w.end()
         if end > m.start(1):
             out.append((m.start(1), end))
@@ -236,7 +337,7 @@ class NameFinder:
             return self._seen[key]
         found = self._model.predict_entities(piece, ["person"], threshold=THRESHOLD)
         places = [(e["start"], e["end"]) for e in found]
-        spans = [(a, b) for a, b in places if not is_nobody(piece[a:b]) and not is_description(piece, a, b)]
+        spans = [part for a, b in places for part in narrowed(piece, a, b)]
         self._seen[key] = spans
         if len(self._seen) > REMEMBERED:
             self._seen.popitem(last=False)

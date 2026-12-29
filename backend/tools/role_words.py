@@ -1,0 +1,60 @@
+"""List the words for people by what they do or are: "warden", "policyholder". Makes `distill_learning/role_words.txt`.
+
+    python -I tools/role_words.py <open-english-wordnet folder> <given.tsv> <family.tsv> <indians.tsv> <census> \\
+        <babynames.tsv> > <out>
+
+- The words: Open English WordNet 2024 (CC BY 4.0), the nouns it files under "person", without names and what is
+  written like one (Swiss, Marxist).
+- The counts of names are those of `ordinary_words.py`. A word that hardly anybody is called is no name wherever it
+  stands. One that people are called too (Dean, Mason, Buddy) is on the second list only if a person is its first
+  meaning, and there the words around it decide.
+"""
+
+from __future__ import annotations
+
+import re
+import sys
+from pathlib import Path
+
+from ordinary_words import NO_NAME_GIVEN, census, children, counts, indians
+
+PERSON = 18  # the number of the file "noun.person" in WordNet
+HEADER = """\
+# Words for people by what they do or are. Made by backend/tools/role_words.py.
+# Words: Open English WordNet 2024, https://en-word.net, CC BY 4.0, which builds on Princeton WordNet 3.1,
+# copyright 2011 by Princeton University. Only single words that mean a person were taken, and sorted by how many people
+# are called that. Counts of names: Wikidata, CC0, the US census of 1990, and babynames, CC0."""
+
+
+def main() -> None:
+    folder = Path(sys.argv[1])
+    words = set[str]()
+    for line in (folder / "data.noun").read_text(encoding="utf-8").splitlines():
+        head = line.split(" | ")[0].split(" ")
+        if line[:1].isdigit() and int(head[1]) == PERSON and "@i" not in head:  # "@i": one real person
+            words.update(w for n in range(int(head[3], 16)) if re.fullmatch(r"[a-z]{3,}", w := head[4 + 2 * n]))
+    first = dict[str, int]()  # the file of a word's first meaning
+    for line in (folder / "index.sense").read_text(encoding="utf-8").splitlines():
+        if m := re.match(r"([a-z]{3,})%1:(\d\d):\d\d:: \d+ 1 ", line):
+            first[m[1]] = int(m[2])
+    given, family = counts(sys.argv[2]), counts(sys.argv[3])
+    begins, later = indians(sys.argv[4])
+    last, women, men = census(sys.argv[5])
+    kids = children(sys.argv[6])
+    nobody, too = list[str](), list[str]()
+    for w in sorted(words):
+        born = 0 if w in NO_NAME_GIVEN else kids[w]
+        share = last.get(w, 0)  # per cent of Americans
+        if given[w] <= 5 and family[w] <= 30 and share <= 0.001 and begins[w] < 2 and later[w] <= 5 and born < 500:
+            if w not in women and w not in men:
+                nobody.append(w)
+                continue
+        if first.get(w) == PERSON:
+            too.append(w)
+    print(HEADER)
+    print("\n[hardly anybody is called this]", *nobody, sep="\n")
+    print("\n[people are called this too]", *too, sep="\n")
+
+
+if __name__ == "__main__":
+    main()
