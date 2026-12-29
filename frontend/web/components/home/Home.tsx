@@ -33,7 +33,7 @@ export function Home() {
       <World {...world} />
       <div className={css.titles} aria-hidden="true" data-scene={scene ?? undefined}>
         <p data-for="bead">This is one million numbers.</p>
-        <p data-for="you"><span>This is 2,274 million.</span> <span>It’s you.</span></p>
+        <p data-for="you"><span>This is 873 million.</span> <span>It’s you.</span></p>
         <p data-for="teacher">And that is your teacher.</p>
       </div>
 

@@ -506,7 +506,7 @@ export class Stage<C extends string = string> {
   };
 
   /**
-   * The film. It starts on a single bead that fills the screen, pulls back until all 2,274 of them are somebody, and
+   * The film. It starts on a single bead that fills the screen, pulls back until all 873 of them are somebody, and
    * pulls back again until the wall behind turns out to have eyes.
    */
   private filmed(dt: number, p: Pose): Pose {

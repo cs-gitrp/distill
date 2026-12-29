@@ -67,14 +67,14 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
   return (
     <div ref={root}>
       <World {...world} />
-      <Jump {...{ stage, card, plan, margin, view, tries: earlier.length, active: scene === "ready" && chapter === "jump" }} sockets={gates.map((g) => (card && g.ok !== null ? (g.ok ? "yes" : "no") : null))} />
+      <Jump {...{ stage, name, card, plan, margin, view, tries: earlier.length, active: scene === "ready" && chapter === "jump" }} sockets={gates.map((g) => (card && g.ok !== null ? (g.ok ? "yes" : "no") : null))} />
 
       <section data-chapter="sheet" className={css.pages}>
         <div className={`sheet ${css.sheet}`} data-words>
         <h2>{number(gates.length)} things must hold.</h2>
         <p className={css.lead}>
           {keep(card ? `${card.student}, instead of ${card.original}, for one job: ` : "A small model instead of gpt-oss-20b, for one job: ")}
-          {keep(name.toLowerCase())}.{card && ` Measured on ${count(card.quality.n)} questions it had never seen, ${when(card.measured_at)}.`}
+          {keep(name.toLowerCase())}.{card && ` Measured on ${count(card.quality.n)} questions it had never seen, ${when(card.measured_at)}. A point is one of them in a hundred.`}
         </p>
         <ul className={css.gates}>
           {gates.map((g) => (
@@ -82,7 +82,7 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
               <i aria-hidden="true" />
               <b>{PLAIN[g.name] ?? g.name}</b>
               <span>{limit(g.name, card?.rule, extra, card?.must_pass.must) || g.limit}</span>
-              <em>{card ? reading(g) : "not in yet"}</em>
+              <em>{card ? reading(g, card.must_pass.must) : "not in yet"}</em>
             </li>
           ))}
         </ul>
@@ -187,12 +187,12 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
 }
 
 type Here = Pick<ReturnType<typeof useStage<Chapter>>, "stage"> & { card: Card | null };
-type JumpProps = Here & { plan: Entry | null; margin: number; view: View; tries: number; active: boolean; sockets: Socket[] };
+type JumpProps = Here & { name: string; plan: Entry | null; margin: number; view: View; tries: number; active: boolean; sockets: Socket[] };
 const NAMES = { low: "at worst", high: "at best", mean: "measured" } as const;
 
 /** The pass mark, and whoever wants the job below it. With a result it jumps three times: as low as it may really be, as
  *  high, and as high as was measured. */
-function Jump({ stage, card, plan, margin, view, tries, active, sockets }: JumpProps) {
+function Jump({ stage, name, card, plan, margin, view, tries, active, sockets }: JumpProps) {
   const quality = card?.quality;
   const v = card && verdict(card);
   const [said, say] = useState<string | null>(null);
@@ -247,12 +247,17 @@ function Jump({ stage, card, plan, margin, view, tries, active, sockets }: JumpP
         <div className={css.words} data-words data-card={Boolean(card) || undefined}>
           <h1><span>The bar</span> <span>goes up first.</span></h1>
           <h2 aria-live="polite">{said ?? (v ? (all ? WORD[v.word] : "Watch.") : tries ? "The next one hasn’t jumped yet." : "Nobody has jumped yet.")}</h2>
-          {quality && <p className={css.measured} data-later={!all || undefined}><b>{points(quality.mean)}</b> points against the giant, somewhere between {points(quality.low)} and {points(quality.high)}.</p>}
-          <p data-later={(v && !all) || undefined}>
-            {v && card
-              ? v.says
-              : `To take over a job, the small one may be at most ${margin} points worse than the giant, and it has to be 95% sure. A point is one right answer in a hundred. Go on, pull the bar.`}
-          </p>
+          {quality && v && card ? (
+            <div className={css.told}>
+              <p data-gone={all || undefined}>Here comes {keep(card.student.split(",")[0]!)}. It wants one job: to {keep(name.toLowerCase())} so that the search finds the right place. A point is one question in a hundred.</p>
+              <div data-later={!all || undefined}>
+                <p className={css.measured}><b>{points(quality.mean)}</b> points against the giant, somewhere between {points(quality.low)} and {points(quality.high)}.</p>
+                <p>{v.says}</p>
+              </div>
+            </div>
+          ) : (
+            <p>To take over a job, the small one may be at most {margin} points worse than the giant, and it has to be 95% sure. A point is one right answer in a hundred. Go on, pull the bar.</p>
+          )}
           <p className={css.act}>
             <button className="button" onClick={() => void jump()}>{card ? "Jump again" : "Make it jump"}</button>
             <button
