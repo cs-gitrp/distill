@@ -30,6 +30,7 @@ from pathlib import Path
 
 START = time.time()
 OUT, W, IN = Path("/kaggle/working"), Path("/tmp/w"), Path("/kaggle/input")
+CURL = "curl -sSfL --retry 8 --retry-all-errors"  # a server hangs up now and then, and a card costs hours
 W.mkdir(exist_ok=True)
 GPUS = subprocess.run("nvidia-smi -L", shell=True, capture_output=True, text=True).stdout.count("Tesla T4")
 if REHEARSAL == bool(GPUS) or GPUS == 1:
@@ -78,7 +79,8 @@ jobs = [
     f"git clone -q {GH}/cs-gitrp/distill {W}/distill && cd {W}/distill && git checkout -q {DISTILL}",
     f"uv venv -q --python 3.11 {W}/bfcl && uv pip install -q -p {W}/bfcl/bin/python --torch-backend cpu "
     f"bfcl-eval=={BFCL} soundfile",
-    f"mkdir -p {W}/llama && " + " && ".join(f"curl -sSfL {rel}/{t} | tar xz -C {W}/llama" for t in tars),
+    f"mkdir -p {W}/llama && "
+    + " && ".join(f"{CURL} -o {W}/{t} {rel}/{t} && tar xzf {W}/{t} -C {W}/llama" for t in tars),
 ]
 with ThreadPoolExecutor(3) as pool:
     list(pool.map(run, jobs))
