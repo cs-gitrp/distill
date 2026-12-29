@@ -1,6 +1,6 @@
 # ADR-0027: The second round learns only from rewrites that found the answer
 
-**Status:** accepted, 29 Dec 2026 · nothing of it has run yet; its plan goes into the ledger before any training
+**Status:** accepted, 29 Dec 2026 · the teacher's replies and the notes are recorded; its plan goes into the ledger before any training
 
 ## Context
 
@@ -19,7 +19,8 @@ teacher copies that first, because it is the easiest thing to learn.
 
 **The search decides what is a good lesson, not the teacher.** For every training question:
 
-1. The teacher answers it as DocuMind asks it, and three more times with chance switched on.
+1. The teacher answers it as DocuMind asks it, and more times with chance switched on: three were planned, and there was
+   time on the cards for two.
 2. A note says what the question means and which words of the document answer it, as for the exam questions so far. The
    sentence in the note is a candidate too, since somebody wrote it who had to fill in everything.
 3. DocuMind's own search is run with each of them.
@@ -47,7 +48,7 @@ tried. Which one goes on is decided by the rule of [ADR-0025](0025-two-students-
 
 | | For | Against |
 |---|---|---|
-| **Choose among several replies by what the search finds** (chosen) | The judge is DocuMind's code, not a model. Known to work: [RFT](https://arxiv.org/abs/2308.01825), [STaR](https://arxiv.org/abs/2203.14465) | Needs notes for each training question, and four times the teacher's work |
+| **Choose among several replies by what the search finds** (chosen) | The judge is DocuMind's code, not a model. Known to work: [RFT](https://arxiv.org/abs/2308.01825), [STaR](https://arxiv.org/abs/2203.14465) | Needs notes for each training question, and three times the teacher's work |
 | Leave out the copied ones | A line of code | A copy is right when a question stands alone, and a rule on words can't tell |
 | Tell the teacher more strictly to fill in | Cheap | Then the student learns from a prompt the app doesn't use, and the teacher still slips. Better instructions were tried on the small model (rung 2) and missed |
 | Reinforcement learning with the search as reward (GRPO) | The same judge, and the student's own mistakes | The next rung. Dearer, and it starts from what this one ends with |
