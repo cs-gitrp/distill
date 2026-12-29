@@ -144,7 +144,7 @@ def again(before: Entry, lessons: Mapping[str, Any], dataset: Mapping[str, Any])
         f"learning rate {TRAINING['rate']}, seed {TRAINING['seed']}, one card each: as in the first "
         "round. The first of the two is trained a second time with another seed, only to see how much"
         " is luck: that one is never a candidate.",
-        "also_reported": "On the development questions, with the result: how far two trainings with different seeds lie "
+        "also_reported": "On the development questions, with the result: how far trainings with different seeds lie "
         "apart, and what 8 bits cost against the 16 it was trained in. The registration of 25 Dec also promises a "
         "repeat with the same seed and the exam in 16 bits. Those aren't done.",
         "known_weakness": "Of 40 answer keys of the first round's development questions, read by hand after its exam, "
