@@ -19,7 +19,11 @@ export class NotForgotten extends Error {
 
 const PAUSES_MS = [0, 500, 2_000]; // before each try
 
-export async function forget(baseURL: string, key: string, fetch: Fetch, whom: Whom, timeoutMs: number): Promise<number> {
+/** Asks up to three times, and not after `timeoutMs`. `once` is for when Distill is known to be away: it may be back, so it
+ * is asked, but the app hears sooner that nobody answered. */
+export async function forget(baseURL: string, key: string, fetch: Fetch, whom: Whom, timeoutMs: number, once: boolean): Promise<number> {
+  const end = Date.now() + timeoutMs;
+  const signal = () => AbortSignal.timeout(Math.max(0, end - Date.now()));
   const named = Object.entries(whom).filter(([, id]) => id != null);
   // with two, does it mean this chat of this user, or both? And without any it is a mistake, not nobody
   if (named.length !== 1) throw new TypeError("`forget` takes one of user, conversation and source, and it can't be empty");
@@ -34,12 +38,13 @@ export async function forget(baseURL: string, key: string, fetch: Fetch, whom: W
   } as const;
   let url = `${baseURL}/forget`;
   let trouble = "";
-  for (const pause of PAUSES_MS) {
+  for (const pause of once ? [0] : PAUSES_MS) {
+    if (pause && Date.now() + pause >= end) break;
     if (pause) await new Promise((go) => setTimeout(go, pause));
     let response: Response;
     let text: string;
     try {
-      response = await fetch(url, { ...how, signal: AbortSignal.timeout(timeoutMs) });
+      response = await fetch(url, { ...how, signal: signal() });
       const port = httpsPort(url, response);
       if (port !== undefined) {
         const safer = new URL(url);
@@ -47,7 +52,7 @@ export async function forget(baseURL: string, key: string, fetch: Fetch, whom: W
         safer.port = port;
         url = safer.href;
         response.body?.cancel().catch(() => {});
-        response = await fetch(url, { ...how, signal: AbortSignal.timeout(timeoutMs) });
+        response = await fetch(url, { ...how, signal: signal() });
       }
       text = await beginning(response);
     } catch (e) {

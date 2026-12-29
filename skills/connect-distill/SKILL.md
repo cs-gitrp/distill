@@ -55,8 +55,9 @@ Put a run around it, as near to the start as the ids are known, so that all of i
   question, then answer it), keep one run and give the step its own name (the guides show how).
 - **`user`, `conversation`:** the app's own ids. Prefer the id of the database to an email address.
 - **`sources`:** the ids of the documents whose text went into the calls. An empty list means *none were used*. When you
-  can't know them yet, or the app has no such ids, leave it out: Distill then keeps counts, not text. Never say "none" to
-  make it keep more.
+  can't know them yet, leave it out, and say them as soon as they are found, before the call that reads them (the guides
+  show how). When the app has no such ids, leave it out for good: Distill then keeps counts, not text. Never say "none"
+  to make it keep more.
 - **Never make up an id.** No `"anonymous"`, no `"default"`: a deletion would hit everybody.
 
 ## 4. Private means nothing is kept
@@ -82,7 +83,8 @@ If the app deletes its own record first and can't ask again without it, ask Dist
 
 1. The app's own tests, without `DISTILL_URL`: all as before.
 2. `python scripts/check.py` with both settings: is the server there, and does it know the key?
-3. With `DISTILL_URL` set, use the app once for each kind of work. Then, if you have a reading key (`DISTILL_READING_KEY`):
+3. With `DISTILL_URL` set, use the app once for each kind of work. Its log must not say `a call belongs to no run`. Then, if you
+   have a reading key (`DISTILL_READING_KEY`):
    `python scripts/check.py --runs 10`. Every piece of work must be one run, with its task, all of its calls and its outcome.
 4. A private chat, streamed too, must not be in that list.
 5. Delete something, and look again.

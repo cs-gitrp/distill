@@ -45,8 +45,10 @@ with distill.run("support", user=user.id, conversation=chat.id, sources=[d.id fo
     run.outcome(success=answer.is_complete)
 ```
 
-- **The sources are only known after the first call?** Look the documents up before the run begins, if that costs no call.
-  If it does, leave `sources` out.
+- **The sources are only known during the run?** Leave `sources` out, and call `run.add_sources([d.id for d in found])` as soon
+  as they are found, **before the call that reads them**. Several calls to it add up; an empty list means that none was
+  used until now. Of the calls before it Distill keeps counts, not text. Only when these hold nothing of a document for
+  sure, not even in earlier answers that are sent along, begin with `sources=[]`, and they are kept too.
 - **A step with a name of its own**, in the same run:
   `client.chat.completions.create(..., extra_headers={"X-Distill-Task": "rewrite"})`. What a call says of itself stands, and the
   run adds the rest.
@@ -73,7 +75,7 @@ thread runs, or, when several threads work on one piece, write `with run:` in ea
 
 ## A client that can't be attached
 
-`requests`, `aiohttp` or `urllib`: add `run.headers` to the call.
+`requests`, `aiohttp` or `urllib`: add `run.headers` to the call, and read them again after `run.add_sources`.
 
 ```python
 requests.post(
@@ -105,10 +107,14 @@ from distill_sdk import NotForgotten
 distill.forget(user=user.id)  # or conversation=..., or source=...: one at a time
 ```
 
-It waits for the answer and tries three times. When nobody said that it happened it raises `NotForgotten`: let the app
-report or repeat it. In async code: `await asyncio.to_thread(distill.forget, user=user.id)`.
+It waits for the answer and tries three times, for 30 seconds at most. When nobody said that it happened it raises
+`NotForgotten`: let the app report or repeat it. In async code it is `await distill.aforget(user=user.id)`: the plain one would
+hold up every other request.
 
 ## What it says
 
-Trouble goes to the logger `distill_sdk` as warnings and never into the app. Look there when a run has no text: a warning
-names an id that couldn't be read, such as a whole record or a forgotten `await`.
+Trouble goes to the logger `distill_sdk` as warnings and never into the app. Look there
+
+- when a run has no text: a warning names an id that couldn't be read, such as a whole record or a forgotten `await`;
+- for `a call belongs to no run`: a model call was made outside every run. It is said once, for the first of them. Find
+  them all: a private chat would be recorded there.

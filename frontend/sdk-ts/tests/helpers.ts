@@ -4,8 +4,13 @@ import type { AddressInfo } from "node:net";
 import { createInterface } from "node:readline";
 import type { TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
+import { Distill } from "distill-sdk";
 
 export const HERE = new URL("../", import.meta.url); // the package's folder, seen from build/
+
+// That a call belongs to no run is said once in a program. Here it has been said, as most tests are about something else
+const alone = new Distill("https://x.org", "dk", { fetch: async () => new Response(), warn: () => {} });
+await alone.fetch(`${alone.baseURL}/chat/completions`, { method: "POST" });
 
 export interface Asked {
   method: string;

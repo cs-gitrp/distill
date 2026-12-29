@@ -268,16 +268,8 @@ test("an id with any characters is the one the Python SDK sends, and a deletion 
   warned.length = 0;
   assert.deepEqual(mine("t", { sources: [] }), python.at(-2));
   assert.deepEqual(mine("t", { sources: ["a", "b"], user: 7, private: true }), python.at(-1));
-  for (const [n, { task, ...who }] of cases.entries()) {
-    const said = mine(task, who);
-    if (said["X-Distill-Capture"] !== python[n]!["X-Distill-Capture"]) {
-      // the one difference: we offer no text when one of several documents has no id
-      assert.ok(who.sources.length > said["X-Distill-Sources"]!.split(",").length, JSON.stringify(who));
-      delete python[n]!["X-Distill-Capture"];
-    }
-    assert.deepEqual(said, python[n], JSON.stringify({ task, ...who }));
-  }
-  assert.match(warned.splice(0).join(), /^distill: the ids of a run are too long to send[^,]*, so the server keeps no text of it$/);
+  for (const [n, { task, ...who }] of cases.entries()) assert.deepEqual(mine(task, who), python[n], JSON.stringify({ task, ...who }));
+  assert.match(warned.splice(0).join(), /^distill: the ids of a run are too long to send, so from here on the server keeps no text of it$/);
 
   const auth = { Authorization: `Bearer ${gateway.key}` };
   for (const id of odd.slice(0, 12)) {

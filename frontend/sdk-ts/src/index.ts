@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
-import { Fallback, type Provider } from "./fallback.js";
-import { type Around, type Asked, type Call, type Fetch, labelled, read, send } from "./fetch.js";
+import { Fallback, isAway, OWN, type Provider } from "./fallback.js";
+import { type Around, type Asked, type Call, type Fetch, isOurs, labelled, methodOf, pathOf, read, send } from "./fetch.js";
 import { follow } from "./follow.js";
 import { forget, NotForgotten, type Whom } from "./forget.js";
 import { type About, type Id, saidOf } from "./headers.js";
@@ -36,14 +36,22 @@ export interface Run {
   /** Random, and says nothing about anybody. Keep it to say later how the run went. */
   readonly id: string;
   readonly private: boolean;
-  /** For a call that doesn't know its run by itself: `create(…, { headers: run.headers })`. */
+  /** For a call that doesn't know its run by itself: `create(…, { headers: run.headers })`. They don't change by
+   * themselves, so take them again after `addSources`. */
   readonly headers: Record<string, string>;
+  /** Documents that were found during the run: say them before the call that reads them. Every call from here on names
+   * them, and those that the run named before. An empty list says that none was used until now.
+   *
+   * It changes nothing about the calls before it. If the run hadn't named any sources by then, the server keeps counts of
+   * those calls and no text. A run inside this one names its own sources. */
+  addSources(sources: Id | Iterable<Id>): void;
   /** How it went. The last word on each counts, and it may come long after the run. Of a private run nothing is
    * sent. */
   outcome(said: Outcome): void;
 }
 
 const PRIVATE = "private_"; // how the id of a private run begins, so that later nobody sends how it went
+let alone = false; // whether it was said that a call belongs to no run. Once is enough
 
 /** What the server takes. It refuses an outcome as a whole, so what doesn't fit stays here and the rest is sent. */
 const KINDS: Record<keyof Outcome, [fits: (value: unknown) => boolean, words: string]> = {
@@ -117,6 +125,13 @@ export class Distill {
       try {
         asked = read(input, init);
         call = labelled(root, this.#same, current.getStore(), asked);
+        if (!call && !alone && asksAModel(asked, root)) {
+          alone = true;
+          this.#warn(
+            "distill: a call belongs to no run. It is recorded like any other, even if it was meant to be private. Make it " +
+              "inside `distill.run`, or give it `run.headers` where a run doesn't reach. This is said only once",
+          );
+        }
       } catch (e) {
         this.#warn(`distill: a call does not say which run it belongs to (${(e as Error)?.name})`);
       }
@@ -125,7 +140,7 @@ export class Distill {
     }) as typeof globalThis.fetch;
     this.#outcomes = new Outcomes(this.baseURL, this.#key, own, options.timeoutMs ?? 5_000, this.#warn);
     this.#waitUntil = options.waitUntil;
-    this.#forget = (whom, timeoutMs) => forget(this.baseURL, this.#key, own, whom, timeoutMs);
+    this.#forget = (whom, timeoutMs) => forget(this.baseURL, this.#key, own, whom, timeoutMs, isAway(this.baseURL));
   }
 
   /** What a client takes as its `apiKey`: the app's key for Distill, or for the provider when it is off. */
@@ -150,8 +165,8 @@ export class Distill {
       hidden = true; // nobody can say that it isn't
     }
     const id = (hidden ? PRIVATE : "") + crypto.randomUUID().replaceAll("-", "");
-    const headers: Record<string, string> = { "X-Distill-Run": id, ...saidOf(task, who ?? {}, this.#warn) };
-    if (hidden) headers["X-Distill-Capture"] = "off";
+    const headers: Record<string, string> = { "X-Distill-Run": id };
+    const addSources = saidOf(headers, task, who ?? {}, hidden, this.#warn);
     const { off } = this;
     const run: Run = {
       id,
@@ -159,6 +174,7 @@ export class Distill {
       get headers() {
         return off ? {} : { ...headers }; // then a call with these goes to the provider
       },
+      addSources,
       outcome: (said) => this.outcome(id, said),
     };
     const around: Around = { of: this.#same, id, private: hidden, headers };
@@ -187,8 +203,8 @@ export class Distill {
   }
 
   /** Deletes what is kept about one user, conversation or document, and refuses its text from now on. Gives back how many
-   * records that were. Call it where the app deletes them itself, and await it: when nobody said that it happened it
-   * throws `NotForgotten`, and the app has to ask again later. */
+   * records that were. Call it where the app deletes them itself, and await it: when nobody said that it happened, after
+   * `timeoutMs` at the latest, it throws `NotForgotten`, and the app has to ask again later. */
   async forget(whom: Whom, timeoutMs = 30_000): Promise<number> {
     if (!this.off) return this.#forget(whom, timeoutMs);
     this.#warn("distill: a deletion was not sent, because Distill is off here. What it kept while it was on is still there");
@@ -204,6 +220,11 @@ export class Distill {
   close(timeoutMs = 5_000): Promise<void> {
     return this.#outcomes.close(timeoutMs);
   }
+}
+
+/** Not an order to Distill itself, such as a deletion, and not a look at the list of models. */
+function asksAModel(asked: Asked, root: URL): boolean {
+  return methodOf(asked) === "POST" && isOurs(asked.url, root) && !OWN.test(pathOf(asked.url, root));
 }
 
 function address(baseURL: string): URL {

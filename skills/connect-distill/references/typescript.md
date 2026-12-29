@@ -47,8 +47,10 @@ const text = await distill.run(
 );
 ```
 
-- **The sources are only known after the first call?** Look the documents up before the run begins, if that costs no call.
-  If it does, leave `sources` out.
+- **The sources are only known during the run?** Leave `sources` out, and call `run.addSources(found.map((d) => d.id))` as soon
+  as they are found, **before the call that reads them**. Several calls to it add up; an empty list means that none was
+  used until now. Of the calls before it Distill keeps counts, not text. Only when these hold nothing of a document for
+  sure, not even in earlier answers that are sent along, begin with `sources: []`, and they are kept too.
 - **A step with a name of its own**, in the same run:
   `openai.chat.completions.create({...}, { headers: { "X-Distill-Task": "rewrite" } })`. What a call says of itself stands,
   and the run adds the rest.
@@ -71,7 +73,8 @@ for await (const word of words) response.write(`data: ${JSON.stringify(word)}\n\
 Or stay inside: an `async` work that writes to the response itself and ends when the answer has ended is one run as it is.
 
 **It doesn't follow** a Node stream (`Readable`), a queue, an event handler that fires later, or a stream inside another
-object. Such calls need `{ headers: run.headers }`. A private run doesn't reach them either: they are recorded.
+object. Such calls need `{ headers: run.headers }`, read again after `run.addSources`. A private run doesn't reach them either:
+they are recorded.
 
 ## How it went, later
 
@@ -91,8 +94,10 @@ import { NotForgotten } from "distill-sdk";
 await distill.forget({ user: user.id }); // or { conversation } or { source }: one at a time
 ```
 
-**Await it.** It tries three times. When nobody said that it happened it throws `NotForgotten`: let the app report or repeat it.
+**Await it.** It tries three times, for 30 seconds at most. When nobody said that it happened it throws `NotForgotten`: let the
+app report or repeat it.
 
 ## What it says
 
-Trouble is a `console.warn`, or goes to the `warn` option, and never into the app.
+Trouble is a `console.warn`, or goes to the `warn` option, and never into the app. `a call belongs to no run` means that a model
+call was made outside every run. It is said once, for the first of them. Find them all: a private chat would be recorded there.

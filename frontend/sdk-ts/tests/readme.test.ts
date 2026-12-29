@@ -36,6 +36,10 @@ test("the examples of the README work", async (t) => {
     const stored = await gateway.stored(run, 1, 2);
     assert.deepEqual([stored.calls[0]!.task, stored.calls[0]!.texts, stored.outcome], ["support", 2, { success: true, thumbs: "up" }]);
 
+    const documents = new Map([["prices.pdf", "You said: The one word to search for: How?"], ["other.pdf", "?"]]);
+    const found = await (await example("search")).answerFrom(documents, "asha", "c1", "How?");
+    assert.equal(found, "You said: How?\n\nYou said: The one word to search for: How?");
+
     assert.equal(await (await example("stream")).stream("asha", "c1", "Hello").text(), "You said: Hello ");
 
     const down = { DISTILL_URL: (await nobody()).url, PROVIDER_URL: `${gateway.model}/v1`, PROVIDER_API_KEY: "pk" };
@@ -64,7 +68,7 @@ test("the examples of the README work", async (t) => {
     const { runs } = (await listed.json()) as { runs: { tasks: string[]; outcome: object | null }[] };
     assert.deepEqual(
       runs.map(({ tasks, outcome }) => [tasks[0], outcome]).sort(),
-      [["chat", { success: true }], ["look around", null], ["proxy", { success: true }], ["stream", null], ["support", { success: true, thumbs: "up" }]],
+      [["chat", { success: true }], ["look around", null], ["proxy", { success: true }], ["search", null], ["stream", null], ["support", { success: true, thumbs: "up" }]],
     );
     assert.ok((await (await example("account")).deleteAccount("asha")) >= 1);
     assert.deepEqual(used.sort(), examples.map(([, name]) => name).sort());

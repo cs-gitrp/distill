@@ -11,6 +11,7 @@ from pathlib import Path
 import httpx
 import pytest
 import uvicorn
+from distill_sdk import Distill
 from fastapi import FastAPI
 
 SKILL = Path(__file__).resolve().parents[3] / "skills" / "connect-distill"
@@ -37,6 +38,14 @@ def test_its_links_and_code_hold(page):
         assert (page.parent / link).exists(), link
     for block in re.findall(r"```python\n(.*?)```", text, re.S):
         ast.parse(block)
+
+
+def test_its_python_page_names_only_what_the_sdk_has():
+    distill = Distill("https://x.org", "dk")
+    there = {"distill": distill, "run": distill.run("t")}
+    named = set(re.findall(r"\b(?<!/)(distill|run)\.(\w+)", (SKILL / "references" / "python.md").read_text("utf-8")))
+    assert ("run", "add_sources") in named and ("distill", "aforget") in named
+    assert not {f"{who}.{name}" for who, name in named if not hasattr(there[who], name)}
 
 
 @pytest.fixture
