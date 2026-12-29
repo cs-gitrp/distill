@@ -1,5 +1,7 @@
+import time
+
 import pytest
-from distill_learning.word_or_name import is_person
+from distill_learning.word_or_name import Around, is_person, is_term, spoken_of
 
 LONG = (
     "The agency reviews every claim within thirty days. {} remains the first concern of the reviewers, and a second "
@@ -30,6 +32,14 @@ def about(text, word, **how):
         ("HOPE", "ASK HOPE ABOUT IT"),
         ("May", "Good morning, May. What is it about?"),
         ("will", "thanks, will"),
+        ("hope", "my supervisor hope is on leave"),
+        ("hope", "we have a new lodger, hope, since june"),
+        ("hope", "its hope again"),
+        ("hope", "hope here, from flat 9"),
+        ("hope", "i have lunch with hope"),
+        ("hope", "a cleaner called hope"),
+        ("suraj", "suraj ki salary"),
+        ("suraj", "suraj ka PAN card"),
     ],
 )
 def test_clear_signs_of_a_person(word, text):
@@ -55,6 +65,9 @@ def test_clear_signs_of_a_person(word, text):
         ("best", "a best-selling book"),
         ("mark", "can you mark it"),
         ("grant", "grant of licence"),
+        ("suraj", "suraj ki roshni"),
+        ("kamal", "kamal ka phool"),
+        ("kiran", "pehli kiran"),
     ],
 )
 def test_clear_signs_of_a_word(word, text):
@@ -80,6 +93,65 @@ def test_a_line_is_read_alone():
     assert is_person("hope", 0, 4)
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "my supervisor [daisy] wrote to me",
+        "is there a message from [daisy]",
+        "ask [daisy] if she has the key",
+        "tell my boss i am late. did [daisy] send it",
+        "text [daisy] that i am outside",
+        "let [daisy] know",
+        "[daisy] ko message karo",
+        "when [daisy] says yes we sign",
+        "me and [daisy] share the flat",
+    ],
+)
+def test_people_nobody_has_found_yet(text):
+    start = text.index("[")
+    assert spoken_of(text.replace("[", "").replace("]", "")) == [(start, start + 5)]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "i have a daisy on my desk",
+        "the daisy is a flower",
+        "plant daisy seeds in march",
+        "is there a message from home",  # few are called that, and everybody has one
+        "what does line 34 mean",
+        "Daisy says so",  # with a capital the name model sees it
+        "daisy-chain the lamps",
+        "@daisy",
+        "a message from the pilot",
+    ],
+)
+def test_words_that_are_nobody_as_long_as_nobody_was_found(text):
+    assert spoken_of(text) == []
+
+
+@pytest.mark.parametrize(
+    ("word", "text"),
+    [
+        ("Grace", "How long is the Grace Period?"),
+        ("Butler", "Ask the Head Butler."),
+        ("Honor", "Our values are Teamwork, Honor and Kindness."),
+    ],
+)
+def test_a_term_with_capitals(word, text):
+    start = text.index(word)
+    assert is_term(text, start, start + len(word))
+
+
+@pytest.mark.parametrize("text", ["I asked Grace about it.", "Rohan, Grace and Asha", "Grace Manager", "Lead Grace"])
+def test_somebody_with_a_capital_is_no_term(text):
+    start = text.index("Grace")
+    assert not is_term(text, start, start + 5)
+
+
 def test_any_length_is_read_in_no_time():
-    text = "hope " * 200_000
-    assert is_person(text, 500_000, 500_004) in (True, False)
+    text = "hope " * 20_000
+    around, begin = Around(text), time.perf_counter()
+    spoken_of(text)
+    assert all(around.is_person(at, at + 4) in (True, False) for at in range(0, len(text), 5))
+    assert time.perf_counter() - begin < 3  # here it takes 0.5 s; with a look at the whole line each time, minutes

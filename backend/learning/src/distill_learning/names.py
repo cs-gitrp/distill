@@ -98,7 +98,7 @@ NO_FAMILY = frozenset(
 # Little words inside a description, as in "I am a renter" and "both spouses"
 AROUND = frozenset("i'm am is are was were aren't isn't don't ex non yr yrs both else".split())
 # Looked for in small letters even if the model sees nobody. Not "sang" or "found", which stand where "says" does
-CALLED = (FIRST_NAMES & (ALSO_WORDS | RARELY | LESS_COMMON)) - LITTLE - ROLES - ROLE - NO_FAMILY - AROUND
+CALLED = FIRST_NAMES - LITTLE - ROLES - ROLE - NO_FAMILY - AROUND
 # not "my": a mother may write "my divine is five"
 BEFORE = re.compile(r"\b(?:an?|the|this|that|these|those|each|every|any|no|another|some|other)\s+$", re.I)
 A_CODE = re.compile(r"(?=.*\d)[A-Z]{1,3}(?:[.-][A-Z0-9]{1,4})+")  # "PR.PS-02", a paragraph of a standard

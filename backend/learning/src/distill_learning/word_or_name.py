@@ -12,7 +12,7 @@ from __future__ import annotations
 import bisect
 import re
 
-from distill_learning.names import CALLED, LITTLE, NOBODY, ROLE, ROLE_TOO, ROLES, has_nature, no_name, of_nature
+from distill_learning.names import CALLED, LITTLE, NOBODY, ROLE, ROLE_TOO, ROLES, has_nature, no_name, of_nature, too
 
 
 def _words(text: str) -> frozenset[str]:
@@ -76,9 +76,7 @@ HAIL = _words("hi hello hey morning afternoon evening thanks you sorry welcome")
 # "my manager rejoice", "our new colleague, hope"
 WHOSE = _words("my our his her their mera meri mere hamara hamari hamare apna apni apne uska uski unka unki")
 IN_LAW = _words("lead starter law mate")  # "new team lead", "mother in law"
-SOMEBODY = (
-    (ROLES | ROLE | ROLE_TOO | IN_LAW) - NOBODY - _words("i me my he she you we they who naam of the a an and or")
-)
+SOMEBODY = (ROLES | ROLE | ROLE_TOO | IN_LAW) - _words("i me my he she you we they who naam of the a an and or")
 # "a message to hope", "lunch with hope"
 WROTE = _words(
     """
@@ -178,7 +176,7 @@ def is_term(text: str, start: int, end: int) -> bool:
     if then and (low := then[1].lower()) not in ROLES | ROLE | LITTLE and no_name(low):
         return True
     if text[start:end].lower() in ROLE_TOO and (m := re.search(r"\b([A-Z][a-z]+) $", text[max(0, start - 30) : start])):
-        return no_name(m[1].lower()) and m[1].lower() not in LITTLE
+        return (no_name(low := m[1].lower()) or too(low)) and low not in LITTLE | CALLED
     before = re.search(r"\b([A-Z][a-z]+)(?:,| and| or|, and|, or) $", text[max(0, start - 40) : start])
     after = re.match(r"(?:,| and| or|, and|, or) ([A-Z][a-z]+)\b", text[end : end + 40])
     beside = {m[1].lower() for m in (before, after) if m}
