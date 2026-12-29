@@ -6,9 +6,10 @@ from pathlib import Path
 import make_card
 import pytest
 from announce_rewrite import SERVED, STUDENTS, TRAINING
-from choose_student import Files
+from choose_student import Files, can_settle
 from distill_core.shapes import Shape
 from distill_evals.card import NotReady
+from distill_evals.exam import Closed
 from distill_evals.ledger import Entry
 
 PLAN = {k: "x" for k in ("experiment", "hypothesis", "data", "eval", "bar", "decision_rule")}
@@ -158,6 +159,32 @@ def test_a_rehearsal_never_becomes_a_card(card, teacher):
 def test_an_original_that_was_timed_on_other_questions_makes_no_card(card):
     with pytest.raises(NotReady, match="original was timed on other questions"):
         card(**{"original.json": {"dataset": "sha256:rehearsal"}})
+
+
+def second(**more):
+    """A plan after the first round, and what the jobs under it leave."""
+    plan = Entry.after(None, "preregister", PLAN | {"original_measured_on": "sha256:old", "goldens": 1000} | more, "2")
+    files = {"original.json": {"dataset": "sha256:old"}} | {f: {"plan": plan.hash} for f in ("trial.json", "exam.json")}
+    return plan, files
+
+
+def test_a_second_round_keeps_the_original_as_it_was_measured_in_the_first(folders, monkeypatch):
+    plan, files = second()
+    m = make_card.measure(Files([folders(**files)]), plan)
+    with pytest.raises(NotReady, match="other questions than the plan says"):
+        make_card.measure(Files([folders(**files | {"original.json": {}})]), plan)
+    monkeypatch.setattr(make_card, "fingerprint", lambda path: "sha256:1")
+    assert m["original"]["dataset"] == "sha256:old"
+    assert make_card.card(m, "results/x.json", [plan], 1)["answer"] == "promote"
+
+
+def test_the_goldens_stay_closed_when_no_exam_could_end_in_a_yes(folders):
+    plan, files = second(goldens=400)  # two models are never taken to differ on fewer than 5%, and that needs 436
+    found = make_card.look(Files([folders(**files)]), plan)
+    assert found.chosen is None and "takes 436 goldens. There are 400" in found.why
+    can_settle(841, 0.0965, 0.03)
+    with pytest.raises(Closed, match=r"9\.7% .* takes 841 goldens"):
+        can_settle(580, 0.0965, 0.03)
 
 
 def test_a_good_student_passes_and_the_page_shows_where_it_was_worse(card):

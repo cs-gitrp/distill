@@ -22,12 +22,14 @@ teacher copies that first, because it is the easiest thing to learn.
 1. The teacher answers it as DocuMind asks it, and more times with chance switched on: three were planned, and there was
    time on the cards for two.
 2. A note says what the question means and which words of the document answer it, as for the exam questions so far. The
-   sentence in the note is a candidate too, since somebody wrote it who had to fill in everything.
+   sentence in the note is a candidate too, as a last resort (5).
 3. DocuMind's own search is run with each of them.
-4. The lesson is the one that puts the answer in the highest place. Among equals it is the one that
-   fills in most of what the person left out (counted against the note, by a program), then the teacher's own reply, then
-   the shortest. A question for which nobody finds the answer teaches nothing and is left out,
-   and so is one that nobody could score.
+4. The lesson is the teacher's reply that puts the answer in the highest place. Among equals it is the one that fills in
+   most of what the person left out (counted against the note, by a program), less what it makes up: words that nobody
+   typed or said. Then the teacher's first reply, then the shortest. One that lost or added a "not" is no candidate. A
+   question for which nobody finds the answer teaches nothing and is left out, and so is one that nobody could score.
+5. The note is a lesson only when no reply of the teacher finds the answer, when every word of it was typed or said
+   before, and only for a chat in English.
 
 The development questions and the goldens stay as they are recorded: the teacher's single reply, no choice, no repair.
 So the exam is as hard as before, and the student may beat its teacher, since its lessons are better than the teacher is
@@ -36,17 +38,30 @@ on average.
 **More questions that point back.** The new training conversations lean on what was said more often than those of the first
 round. The exam's don't: they keep the first round's mix, or the exam would be about another job.
 
-**New exam questions**, from people and conversations that were never used, about five documents that no training and no
+**New exam questions**, from people and conversations that were never used, about eight documents that no training and no
 earlier exam has seen. The first round's goldens are spent. They stay on the list of what may never be trained on.
 
 **Two students of the same size sit development, one sits the exam.** Both are Qwen3.5-0.8B: one learns from all
-questions as the teacher answered them (old and new), one from the lessons above. So we see what choosing the lessons is
-worth, apart from having more of them. The 2B isn't trained again: it is over the time limit in every way of serving we
+questions as the teacher answered them (old and new), one from the lessons above. So both have more
+questions than the first student had, and only one has chosen ones, though fewer: those without a good rewrite are left
+out. The 2B isn't trained again: it is over the time limit in every way of serving we
 tried. Which one goes on is decided by the rule of [ADR-0025](0025-two-students-and-shorter-replies.md). No bar moves.
+
+**Why the note comes last** (changed 29 Dec, before any lesson was chosen). First it stood level with the replies, and a
+reviewer tried that on the first round's 128 development questions: 31 of 79 lessons would have been notes. In 26 of
+those the teacher had found the answer in the same place, and 24 of the 31 held a word that nobody had said. The writer
+of the note had the document before it, and equal ones were decided by how much of the note they repeat, which the note
+always wins. A student taught like that learns to make things up. With the rule above it is 1 note in 78 lessons there.
+
+**About 500 more exam questions** (decided 29 Dec, before the plan). The rule wants more goldens the more often student
+and teacher differ, whichever way: a student that is better on one question in ten and worse on none still can't pass
+with 580. The first student differed on 9.7%, and that takes 841. The bar stays, so the exam grows. And when the chosen
+student differs too often on the development questions already, the goldens stay closed: no exam could end in a yes.
 
 **Adapters in every layer** (added 29 Dec, before the plan is announced). Qwen3.5 mixes words by linear attention in three
 of every four layers, and there the parts are called `in_proj_qkv`, `in_proj_z` and `out_proj`. The first round's list had
-only the names of ordinary attention, so the student learnt in 6 of 24 of these layers, and in every feed-forward part.
+only the names of ordinary attention, so the student learnt in 6 of 24 of these layers, and in every feed-forward part
+(96 places instead of 150, counted in a rehearsal).
 A reviewer of the tau2 training found it. The names are in the announced plan now and the job reads them from there, and
 it stops when any layer has a part that would learn nothing. Whether it explains the first result we can't say: round two
 changes the lessons too. Both of its students have it, so their comparison stays clean. The two small projections of the

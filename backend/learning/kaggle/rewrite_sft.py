@@ -54,17 +54,23 @@ if not sh(
     raise SystemExit("no code, no training")
 sys.path[:0] = [f"{W}/distill/backend/{part}" for part in ("tools", "learning/src", "core/src", "evals/src")]
 from distill_core.shapes import Shape
+from distill_evals.ledger import read
 
+BOOK = read(W / "distill" / "results" / "ledger.jsonl")
+if TRY:
+    over = {e.body["of"] for e in BOOK if e.kind == "result"}
+    if DATASET["id"] not in {e.body.get("dataset") for e in BOOK if e.seq in over}:
+        raise SystemExit("settings are tried on data whose exam is over, and on no other")
 if REHEARSAL:
-    from announce_rewrite import STUDENTS, TRAINING, shape_of
+    from announce_rewrite import TRAINING, shape_of, students_of
 
+    STUDENTS = students_of(DATASET)
     rows = [json.loads(line) for line in open(IN / "train.jsonl", encoding="utf-8")]
     PLAN, HASH = {"students": STUDENTS, "training_settings": TRAINING, "shape": shape_of(rows).body()}, None
 else:
     from distill_evals.exam import plan_for
-    from distill_evals.ledger import read
 
-    entry = plan_for(read(W / "distill" / "results" / "ledger.jsonl"), DATASET["id"], {"dataset": DATASET["id"]})
+    entry = plan_for(BOOK, DATASET["id"], {"dataset": DATASET["id"]})
     PLAN, HASH = entry.body, entry.hash
     print("plan: entry", entry.seq, "of", entry.at)
 STUDENTS, TRAINING, SHAPE = (
@@ -158,6 +164,7 @@ config = SFTConfig(
     bf16=False,
     use_cpu=not gpu,
     logging_steps=5,
+    logging_nan_inf_filter=False,  # or a loss that is no number is left out of the log without a word
     eval_strategy="no" if a["steps"] else "steps",
     eval_steps=max(1, steps // 6),
     save_strategy="no",
@@ -213,9 +220,14 @@ report = {
     "versions": {"torch": torch.__version__, "transformers": transformers.__version__},
 }
 report["finite"] = all(math.isfinite(x) for _, x in report["loss"] + report["dev_loss"])
+# in 16 bits a step whose gradients are no numbers is skipped, and a training of only such steps ends without an error
+ends = [p for n, p in trainer.model.named_parameters() if ".lora_B." in n]  # all zeros before the first real step
+moved = [bool(p.any()) and bool(torch.isfinite(p).all()) for p in ends]
+report["parts_that_learnt"] = f"{sum(moved)} of {len(moved)}"
+report["sound"] = report["finite"] and all(moved)
 (out / "train.json").write_text(json.dumps(report, indent=1))
-if not a["steps"] and not report["finite"]:
-    raise SystemExit("a loss was not a number: nothing is kept")
+if not a["steps"] and not report["sound"]:
+    raise SystemExit(f"a loss was no number, or only {report['parts_that_learnt']} parts learnt: nothing is kept")
 if not a["steps"]:
     trainer.save_model(str(out / "adapter"))
     tok.save_pretrained(str(out / "adapter"))
@@ -313,8 +325,8 @@ if quick:
         for i in range(2):
             pool.submit(step, i, "train", settings(BIG, OUT / f"speed-{i}", steps=8), quick=bool(i))
     speed = [json.loads(f.read_text()) if (f := OUT / f"speed-{i}" / "train.json").exists() else None for i in (0, 1)]
-    print("seconds for each step:", [s and s["seconds_per_step"] for s in speed], [s and s["finite"] for s in speed])
-    QUICK = bool(speed[1] and speed[1]["finite"] and speed[1]["seconds_per_step"] < speed[0]["seconds_per_step"])
+    print("seconds for each step:", [s and s["seconds_per_step"] for s in speed], [s and s["sound"] for s in speed])
+    QUICK = bool(speed[1] and speed[1]["sound"] and speed[1]["seconds_per_step"] < speed[0]["seconds_per_step"])
 print("quick kernels:", QUICK, f"{(time.time() - START) / 60:.1f} min so far")
 
 # %% [markdown]

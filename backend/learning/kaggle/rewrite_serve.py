@@ -40,7 +40,8 @@ if GPUS < 2 and not REHEARSAL:
     raise SystemExit("this needs both cards")
 IN = Path("/kaggle/input")
 DATA = next(p.parent for p in IN.rglob("golden.jsonl"))
-DATASET = json.loads((DATA / "dataset.json").read_text())["id"]
+ABOUT_DATA = json.loads((DATA / "dataset.json").read_text())
+DATASET = ABOUT_DATA["id"]
 print("GPUs:", GPUS, "|", PART, "|", DATA)
 
 
@@ -81,7 +82,9 @@ def sha(path):
 # %%
 PLAN, CHOSEN = None, None
 if REHEARSAL:
-    from announce_rewrite import SERVED, STUDENTS
+    from announce_rewrite import SERVED, students_of
+
+    STUDENTS = students_of(ABOUT_DATA)
 else:
     PLAN = plan_for(read(W / "distill" / "results" / "ledger.jsonl"), DATASET, {"dataset": DATASET})
     SERVED, STUDENTS = PLAN.body["served"], PLAN.body["students"]

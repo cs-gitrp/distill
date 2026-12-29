@@ -17,7 +17,8 @@ from pathlib import Path
 from typing import Any
 
 from distill_evals.card import NotReady, fingerprint
-from distill_evals.decide import Gate
+from distill_evals.datasets import goldens_needed
+from distill_evals.decide import LEAST_DISCORDANCE, Gate, Rule
 from distill_evals.exam import Closed
 from distill_evals.ledger import Entry, read
 from distill_evals.students import choose, out, raw_behind, tried
@@ -95,9 +96,26 @@ def look(files: Files, plan: Entry, root: Path = ROOT) -> Look:
         shown[name]["out"] = out(gates[name], raw)
     try:
         chosen, why = choose(gates, raw), None
+        if goldens := body.get("goldens"):  # plans from the second round on
+            can_settle(goldens, discordance([r for r in rows if r["scored"]], chosen), Rule(**body["rule"]).margin)
     except Closed as e:
         chosen, why = None, str(e)
     return Look(plan.hash, chosen, why, shown)
+
+
+def discordance(rows: Sequence[Mapping[str, Any]], student: str) -> float:
+    """On how many of these questions only one of student and teacher finds the right part of the document."""
+    return sum(r["hit"][student] != r["hit"]["teacher"] for r in rows) / len(rows) if rows else 0.0
+
+
+def can_settle(goldens: int, apart: float, margin: float) -> None:
+    """`decide` says yes only with enough goldens for how often the two models differ, on the goldens or in development.
+    When development alone asks for more than there are, no result can be a yes, and opening them would use them up."""
+    if (needed := goldens_needed(max(apart, LEAST_DISCORDANCE), margin)) > goldens:
+        raise Closed(
+            f"on {100 * apart:.1f}% of the development questions only one of the two finds the right part, and to show "
+            f"the margin then takes {needed} goldens. There are {goldens}, so they stay closed. The result is `stopped`"
+        )
 
 
 def _announced(plan: Mapping[str, Any], name: str, model: Mapping[str, Any]) -> None:

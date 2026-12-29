@@ -19,7 +19,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from choose_student import CASES, ROOT, Files, Look, look
+from choose_student import CASES, ROOT, Files, Look, discordance, look
 from distill_evals.card import MADE_UP, OUTCOME, NotReady, Number, Serves, fingerprint, make
 from distill_evals.decide import Also, Decision, Measured, Notices, Rule, decide
 from distill_evals.exam import Closed
@@ -89,8 +89,8 @@ def belongs(jobs: Files, plan: Entry) -> Look:
             raise NotReady(f"{part}-summary.json is about other questions")
         if summary["scores"] != fingerprint(jobs.path(f"{part}-scores.jsonl")):
             raise NotReady(f"{part}-scores.jsonl belongs to another summary")
-    if jobs.one("original.json").get("dataset") != dataset["id"]:
-        raise NotReady("the original was timed on other questions than these: measure it again")
+    if jobs.one("original.json").get("dataset") != body.get("original_measured_on", dataset["id"]):
+        raise NotReady("the original was timed on other questions than the plan says: measure it again")
     if jobs.one("golden-summary.json")["answers"]["student"] != exam["answers"]["golden-student"]:
         raise NotReady("the golden scores are those of another model")
     for who in ("student", "untrained"):
@@ -135,7 +135,7 @@ def measure(jobs: Files, plan: Entry) -> dict[str, Any]:
         "tried": tried.students,
         "chosen": tried.chosen,
         "places": plan.body["places"],
-        "dev_discordance": _discordance([r for r in dev if r["scored"]], str(tried.chosen)),
+        "dev_discordance": discordance([r for r in dev if r["scored"]], str(tried.chosen)),
         "goldens": goldens,
         "must_pass": {"student": failures(ROOT / CASES, said), "untrained": failures(ROOT / CASES, untrained)},
         "speed": speed,
@@ -145,10 +145,6 @@ def measure(jobs: Files, plan: Entry) -> dict[str, Any]:
         "by_document": by_document({"goldens": goldens}),
         "cost": costs(load["questions_per_s"], original["tokens"], price, machine["usd_per_hour"]),
     }
-
-
-def _discordance(rows: Sequence[dict[str, Any]], student: str) -> float:
-    return sum(r["hit"][student] != r["hit"]["teacher"] for r in rows) / len(rows) if rows else 0.0
 
 
 def by_document(m: dict[str, Any]) -> dict[str, dict[str, float]]:

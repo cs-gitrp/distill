@@ -28,9 +28,11 @@ from typing import Any
 from choose_student import CASES, ROOT
 from distill_core.shapes import Shape
 from distill_evals.card import NotReady, fingerprint
+from distill_evals.datasets import goldens_needed
 from distill_evals.ledger import Entry, read
 from distill_evals.rungs import EXISTING, INSTRUCTIONS, standing
 from distill_evals.students import CHOICE, costs
+from distill_learning.lessons import MEANT
 from distill_learning.must_pass import blocking
 from distill_learning.rewrite import ASKS, READS
 from ledger import record
@@ -48,6 +50,13 @@ SECOND = [
     STUDENTS[0] | {"name": "0.8b-all", "learns": "train"},
     STUDENTS[0] | {"name": "0.8b-chosen", "learns": "lessons"},
 ]
+
+
+def students_of(dataset: Mapping[str, Any]) -> list[dict[str, str]]:
+    """Those of the round this data is of, for a rehearsal: it has no plan to read them from."""
+    return SECOND if dataset.get("round", 1) > 1 else STUDENTS
+
+
 # Where the adapters sit. Qwen3.5 mixes words by linear attention in three of every four layers, whose parts have other
 # names. The first list had only those of ordinary attention, so the first round learnt in every fourth of these layers.
 LAYERS = ["q_proj", "k_proj", "v_proj", "o_proj", "in_proj_qkv", "in_proj_z", "out_proj"]
@@ -122,35 +131,52 @@ def again(before: Entry, lessons: Mapping[str, Any], dataset: Mapping[str, Any])
     """What the second round says in other words than the first."""
     if lessons["of"] != dataset["id"]:
         raise NotReady("these lessons were chosen from other training questions")
-    n, all_of_them = lessons["lessons"], dataset["rows"]["train"]
+    n, unusable = lessons["lessons"], dataset["teacher_reply_unusable"]
+    all_of_them, goldens = (dataset["rows"][part] - unusable.get(part, 0) for part in ("train", "golden"))
+    enough = max(k for k in range(1000) if goldens_needed(k / 1000, RULE.margin) <= goldens) / 10
+    notes = lessons["whose"].get(MEANT, 0)
     return {
         "after": before.seq,
         "students": SECOND,
         "lessons": dict(lessons),
-        "experiment": "Does the small model take over rewriting DocuMind's follow-up questions when it learns only "
-        "from rewrites with which the search found the answer?",
-        "hypothesis": "Qwen3.5-0.8B, taught by chosen lessons, finds the right part of the document as often as "
-        "gpt-oss-20b, within 3 points, and the exact answer within 5, at no more than a third of the "
-        "cost and in no more than 1.1 times its time. It does better than the same model taught by "
-        "everything the teacher said.",
+        "goldens": goldens,
+        "original_measured_on": before.body["dataset"],
+        "experiment": "Can Qwen3.5-0.8B take over rewriting DocuMind's follow-up questions when it learns from more "
+        "of them, in all of its layers, and does it help to learn only from rewrites with which the search found the "
+        "answer?",
+        "hypothesis": "The one of the two that sits the exam finds the right part of the document as often as "
+        "gpt-oss-20b, within 3 points, and the exact answer within 5, at no more than a third of the cost and in no "
+        "more than 1.1 times its time. We expect it to be the one taught by chosen lessons. If it is the other, a yes "
+        "says nothing for choosing.",
         "why_two": f"After the first round (entry {before.seq}) the small model still handed questions on as they "
         "came. Its teacher does that too, and so does the small model untrained. The two here have the same size and "
         "settings. One "
-        f"learns from every reply of the teacher ({all_of_them}), the other from {n} rewrites chosen "
-        "by what DocuMind's search finds with them (adr/0027-learn-only-what-worked.md). So what "
-        "choosing is worth can be seen apart from having more questions.",
+        f"learns from every reply of the teacher ({all_of_them}), the other from {n} rewrites chosen by what "
+        "DocuMind's search finds with them (adr/0027-learn-only-what-worked.md)"
+        + (f", {notes} of them from the notes and the others the teacher's own" if notes else ", all the teacher's own")
+        + ". Questions without a rewrite that finds the answer are left out there, so the second also learns from "
+        "fewer questions and in fewer steps: that goes against choosing, and isn't corrected. How the two compare is "
+        "seen on the development questions only, where a difference of less than about 10 points can be luck. It is "
+        "reported and decides nothing but which of them sits the exam.",
         "data": f"Made-up conversations about public documents: {all_of_them} calls to learn from, those of "
-        f"the first round among them, {dataset['rows']['dev']} for development, "
-        f"{dataset['rows']['golden']} goldens from people, conversations and documents that no "
+        f"the first round among them and the new ones pointing back more often, {dataset['rows']['dev']} for "
+        f"development, {goldens} goldens from people, conversations and documents that no "
         "training and no earlier exam has seen. The teacher is gpt-oss-20b, run by us on Kaggle's "
         "free cards.",
         "training": f"LoRA rank {TRAINING['rank']}, {TRAINING['epochs']} epochs, batch {TRAINING['batch']}, "
         f"learning rate {TRAINING['rate']}, seed {TRAINING['seed']}, one card each, as in the first round. One thing "
         "is not: in the first round the adapters sat in only every fourth of the layers that mix words, because the "
         "parts of the others have other names in this model and the list didn't have them. Now they sit in all, in "
-        "both students. So against the first round two things are new, the lessons and this, and only what choosing "
-        "is worth can be told apart here. The first of the two is trained a second time with another seed, only to "
+        "both students. So against the first round three things are new: the lessons, more questions, and this. The "
+        "exam can't say which of them helped. The first of the two is trained a second time with another seed, only to "
         "see how much is luck: that one is never a candidate.",
+        "stops": "The goldens stay closed and the result is `stopped` when no student is left by `choice`, and when "
+        f"a yes is out of reach. The rule wants more goldens the more often student and teacher differ, and {goldens} "
+        f"are enough for {enough:g}% of the questions. When they differ more often than that on the development "
+        "questions already, no exam can end in a yes, so none is held. The job that holds the goldens works both out "
+        "itself before it starts.",
+        "original_note": "The time and the tokens of gpt-oss-20b at Groq are those measured on 26 Dec on 100 "
+        "development questions of the first round. The limits come from them, and they aren't measured again.",
         "also_reported": "On the development questions, with the result: how far trainings with different seeds lie "
         "apart, and what 8 bits cost against the 16 it was trained in. The registration of 25 Dec also promises a "
         "repeat with the same seed and the exam in 16 bits. Those aren't done.",

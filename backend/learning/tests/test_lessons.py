@@ -1,8 +1,9 @@
 import json
+from dataclasses import replace
 
 import pytest
 from distill_learning.dialogues import POINTING, Dialogue, endings, plan
-from distill_learning.lessons import Lesson, choose, filled_in
+from distill_learning.lessons import Lesson, choose, filled_in, made_up
 from distill_learning.traffic import Source
 
 TURNS = (
@@ -50,9 +51,38 @@ def test_a_question_nobody_finds_the_answer_to_teaches_nothing():
 def test_whether_an_opinion_is_asked_is_what_most_replies_say_and_the_note_has_no_vote():
     replies = {"teacher": says("a b c", False), "try-1": says("a b c"), "try-2": says("a b c")}
     note = json.dumps({"question": MEANT})
-    places = {"meant": 1, "teacher": 2, "try-1": 2, "try-2": 2}
-    lesson = choose(D, replies | {"meant": note}, places)
+    lesson = choose(D, replies | {"meant": note}, {"meant": 1})
     assert lesson == Lesson("meant", json.dumps({"question": MEANT, "asks_for_opinion": True}), 1)
+
+
+def test_the_note_is_a_lesson_only_when_the_teacher_finds_nothing_and_only_with_words_that_were_said():
+    note = json.dumps({"question": MEANT})
+    replies = {"teacher": COPY, "meant": note}
+    assert choose(D, replies, {"teacher": 5, "meant": 1}).by == "teacher"
+    assert choose(D, replies, {"teacher": None, "meant": 1}).by == "meant"
+    # its writer had read the page
+    knows = json.dumps({"question": "Should porous carpet with more than 10 square feet of mold be thrown away?"})
+    assert choose(D, replies | {"meant": knows}, {"teacher": None, "meant": 1}) is None
+    hindi = replace(D, language="Hinglish")
+    assert choose(hindi, replies, {"teacher": None, "meant": 1}) is None
+
+
+def test_what_a_reply_makes_up_counts_against_it():
+    assert made_up(D, "Is throwing away carpets with mold reasonable?") == 0  # other forms of what was said
+    assert made_up(D, "Should carpet over 10 square feet be cleaned?") == 3
+    guess = says("Should porous carpet with mold over 10 square feet be cleaned by professionals?")
+    places = {"teacher": 1, "try-1": 1, "try-2": 1}
+    assert choose(D, {"teacher": COPY, "try-1": guess, "try-2": HALF}, places).by == "try-2"
+
+
+def test_a_not_that_was_lost_is_no_lesson_however_well_it_searches():
+    said = (("user", "Which costs are deductible?"), ("assistant", "Repairs are. Improvements are not."))
+    d = replace(D, turns=(*said, ("user", "And which aren't?")), meant="Which costs are not deductible?")
+    lost, kept = says("Which costs are deductible?", False), says("Which costs aren't deductible?", False)
+    assert choose(d, {"teacher": lost, "try-1": kept}, {"teacher": 1, "try-1": 2}).by == "try-1"
+    # a question that only sounds like a no may lose it
+    tag = replace(D, turns=(*TURNS[:2], ("user", "Isn't that a lot of carpet?")), meant="Is that a lot of carpet?")
+    assert choose(tag, {"teacher": says("Is it a lot of carpet?")}, {"teacher": 1}).by == "teacher"
 
 
 def test_only_what_was_said_before_and_not_typed_counts_as_filled_in():

@@ -43,11 +43,12 @@ def run(cmd):
 run(f"git clone -q https://github.com/cs-gitrp/distill {W}/distill && cd {W}/distill && git checkout -q {DISTILL}")
 sys.path[:0] = [f"{W}/distill/backend/{part}" for part in ("tools", "learning/src", "core/src", "evals/src")]
 TRAINED = {name: json.loads((p / "distill.json").read_text()) for name, p in MERGED.items()}
-DATASET = json.loads((TRAIN.parent / "dataset.json").read_text())["id"]
+ABOUT_DATA = json.loads((TRAIN.parent / "dataset.json").read_text())
+DATASET = ABOUT_DATA["id"]
 if REHEARSAL:
-    from announce_rewrite import SERVED, STUDENTS
+    from announce_rewrite import SERVED, students_of
 
-    names, HASH = [s["name"] for s in STUDENTS], None
+    names, HASH = [s["name"] for s in students_of(ABOUT_DATA)], None
 else:
     from distill_evals.exam import plan_for
     from distill_evals.ledger import read

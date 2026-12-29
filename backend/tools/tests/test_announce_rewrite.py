@@ -5,6 +5,7 @@ import make_card
 import pytest
 from distill_core.shapes import Shape
 from distill_evals.card import NotReady
+from distill_evals.datasets import goldens_needed
 from distill_evals.ledger import NEEDED, Entry
 
 DATASET = {"id": "sha256:d", "teacher": "gpt-oss-20b-Q8_0.gguf", "rows": {"train": 1800, "dev": 250, "golden": 1100}}
@@ -65,13 +66,24 @@ def test_the_second_round_changes_what_is_learnt_and_no_limit():
     counts = summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85))
     first = announce_rewrite.entry(DATASET, counts, ORIGINAL, SHAPE)
     plan = Entry(7, "2026-12-28T12:40:19Z", "preregister", first | {"dataset": "sha256:old"}, "", "h7")
-    lessons = {"of": "sha256:d", "id": "sha256:l", "lessons": 1200}
+    lessons = {
+        "of": "sha256:d",
+        "id": "sha256:l",
+        "lessons": 1200,
+        "whose": {"teacher": 700, "try-1": 480, "meant": 20},
+    }
     body = announce_rewrite.entry(DATASET, counts, ORIGINAL, SHAPE, (plan, lessons))
-    same = ("rule", "extra_margin", "limits", "bar", "choice", "decision_rule", "stops", "served", "training_settings")
+    same = ("rule", "extra_margin", "limits", "bar", "choice", "decision_rule", "served", "training_settings")
     assert all(body[k] == first[k] for k in same) and body["after"] == 7 and body["lessons"]["id"] == "sha256:l"
     assert [(s["model"], s["learns"]) for s in body["students"]] == [
         ("Qwen/Qwen3.5-0.8B", "train"), ("Qwen/Qwen3.5-0.8B", "lessons"),
     ]  # fmt: skip
+    # the unusable replies aren't learnt from, and what 1,100 goldens can settle is worked out, not guessed
+    assert "every reply of the teacher (1745)" in body["why_two"] and "1745 calls to learn from" in body["data"]
+    assert "20 of them from the notes" in body["why_two"]
+    assert body["goldens"] == 1100 and "1100 are enough for 12.6% of the questions" in body["stops"]
+    assert goldens_needed(0.126, 0.03) <= 1100 < goldens_needed(0.127, 0.03)
+    assert body["original_measured_on"] == "sha256:old" and body["original"] == first["original"]
     assert "1200 rewrites chosen" in body["why_two"] and "2B" not in json.dumps(body["students"])
     # both kinds of layer that Qwen3.5 mixes words with, and it is said that the first round had only one
     assert {"q_proj", "in_proj_qkv", "in_proj_z", "out_proj"} <= set(body["training_settings"]["layers"])
