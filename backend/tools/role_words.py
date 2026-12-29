@@ -1,13 +1,16 @@
 """List the words for people by what they do or are: "warden", "policyholder". Makes `distill_learning/role_words.txt`.
 
     python -I tools/role_words.py <open-english-wordnet folder> <given.tsv> <family.tsv> <indians.tsv> <census> \\
-        <babynames.tsv> > <out>
+        <babynames.tsv> <ordinary_words.txt> > <out>
 
 - The words: Open English WordNet 2024 (CC BY 4.0), the nouns it files under "person", without names and what is
   written like one (Swiss, Marxist).
 - The counts of names are those of `ordinary_words.py`. A word that hardly anybody is called is no name wherever it
   stands. One that people are called too (Dean, Mason, Buddy) is on the second list only if a person is its first
   meaning, and there the words around it decide.
+- "Preparers" and "prover" are on no list, so the scrubber makes them from "preparer" and "prove" by itself. The third
+  list are the names that only look made that way: Hicks, Weaver, Samer. For it the list of words nobody is called is
+  read, so that one is made first.
 """
 
 from __future__ import annotations
@@ -41,19 +44,21 @@ def main() -> None:
     begins, later = indians(sys.argv[4])
     last, women, men = census(sys.argv[5])
     kids = children(sys.argv[6])
-    nobody, too = list[str](), list[str]()
-    for w in sorted(words):
+    unused = Path(sys.argv[7]).read_text(encoding="utf-8").split("\n[")[1].split()
+
+    def hardly_anybody(w: str, most_born: int = 500) -> bool:
         born = 0 if w in NO_NAME_GIVEN else kids[w]
-        share = last.get(w, 0)  # per cent of Americans
-        if given[w] <= 5 and family[w] <= 30 and share <= 0.001 and begins[w] < 2 and later[w] <= 5 and born < 500:
-            if w not in women and w not in men:
-                nobody.append(w)
-                continue
-        if first.get(w) == PERSON:
-            too.append(w)
+        few = given[w] <= 5 and family[w] <= 30 and last.get(w, 0) <= 0.001  # per cent of Americans
+        return few and begins[w] < 2 and later[w] <= 5 and born < most_born and w not in women and w not in men
+
+    nobody = sorted(filter(hardly_anybody, words))
+    too = sorted(w for w in words.difference(nobody) if first.get(w) == PERSON)
+    made = {w + "s" for w in nobody} | {w + end for w in unused if w.endswith("e") for end in ("r", "rs")}
+    looks_made = sorted(w for w in made.difference(nobody, unused) if not hardly_anybody(w, 100))
     print(HEADER)
     print("\n[hardly anybody is called this]", *nobody, sep="\n")
     print("\n[people are called this too]", *too, sep="\n")
+    print("\n[names that look made from another word]", *looks_made, sep="\n")
 
 
 if __name__ == "__main__":

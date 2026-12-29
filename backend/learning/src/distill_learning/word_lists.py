@@ -48,8 +48,9 @@ def _lists(file: str) -> list[frozenset[str]]:
 # Words by how many people are called that: how it was found out is in the tool of the same name in backend/tools, and
 # in ADR-0015. English words that nobody is called, that few people are, and that many are ("sunshine")
 NOBODY, RARELY, LESS_COMMON, MANY, FIRST_NAMES = _lists("ordinary_words.txt")
-# What people do or are ("policyholder"), and such words that are names too ("mason")
-ROLE, ROLE_TOO = _lists("role_words.txt")
+# What people do or are ("policyholder"), such words that are names too ("mason"), and names that only look made from
+# another word ("hicks" from "hick", "weaver" from "weave")
+ROLE, ROLE_TOO, LOOKS_MADE = _lists("role_words.txt")
 # Hindi in Latin letters, in the spelling of `fold`: "subah"; "suraj" (sun), which is a name first; and "roshni"
 # (light), which the sun has and a person hasn't
 HINDI, HINDI_TOO, HINDI_HAS = _lists("hindi_words.txt")
@@ -110,7 +111,9 @@ def fold(word: str) -> str:
 
 def no_name(word: str) -> bool:
     """Whether hardly anybody is called this: "provider", "lenders", "preparer"."""
-    return word in NO_NAME or (one := word.removesuffix("s")) in ROLE or (one.endswith("er") and one[:-1] in NOBODY)
+    if word in NO_NAME or word in LOOKS_MADE or too(word):
+        return word in NO_NAME
+    return (one := word.removesuffix("s")) in ROLE or (one.endswith("er") and one[:-1] in NOBODY)
 
 
 def in_hindi(text: str, start: int, end: int) -> bool:
