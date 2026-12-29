@@ -1,0 +1,18 @@
+{
+  "registered": "2026-12-29",
+  "phase": "2",
+  "rule": "Written before any student or untrained model of ours was asked a question of BFCL. The bar is the one EVALS section 7 has had since 24 December.",
+  "why": "A model that learns one job can lose what it could do before. A student only gets its own job, so this doesn't decide whether it may do that. It decides whether the next student may start from it, and whether other examples have to be mixed into its lessons.",
+  "exam": {
+    "benchmark": "BFCL v4, bfcl-eval 2026.3.23 (commit 6ea57973 of ShishirPatil/gorilla, Apache-2.0). Its code asks and marks, unchanged",
+    "questions": "all 1,390 single-turn ones that users didn't contribute (simple Python, Java and JavaScript, multiple, parallel, parallel and multiple, irrelevance) and the 200 of multi_turn_base",
+    "who": "every student that sat an exam of ours or was trained for one, and its untrained model, in the packed form that is served, thinking off, temperature 0.001 as BFCL has it",
+    "ours": "A reply that the server can't read counts as wrong. BFCL would take it for 'no function called', which is right where none fits, so a broken model would gain there."
+  },
+  "scored": "Once for each student.",
+  "bars": [
+    {"id": "forgetting.drop", "metric": "share of the 1,590 questions answered rightly, student minus its untrained model", "op": ">=", "value": -0.03, "unit": "share", "measured_on": "the same questions, in pairs; the 95% interval is published beside it"}
+  ],
+  "missed": "Recorded, and the next training of that job mixes in general examples. The student's own exam stands.",
+  "reported_without_bar": ["each kind of question", "how many were lost and how many gained", "replies that couldn't be read"]
+}
