@@ -1,0 +1,32 @@
+{
+  "registered": "2026-12-29",
+  "phase": "3",
+  "rule": "Written before any tau2 conversation was played. The first three bars are those of EVALS 8.1 of 24 December, word for word in what they ask; the two conditions are new and can only take a success away.",
+  "why": "The first proof on a whole agent and on a public exam (D3, ADR-0028).",
+  "exam": {
+    "benchmark": "tau2-bench 2.0.0, commit 989d3285ae669e49503324bdb9981bf14fccedeb",
+    "domain": "telecom, tau2's own policy text (manual) and settings: 200 steps, 10 tool errors, chance off for the agent",
+    "tasks": "the 40 of tau2's test split, 4 tries each; the untrained student 1 try each",
+    "customer": "gpt-oss-20b (MXFP4, llama.cpp b13683), thinking low, temperature 0.7, the same seeds for every agent",
+    "teacher": "gpt-oss-20b, thinking low or medium: the one that solves more of the 20 practice tasks, low if level",
+    "student": "Qwen3.5-2B or Qwen3.5-4B after training: the one that solves more of the 20 practice tasks, the smaller if level",
+    "mark": "tau2's own reward: 1 if the phone and the account end as they should, else 0",
+    "broken": "an agent whose turn can't be read or that runs out of room has not solved the task. A broken customer is replaced at most twice, then the conversation counts as not solved"
+  },
+  "scored": "Once for each agent.",
+  "bars": [
+    {"id": "D3.pass1", "metric": "pass^1 of the student minus pass^1 of the teacher", "op": ">=", "value": -0.05, "unit": "share", "measured_on": "40 exam tasks, 4 tries; the 95% interval over tasks is published beside it"},
+    {"id": "D3.cost", "metric": "the student's cost per conversation divided by the teacher's", "op": "<=", "value": 0.3333, "unit": "ratio", "measured_on": "the teacher: its tokens at the list price of config/prices.json, with the provider's discount for text it has read before; the student: the time of a T4 at the price there, at the load it was measured at"},
+    {"id": "D3.pass4", "metric": "pass^4 of the teacher minus pass^4 of the student", "op": "<=", "value": 0.08, "unit": "share", "measured_on": "the same conversations"}
+  ],
+  "conditions": [
+    {"id": "D3.teacher_can", "metric": "pass^1 of the teacher", "op": ">=", "value": 0.30, "otherwise": "the comparison is published as one that proves nothing"},
+    {"id": "D3.training_did_it", "metric": "lower end of the 95% interval of solved first tries, trained minus untrained student", "op": ">", "value": 0, "otherwise": "the result says that training was not shown to matter"}
+  ],
+  "reported_without_bar": [
+    "how the conversations ended, by reason, and how many were played again because the customer broke",
+    "pass^2 and pass^3, tokens, turns and seconds per conversation",
+    "the same by kind of trouble (service, mobile data, MMS)",
+    "how many of the 74 training tasks the teacher solved, and how often"
+  ]
+}

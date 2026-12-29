@@ -232,19 +232,26 @@ from 10 runs.
 
 ## 8. Public benchmarks
 
-**Planned** (tau2 in PLAN phase 3, BFCL in phase 2). Nothing has been run on either.
+**Planned** (BFCL). tau2 is being built ([ADR-0028](../../adr/0028-a-public-agent-exam-on-tau2-telecom.md)); no
+conversation has been played yet.
 
 ### 8.1 tau2-bench (τ-bench 2.0 in `sierra-research/tau2-bench`)
 
 - **What:** multi-turn customer-service agents with tools, policies and a simulated user who can also act (dual
   control). Paper: https://arxiv.org/abs/2506.07982. Repo: https://github.com/sierra-research/tau2-bench (now released as
-  τ-bench 2.0, after τ³-bench v1.0; domains airline, retail, telecom, banking_knowledge, intake; Gymnasium `gym` extra
-  with train/test splits). Leaderboard: https://taubench.com. Licence: verify the repo's LICENSE (third-party indexes say
-  MIT).
-- **Domains used:** airline, retail, telecom (text). Banking and intake if time allows.
+  τ-bench 2.0, after τ³-bench v1.0). Pinned: version 2.0.0, commit `989d328`, MIT (LICENSE read 29 Dec 2026).
+  Leaderboard: https://taubench.com.
+- **Domain used:** telecom, narrowed from airline, retail and telecom on 29 Dec 2026 before anything was played: it is the
+  only one of the three whose mark asks no model. 74 tasks teach, 40 are the exam, 20 more of tau2's own generator are for
+  choices in between.
 - **Protocol:** teacher traces on train tasks only; student trained on them; both evaluated on test tasks with the
   **same** user simulator and the same pinned tau2 version; 4 trials per task (pass^1 and pass^4); cost per task from
-  metered tokens and dated GPU/API prices.
+  metered tokens and dated GPU/API prices. Who plays whom, with which settings, and what happens when something breaks is
+  [registered](../../evals/bars/2026-12-29-phase3-tau2.json).
+- **Two conditions** (added 29 Dec 2026, before anything was played): the teacher solves at least 30% of the exam's
+  conversations, or being close to it proves nothing; and the student beats itself before training, with an interval
+  above zero, or the training wasn't the reason.
+- **What 40 tasks can show:** the 95% interval is eight or nine points wide on each side, so it stands beside every result.
 - **Human calibration (sim2real):** following https://arxiv.org/abs/2603.11245 (simulated users differ from humans; binary
   reward weakly tied to human-perceived quality), Chandan plays the user on 30 test tasks for each agent, blind. Report
   agreement between simulator-run success and human-run success, and human-rated quality (1-5) for both agents.

@@ -1536,7 +1536,9 @@ confirmed; here, point 4 and the synthesiser of point 7, which hasn't made a usa
 
 ### 15.3 tau2-bench (D3)
 
-**Planned** (PLAN phase 3).
+**Being built** since 29 Dec 2026: telecom only, and why, in
+[ADR-0028](../../adr/0028-a-public-agent-exam-on-tau2-telecom.md). Where it differs from the plan below, the ADR counts:
+the teacher is gpt-oss-20b on llama.cpp.
 
 The repo `sierra-research/tau2-bench` now ships **τ-bench 2.0** (after τ³-bench v1.0): domains `airline`, `retail`,
 `telecom`, `banking_knowledge`, `intake`, `mock`; CLI still `tau2`; an optional `gym` extra gives a Gymnasium RL
