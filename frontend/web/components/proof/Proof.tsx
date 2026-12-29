@@ -41,8 +41,9 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
           // the giant looks over the edge of the paper, the small one from behind it
           if (tall) return { big: big(W * 0.6, H * 0.52 + W * 0.7, W * 0.7), small: small(W * 0.24, H * 0.965 - W * 0.19, W * 0.2) };
           const side = m.right(W * 0.6);
-          const you = Math.min((W - side) * 0.36, H * 0.19);
-          return { big: big(Math.max(W * 0.98, side + you * 2.9), H * 0.22 + you * 3, you * 3, { lid: 0.3, turn: -0.34, up: 0.6 }), small: small(side + you * 0.82, H * 0.965 - you * 0.96, you, { turn: -0.2 }) };
+          const you = Math.min((W - side) * 0.22, H * 0.15);
+          const r = you * SCALE;
+          return { big: big(side + r * 0.74, H * 0.24 + r, r, { lid: 0.3, turn: -0.34, up: 0.6 }), small: small(side + you * 0.82, H * 0.965 - you * 0.96, you, { turn: -0.2 }) };
         }
         if (m.low) {
           const p = halves(m);

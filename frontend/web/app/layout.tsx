@@ -10,6 +10,8 @@ const loud = Anybody({ subsets: ["latin", "latin-ext"], axes: ["wdth"], variable
 const sans = Rethink_Sans({ subsets: ["latin", "latin-ext"], variable: "--font-rethink" });
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://cs-gitrp.github.io"), // for the picture that is shown when somebody shares the address
+  twitter: { card: "summary_large_image" },
   title: { default: "Distill: a small model for the small jobs", template: "%s · Distill" },
   description:
     "Distill finds the calls in an AI agent that a small model can take over, proves it on questions the model has never seen, and only then switches them.",

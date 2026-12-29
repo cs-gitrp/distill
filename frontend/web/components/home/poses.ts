@@ -20,6 +20,8 @@ const foot = (m: Room, air = 0.5) => {
   const top = Math.min(m.under() + m.H * 0.025, m.H * 0.84);
   return { top, you: Math.min(m.W * 0.2, (m.H * 0.965 - top) / (1.96 + air)) };
 };
+/** The small one no larger than that the giant beside it still has both eyes on a phone. */
+const beside = (m: Room, you: number, wide = 0.68) => Math.min(you, (m.W * wide) / SCALE);
 
 /** `act` goes from 0 to 1 when something has happened in the chapter. */
 type Shot = (m: Room, act: number) => Pose;
@@ -41,7 +43,8 @@ const together: Shot = (m) => {
 const performer: Shot = (m) => {
   const { W, H } = m;
   if (m.tall) {
-    const { top, you } = foot(m);
+    const { top, you: most } = foot(m);
+    const you = beside(m, most);
     const r = you * SCALE;
     return faces(m, { big: big(W * 0.8, top + r, r, { lid: 0.26, tilt: -0.12, turn: -0.2 }), small: small(W * 0.27, stand(m, you), you, { turn: 0.2 }) }, 1);
   }
@@ -78,7 +81,7 @@ const jump: Shot = (m) => inPit(pit(m, 3));
 const field: Shot = (m) => {
   const { W, H } = m;
   if (m.tall) {
-    const you = Math.min(W * 0.19, H * 0.1);
+    const you = beside(m, Math.min(W * 0.19, H * 0.1), 0.62);
     const r = you * SCALE;
     return { big: big(W * 0.86, Math.max(m.under() + H * 0.1, H * 0.56) + r, r, { lid: 0.2, turn: -0.2 }), small: small(W * 0.24, stand(m, you), you) };
   }

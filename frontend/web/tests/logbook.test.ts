@@ -21,13 +21,15 @@ test("sentences come first, in the order somebody asks for them; numbers and lis
 });
 
 test("a forged sentence is shown and caught, the same sentence is not", async () => {
+  const result = { kind: "result" as const, body: { of: 1, outcome: "missed" } }; // shown as "It missed the bar"
+  assert.equal(forge('{"of":1,"outcome":"missed"}', { ...read(book[0]!), ...result }, "It missed the bar"), '{"of":1,"outcome":"missed"}');
   for (let i = 0; i < book.length; i++) {
     const e = read(book[i]!);
     const as = (said: string) => book.map((l, j) => (j === i ? { ...l, text: forge(l.text, e, said) } : l));
     const forged = as(`${headline(e)}, honest`);
     assert.equal(headline(read(forged[i]!)), `${headline(e)}, honest`);
     assert.equal(await holds(forged, i), false);
-    assert.equal(await holds(as(String(e.body[Object.keys(e.body).find((k) => String(e.body[k]) === headline(e))!])), i), true);
+    assert.equal(await holds(as(headline(e)), i), true);
   }
 });
 
