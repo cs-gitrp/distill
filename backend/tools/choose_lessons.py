@@ -33,7 +33,8 @@ def lessons(files: Files) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     dataset, summary = files.one("dataset.json"), files.one("train-summary.json")
     rows = files.many("train.jsonl")
     ends = {d["id"]: d for d in files.many("endings.jsonl")}
-    if summary["dataset"] != dataset["id"]:
+    # an exam that got more questions has a new set, but its training part holds only rows that were scored before
+    if summary["dataset"] not in (dataset["id"], dataset.get("before", {}).get("id")):
         raise NotReady("the scores are of another training set")
     for name, hashed in [*summary["answers"].items(), ("scores", summary["scores"])]:
         if sha(files.path(f"train-{name}.jsonl").read_bytes()) != hashed:

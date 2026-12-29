@@ -71,3 +71,10 @@ def test_answers_and_scores_have_to_belong_together(folder, changed):
     path.write_text(path.read_text().replace("r0", "r1") if changed != "dataset.json" else '{"id": "sha256:other"}')
     with pytest.raises(NotReady):
         lessons(Files([folder]))
+
+
+def test_scores_from_before_the_exam_grew_still_count(folder):
+    before = lessons(Files([folder]))
+    (folder / "dataset.json").write_text('{"id": "sha256:grown", "before": {"id": "sha256:d"}}')
+    after = lessons(Files([folder]))
+    assert after[0] == before[0] and after[1] == before[1] | {"of": "sha256:grown"}

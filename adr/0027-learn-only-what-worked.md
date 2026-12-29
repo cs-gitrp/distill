@@ -57,6 +57,10 @@ always wins. A student taught like that learns to make things up. With the rule 
 and teacher differ, whichever way: a student that is better on one question in ten and worse on none still can't pass
 with 580. The first student differed on 9.7%, and that takes 841. The bar stays, so the exam grows. And when the chosen
 student differs too often on the development questions already, the goldens stay closed: no exam could end in a yes.
+They are made the same way, by other people, about eight more documents that no training and no exam has seen. These are
+longer than some of the first eight, where nearly every search finds the right piece, so they may be the harder half: old
+and new questions are reported apart as well. The 580 stay as they are. Of what is learnt from, only a question that
+nearly repeats a new exam question, or holds it, leaves.
 
 **Adapters in every layer** (added 29 Dec, before the plan is announced). Qwen3.5 mixes words by linear attention in three
 of every four layers, and there the parts are called `in_proj_qkv`, `in_proj_z` and `out_proj`. The first round's list had
