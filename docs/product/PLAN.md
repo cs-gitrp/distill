@@ -162,7 +162,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] BFCL forgetting harness
 - [ ] P8 red-team on students (480 attacks on `rewrite` built 26 Dec 2026, bars registered; no student asked yet)
 - [ ] `plan` slice card
-- [ ] `verify` slice card + M2 comparison
+- [ ] `verify` slice card + M2 comparison (exam and its rule written 28 Dec 2026, ADR-0026: small checkers that exist go
+      first, M2 among them; nobody has sat it yet)
 
 ## Phase 3: Environments and RL (days 27-36)
 

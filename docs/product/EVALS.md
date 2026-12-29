@@ -267,7 +267,7 @@ Used in TabAgent (https://arxiv.org/abs/2602.16429); P2, for a closed-set-decisi
 | `rewrite` (added 25 Dec) | DocuMind ends up seeing an opinion question as one, and only those | Teacher | δ = 5 |
 | `rewrite` (added 25 Dec) | The same, on the questions that do ask for an opinion | Teacher, and a model that never says so | More than half of the teacher's lead on that model |
 | `plan` | Sub-question set equivalence (judge) + downstream answer correctness | Teacher plan | δ = 3 |
-| `verify` | Agreement with the LLM verifier and with human labels | Teacher + **DocuMind's hand-built M2** | ≥ M2's agreement (paired), and δ = 3 vs teacher |
+| `verify` (changed 28 Dec, before anybody was measured) | Right on claims whose truth needs no model: made ones, and ones that people judged. Agreement with the LLM verifier is no measure, because it has a pattern of its own mistakes ([ADR-0026](../../adr/0026-who-checks-the-checker.md)) | Teacher, **DocuMind's hand-built M2**, and a checker that only counts words | δ = 3 vs teacher, at most 3 points more let through, surely better than counting words ([registered](../../evals/bars/2026-12-28-phase2-verify.json)) |
 | `agent` trajectory | Outcome success, groundedness, step agreement | Teacher agent | §4.3 rule; groundedness δ = 2 |
 | `answer` | Correctness and groundedness (DocuMind's judges) | Teacher | δ = 3 correctness, δ = 2 groundedness |
 | Frozen benchmark (once per promoted model, at the end) | DocuMind's published 54-question numbers (PRD §6: 88% correct, 93% grounded, 6/6 declines) | Current published | Reported both ways; promotion already decided on goldens, never on the benchmark |
