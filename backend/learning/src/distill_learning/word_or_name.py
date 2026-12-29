@@ -15,12 +15,12 @@ import re
 from distill_learning.word_lists import (
     CALLED,
     LITTLE,
+    NO_NAME,
     NOBODY,
     ROLE,
     ROLE_TOO,
     ROLES,
     has_nature,
-    no_name,
     of_nature,
     too,
 )
@@ -99,7 +99,8 @@ KIN = _words(  # "new team lead", "mother in law", "meri beti"
     pita mata pati patni biwi chacha chachi mama mami nana nani dada dadi bhabhi saas sasur padosi padosan
     """
 )
-SOMEBODY = (ROLES | ROLE | ROLE_TOO | KIN) - _words("i me my he she you we they who naam of the a an and or")
+ONE = ROLES | ROLE | ROLE_TOO | KIN  # and not many, or "my customers hope" would be about somebody called Hope
+SOMEBODY = ONE - {word + "s" for word in ONE} - _words("i me my he she you we they who naam of the a an and or")
 # "a message to hope", "a gift for hope", "lunch with hope"
 WROTE = _words(
     "message messages email emails mail mails text texts reply letter letters note call calls gift present card"
@@ -203,10 +204,10 @@ def is_term(text: str, start: int, end: int) -> bool:
     """Whether a word with a capital is part of a term or a list of terms: "the Buddy Scheme", "Fire Warden",
     "Respect, Courage, Care and Honesty"."""
     then = re.match(r" ([A-Z][a-z]+)\b", text[end : end + 30])
-    if then and (low := then[1].lower()) not in ROLES | ROLE | LITTLE and no_name(low):
+    if then and (low := then[1].lower()) not in ROLES | ROLE | LITTLE and low in NO_NAME:
         return True
     if text[start:end].lower() in ROLE_TOO and (m := re.search(r"\b([A-Z][a-z]+) $", text[max(0, start - 30) : start])):
-        return (no_name(low := m[1].lower()) or too(low)) and low not in LITTLE | CALLED
+        return ((low := m[1].lower()) in NO_NAME or too(low)) and low not in LITTLE | CALLED
     before = re.search(r"\b([A-Z][a-z]+)(?:,| and| or|, and|, or) $", text[max(0, start - 40) : start])
     after = re.match(r"(?:,| and| or|, and|, or) ([A-Z][a-z]+)\b", text[end : end + 40])
     beside = {m[1].lower() for m in (before, after) if m}
@@ -250,6 +251,8 @@ def _clearly(before: list[str], after: list[str]) -> bool:
 def _is_introduced(before: list[str], then: str) -> bool:
     """ "my manager hope says", "a friend, hope, and", "an email to hope", "hope here, from the third floor"."""
     second, first = before[-2:]
+    if first == "is" and second == "this" and before[-3] in HAIL:  # "hi this is hope i have a question"
+        return True
     if then in AFTER_A_VERB:  # "my tenant found the"
         return False
     who, further = (second, before[:-2]) if first == "," else (first, before[:-1])

@@ -6,12 +6,15 @@
 
 - The words: every Hindi word and its forms in the English Wiktionary (CC BY-SA 4.0), as extracted by kaikki.org, with
   the transliteration given there. "ब्याज" is byāj there and byaj, byaaj or biyaj in a chat, so the list holds one
-  spelling for all of them (`word_lists.fold`), and what somebody typed is looked up in that form.
+  spelling for all of them (`spelling.fold`), and what somebody typed is looked up in that form.
 - The counts of names are those of `ordinary_words.py`, brought to the same form. A word is only on the first list if
   next to nobody is called that.
 - Suraj (sun), Kamal (lotus) and Sona (gold) are names that are things in nature. Which words are, their English meaning
   says, looked up in Open English WordNet 2024 (CC BY 4.0). Every other name that is somehow in the dictionary (Rohan)
   is left out: it is a name. The third list has what only such a thing has: "suraj ki roshni" is the light of the sun.
+- The last two lists are the words sentences are built with, by Wiktionary's word classes: pronouns, postpositions,
+  conjunctions, determiners, particles and numbers, and then adverbs. Every sentence has some, so here a few more people
+  may be called that ("maine", "kya", "abhi"), but no more than a few Indians. In a chat "mujhe" is also "muje".
 """
 
 from __future__ import annotations
@@ -25,22 +28,28 @@ from collections.abc import Iterator, Mapping
 from pathlib import Path
 from typing import Any
 
-from distill_learning.word_lists import fold
+from distill_learning.spelling import fold
 from ordinary_words import children, counts, indians
 
 HEADER = """\
-# Hindi words in Latin letters, in the one spelling of `word_lists.fold`. Made by backend/tools/hindi_words.py.
+# Hindi words in Latin letters, in the one spelling of `spelling.fold`. Made by backend/tools/hindi_words.py.
 # Words: the English Wiktionary (https://en.wiktionary.org), extracted by https://kaikki.org, CC BY-SA 4.0. Changed:
 # only the transliterations were taken, brought to one spelling and sorted by how many people are called that. This file
 # is under the same licence. Counts of names: Wikidata and babynames, CC0."""
 # The files of WordNet for objects in nature, phenomena, plants, shapes, substances and times
 NATURE = {17, 19, 20, 25, 27, 28}
 OF_NATURE = NATURE - {28}  # "suraj ka din" may be somebody's day
+BUILDS = {"pron", "postp", "prep", "conj", "det", "article", "particle", "num"}
 NO_WORD = {"character", "suffix", "prefix", "symbol", "combining_form", "interfix", "punct", "name"}
 
 
-def typed(word: str) -> str:
-    """Wiktionary's transliteration as people would type it: "chuṭṭī" is written with c for "ch"."""
+def typed(word: str) -> set[str]:
+    """Wiktionary's transliteration as people would type it: "chuṭṭī" is written with c for "ch", and "thoṛā" is mostly
+    "thoda", but "thora" too."""
+    return {_typed(word.replace("ṛ", letter)) for letter in "dr"}
+
+
+def _typed(word: str) -> str:
     word = word.lower().replace("ch", "chh").replace("c", "ch").replace("chhh", "chh")
     word = word.replace("ś", "sh").replace("ṣ", "sh").replace("ŕ", "ri").replace("ŋ", "n")
     word = unicodedata.normalize("NFD", word).replace("\u0303", "n").replace("\u0310", "n")
@@ -52,7 +61,7 @@ def spoken(entry: Mapping[str, Any]) -> Iterator[str]:
     for form in entry.get("forms", []):
         yield form.get("roman") or (form["form"] if "romanization" in form.get("tags", []) else "")
     for head in entry.get("head_templates", []):
-        if m := re.search(r"\(([^(),]+)", head.get("expansion", "")):
+        if m := re.search(r"•\s*\(([^(),]+)", head.get("expansion", "")):  # not "(demonstrative)"
             yield m[1].split("Urdu")[0]
 
 
@@ -75,6 +84,7 @@ def meanings(folder: str) -> dict[str, set[int]]:
 
 def main() -> None:
     words, things = set[str](), dict[str, set[int]]()
+    classes = dict[str, set[str]]()
     english = meanings(sys.argv[6])
     with Path(sys.argv[1]).open(encoding="utf-8") as f:
         for entry in map(json.loads, f):
@@ -82,8 +92,12 @@ def main() -> None:
                 continue
             for said in map(str.strip, spoken(entry)):
                 if " " not in said or entry["pos"] == "verb":  # "karta hai"; elsewhere it's a whole phrase
-                    forms = {fold(w) for w in map(typed, re.split(r"[\s/-]+", said)) if re.fullmatch("[a-z]+", w)}
+                    parts = [w for part in re.split(r"[\s/-]+", said) for w in typed(part)]
+                    forms = {fold(w) for w in parts if re.fullmatch("[a-z]+", w)}
                     words |= forms
+                    if " " not in said:
+                        for form in forms:
+                            classes.setdefault(form, set()).add(entry["pos"])
                     if entry["pos"] == "noun":
                         for form in forms:
                             things.setdefault(form, set()).update(meaning(entry, english))
@@ -101,11 +115,21 @@ def main() -> None:
             nobody.append(w)
         elif things.get(w, set()) & NATURE:
             too.append(w)
+    for w in [w for w, of in classes.items() if of & BUILDS]:
+        classes.setdefault(re.sub("(?<=[bdgjkt])h", "", w), set()).update(classes[w])
+
+    def built_with(of: set[str]) -> list[str]:
+        found = sorted(w for w in classes if len(w) > 1 and classes[w] & of)
+        return [w for w in found if first[w] < 5 and later[w] < 100 and given[w] < 500 and born[w] < 10_000]
+
     has = sorted(w for w in {*nobody, *too} if things.get(w, set()) & OF_NATURE)
     print(HEADER)
     print("\n[hardly anybody is called this]", *nobody, sep="\n")
     print("\n[things in nature that people are called after]", *too, sep="\n")
     print("\n[what such a thing has]", *has, sep="\n")
+    builds = built_with(BUILDS)
+    print("\n[pronouns, postpositions, conjunctions, determiners, particles, numbers]", *builds, sep="\n")
+    print("\n[adverbs]", *sorted({*built_with({"adv"})}.difference(builds)), sep="\n")
 
 
 if __name__ == "__main__":

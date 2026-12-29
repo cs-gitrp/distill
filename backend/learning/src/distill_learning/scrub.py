@@ -27,7 +27,6 @@ from distill_learning.word_lists import (
     LITTLE,
     NO_NAME,
     ROLES,
-    no_name,
     of_nature,
     too,
 )
@@ -384,7 +383,7 @@ def _names_again(
     people, surely, likely, only_if_clear = set[str](), set[str](), set[str](), set[str]()
 
     def careful(low: str) -> bool:
-        return low in words_here or low in unsure_words or too(low) or no_name(low)
+        return low in words_here or low in unsure_words or too(low) or low in NO_NAME
 
     for field, kind, value in values:
         if kind != "PERSON":
@@ -405,8 +404,8 @@ def _names_again(
             if len(w) < 3 or (unsure and w.islower()):
                 continue
             named = low in introduced_as or (low in ALSO_WORDS and _two_names(words))
-            named = named or (low in first if no_name(low) else bool(strangers - {low}))
-            if low in NEVER_ALONE or no_name(low):
+            named = named or (low in first if low in NO_NAME else bool(strangers - {low}))
+            if low in NEVER_ALONE or low in NO_NAME:
                 if (
                     unsure
                     or low in ROLES

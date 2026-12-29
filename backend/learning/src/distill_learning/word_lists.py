@@ -8,6 +8,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from distill_learning.spelling import fold
+
 # The model calls every word for a person a name: "you", "user", "staff". Replacing those garbles an app's instructions
 # and hides nobody, so a finding made only of these is dropped. Nothing that is also somebody's name belongs here.
 ROLES = frozenset(
@@ -48,13 +50,13 @@ def _lists(file: str) -> list[frozenset[str]]:
 # Words by how many people are called that: how it was found out is in the tool of the same name in backend/tools, and
 # in ADR-0015. English words that nobody is called, that few people are, and that many are ("sunshine")
 NOBODY, RARELY, LESS_COMMON, MANY, FIRST_NAMES = _lists("ordinary_words.txt")
-# What people do or are ("policyholder"), such words that are names too ("mason"), and names that only look made from
-# another word ("hicks" from "hick", "weaver" from "weave")
-ROLE, ROLE_TOO, LOOKS_MADE = _lists("role_words.txt")
+# What people do or are ("policyholder"), such words that are names too ("mason"), those of them that are a first name
+# more than a word ("donna"), and names that only look made from another word ("hicks" from "hick")
+ROLE, ROLE_TOO, ROLE_NAMES, LOOKS_MADE = _lists("role_words.txt")
+ROLE |= {word + "s" for word in ROLE} - LOOKS_MADE - RARELY - MANY
 # Hindi in Latin letters, in the spelling of `fold`: "subah"; "suraj" (sun), which is a name first; and "roshni"
-# (light), which the sun has and a person hasn't
-HINDI, HINDI_TOO, HINDI_HAS = _lists("hindi_words.txt")
-NO_NAME = ROLES | LITTLE | NOBODY | ROLE
+# (light), which the sun has and a person hasn't. Then the words that sentences are built with, "maine", and adverbs
+HINDI, HINDI_TOO, HINDI_HAS, HINDI_BUILDS, HINDI_ADVERBS = _lists("hindi_words.txt")
 # Names that are ordinary words too
 ALSO_WORDS = frozenset(
     """
@@ -72,6 +74,9 @@ ALSO_WORDS = frozenset(
     """.split()
 )
 ALSO_WORDS |= MANY - LITTLE - ROLES
+# Hardly anybody is called one of these: "provider", "lenders", and "preparer", which is on no list
+MADE = {word + end for word in NOBODY if word.endswith("e") for end in ("r", "rs")} - LOOKS_MADE - ALSO_WORDS - RARELY
+NO_NAME = ROLES | LITTLE | NOBODY | ROLE | MADE
 AS_A_WORD = (ALSO_WORDS | RARELY | NOBODY) - LITTLE - ROLES
 # No family names, but not on the lists above either: what stands behind "price" in "price kitna hai" and "price can"
 NO_FAMILY = frozenset(
@@ -91,35 +96,34 @@ NO_FAMILY = frozenset(
 # Little words inside a description, as in "I am a renter" and "both spouses"
 AROUND = frozenset("i'm am is are was were aren't isn't don't ex non yr yrs both else".split())
 # Looked for in small letters even if the model sees nobody. Not "sang" or "found", which stand where "says" does
-CALLED = FIRST_NAMES - LITTLE - ROLES - ROLE - NO_FAMILY - AROUND
-SAME_SOUND = [
-    pair.split(":")
-    for pair in "ei:e ai:e ay:e ey:e au:o ou:o ee:i oo:u eh:ah w:v ph:f chh:ch z:j q:k x:ksh iy:y ie:e".split()
-]
-DOUBLE = re.compile(r"(.)\1+")
+CALLED = (FIRST_NAMES | ROLE_NAMES) - LITTLE - ROLES - ROLE - NO_FAMILY - AROUND
 HINDI_LITTLE = frozenset("ka ki ke ko ne se me mein mai par pe hi bhi to hai hain ho hoon tha thi ek do aur ya".split())
+ONLY_HINDI = frozenset("ka ki ke ko ne".split())
+CASE = ONLY_HINDI | {"se"}  # they stand behind whoever does something, has it or gets it
 A_NAME_WORD = re.compile(r"(?:[^\W\d_]|[\u0900-\u0963])+")
 
 
-def fold(word: str) -> str:
-    """One spelling for the many ways the same Hindi word is typed: "byaaj", "byaj"; "pehli", "pahlee"."""
-    word = word.lower()
-    for typed, one in SAME_SOUND:
-        word = word.replace(typed, one)
-    return DOUBLE.sub(r"\1", word)
-
-
-def no_name(word: str) -> bool:
-    """Whether hardly anybody is called this: "provider", "lenders", "preparer"."""
-    if word in NO_NAME or word in LOOKS_MADE or too(word):
-        return word in NO_NAME
-    return (one := word.removesuffix("s")) in ROLE or (one.endswith("er") and one[:-1] in NOBODY)
-
-
 def in_hindi(text: str, start: int, end: int) -> bool:
-    """Whether at least two words close by are Hindi. In an English sentence "Khans" are people and no cough."""
+    """Whether the words close by are Hindi: one that is nothing else, "ka", or two that are ("par"). In an English
+    sentence "Khans" are people and no cough."""
     around = [*A_NAME_WORD.findall(text[max(0, start - 60) : start]), *A_NAME_WORD.findall(text[end : end + 60])]
-    return sum(w in HINDI_LITTLE or is_hindi(w) for w in map(str.casefold, around)) > 1
+    lows = [*map(str.casefold, around)]
+    clear = any(w in ONLY_HINDI or (len(w) > 2 and builds(w) and not is_english(w)) for w in lows)
+    return clear or sum(w in HINDI_LITTLE or is_hindi(w) for w in lows) > 1
+
+
+def is_english(word: str) -> bool:
+    return word in NOBODY or word in LESS_COMMON or word in ALSO_WORDS or word in RARELY or word in LITTLE
+
+
+def builds(word: str) -> bool:
+    """Whether Hindi sentences are built with this word: "maine", "kya", "sab"."""
+    return word.isascii() and fold(word) in HINDI_BUILDS
+
+
+def is_little_hindi(word: str, then: str) -> bool:
+    """Whether this is such a word or an adverb, and not somebody as in "sada ko bolo", before the word after it."""
+    return word in HINDI_LITTLE or builds(word) or (word.isascii() and fold(word) in HINDI_ADVERBS and then not in CASE)
 
 
 def is_hindi(word: str) -> bool:
@@ -129,8 +133,7 @@ def is_hindi(word: str) -> bool:
 
 def has_nature(word: str) -> bool:
     """Whether this is a Hindi word for what such a thing has, and no English one: not "pan", which is also a card."""
-    english = word in NOBODY or word in LESS_COMMON or word in ALSO_WORDS or word in RARELY
-    return word.isascii() and fold(word) in HINDI_HAS and not english
+    return word.isascii() and fold(word) in HINDI_HAS and not is_english(word)
 
 
 def of_nature(word: str) -> bool:

@@ -76,16 +76,28 @@ def words(folder: str, size: str) -> set[str]:
     return {w for f in files for w in f.read_text(encoding="utf-8").split("\n") if re.fullmatch(r"[a-z]{3,}", w)}
 
 
+def uses(folder: str) -> Counter[str]:
+    """How often each word was counted as a word."""
+    out = Counter[str]()
+    for line in (Path(folder) / "cntlist.rev").read_text(encoding="utf-8").splitlines():
+        if m := re.match(r"([a-z]+)%\S+ \d+ (\d+)", line):
+            out[m[1]] += int(m[2])
+    return out
+
+
+def is_first_name(kids: int, given: int, indian: int, used: int) -> bool:
+    """Whether a word is a first name more than a word. Wikidata has far fewer people than the registry, so one there
+    weighs more."""
+    return (kids >= 100 or given >= 10 or indian >= 3) and kids + 50 * given + 200 * indian > 20 * used
+
+
 def main() -> None:
     small, more = words(sys.argv[1], "-small"), words(sys.argv[1], "")
     given, family = counts(sys.argv[2]), counts(sys.argv[3])
     first, later = indians(sys.argv[4])
     last, women, men = census(sys.argv[5])
     born = children(sys.argv[6])
-    uses = Counter[str]()
-    for line in (Path(sys.argv[7]) / "cntlist.rev").read_text(encoding="utf-8").splitlines():
-        if m := re.match(r"([a-z]+)%\S+ \d+ (\d+)", line):
-            uses[m[1]] += int(m[2])
+    used = uses(sys.argv[7])
     called, anybody = {*women, *men}, {*women, *men, *last}
     nobody, rarely, less_common, many, first_names = (list[str]() for _ in range(5))
     for w in sorted(small | more):
@@ -98,8 +110,7 @@ def main() -> None:
             (rarely if w in small else less_common).append(w)
         elif given[w] < 2000 and kids < 100_000:  # not John or Harry, who are hidden whatever stands around them
             many.append(w)
-        # Wikidata has far fewer people than the registry, so one there weighs more
-        if (kids >= 100 or given[w] >= 10 or first[w] >= 3) and kids + 50 * given[w] + 200 * first[w] > 20 * uses[w]:
+        if is_first_name(kids, given[w], first[w], used[w]):
             first_names.append(w)
     print(HEADER)
     print("\n[nobody is called this]", *nobody, sep="\n")

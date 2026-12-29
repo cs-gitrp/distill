@@ -19,7 +19,7 @@ import re
 import sys
 from pathlib import Path
 
-from ordinary_words import NO_NAME_GIVEN, census, children, counts, indians
+from ordinary_words import NO_NAME_GIVEN, census, children, counts, indians, is_first_name, uses
 
 PERSON = 18  # the number of the file "noun.person" in WordNet
 HEADER = """\
@@ -53,11 +53,14 @@ def main() -> None:
 
     nobody = sorted(filter(hardly_anybody, words))
     too = sorted(w for w in words.difference(nobody) if first.get(w) == PERSON)
+    used = uses(sys.argv[1])
+    names = [w for w in too if is_first_name(kids[w], given[w], begins[w], used[w])]
     made = {w + "s" for w in nobody} | {w + end for w in unused if w.endswith("e") for end in ("r", "rs")}
     looks_made = sorted(w for w in made.difference(nobody, unused) if not hardly_anybody(w, 100))
     print(HEADER)
     print("\n[hardly anybody is called this]", *nobody, sep="\n")
     print("\n[people are called this too]", *too, sep="\n")
+    print("\n[of these, a first name more than a word]", *names, sep="\n")
     print("\n[names that look made from another word]", *looks_made, sep="\n")
 
 

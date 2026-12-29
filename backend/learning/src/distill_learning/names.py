@@ -9,6 +9,7 @@ from __future__ import annotations
 import hashlib
 import re
 from collections import OrderedDict
+from itertools import pairwise
 from typing import Any
 
 from distill_learning.word_lists import (
@@ -16,7 +17,6 @@ from distill_learning.word_lists import (
     AROUND,
     AS_A_WORD,
     CALLED,
-    HINDI_LITTLE,
     LESS_COMMON,
     LITTLE,
     NO_FAMILY,
@@ -28,7 +28,7 @@ from distill_learning.word_lists import (
     ROLES,
     in_hindi,
     is_hindi,
-    no_name,
+    is_little_hindi,
     of_nature,
     too,
 )
@@ -101,7 +101,7 @@ def _bare(words: str) -> list[str]:
 def is_nobody(text: str) -> bool:
     """Whether this has only words that nobody is called, or that mean people in general."""
     words = _bare(text)
-    return bool(words) and all(map(no_name, words))
+    return bool(words) and all(w in NO_NAME for w in words)
 
 
 def is_description(text: str, start: int, end: int) -> bool:
@@ -111,7 +111,7 @@ def is_description(text: str, start: int, end: int) -> bool:
     letters, but for the first of several, and there are several or "a" or "the" stands before the one. A word alone is
     left to the model: "young called me" may be about somebody."""
     found = text[start:end]
-    if A_CODE.fullmatch(found):
+    if A_CODE.fullmatch(found) or (found[:1].isdigit() and not re.search("[A-Z]", found)):  # "3 young tenants"
         return True
     words = [re.sub(r"'s?$", "", w) for w in re.split(r"[\s\u2010-\u2015]+", found.replace("’", "'"))]
     words = [w for part in words for w in ([part] if part.casefold() in AROUND else SPLIT.split(part)) if w]
@@ -134,19 +134,19 @@ def is_role(text: str, start: int, end: int) -> bool:
     words = [w.casefold() for w in A_NAME_WORD.findall(text[start:end])]
     if not words or not ONE_OF.search(text[max(0, start - 12) : start]):
         return False
-    if not all(no_name(w) or too(w) or w in LESS_COMMON for w in words) or words[-1] not in NO_NAME | ROLE_TOO:
+    if not all(w in NO_NAME or too(w) or w in LESS_COMMON for w in words) or words[-1] not in NO_NAME | ROLE_TOO:
         return False
-    return no_name(words[-1]) or bool(GOES_ON.match(text, end))
+    return words[-1] in NO_NAME or bool(GOES_ON.match(text, end))
 
 
 def is_group(found: str) -> bool:
     """ "IRS agents", "staff with cybersecurity duties": the one word that isn't on a list is no name either."""
     words = found.split()
-    if len(words) < 2 or not no_name(words[-1].casefold()):
+    if len(words) < 2 or words[-1].casefold() not in NO_NAME:
         return False
     if words[-1].endswith("s") and all(w.isupper() and len(w) < 7 for w in words[:-1]) and not words[-1].isupper():
         return True
-    return len(words) > 2 and found.islower() and no_name(words[0]) and words[-1] not in ROLES | ROLE
+    return len(words) > 2 and found.islower() and words[0] in NO_NAME and words[-1] not in ROLES | ROLE
 
 
 def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
@@ -161,11 +161,15 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
     if is_group(text[start:end]):
         return []
     words = [(m.start(), m.end(), m[0].casefold()) for m in A_NAME_WORD.finditer(text, start, end)]
-    names = [(a, b) for a, b, w in words if not no_name(w)]
+    names = [(a, b) for a, b, w in words if w not in NO_NAME]
     if in_hindi(text, start, end):
-        names = [(a, b) for a, b in names if (w := text[a:b].casefold()) not in HINDI_LITTLE and not is_hindi(w)]
+        after = {a: then for (a, _, _), (_, _, then) in pairwise(words)}
+        after[words[-1][0]] = then[0].casefold() if (then := A_NAME_WORD.match(text, end + 1)) else ""
+        lows = ((a, b, text[a:b].casefold()) for a, b in names)
+        names = [(a, b) for a, b, w in lows if not is_hindi(w) and not is_little_hindi(w, after[a])]
     if len(names) < len(words) and all(too(text[a:b].casefold()) for a, b in names):
-        return names
+        around = Around(text)
+        return [place for place in names if not around.is_word(*place)]  # not "families with young children"
     return [(start, end)]
 
 
@@ -207,8 +211,8 @@ def introduced(text: str) -> list[tuple[int, int]]:
         for w, then in zip(said, [*said[1:], None], strict=True):
             if w[0].casefold() in NOT_A_NAME or (m[1][0].isupper() and w[0].islower()):
                 break
-            if no_name(w[0].casefold()) and not w[0].istitle():  # "wrong", but "evidence makoni"
-                if not then or no_name(low := then[0].casefold()) or too(low) or low in LESS_COMMON:
+            if w[0].casefold() in NO_NAME and not w[0].istitle():  # "wrong", but "evidence makoni"
+                if not then or (low := then[0].casefold()) in NO_NAME or too(low) or low in LESS_COMMON:
                     break
             end = m.start(1) + w.end()
         if end > m.start(1):
