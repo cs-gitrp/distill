@@ -649,7 +649,7 @@ seconds, took = time.time() - t, sorted(took)
 if failed or not took:
     raise SystemExit(f"the server broke: {failed}")
 found = {
-    "conversations": len(first), "at_once": a["at_once"], "seconds": round(seconds, 1), "turns": len(took),
+    "conversations": len(first), "at_once": a["at_once"], "seconds": round(seconds, 3), "turns": len(took),
     "turn_p50_s": round(took[len(took) // 2], 3), "turn_p95_s": round(took[int(0.95 * (len(took) - 1))], 3),
 }  # fmt: skip
 Path(a["out"]).write_text(json.dumps(found))

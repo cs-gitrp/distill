@@ -2,12 +2,15 @@
 
     python tools/register_test_set.py <documind-backend checkout> <commit>
     python tools/register_test_set.py --tau2 <tau2-bench checkout>
+    python tools/register_test_set.py --bfcl <unpacked bfcl-eval> <its version>
 
 Reads every question in its `evals/` folder at that commit (also those written in the scripts), the right answers, and
 the documents of the frozen benchmark. Answers a model gave are left out: DocuMind's "I cannot find this" is among them.
 
 tau2's telecom tasks are put together by a program, so their texts are the same in training and in the exam. What tells
 them apart is which things are broken: of the exam's tasks only the fingerprints of that are written down.
+
+Of BFCL it reads what people say, in the kinds of question that `learning/kaggle/forgetting.py` asks.
 """
 
 from __future__ import annotations
@@ -26,6 +29,7 @@ from distill_evals.contamination import Registered, words
 QUESTIONS = {"question", "query", "q", "question_hi", "followup"}
 ANSWERS = {"answer", "expected", "evidence"}
 LEAST = 5  # words: "Yes." or "72%" would be found everywhere
+BFCL = "simple_python simple_java simple_javascript multiple parallel parallel_multiple irrelevance multi_turn_base"
 OUT = Path(__file__).resolve().parents[2] / "evals" / "exclusions"
 
 
@@ -87,6 +91,17 @@ def tau2(repo: Path) -> None:
     print(f"{len(body['troubles'])} fingerprints of {len(exam)} tasks -> {path}")
 
 
+def bfcl(folder: Path, version: str) -> None:
+    found, asked = [], 0
+    for kind in BFCL.split():
+        lines = (folder / "bfcl_eval" / "data" / f"BFCL_v4_{kind}.json").read_text(encoding="utf-8").splitlines()
+        rows = [json.loads(line) for line in lines if line.strip()]
+        asked += len(rows)
+        found += [t for row in rows for t in texts(row["question"], {"content"})]
+    done = Registered.of("bfcl", f"bfcl-eval {version}, bfcl_eval/data, BFCL_v4: {BFCL}", found)
+    print(f"{len(done.texts)} texts of {asked} questions -> {done.save(OUT)}")
+
+
 def pdf_text(raw: bytes) -> str:
     import pymupdf  # type: ignore[import-untyped, import-not-found, unused-ignore]
 
@@ -96,5 +111,7 @@ def pdf_text(raw: bytes) -> str:
 if __name__ == "__main__":
     if sys.argv[1] == "--tau2":
         tau2(Path(sys.argv[2]))
+    elif sys.argv[1] == "--bfcl":
+        bfcl(Path(sys.argv[2]), sys.argv[3])
     else:
         main(Path(sys.argv[1]), sys.argv[2])

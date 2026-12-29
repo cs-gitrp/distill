@@ -412,8 +412,8 @@ says; 4 by unit tests; 6 in the trace store; 8 and 11 in the first slice's card.
    hash-chained (`prev_hash`); CI verifies the chain on every pull request and on main. A missed bar is recorded, not
    rerun.
 3. **Test data never trains.** Goldens are the newest calls. DocuMind's test questions and documents are on the
-   exclusion list (`evals/exclusions/`), and so are the fingerprints of tau2's 40 telecom exam tasks; CardioBot's 300 and
-   BFCL are added before any data from them is used.
+   exclusion list (`evals/exclusions/`), and so are BFCL's questions and the fingerprints of tau2's 40 telecom exam tasks;
+   CardioBot's 300 are added before any data from them is used.
    Every build removes and counts the training and dev rows that hold a registered text, most of its 3-word pieces, or
    13 words in a row from a registered document, and fails if any are left. Paraphrases aren't caught yet (embedding
    check: PLAN day 43).
@@ -1658,4 +1658,4 @@ other controls.
 
 Every dependency, dataset and model with its licence and production implications is in [DATA.md](DATA.md). Summary of
 the ones that need care: Arch-Router-1.5B (custom Katanemo licence: comparison only), frontier teacher outputs
-(provider terms), tau2-bench and BFCL (licence files to verify in the repos).
+(provider terms). tau2-bench is MIT and BFCL Apache 2.0, both read in the pinned versions.

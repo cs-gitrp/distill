@@ -222,7 +222,7 @@ from 10 runs.
 | Metric | Ground truth | Rule |
 |---|---|---|
 | Reward vs dev divergence | Dev golden score every 50 steps | Stop if reward rises while dev is flat/down for 2 checks (TRD §8.6); ledger "divergence" |
-| Forgetting | BFCL subset (non-live AST + multi-turn) before/after; a general instruction set | Drop ≤ 3 points on BFCL subset vs base, or the mix ratio is changed in the next experiment (recorded) |
+| Forgetting | BFCL subset (non-live AST + multi-turn) before/after (§8.2); a general instruction set (planned) | Drop ≤ 3 points on BFCL subset vs base, or the mix ratio is changed in the next experiment (recorded) |
 | Reproducibility | Re-run one SFT with the same seed and data | Dev score within 1 point |
 | Quantisation loss | Golden set fp16 vs AWQ vs GGUF | ≤ 1 point drop, else that format isn't shipped |
 | OPD vs SFT at equal GPU budget | Dev + golden | Reported either way (L6 acceptance) |
@@ -232,8 +232,8 @@ from 10 runs.
 
 ## 8. Public benchmarks
 
-**Planned** (BFCL). tau2 is being built ([ADR-0028](../../adr/0028-a-public-agent-exam-on-tau2-telecom.md)); no
-conversation has been played yet.
+Both are being built and neither has been scored. tau2 is [ADR-0028](../../adr/0028-a-public-agent-exam-on-tau2-telecom.md): no conversation has been played by a model that
+counts. BFCL has its job and its bar, and no student has been asked yet.
 
 ### 8.1 tau2-bench (τ-bench 2.0 in `sierra-research/tau2-bench`)
 
@@ -273,9 +273,17 @@ conversation has been played yet.
 
 - **What:** function-calling accuracy (AST and executable, multi-turn, agentic parts in V4).
   https://gorilla.cs.berkeley.edu/leaderboard.html, package `bfcl-eval`
-  (https://pypi.org/project/bfcl-eval/). Licence: verify (Gorilla repo LICENSE).
-- **Use:** forgetting check (§7), and a public number for each student vs its base model.
-- **Bar:** student ≥ base − 3 points on the chosen subset.
+  (https://pypi.org/project/bfcl-eval/). Pinned: 2026.3.23, Apache 2.0 (LICENSE read 29 Dec 2026).
+- **Use:** forgetting check (§7), and a public number for each student vs its base model. It doesn't decide whether a
+  student may do the job it was taught: that is the job's own exam.
+- **Subset:** 1,590 questions. All 1,390 single-turn ones that weren't sent in by users, and the 200 of
+  `multi_turn_base`.
+- **Protocol** (`learning/kaggle/forgetting.py`): student and untrained model each on a card of its own, in the packed form
+  that is served, thinking off. BFCL's own code asks and marks, unchanged. We add one rule: a reply the server can't read
+  is wrong. BFCL takes it for "no function called", which is right where none fits, so a broken model would gain there.
+- **Bar:** student ≥ base − 3 points on the subset, question by question
+  ([registered](../../evals/bars/2026-12-29-phase2-forgetting.json)); the 95% interval stands beside it.
+- **Kept out of training:** the 2,008 texts of these questions are on the exclusion list.
 
 ### 8.3 Optional: AppWorld
 

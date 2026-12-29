@@ -55,7 +55,7 @@ def test_a_guard_with_nothing_registered_refuses_to_start(tmp_path: Path):
 def test_the_committed_lists_load():
     guard = Guard.from_folder(Path(__file__).resolve().parents[3] / "evals" / "exclusions")
     names = {s.name for s in guard.sets}
-    assert "documind" in names
+    assert {"documind", "bfcl"} <= names
     asked = "What purpose does the AI RMF serve for entities that create or use AI systems?"
     refusal = "I cannot find this information in the provided document."
     assert [h.row for h in guard.check([[refusal], [asked], ["What can I deduct for a rented flat?"]])] == [1]
