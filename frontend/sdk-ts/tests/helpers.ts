@@ -119,8 +119,8 @@ export async function realGateway() {
       await until(health, ({ capture }) => capture.waiting + capture.texts_waiting === 0);
       return found();
     },
-    /** How many calls are in the store that belong to no run of an app. */
-    nameless: () => ask("nameless") as Promise<number>,
+    /** How many calls that began since then are in the store and belong to no run of an app. */
+    nameless: (since: number) => ask(`nameless?since=${since / 1000}`) as Promise<number>,
     codes: (ids: [kind: string, id: string][]) => ask("codes", ids) as Promise<string[]>,
     asPython: (runs: object[]) => ask("python", runs) as Promise<Record<string, string>[]>,
     asked: () => ask("asked") as Promise<{ headers: Record<string, string>; body: unknown }[]>,

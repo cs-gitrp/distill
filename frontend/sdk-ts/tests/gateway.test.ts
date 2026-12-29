@@ -187,7 +187,7 @@ test("a private run that streams its answer leaves nothing behind", async () => 
       const { textStream } = streamText({ model, prompt: "and more" });
       yield* textStream;
     };
-  const [asked, nameless] = [(await gateway.asked()).length, await gateway.nameless()];
+  const [asked, start] = [(await gateway.asked()).length, Date.now()];
   const ids: string[] = [];
   for (const secret of [true, false]) {
     const who = { ...WHO, private: secret };
@@ -198,7 +198,7 @@ test("a private run that streams its answer leaves nothing behind", async () => 
   assert.equal((await gateway.asked()).length, asked + 8);
   for (const id of ids.slice(2)) assert.deepEqual((await gateway.stored(id, 2)).calls.map(({ texts }) => texts), [2, 2]);
   for (const id of ids.slice(0, 2)) assert.deepEqual(await gateway.stored(id, 0), { calls: [], outcome: {} });
-  assert.equal(await gateway.nameless(), nameless); // nor under no name at all
+  assert.equal(await gateway.nameless(start), 0); // nor under no name at all
 });
 
 const tools = {
