@@ -66,7 +66,7 @@ test("after trouble it asks again, and it throws when nobody said that it happen
   const away = new Distill((await nobody()).url, "dk");
   await assert.rejects(away.forget({ user: "asha" }), { name: "NotForgotten", message: /ECONNREFUSED/ });
 
-  const slow = await fakeServer({ ...done, takesMs: 2_000 });
+  const slow = await fakeServer({ ...done, takesMs: 3_000 }); // `hurry` makes 2 s shorter
   t.after(slow.close);
   await assert.rejects(new Distill(slow.url, "dk").forget({ user: "asha" }, 300), /TimeoutError/);
   assert.equal(slow.asked.length, 1); // the limit is for all tries together
