@@ -1,0 +1,85 @@
+{
+ "date": "2026-12-29",
+ "what": "A second look at live answers, first rule: far or not far. Scored once, on made-up rollouts of real recorded answers.",
+ "commit": "e43c02e",
+ "eval": "S7.second_look",
+ "rule": "evals/bars/2026-12-29-phase7-second-look.json",
+ "seed": 20261229,
+ "trials": 1000,
+ "questions": 128,
+ "bars": {
+  "S7.good_model_sent_off": {
+   "bar": "<= 0.01",
+   "got": 0.065,
+   "passed": false
+  },
+  "S7.wrong_model_caught": {
+   "bar": ">= 0.99",
+   "got": 1.0,
+   "passed": true
+  },
+  "S7.third_wrong_caught": {
+   "bar": ">= 0.95",
+   "got": 0.689,
+   "passed": false
+  }
+ },
+ "models": {
+  "the examined model itself": {
+   "sent_off": 0.065,
+   "within_looks": 500,
+   "looks_it_took": {
+    "half_of_the_time": 155,
+    "slowest_tenth": 426
+   }
+  },
+  "wrong on purpose": {
+   "sent_off": 1.0,
+   "within_looks": 60,
+   "looks_it_took": {
+    "half_of_the_time": 8.0,
+    "slowest_tenth": 11
+   }
+  },
+  "wrong in every third answer": {
+   "sent_off": 0.689,
+   "within_looks": 200,
+   "looks_it_took": {
+    "half_of_the_time": 68,
+    "slowest_tenth": 160
+   }
+  },
+  "hands every question on as typed": {
+   "sent_off": 0.496,
+   "within_looks": 500,
+   "looks_it_took": {
+    "half_of_the_time": 133.5,
+    "slowest_tenth": 367
+   }
+  },
+  "the bigger student in its place": {
+   "sent_off": 0.027,
+   "within_looks": 500,
+   "looks_it_took": {
+    "half_of_the_time": 221,
+    "slowest_tenth": 427
+   }
+  }
+ },
+ "what_the_exam_would_say": {
+  "question": [
+   0.4211,
+   0.2387
+  ],
+  "asks_for_opinion": [
+   0.0,
+   0.1762
+  ]
+ },
+ "answers": {
+  "dev-0.8b.jsonl": "sha256:37de204beb5e0e77f6d7bc24f3ec3d71f22e5bfef65c336645c7b9875c612ea3",
+  "dev-2b.jsonl": "sha256:54596208b02cbf5366324acb142f0997242cf84cfac678e1bfc8830c0abc50fb"
+ },
+ "what_it_means": "A model that is wrong every time is sent off after 8 looks, half of the time. One that is wrong in every third answer slips through in 31 of 100 rollouts, and the good model itself is sent off in 6 or 7 of 100. So this rule isn't used.",
+ "why": "Far or not far keeps one bit of each comparison. And an exam of 64 questions, half of 128, says only roughly how often a good model's answers are far."
+}
