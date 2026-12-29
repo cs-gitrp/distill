@@ -69,6 +69,9 @@ ROLE_TOO |= ALSO_ROLES
 HINDI, HINDI_HARDLY, HINDI_TOO, HINDI_HAS, *_LITTLE = _lists("hindi_words.txt")
 HINDI_BUILDS, HINDI_ADVERBS, HINDI_CALLED, SOUNDS_HINDI = _LITTLE
 IN_HINDI = HINDI | HINDI_HARDLY
+# Names that are more a name than a word in such a sentence, from India in the spelling of `fold`, from elsewhere as
+# they are written: "suman", but not "umar", which is also "age"
+NAMES_BY_SOUND, NAMES_AS_WRITTEN = _lists("mostly_names.txt")
 # Names that are ordinary words too
 ALSO_WORDS = frozenset(
     """
@@ -159,6 +162,15 @@ def is_little_hindi(word: str, then: str) -> bool:
 def is_hindi(word: str, among: frozenset[str] = HINDI) -> bool:
     """Whether this is a Hindi word in Latin letters, no English one, that nobody is called."""
     return len(word) > 2 and word.isascii() and fold(word) in among and not (word in NOBODY or too(word))
+
+
+def is_mostly_name(word: str) -> bool:
+    """Whether a word in small letters in a Hindi sentence is more likely somebody than the word."""
+    if builds(word) or word in HINDI_LITTLE or word in NO_FAMILY:
+        return False
+    if (is_english(word) or word in PEOPLE) and word not in CALLED:
+        return False
+    return word in NAMES_AS_WRITTEN or (word.isascii() and fold(word) in NAMES_BY_SOUND)
 
 
 def has_nature(word: str) -> bool:

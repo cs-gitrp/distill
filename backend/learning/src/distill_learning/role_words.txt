@@ -566,7 +566,6 @@ bootlicker
 bootmaker
 borderer
 borrower
-bosun
 botanist
 boulevardier
 bounder
@@ -749,7 +748,6 @@ cheerleader
 cheesemonger
 chemist
 chewer
-chichi
 chicken
 chieftain
 chiliast
@@ -1273,7 +1271,6 @@ doofus
 doorkeeper
 doormat
 doorwoman
-dope
 doppelganger
 dork
 dotard
@@ -3395,7 +3392,6 @@ proletarian
 promisee
 promiser
 promisor
-promoter
 prompter
 promulgator
 proofreader
@@ -4892,7 +4888,6 @@ witch
 withdrawer
 withholder
 withstander
-witness
 witnesser
 wittol
 wivern
@@ -5018,7 +5013,6 @@ battler
 bearer
 beggar
 bellwether
-belonger
 beloved
 benedick
 better
@@ -5046,6 +5040,7 @@ bomber
 bookbinder
 bookie
 bookman
+bosun
 botcher
 bottler
 boughter
@@ -5116,6 +5111,7 @@ chatelaine
 cheater
 checker
 cherub
+chichi
 chief
 chosen
 chum
@@ -5229,6 +5225,7 @@ dominee
 dominie
 dominus
 doorman
+dope
 dosser
 double
 dragoman
@@ -5246,8 +5243,6 @@ dude
 duffer
 duger
 dullard
-dupe
-dupes
 dustman
 earthman
 economist
@@ -5631,7 +5626,6 @@ miser
 mocker
 mockers
 model
-moder
 modern
 mogul
 mom
@@ -5805,6 +5799,7 @@ pro
 prodigy
 producer
 proles
+promoter
 proner
 pronger
 proper
@@ -5992,7 +5987,6 @@ slipper
 slips
 sliter
 sloper
-sluter
 smiler
 smoker
 smoter
@@ -6005,8 +5999,6 @@ soaper
 sober
 sobers
 sociolinguist
-soder
-soders
 songster
 songwriter
 soprano
@@ -6091,7 +6083,6 @@ tail
 tainter
 taintor
 taker
-talent
 talker
 tanker
 tar
@@ -6242,6 +6233,7 @@ winker
 wiper
 wireman
 wisper
+witness
 wiz
 wizard
 wog
@@ -6428,6 +6420,7 @@ driver
 duke
 dulcinea
 dunker
+dupe
 dyer
 dyke
 earl
@@ -7126,7 +7119,6 @@ pender
 pross
 ruger
 saddler
-samer
 sellers
 showers
 sieger

@@ -57,7 +57,6 @@ abided
 abides
 abiding
 abilities
-ability
 abject
 ablaze
 ablest
@@ -140,7 +139,6 @@ abstains
 abstention
 abstentions
 abstinence
-abstract
 abstracted
 abstracting
 abstraction
@@ -291,7 +289,6 @@ accurate
 accurately
 accusation
 accusations
-accuse
 accused
 accuser
 accusers
@@ -427,7 +424,6 @@ additionally
 additions
 additive
 additives
-address
 addressed
 addressee
 addressees
@@ -580,9 +576,7 @@ advertising
 adverts
 advice
 advisable
-advise
 advised
-adviser
 advisers
 advises
 advising
@@ -648,7 +642,6 @@ afflictions
 afflicts
 affluence
 affluent
-affordable
 afforded
 affording
 affords
@@ -837,7 +830,6 @@ alines
 alining
 alit
 alive
-alkali
 alkalies
 alkaline
 alkalis
@@ -955,7 +947,6 @@ amalgamations
 amassed
 amasses
 amassing
-amateur
 amateurish
 amateurs
 amazed
@@ -983,7 +974,6 @@ ambivalent
 ambled
 ambles
 ambling
-ambulance
 ambulances
 ambushed
 ambushes
@@ -1016,7 +1006,6 @@ amoeba
 amoebae
 amoebas
 amok
-among
 amongst
 amoral
 amorous
@@ -1126,7 +1115,6 @@ anecdote
 anecdotes
 anemia
 anemic
-anesthesia
 anesthetic
 anesthetics
 anew
@@ -1199,8 +1187,6 @@ annulment
 annulments
 annuls
 anoint
-anointed
-anointing
 anoints
 anomalies
 anomalous
@@ -1286,7 +1272,6 @@ anvil
 anvils
 anxieties
 anxiety
-anxious
 anxiously
 anybodies
 anyhow
@@ -1465,7 +1450,6 @@ approximation
 approximations
 apricot
 apricots
-apron
 aprons
 aptest
 aptitude
@@ -1493,7 +1477,6 @@ arbitrator
 arbitrators
 arbors
 arbours
-arc
 arcade
 arcades
 arcane
@@ -1582,7 +1565,6 @@ armours
 armoury
 armpit
 armpits
-aroma
 aromas
 aromatic
 aromatics
@@ -1919,7 +1901,6 @@ attracted
 attracting
 attraction
 attractions
-attractive
 attractiveness
 attracts
 attributable
@@ -2198,7 +2179,6 @@ baits
 baked
 bakeries
 bakers
-bakery
 balanced
 balances
 balancing
@@ -2467,7 +2447,6 @@ bearding
 bearers
 bearing
 bearings
-beast
 beasts
 beaten
 beater
@@ -2624,7 +2603,6 @@ belligerents
 bellowed
 bellowing
 bellying
-belong
 belonged
 belonging
 belongings
@@ -2848,7 +2826,6 @@ bitch
 bitched
 bitches
 bitching
-bite
 bites
 biting
 bitmap
@@ -3036,7 +3013,6 @@ bloodstream
 bloodthirstier
 bloodthirstiest
 bloodthirsty
-bloody
 bloodying
 bloomed
 blooming
@@ -3244,7 +3220,6 @@ boredom
 boringly
 borrowed
 borrowing
-bosom
 bosoms
 bossed
 bosses
@@ -3478,7 +3453,6 @@ brightened
 brightening
 brightens
 brightest
-brightness
 brilliantly
 brilliants
 brimmed
@@ -4294,7 +4268,6 @@ categorizing
 catered
 caterers
 catering
-caterpillar
 caterpillars
 caters
 catfish
@@ -4681,7 +4654,6 @@ chickened
 chickening
 chickens
 chicks
-chid
 chidden
 chided
 chides
@@ -4827,7 +4799,6 @@ chuckle
 chuckled
 chuckles
 chuckling
-chucks
 chug
 chugged
 chugging
@@ -5047,11 +5018,9 @@ cleavages
 cleaved
 cleavers
 cleaving
-clef
 clefs
 cleft
 clefts
-clemency
 clenched
 clenches
 clenching
@@ -5132,7 +5101,6 @@ clones
 closed
 closely
 closeness
-closer
 closes
 closest
 closeted
@@ -6120,7 +6088,6 @@ conspire
 conspired
 conspires
 conspiring
-constancy
 constantly
 constants
 constellation
@@ -6643,7 +6610,6 @@ counties
 counting
 countless
 countries
-country
 countrymen
 countryside
 countrysides
@@ -6673,7 +6639,6 @@ courtship
 courtships
 courtyard
 courtyards
-covenant
 covenanted
 covenanting
 covenants
@@ -6715,7 +6680,6 @@ crabbing
 crabby
 crabs
 cracked
-cracker
 crackers
 cracking
 crackle
@@ -7212,7 +7176,6 @@ customs
 cut
 cutback
 cutbacks
-cute
 cutest
 cuticle
 cuticles
@@ -7300,7 +7263,6 @@ damsels
 danced
 dancers
 dances
-dandelion
 dandelions
 dandier
 dandies
@@ -9204,7 +9166,6 @@ doorstep
 doorsteps
 doorway
 doorways
-dope
 doped
 dopes
 dopey
@@ -9228,7 +9189,6 @@ doubled
 doubles
 doubling
 doubly
-doubt
 doubted
 doubtful
 doubtfully
@@ -9352,7 +9312,6 @@ dreamers
 dreamier
 dreamiest
 dreaming
-dreams
 dreamt
 dreamy
 drearier
@@ -9547,7 +9506,6 @@ dunking
 dunno
 duped
 duping
-duplex
 duplexes
 duplicate
 duplicated
@@ -9729,7 +9687,6 @@ edited
 editing
 edition
 editions
-editor
 editorial
 editorials
 editors
@@ -9766,7 +9723,6 @@ efficient
 efficiently
 effigies
 effigy
-effort
 effortless
 effortlessly
 efforts
@@ -10213,13 +10169,11 @@ endowing
 endowment
 endowments
 endows
-endurance
 endure
 endured
 endures
 enduring
 endways
-enema
 enemas
 enemata
 enemies
@@ -10227,7 +10181,6 @@ enemy
 energetic
 energetically
 energies
-energy
 enforce
 enforced
 enforcement
@@ -10725,7 +10678,6 @@ evicting
 eviction
 evictions
 evicts
-evidence
 evidenced
 evidences
 evidencing
@@ -11356,7 +11308,6 @@ fantastic
 fantastically
 fantasying
 far
-faraway
 farces
 fared
 farewells
@@ -11377,7 +11328,6 @@ fascinations
 fascism
 fascist
 fascists
-fashion
 fashionable
 fashionably
 fashioned
@@ -11443,7 +11393,6 @@ favorites
 favoritism
 favourable
 favourably
-favoured
 favouring
 favourite
 favourites
@@ -11969,7 +11918,6 @@ flinched
 flinches
 flinching
 flinging
-flings
 flints
 flippant
 flipped
@@ -12895,7 +12843,6 @@ gaoler
 gaolers
 gaoling
 gaols
-gape
 gaped
 gaping
 gaps
@@ -13420,7 +13367,6 @@ governed
 governess
 governesses
 governing
-government
 governmental
 governments
 governors
@@ -13533,7 +13479,6 @@ gratify
 gratifying
 grating
 gratings
-gratitude
 gratuities
 gratuitous
 gratuitously
@@ -13557,7 +13502,6 @@ gravitates
 gravitating
 gravitation
 gravitational
-gravity
 gravy
 grayed
 grayest
@@ -13573,7 +13517,6 @@ greasier
 greasiest
 greasing
 greasy
-greater
 greatest
 greatly
 greats
@@ -14335,7 +14278,6 @@ hermits
 hernia
 herniae
 hernias
-heroes
 heroic
 heroin
 heroine
@@ -14435,7 +14377,6 @@ hinted
 hinterland
 hinterlands
 hinting
-hip
 hipped
 hipper
 hippest
@@ -14792,7 +14733,6 @@ humanizes
 humanizing
 humanly
 humans
-humbled
 humbler
 humblest
 humbling
@@ -15834,7 +15774,6 @@ inflict
 inflicted
 inflicting
 inflicts
-influence
 influenced
 influences
 influencing
@@ -16874,7 +16813,6 @@ jilting
 jilts
 jingle
 jingled
-jingles
 jingling
 jinxed
 jinxes
@@ -16885,7 +16823,6 @@ jitters
 jittery
 jobbed
 jobbing
-jockey
 jockeyed
 jockeying
 jockeys
@@ -16970,7 +16907,6 @@ juices
 juicier
 juiciest
 juicing
-juicy
 jumble
 jumbled
 jumbles
@@ -16987,7 +16923,6 @@ junction
 junctions
 juncture
 junctures
-jungle
 juniors
 junipers
 junked
@@ -17462,7 +17397,6 @@ leakage
 leakages
 leaked
 leaking
-leaky
 leaned
 leanest
 leans
@@ -17700,7 +17634,6 @@ lightest
 lighthouses
 lighting
 lightly
-lightness
 lightninged
 lightnings
 lightweight
@@ -17774,7 +17707,6 @@ linkage
 linked
 linking
 linoleum
-lioness
 lionesses
 lipstick
 lipsticked
@@ -17807,7 +17739,6 @@ lisp
 lisped
 lisping
 lisps
-listed
 listened
 listener
 listeners
@@ -17938,7 +17869,6 @@ logging
 logical
 logically
 logician
-logo
 logs
 loin
 loincloth
@@ -17959,7 +17889,6 @@ lollypops
 lonelier
 loneliest
 loneliness
-lonely
 lonesome
 longed
 longevity
@@ -17974,7 +17903,6 @@ longshoreman
 longshoremen
 looked
 looking
-lookout
 lookouts
 looks
 loom
@@ -18043,7 +17971,6 @@ lovelier
 lovelies
 loveliest
 loveliness
-lovers
 lovingly
 lowdown
 lowed
@@ -18220,7 +18147,6 @@ magnetizes
 magnetizing
 magnets
 magnificence
-magnificent
 magnified
 magnifies
 magnify
@@ -18412,7 +18338,6 @@ mapped
 mapper
 mapping
 mappings
-maps
 marathon
 marathons
 marbled
@@ -18476,7 +18401,6 @@ marveled
 marveling
 marvelled
 marvelling
-marvellous
 marvels
 mascaraed
 mascaraing
@@ -18710,9 +18634,7 @@ melodrama
 melodramas
 melodramatic
 melons
-melt
 melted
-member
 membership
 memberships
 membrane
@@ -19258,7 +19180,6 @@ mocking
 mockingbird
 mockingbirds
 mocks
-mod
 modeled
 modeling
 modelings
@@ -19585,7 +19506,6 @@ movables
 moveable
 moveables
 moved
-movement
 movements
 movers
 moves
@@ -19712,7 +19632,6 @@ musical
 musically
 musicals
 musicians
-musing
 muskets
 mussed
 mussels
@@ -19857,7 +19776,6 @@ natives
 nativities
 nativity
 nattiest
-natty
 naturalisation
 naturalise
 naturalised
@@ -20152,7 +20070,6 @@ nod
 nodded
 nodding
 nods
-noise
 noised
 noiseless
 noiselessly
@@ -20517,7 +20434,6 @@ octagons
 octal
 octaves
 octopi
-octopus
 octopuses
 ocular
 oculars
@@ -20558,7 +20474,6 @@ offhand
 office
 officers
 offices
-official
 officially
 officiate
 officiated
@@ -20621,9 +20536,7 @@ omnipotence
 omnipotent
 omnipresent
 omniscient
-once
 oncoming
-one
 onerous
 oneself
 ongoing
@@ -20760,7 +20673,6 @@ orations
 oratories
 orators
 oratory
-orbit
 orbital
 orbitals
 orbited
@@ -21696,7 +21608,6 @@ patronized
 patronizes
 patronizing
 patrons
-pats
 patted
 pattered
 pattering
@@ -21717,7 +21628,6 @@ paused
 pauses
 pausing
 paved
-pavement
 pavements
 pavilion
 pavilions
@@ -22015,7 +21925,6 @@ perpetrates
 perpetrating
 perpetrator
 perpetrators
-perpetual
 perpetually
 perpetuals
 perpetuate
@@ -22036,7 +21945,6 @@ persecution
 persecutions
 persecutor
 persecutors
-perseverance
 persevere
 persevered
 perseveres
@@ -22500,7 +22408,6 @@ plateauing
 plateaus
 plated
 plates
-platform
 platformed
 platforming
 platforms
@@ -22810,7 +22717,6 @@ porpoises
 porpoising
 porridge
 portability
-portable
 portables
 portals
 ported
@@ -22864,7 +22770,6 @@ possessor
 possessors
 possibilities
 possibility
-possible
 possibles
 possibly
 possum
@@ -22996,7 +22901,6 @@ prayed
 prayers
 praying
 prays
-preach
 preached
 preachers
 preaches
@@ -23237,7 +23141,6 @@ pretties
 prettiest
 prettying
 pretzels
-prevail
 prevailed
 prevailing
 prevails
@@ -23258,7 +23161,6 @@ previewer
 previewers
 previewing
 previews
-previous
 previously
 prevue
 prevues
@@ -23491,7 +23393,6 @@ programmers
 programmes
 programming
 programs
-progress
 progressed
 progresses
 progressing
@@ -23666,7 +23567,6 @@ prospectus
 prospectuses
 prospered
 prospering
-prosperous
 prospers
 prostituted
 prostitutes
@@ -23788,7 +23688,6 @@ psychological
 psychologically
 psychologies
 psychologists
-psychology
 psychopath
 psychopaths
 psychoses
@@ -24544,7 +24443,6 @@ rebates
 rebating
 rebelled
 rebelling
-rebellion
 rebellions
 rebellious
 rebels
@@ -25556,7 +25454,6 @@ residual
 residuals
 residue
 residues
-resign
 resignation
 resignations
 resigned
@@ -25860,7 +25757,6 @@ revisit
 revisited
 revisiting
 revisits
-revival
 revivals
 revive
 revived
@@ -25898,7 +25794,6 @@ revues
 revulsion
 revved
 revving
-reward
 rewarded
 rewarding
 rewards
@@ -25913,7 +25808,6 @@ rhapsodies
 rhetoric
 rhetorical
 rheumatism
-rhino
 rhinoceri
 rhinoceros
 rhinoceroses
@@ -26110,7 +26004,6 @@ roofed
 roofing
 roofs
 rooked
-rookie
 rookies
 rooking
 roomed
@@ -26408,7 +26301,6 @@ salvation
 salved
 salves
 salving
-same
 sameness
 sampled
 sampling
@@ -26774,7 +26666,6 @@ scrapes
 scraping
 scrapped
 scrapping
-scraps
 scratched
 scratches
 scratchier
@@ -27019,7 +26910,6 @@ seizes
 seizing
 seizure
 seizures
-seldom
 select
 selected
 selecting
@@ -27153,7 +27043,6 @@ sets
 settable
 settings
 settled
-settlement
 settlements
 settlers
 settling
@@ -27187,7 +27076,6 @@ sexism
 sexist
 sexuality
 sexually
-sexy
 shabbier
 shabbiest
 shabbily
@@ -27317,7 +27205,6 @@ shifting
 shiftless
 shifts
 shifty
-shimmer
 shimmered
 shimmering
 shimmers
@@ -27617,7 +27504,6 @@ similarly
 simile
 similes
 simmered
-simplest
 simplicity
 simplification
 simplified
@@ -27690,7 +27576,6 @@ situating
 situation
 situations
 sixes
-sixpence
 sixpences
 sixteen
 sixteens
@@ -27734,7 +27619,6 @@ sketches
 sketchier
 sketchiest
 sketching
-sketchy
 skew
 skewed
 skewer
@@ -27882,7 +27766,6 @@ sleepiest
 sleeping
 sleepless
 sleeps
-sleepy
 sleeted
 sleeting
 sleets
@@ -28027,7 +27910,6 @@ slurred
 slurring
 slurs
 slush
-slut
 sluts
 slyer
 slyest
@@ -28330,7 +28212,6 @@ socked
 socket
 sockets
 socking
-sod
 sodas
 sodded
 sodden
@@ -28478,7 +28359,6 @@ sorted
 sorting
 sought
 souls
-sound
 sounded
 sounder
 soundest
@@ -28515,7 +28395,6 @@ southwestern
 souvenirs
 sovereigns
 sovereignty
-sowed
 sowing
 sown
 sows
@@ -29047,7 +28926,6 @@ stalled
 stallions
 stalwart
 stalwarts
-stamina
 stammered
 stammering
 stamped
@@ -29083,7 +28961,6 @@ standpoint
 standpoints
 standstill
 standstills
-stanza
 stanzas
 stapled
 staplers
@@ -29214,7 +29091,6 @@ stepladder
 stepladders
 stepped
 stepping
-stereo
 stereos
 stereotype
 stereotyped
@@ -29269,7 +29145,6 @@ stifles
 stifling
 stigma
 stigmas
-stigmata
 stillborn
 stilled
 stillest
@@ -29516,7 +29391,6 @@ stripper
 stripping
 strips
 stript
-strive
 strived
 striven
 strives
@@ -29944,7 +29818,6 @@ superlative
 superlatives
 supermarket
 supermarkets
-supernatural
 supernaturals
 supers
 superscript
@@ -30164,7 +30037,6 @@ sweetest
 sweetheart
 sweethearts
 sweetly
-sweetness
 swelled
 sweller
 swellest
@@ -30331,7 +30203,6 @@ syringed
 syringes
 syringing
 syrups
-system
 systematic
 systematically
 systems
@@ -30608,7 +30479,6 @@ tedium
 teeing
 teemed
 teeming
-teenage
 teenager
 teenagers
 teens
@@ -30672,7 +30542,6 @@ temporarily
 temporary
 tempos
 tempt
-temptation
 temptations
 tempted
 tempting
@@ -30812,7 +30681,6 @@ testify
 testifying
 testimonial
 testimonials
-testimonies
 testing
 testis
 tests
@@ -31177,7 +31045,6 @@ tipped
 tips
 tipsier
 tipsiest
-tipsy
 tiptoe
 tiptoed
 tiptoeing
@@ -31209,9 +31076,7 @@ toad
 toads
 toadstool
 toadstools
-toast
 toasted
-toaster
 toasters
 toasting
 toasts
@@ -32037,7 +31902,6 @@ twinkles
 twinkling
 twinned
 twinning
-twins
 twirl
 twirled
 twirling
@@ -32055,7 +31919,6 @@ twitter
 twittered
 twittering
 twitters
-two
 twos
 tycoon
 tycoons
@@ -32154,7 +32017,6 @@ unawares
 unbalanced
 unbearable
 unbearably
-unbeatable
 unbecoming
 unbelievable
 unbelievably
@@ -33006,7 +32868,6 @@ vault
 vaulted
 vaulting
 vaults
-vector
 vectors
 veered
 veers
@@ -33233,7 +33094,6 @@ virginity
 virgins
 virile
 virility
-virtual
 virtually
 virtues
 virtuosi
@@ -33344,7 +33204,6 @@ voodooed
 voodooing
 voodoos
 voracious
-vortex
 vortexes
 vortices
 voted
@@ -33664,7 +33523,6 @@ weightiest
 weighting
 weights
 weighty
-weird
 weirder
 weirdest
 weirdness
@@ -33717,7 +33575,6 @@ wheeze
 wheezed
 wheezes
 wheezing
-when
 whence
 whenever
 whens
@@ -33885,7 +33742,6 @@ willfully
 willingly
 willingness
 willpower
-wilted
 winced
 winces
 winched
@@ -33982,7 +33838,6 @@ withstanding
 withstands
 withstood
 witless
-witness
 witnessed
 witnesses
 witnessing
@@ -34019,7 +33874,6 @@ wombat
 wombats
 wombs
 wondered
-wonderful
 wonderfully
 wondering
 wonderland
@@ -34398,25 +34252,32 @@ zucchinis
 
 [hardly anybody is called this]
 abet
+ability
 abode
 abort
 about
+abstract
 academic
 accepted
+accuse
 acorn
 actress
 added
 adding
+address
 adoration
 adroit
+advise
+adviser
 advocate
 afford
+affordable
 agree
-aim
 air
 airy
 album
 algebra
+alkali
 allies
 allot
 alloy
@@ -34424,31 +34285,42 @@ alms
 along
 altar
 alters
+amateur
+ambulance
 ambush
 amiable
 amiss
+among
 ampler
 amps
 and
+anesthesia
 angels
 anguish
 ankle
 annex
+anointed
+anointing
 anonymous
 antelope
 antic
 antlers
+anxious
 anybody
 apart
 appeal
+apron
 apter
+arc
 architect
 ardor
+aroma
 ashes
 aspect
 ass
 assent
 astray
+attractive
 audit
 auras
 authors
@@ -34462,6 +34334,7 @@ badge
 bagel
 baggy
 bails
+bakery
 baking
 balance
 baling
@@ -34494,6 +34367,7 @@ battery
 bayou
 beacon
 bearer
+beast
 beats
 beet
 beetle
@@ -34502,6 +34376,7 @@ beggar
 belfry
 bellies
 belly
+belong
 belting
 berets
 besting
@@ -34513,6 +34388,7 @@ binding
 bingo
 bins
 birth
+bite
 bitterer
 blab
 blacking
@@ -34528,6 +34404,7 @@ blinker
 bloc
 blog
 blonde
+bloody
 blouse
 bluebell
 blues
@@ -34537,7 +34414,6 @@ boat
 bobbin
 bobbins
 bobcat
-bobs
 boding
 bog
 bogs
@@ -34554,6 +34430,7 @@ boost
 bop
 borough
 borrows
+bosom
 bossy
 boulevard
 bout
@@ -34573,6 +34450,7 @@ bridle
 brief
 briefer
 brigade
+brightness
 brimstone
 brings
 briny
@@ -34643,6 +34521,7 @@ cashier
 casinos
 casters
 caterer
+caterpillar
 cats
 cattle
 cause
@@ -34669,8 +34548,8 @@ chart
 cheap
 checker
 chest
+chid
 chide
-chile
 chili
 chiller
 chills
@@ -34690,12 +34569,15 @@ civilian
 clamour
 clang
 claps
+clef
+clemency
 clench
 cleric
 clime
 cling
 cloak
 clod
+closer
 closet
 closets
 clothe
@@ -34730,6 +34612,7 @@ confident
 conning
 conquer
 conscience
+constancy
 consul
 contour
 convents
@@ -34750,11 +34633,14 @@ costs
 cots
 cottage
 counsel
+country
 county
 coupon
+covenant
 coves
 crab
 crack
+cracker
 crap
 crates
 crawl
@@ -34780,11 +34666,13 @@ cursor
 curtain
 cushion
 custody
+cute
 cuter
 cymbal
 dab
 damp
 damps
+dandelion
 dangers
 dangle
 dangles
@@ -34845,9 +34733,11 @@ doling
 dolling
 domes
 donkey
+dope
 dos
 dote
 doting
+doubt
 dough
 downward
 doze
@@ -34857,6 +34747,7 @@ dragonfly
 drains
 drawbridge
 dread
+dreams
 dressing
 drill
 drinker
@@ -34870,11 +34761,14 @@ dully
 duly
 dumpy
 duo
+duplex
 dusk
 dyes
 dynamite
 easy
 economist
+editor
+effort
 egging
 eggs
 eighteen
@@ -34883,6 +34777,7 @@ elemental
 elf
 emblem
 empire
+enema
 enrich
 enters
 entity
@@ -34893,6 +34788,7 @@ escape
 estate
 etches
 everything
+evidence
 ewes
 excellent
 exile
@@ -34900,19 +34796,21 @@ expert
 extra
 eying
 fad
-fade
 faggot
 fainter
 false
 familiar
 family
+faraway
 farce
+fashion
 fatal
 fates
 fatigue
 fating
 fatty
 faultless
+favoured
 favours
 fawns
 federal
@@ -34957,6 +34855,7 @@ fleece
 flesh
 flier
 flinch
+flings
 flipper
 flips
 float
@@ -35022,6 +34921,7 @@ gallops
 game
 gaming
 gap
+gape
 gapes
 garbs
 garment
@@ -35071,6 +34971,7 @@ gossip
 gotten
 gouges
 gourmet
+government
 grabber
 grabs
 grader
@@ -35080,6 +34981,9 @@ grandmother
 grandson
 grants
 graph
+gratitude
+gravity
+greater
 greed
 greedy
 grenade
@@ -35146,6 +35050,7 @@ hemlock
 hems
 henchman
 herding
+heroes
 hers
 hes
 hewing
@@ -35155,6 +35060,7 @@ hilarious
 hilly
 hinge
 hints
+hip
 hippie
 his
 historian
@@ -35166,7 +35072,6 @@ hoeing
 hog
 holdup
 holidays
-holiness
 hollers
 hollows
 holsters
@@ -35195,6 +35100,7 @@ howling
 hubs
 hues
 hulls
+humbled
 humid
 humility
 humps
@@ -35214,6 +35120,7 @@ image
 immobile
 incognito
 infant
+influence
 info
 inn
 insigne
@@ -35232,11 +35139,15 @@ jells
 jerk
 jets
 jilt
+jingles
+jockey
 join
 joint
 journalist
 joys
 judges
+juicy
+jungle
 jungles
 juster
 jutting
@@ -35283,6 +35194,7 @@ laughing
 launders
 laxer
 lead
+leaky
 leaning
 learning
 lecture
@@ -35305,17 +35217,19 @@ lice
 lichen
 lighten
 lighthouse
+lightness
 liker
 limper
 lining
+lioness
 lip
+listed
 listing
 lit
 literally
 liters
 liven
 livens
-lix
 llama
 loam
 lobes
@@ -35323,13 +35237,17 @@ locking
 lodges
 lofting
 log
+logo
+lonely
 longer
+lookout
 loon
 loot
 lops
 lots
 lottery
 lousier
+lovers
 loves
 lucid
 lulling
@@ -35343,12 +35261,12 @@ lustre
 luxury
 maced
 machete
-madam
 maddens
 madder
 magazine
 magistrate
 magnet
+magnificent
 maim
 malice
 malt
@@ -35363,6 +35281,7 @@ mannequin
 mansion
 mantels
 mantling
+maps
 marbles
 marcher
 marksman
@@ -35388,6 +35307,7 @@ mellows
 melon
 melting
 melts
+member
 merger
 merges
 merits
@@ -35413,6 +35333,7 @@ minding
 mints
 mite
 moans
+mod
 modal
 modern
 modes
@@ -35434,19 +35355,21 @@ mousing
 moustache
 mouth
 move
+movement
 mover
 muffler
 mules
 mum
 mush
 musician
+musing
 musket
 mustier
 mutts
 names
-nape
 nasal
 nattier
+natty
 navel
 navies
 navigator
@@ -35462,6 +35385,7 @@ nickname
 node
 nodes
 noes
+noise
 nomad
 nook
 nooks
@@ -35478,13 +35402,18 @@ nymph
 oblique
 oblong
 oboe
+octopus
 odder
 offers
+official
 officials
+once
+one
 ones
 onion
 onions
 only
+orbit
 order
 orders
 orient
@@ -35543,10 +35472,12 @@ pastors
 pasture
 patching
 patio
+pats
 patters
 pauper
 pause
 pave
+pavement
 paves
 pawn
 pays
@@ -35565,12 +35496,13 @@ percussion
 peril
 perk
 perky
+perpetual
+perseverance
 persona
 pest
 petering
 pets
 petting
-phone
 phrase
 physician
 picks
@@ -35600,6 +35532,7 @@ planter
 planting
 plateau
 plateaux
+platform
 plazas
 please
 pledge
@@ -35625,12 +35558,14 @@ pools
 popping
 pops
 pork
+portable
 portico
 portrait
 portray
 pose
 poses
 posing
+possible
 postman
 potent
 pots
@@ -35639,10 +35574,13 @@ powder
 practitioner
 prance
 prank
+preach
 preacher
 preen
 present
 presentation
+prevail
+previous
 prick
 print
 prints
@@ -35651,11 +35589,14 @@ prison
 private
 probe
 producer
+progress
 pros
+prosperous
 prostitute
 proton
 prunes
 psychologist
+psychology
 puckering
 pueblo
 puke
@@ -35711,6 +35652,7 @@ raze
 readings
 reales
 reals
+rebellion
 reckless
 reformat
 regales
@@ -35726,12 +35668,16 @@ renting
 repel
 reporter
 reside
+resign
 rest
 rested
 reuse
 revenge
 revert
 reviews
+revival
+reward
+rhino
 rib
 ribbons
 rid
@@ -35747,6 +35693,7 @@ roaches
 robbers
 robot
 romps
+rookie
 rooms
 rooter
 roster
@@ -35769,11 +35716,11 @@ runt
 rusted
 rustler
 rutting
-sad
 safely
 sag
 salary
 salesman
+same
 sampler
 sandals
 sandier
@@ -35792,6 +35739,7 @@ schemer
 scoop
 scope
 scotch
+scraps
 scratch
 scream
 screw
@@ -35799,18 +35747,20 @@ scribe
 scythe
 seas
 sedan
-seedy
 seem
 seep
 seer
+seldom
 selves
 send
 sense
 sent
 series
+settlement
 sevens
 severing
 sexual
+sexy
 shackles
 shakes
 shampoo
@@ -35822,6 +35772,7 @@ sheaves
 sheep
 sherbet
 sheriffs
+shimmer
 shipwreck
 shirt
 shoo
@@ -35844,6 +35795,7 @@ silhouette
 silks
 silly
 silo
+simplest
 simplex
 singe
 singles
@@ -35852,7 +35804,9 @@ siring
 sirs
 sits
 sitters
+sixpence
 size
+sketchy
 skimming
 skin
 skull
@@ -35862,6 +35816,7 @@ slap
 slash
 sled
 sleep
+sleepy
 slights
 slings
 slink
@@ -35871,6 +35826,7 @@ sloth
 slots
 slumber
 slump
+slut
 smear
 smile
 smokes
@@ -35881,6 +35837,7 @@ snip
 snorkel
 soar
 sock
+sod
 soil
 sold
 solder
@@ -35896,7 +35853,9 @@ sorer
 sores
 sort
 sorts
+sound
 souvenir
+sowed
 spading
 spaghetti
 spanning
@@ -35927,15 +35886,19 @@ squadron
 squirrel
 stab
 stables
+stamina
 stammers
 stand
+stanza
 staring
 starker
 starter
 steals
 steeple
 steps
+stereo
 stew
+stigmata
 sting
 stink
 stint
@@ -35951,6 +35914,7 @@ strap
 strata
 strayed
 stripe
+strive
 stroke
 stud
 studs
@@ -35967,6 +35931,7 @@ sulkies
 sums
 sunlight
 sup
+supernatural
 superstar
 sure
 surer
@@ -35975,11 +35940,13 @@ swap
 swat
 swears
 sweeper
+sweetness
 swig
 swings
 switch
 sympathy
 syrup
+system
 table
 tackling
 tailing
@@ -35999,13 +35966,15 @@ taunt
 taut
 tax
 taxis
-teacher
 team
 teen
+teenage
 telling
 tempi
 temporal
+temptation
 tender
+testimonies
 tether
 thaws
 they
@@ -36032,10 +36001,13 @@ tins
 tinsel
 tint
 tints
+tipsy
 tire
 tissue
 title
 titter
+toast
+toaster
 toga
 told
 tonnes
@@ -36075,8 +36047,11 @@ turf
 turn
 tusk
 twin
+twins
+two
 type
 ultra
+unbeatable
 uncle
 uncles
 under
@@ -36101,6 +36076,7 @@ variation
 vary
 vast
 vaster
+vector
 veering
 vender
 verse
@@ -36113,11 +36089,13 @@ viler
 village
 violas
 viper
+virtual
 vising
 visit
 visitor
 vogue
 volt
+vortex
 vowel
 wad
 wails
@@ -36140,6 +36118,7 @@ web
 weedy
 week
 wees
+weird
 welfare
 welt
 welts
@@ -36148,6 +36127,7 @@ whaling
 wheedle
 wheel
 wheels
+when
 whimper
 whiskers
 whiskey
@@ -36158,6 +36138,7 @@ wife
 wildcat
 wilderness
 willows
+wilted
 wilting
 window
 windows
@@ -36166,9 +36147,9 @@ wiper
 wither
 withering
 wits
-wiz
 wizard
 woman
+wonderful
 woof
 working
 worship
@@ -36218,6 +36199,7 @@ aid
 aided
 ailed
 ailing
+aim
 akin
 alas
 ale
@@ -36497,6 +36479,7 @@ board
 boards
 boas
 boast
+bobs
 bodily
 body
 bogus
@@ -36827,6 +36810,7 @@ chic
 chick
 chief
 child
+chile
 chiles
 chill
 chime
@@ -36840,6 +36824,7 @@ chosen
 chow
 chrysanthemum
 chubby
+chucks
 chum
 chunky
 church
@@ -37302,6 +37287,8 @@ empress
 end
 endow
 ends
+endurance
+energy
 ensign
 enter
 envy
@@ -37329,6 +37316,7 @@ eye
 fable
 face
 factor
+fade
 fagot
 fail
 failing
@@ -37905,6 +37893,7 @@ holding
 hole
 holes
 holiday
+holiness
 holler
 hollering
 hollow
@@ -37992,7 +37981,6 @@ infinity
 ink
 inks
 innocence
-innocent
 integrity
 into
 iota
@@ -38240,6 +38228,7 @@ lively
 livers
 living
 livings
+lix
 llamas
 loader
 lob
@@ -38307,6 +38296,7 @@ mace
 macho
 macintosh
 mad
+madam
 made
 magenta
 magic
@@ -38374,6 +38364,7 @@ mars
 marsh
 marts
 martyr
+marvellous
 marvelous
 mas
 mascot
@@ -38417,6 +38408,7 @@ medley
 meek
 meeker
 mellow
+melt
 members
 memo
 memory
@@ -38576,6 +38568,7 @@ nail
 nails
 name
 nap
+nape
 narrow
 nation
 nations
@@ -38824,6 +38817,7 @@ pew
 pharmacist
 pheasant
 phlegm
+phone
 piano
 piccolo
 pick
@@ -39266,6 +39260,7 @@ sac
 sack
 sacks
 sacred
+sad
 safari
 safe
 safer
@@ -39352,6 +39347,7 @@ secret
 section
 seed
 seeds
+seedy
 seek
 seen
 sees
@@ -39885,6 +39881,7 @@ tarter
 tasty
 tavern
 teach
+teacher
 teak
 tear
 teas
@@ -40306,8 +40303,10 @@ wist
 wit
 with
 withers
+witness
 witting
 witty
+wiz
 wolfing
 women
 won
@@ -64822,6 +64821,7 @@ hyacinth
 iii
 imam
 indigo
+innocent
 ion
 iris
 ivory

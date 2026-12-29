@@ -916,14 +916,32 @@ def test_somebody_called_baby_and_a_baby():
         ("please look up the claim of gold banda", "please look up the claim of Gold Banda"),
         ("price mehta here. my sister hope iyer", "Price Mehta here. my sister Hope Iyer"),
         ("what does the price kitna hai mean", None),
-        ("the price of price can go up", None),
-        ("a claim of price increase", None),
-        ("see hope banda", None),  # nothing says that a name begins here
-        ("mail of hope banda@x.org", None),
+        ("the price can go up", None),
+        ("a rise of the price kerala", None),
+        ("see land banda", None),  # nothing says that a name begins here
+        ("mail of land banda@x.org", None),
+        # One word that is more a name than a word
+        ("is blessing in today", "is Blessing in today"),
+        ("card mein suman aur kalpana ka naam", "card mein Suman aur Kalpana ka naam"),
+        ("suman ji ki umar kya hai", "Suman ji ki umar kya hai"),
+        ("we need the blessing of the council", None),
+        ("The rules came late. Every new tenant pays, " * 4 + "with blessing in full.", None),  # who writes with care
     ],
 )
-def test_two_small_words_that_may_be_a_name_are_asked_about_again_with_capitals(text, again):
+def test_small_words_that_may_be_a_name_are_asked_about_again_with_capitals(text, again):
     assert asked_again(text)[0] == (again or text)
+
+
+def test_the_longer_of_two_findings_stays():
+    """The model may see "victor uzoma" at first, and with a capital only "Victor"."""
+
+    class Both:
+        def predict_entities(self, piece, labels, threshold):
+            name = "Victor" if "Victor" in piece else "victor uzoma"
+            return [{"start": (at := piece.index(name)), "end": at + len(name), "score": 0.9}]
+
+    said = "please help. im victor uzoma"
+    assert [said[a:b] for a, b in NameFinder(Both())(said)] == ["victor uzoma"]
 
 
 def test_a_name_in_small_letters_that_the_model_only_knows_with_capitals():

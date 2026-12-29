@@ -198,3 +198,78 @@ Written by somebody else again, announced with its fingerprint, and scored once 
 - **What we learnt.** Three times a practice set said "nearly there" and a stranger's sentences said no. Rules about
   single words don't carry over; Hindi in Latin letters needs something that has learnt from much text nobody here
   wrote. Until a fourth set says yes, nothing from real users is taken in.
+
+## Asking the model a second time (29 Dec 2026, in the evening)
+
+**Why it missed people.** Of the 44 people missed in the Hinglish sentences of our practice half, the model did not see
+25 at all and was unsure about 19. The rules threw none away. In Hinglish sentences the same model sees 87% of the names
+written with a capital and 63% of those in small letters. So what it needs is the capital.
+
+**What changed:**
+
+- **A word in small letters that is more a name than a word is asked about again, with a capital** (`asked_again` in
+  `names.py`), unless the words around it say that it is only the word. In a Hindi sentence a list says which words
+  those are (`mostly_names.txt`, made by `backend/tools/mostly_names.py`): the share of people called that is at least
+  twice its share of the words people write, counted in subtitles, news and chat that nobody here wrote. "suman" is
+  on it, "umar" (age) isn't. In other sentences they are the first names that are more a name than a word, as before.
+  Text that takes care of its capitals, such as a document, isn't asked about again.
+- **First names of 102,038 people from 18 countries in Africa** are a source too. By the others nobody was called
+  Marvellous, Clemency or Witness.
+- **A title of several words is no name,** wherever it stands: "Senior Tenant Officer", "Night Team". The last word must
+  be a role or one that hardly anybody is called, and no word before it a first name. By the counts that costs
+  0.0001% of American full names and none of 81,567 Indian ones.
+- Of two findings, one inside the other, the longer stays. "victor" used to push out "victor uzoma".
+
+**Practice, with the model's real answers.** The third set was cut in two by scene. Half was used here. The other half is
+still unread and unscored.
+
+| | Before | After |
+|---|---|---|
+| Third set, practice half: small letters | 446 of 504 (88.5%) | 474 of 504 (94.0%) |
+| – of these in Hinglish | 196 of 230 (85.2%) | 217 of 230 (94.3%) |
+| – of these in English | 250 of 274 (91.2%) | 257 of 274 (93.8%) |
+| Third set, practice half: with a capital | 452 of 471 (96.0%) | 457 of 471 (97.0%) |
+| Third set, practice half: conversations about nobody, touched | 129 of 325 (39.7%) | 129 of 325 (39.7%) |
+| Second set: small letters / with a capital | 850 of 863 / 809 of 810 | 852 of 863 / 810 of 810 |
+| Second set: conversations about nobody, touched | 15 of 300 | 23 of 300 |
+| Requests nobody here wrote, names put in: Hinglish | 501 of 577 (86.8%) | 534 of 577 (92.5%) |
+| – English (MASSIVE / TOP) | 546 of 641 / 502 of 570 | 606 of 641 / 536 of 570 |
+| – as they were, an ordinary word hidden: Hinglish | 457 of 9,822 lines | 477 of 9,822 lines |
+| – English (MASSIVE / TOP) | 1,255 of 16,432 / 44 of 9,762 | 1,329 of 16,432 / 44 of 9,762 |
+
+The lines nobody here wrote are the best sign that this carries over, but they are not blind: we looked at which of
+their words were hidden, and that is why the list counts chat ("kardo", "huwe"), also in the training part of
+Hinglish-TOP. In its test part alone, 258 of 5,845 lines were touched before and 270 are now. Not all touched English lines are mistakes: many hold a singer or somebody the data set doesn't mark.
+
+**What we tried and left out:**
+
+| Idea | What came out |
+|---|---|
+| Ask the model for eight other kinds of things too (jobs, places, food ...) | Every kind takes away from "person": in Hinglish it sees 32% of the people in small letters instead of 63%. Used only as a veto, it still loses more people than words |
+| Seven other open name models instead of this one | Six see 0% to 23% of the people in small letters in Hinglish, or call most sentences a name. The seventh, chitragupta (Apache-2.0), sees 59% against 63%, but is wrong on 0.6% of the Hinglish-TOP lines against 9.4% |
+| Leave a Hindi word alone if it is written often and nobody we know of is called that | Made without half of the Indians, a list strong enough for "ganit" and "shukravar" lets 0.23% to 0.45% of that half through, against 0.05% today; and "haan", "mahine" and "beti" are somebody's name |
+| Count an answer the model is less sure of (from 0.3) | 3 more of 577 people, 13 more lines touched |
+
+**What it costs.** Text in small letters with such a word in it is read twice. In English, words like "mark", "rock" and
+"echo" are hidden a little more often.
+
+**What is still open.** Nothing here helps the third bar: ordinary words are hidden as often as before, and most are
+Hindi. No rule about single words can fix that, only something that reads the sentence. A model that has read much
+Hinglish, asked whether a person stands in the gap where the word was, is being tried. Until a fourth set, written by
+somebody else, says yes, nothing from real users is taken in.
+
+**The best lead: a second model that has to agree.** The same practice sentences, if a word in a Hindi sentence stays
+hidden only when chitragupta sees at least a small chance of a person there (0.05) or the words around it say so, and
+what it is sure of itself (0.5) is hidden too:
+
+| | As it is now | With chitragupta |
+|---|---|---|
+| Third set, practice half: small letters / with a capital | 474 of 504 / 457 of 471 | 473 of 504 / 464 of 471 |
+| Third set, practice half: conversations about nobody, touched | 129 of 325 | 83 of 325 |
+| Hinglish requests nobody here wrote, names put in | 534 of 577 | 518 of 577 |
+| – as they were, an ordinary word hidden | 477 of 9,822 lines | 293 of 9,822 lines |
+
+It isn't built in: it would let 16 more of those 577 people through, and hiding people comes first. It has not been asked
+again with a capital yet, which is what helped the first model. It also has 559 million parameters and took 0.2 seconds
+for 100 letters on Kaggle's processor, so its size and speed must be settled first. And 83 of 325 is still far from
+the bar of 1%.

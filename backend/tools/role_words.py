@@ -1,7 +1,7 @@
 """List the words for people by what they do or are: "warden", "policyholder". Makes `distill_learning/role_words.txt`.
 
     python tools/role_words.py <open-english-wordnet folder> <given.tsv> <family.tsv> <indians.tsv> <census> \\
-        <babynames.tsv> <ordinary_words.txt> > <out>
+        <babynames.tsv> <ordinary_words.txt> <africans.tsv> > <out>
 
 - The words: Open English WordNet 2024 (CC BY 4.0), the nouns it files under "person", without names and what is
   written like one (Swiss, Marxist).
@@ -17,10 +17,11 @@ from __future__ import annotations
 
 import re
 import sys
+from collections import Counter
 from pathlib import Path
 
 from distill_learning.spelling import made_from
-from ordinary_words import NO_NAME_GIVEN, census, children, counts, indians, is_first_name, uses
+from ordinary_words import NO_NAME_GIVEN, africans, census, children, counts, indians, is_first_name, uses
 
 PERSON = 18  # the number of the file "noun.person" in WordNet
 HEADER = """\
@@ -41,6 +42,7 @@ def main() -> None:
     for line in (folder / "index.sense").read_text(encoding="utf-8").splitlines():
         if m := re.match(r"([a-z]{3,})%1:(\d\d):\d\d:: \d+ 1 ", line):
             first[m[1]] = int(m[2])
+    african = Counter({w: n for w, n in africans(sys.argv[8]).items() if n > 1})  # one "Editor" may be no name
     given, family = counts(sys.argv[2]), counts(sys.argv[3])
     begins, later = indians(sys.argv[4])
     last, women, men = census(sys.argv[5])
@@ -49,17 +51,17 @@ def main() -> None:
 
     def hardly_anybody(w: str, most_born: int = 500) -> bool:
         born = 0 if w in NO_NAME_GIVEN else kids[w]
-        few = given[w] <= 5 and family[w] <= 30 and last.get(w, 0) <= 0.001  # per cent of Americans
+        few = given[w] + african[w] <= 5 and family[w] <= 30 and last.get(w, 0) <= 0.001  # per cent of Americans
         return few and begins[w] < 2 and later[w] <= 5 and born < most_born and w not in women and w not in men
 
-    held = {*given, *family, *begins, *later, *last, *women, *men, *(kids.keys() - NO_NAME_GIVEN)}
+    held = {*given, *african, *family, *begins, *later, *last, *women, *men, *(kids.keys() - NO_NAME_GIVEN)}
     nobody = sorted(words - held)
     few = set(filter(hardly_anybody, words & held))
     too = sorted(w for w in (words & held) - few if first.get(w) == PERSON)
     used = uses(sys.argv[1])
     names = [w for w in too if is_first_name(kids[w], given[w], begins[w], used[w])]
     many, made = {w + "s" for w in {*nobody, *few}} & held, made_from(unused) & held
-    anybody = {w for people in (given, family, begins, kids) for w, n in people.items() if n > 5} | {*last}
+    anybody = {w for people in (given, african, family, begins, kids) for w, n in people.items() if n > 5} | {*last}
     looks_made = {w for w in many | (made & anybody) if not hardly_anybody(w, 100)}
     few = (few | many | made).difference(looks_made, unused)
     others = sorted((looks_made | {w + "s" for w in few} & held).difference(few, unused))

@@ -1,7 +1,7 @@
 """List English words by how many people are called that. Makes `distill_learning/ordinary_words.txt`.
 
     python -I tools/ordinary_words.py <word lists> <given.tsv> <family.tsv> <indians.tsv> <census> <babynames.tsv> \\
-        <open-english-wordnet folder> > <out>
+        <open-english-wordnet folder> <africans.tsv> > <out>
 
 - The words: SCOWL's small lists, American and British ("favour"), from Debian's `wamerican-small` and `wbritish-small`
   2020.12.07 (licence in the output's header), and its normal ones, from `wamerican` and `wbritish`, for words that are
@@ -9,6 +9,10 @@
 - The names: Wikidata (CC0), asked through qlever.dev on 26 Dec 2026. How many people have each given name and each
   family name, and the English names of 92,277 people from India, because "Lucky", "Sunny" and "Happy" are rare as
   names elsewhere. Of the last only how often a word comes first or later in a name is used. No name is written out.
+- The English names of 102,038 people from 18 countries in Africa where English is spoken (Wikidata, asked in the same
+  way on 29 Dec 2026), because the others hardly know Marvellous, Clemency, Endurance or Witness. Only the first of
+  several words is counted, after any title: what stands later is often a stage name, and so are some of the first,
+  so they don't count for the last list below.
 - The US census of 1990: the first and last names of about nine in ten Americans, as the files `dist.*` in the PyPI
   package `names` 0.3.0. Wikidata knows few of the people called Fields, Heard or Pride.
 - The names of children in the USA since 1880, given to at least five in a year: Social Security, as the R package
@@ -40,6 +44,14 @@ HEADER = """\
 
 # What the registry has where there was no name
 NO_NAME_GIVEN = {"unknown", "unnamed", "infant", "baby", "female", "male"}
+TITLES = frozenset(
+    """
+    chief rev reverend barrister pastor prophetess prophet bishop archbishop deaconess apostle evangelist sir dame dr
+    doctor prof professor prince princess king queen lady lord mr mrs ms miss sheikh shaykh alhaji hajia general colonel
+    captain major brigadier president honourable justice judge senator saint father sister brother mother uncle aunt
+    aunty auntie granny mammy mama papa baba big little young lil dj the
+    """.split()
+)
 
 
 def counts(path: str) -> Counter[str]:
@@ -60,6 +72,18 @@ def indians(path: str) -> tuple[Counter[str], Counter[str]]:
             first[name[0]] += 1
             later.update(name[1:])
     return first, later
+
+
+def africans(path: str) -> Counter[str]:
+    """How many people from Africa have each first name."""
+    first = Counter[str]()
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        name = [w.lower() for w in re.findall(r"[A-Za-z]{2,}", re.split(r" \(|,", line.removesuffix("@en"))[0])]
+        while name and name[0] in TITLES:
+            name = name[1:]
+        if 1 < len(name) < 6:
+            first[name[0]] += 1
+    return first
 
 
 def census(path: str) -> list[dict[str, float]]:
@@ -97,17 +121,18 @@ def is_first_name(kids: int, given: int, indian: int, used: int) -> bool:
 def main() -> None:
     small, more = words(sys.argv[1], "-small"), words(sys.argv[1], "")
     given, family = counts(sys.argv[2]), counts(sys.argv[3])
-    first, later = indians(sys.argv[4])
+    (first, later), african = indians(sys.argv[4]), africans(sys.argv[8])
     last, women, men = census(sys.argv[5])
     born = children(sys.argv[6])
     used = uses(sys.argv[7])
     called, anybody = {*women, *men}, {*women, *men, *last}
-    held = {*given, *family, *first, *later}
+    held = {*given, *family, *first, *later, *african}
     nobody, hardly, rarely, less_common, many, first_names = (list[str]() for _ in range(6))
     for w in sorted(small | more):
         kids = 0 if w in NO_NAME_GIVEN else born[w]
-        few = given[w] < 100 and first[w] < 2 and later[w] < 5 and w not in called and kids < 2000
-        almost = given[w] <= 2 and family[w] <= 20 and not first[w] and later[w] <= 2 and w not in anybody and not kids
+        few = given[w] + african[w] < 100 and first[w] < 2 and later[w] < 5 and w not in called and kids < 2000
+        almost = given[w] + african[w] <= 2 and family[w] <= 20 and not first[w] and later[w] <= 2
+        almost = almost and w not in anybody and not kids
         if w in small and almost:
             (hardly if w in held else nobody).append(w)
         elif few:  # "found", "return": somewhere a family name, but in small letters nearly always the word

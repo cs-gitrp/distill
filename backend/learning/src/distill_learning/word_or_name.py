@@ -236,7 +236,7 @@ class Around:
     def _careful(self, at: int) -> bool:
         line = bisect.bisect_right(self._lines, at) - 1
         if line not in self._with_care:
-            self._with_care[line] = _with_care(self.text[self._lines[line] : self._lines[line + 1] - 1])
+            self._with_care[line] = with_care(self.text[self._lines[line] : self._lines[line + 1] - 1])
         return self._with_care[line]
 
 
@@ -378,7 +378,7 @@ def _signs(word: str, before: list[str], after: list[str], owns: bool) -> bool |
     return None
 
 
-def _with_care(line: str) -> bool:
+def with_care(line: str) -> bool:
     """Long, every sentence with a capital, and no "i" for "I"."""
     if len(line) < LONG or re.search(r"(?<![\w.])i(?![\w.])", line):
         return False

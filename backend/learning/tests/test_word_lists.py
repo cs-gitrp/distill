@@ -10,6 +10,7 @@ from distill_learning.word_lists import (
     in_hindi,
     is_hindi,
     is_little_hindi,
+    is_mostly_name,
     too,
 )
 
@@ -50,6 +51,21 @@ def test_hindi_names_are_not_only_words(word):
     assert not is_little_hindi(word, "")
 
 
+@pytest.mark.parametrize("word", ["suman", "kalpana", "aarti", "arti", "neelam", "kamal", "poppy"])
+def test_more_a_name_than_a_word_in_a_hindi_sentence(word):
+    assert is_mostly_name(word)
+
+
+@pytest.mark.parametrize("word", ["umar", "mausam", "haan", "jaane", "kardo", "subha", "kia", "manager", "रोहन"])
+def test_more_a_word_than_a_name_there(word):
+    assert not is_mostly_name(word)
+
+
+@pytest.mark.parametrize("word", ["marvellous", "evidence", "clemency", "witness", "endurance"])
+def test_first_names_from_africa_are_not_only_words(word):
+    assert word not in NO_NAME
+
+
 def test_things_in_nature_are_names_too():
     assert too("suraj")
     assert too("kiran")
@@ -81,6 +97,10 @@ def test_whether_the_words_around_are_hindi(text, hindi):
         ("[3 young tenants] called", []),
         ("for each [qualifying person(s)] you list", []),
         ("the [training implementers] meet", []),
+        # A title of several words, wherever it stands
+        ("what does a [Senior Tenant Officer] do", []),
+        ("[Branch Operations Manager] aapka case dekhta hai", []),
+        ("checked by: [Night Team]", []),
         ("care for the [qualify-\ning person] at home", []),
         ("many of the [em\xad\nployer] pay", []),
         ("[two or more qualifying persons] live there", []),
@@ -101,6 +121,7 @@ def test_whether_the_words_around_are_hindi(text, hindi):
         ("[abhi] ko bolo ki main aa raha hoon", ["abhi"]),
         ("the lease is for [Mason]", ["Mason"]),
         ("ask [Grace Warden]", ["Grace Warden"]),
+        ("is [Christian Huntsman] in", ["Christian Huntsman"]),  # no title: people are called both words
         ("please call [Mr Seller]", ["Mr Seller"]),
         ("signed by [A. Seller]", ["A. Seller"]),
         ("my nephew [marvellous] says so", ["marvellous"]),

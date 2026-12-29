@@ -15,6 +15,7 @@ from typing import Any
 from distill_learning.word_lists import (
     A_NAME_WORD,
     ALSO_ROLES,
+    ALSO_WORDS,
     AROUND,
     AS_A_WORD,
     CALLED,
@@ -35,11 +36,12 @@ from distill_learning.word_lists import (
     in_hindi,
     is_hindi,
     is_little_hindi,
+    is_mostly_name,
     is_prefixed,
     of_nature,
     too,
 )
-from distill_learning.word_or_name import Around
+from distill_learning.word_or_name import SMALL, Around, with_care
 
 MODEL = "urchade/gliner_multi_pii-v1"
 THRESHOLD = 0.5
@@ -170,6 +172,18 @@ def is_group(found: str) -> bool:
     return len(words) > 2 and found.islower() and words[0] in NO_NAME and words[-1] not in PEOPLE
 
 
+def is_title(found: str) -> bool:
+    """ "Senior Tenant Officer", "Night Team": words on the lists, the last of them for what somebody is or one hardly
+    anybody is called, and no first name before it. In "Branch Operations Manager" there may be one, because nobody is
+    called what stands right before the last word."""
+    *words, last = [w.casefold() for w in A_NAME_WORD.findall(found)] or [""]
+    if not words or last in LITTLE or not (last in NO_NAME or last in ROLE_HARDLY or last in HARDLY):
+        return False
+    if not all(w in NO_NAME or too(w) or w in LESS_COMMON for w in words):
+        return False
+    return words[-1] in NO_ROLE - LITTLE or not any(w in CALLED or w in ALSO_WORDS or of_nature(w) for w in words)
+
+
 def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
     """What of a finding can be a name. Of "kamal ka phool" (lotus flower) that is not "ka", and the words around it
     decide about the others (`scrub.py`)."""
@@ -186,7 +200,7 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
         return [(start, end)]  # "my nephew Marvellous": some are called what we know nobody to be called
     if is_nobody(text[start:end]) or is_description(text, start, end) or is_role(text, start, end):
         return []
-    if is_group(text[start:end]):
+    if is_group(text[start:end]) or is_title(text[start:end]):
         return []
     words = [(m.start(), m.end(), m[0].casefold()) for m in A_NAME_WORD.finditer(text, start, end)]
     last = words[-1][0] if words else 0  # "tenant hope", but "Julia Child"
@@ -216,10 +230,18 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
 
 
 def asked_again(text: str) -> tuple[str, list[tuple[int, int]]]:
-    """ "the claim of gold banda": the model often misses people whose names are typed in small letters and are English
-    words. Where such a word stands before one that isn't English, this gives the text with capitals on both, and where
-    they are."""
-    places = []
+    """The model often misses people whose names are typed in small letters. This gives the text with capitals on words
+    that may be one, and where they are: what is more a name than a word, "is blessing in today", "card mein suman ka
+    naam", and an English word before one that isn't, "the claim of gold banda". Not the first in a text that takes care
+    of its capitals, such as a document."""
+    around = Around(text)
+    places = [
+        m.span()
+        for m in ([] if with_care(text) else SMALL.finditer(text))
+        if (m[0] in CALLED or is_mostly_name(m[0]))
+        and (is_mostly_name(m[0]) if in_hindi(text, *m.span()) else m[0] in CALLED)
+        and around.is_person(*m.span())
+    ]
     for m in TWO_SMALL.finditer(text):
         one, two = m[1], m[2]
         word = one in AS_A_WORD or one in CALLED or of_nature(one)
@@ -229,8 +251,8 @@ def asked_again(text: str) -> tuple[str, list[tuple[int, int]]]:
             places.append((m.start(1), m.end(2)))
     letters = list(text)
     for a, b in places:
-        for i in (a, text.index(" ", a, b) + 1):
-            letters[i] = letters[i].upper()
+        for m in A_NAME_WORD.finditer(text, a, b):
+            letters[m.start()] = text[m.start()].upper()
     return "".join(letters), places
 
 
@@ -279,6 +301,8 @@ class NameFinder:
         again, places = asked_again(text)
         if places:
             found |= {(a, b) for a, b in self._ask(again) if any(a <= x and y <= b for x, y in places)}
+            # of "victor" and "victor uzoma" only the second, or the family name is forgotten
+            found = {(a, b) for a, b in found if not any(x <= a and b <= y and (x, y) != (a, b) for x, y in found)}
         found = {(with_first_name(text, a, b) if " " not in text[a:b] else a, b) for a, b in found}
         babies = [m.span() for m in A_BABY.finditer(text)]
         return sorted({*introduced(text), *((a, b) for a, b in found if not any(x <= a and b <= y for x, y in babies))})
