@@ -1,6 +1,6 @@
 """Announces the training of DocuMind's rewriter in the ledger, before it starts.
 
-    python tools/announce_rewrite.py <data folder> <dev-summary.json> [--write]
+    python tools/announce_rewrite.py <data folder> <dev-summary.json> [--second <lessons.json>] [--write]
 
 The data folder holds dataset.json, train.jsonl and dev.jsonl. `dev-summary.json` is rewrite_score.py on the development
 questions with no student there yet. It fixes how many of the first results may hold the answer, by the rule in
@@ -10,6 +10,10 @@ passed (ADR-0006, announce_rungs.py).
 
 The jobs that train, pack and serve read what they do from this entry: which students, how they learn, what a reply
 looks like and how it is served. So what was announced is what is done (ADR-0025).
+
+`--second` is for the second round (ADR-0027): two students of one size, one of them taught by chosen lessons. The
+original's time, the prices and every limit stay those of the first round, and so do the two cheaper ways, which were
+tried on its data: the app asks in the same words. The first round has to have a result.
 """
 
 from __future__ import annotations
@@ -40,6 +44,10 @@ STUDENTS = [
     {"name": "0.8b", "model": "Qwen/Qwen3.5-0.8B", "revision": "2fc06364715b967f1860aea9cf38778875588b17"},
     {"name": "2b", "model": "Qwen/Qwen3.5-2B", "revision": "15852e8c16360a2fea060d615a32b45270f8a8fc"},
 ]
+SECOND = [
+    STUDENTS[0] | {"name": "0.8b-all", "learns": "train"},
+    STUDENTS[0] | {"name": "0.8b-chosen", "learns": "lessons"},
+]
 TRAINING = {"rank": 16, "epochs": 2, "batch": 16, "rate": 2e-4, "seed": 0}
 SERVED = {
     "server": "llama.cpp b13683",
@@ -66,6 +74,15 @@ def places(summary: Mapping[str, Any]) -> int:
         if by["teacher"] - by["wrong"] >= (RULE.control_gap or 0):
             return k
     raise SystemExit("the exam can't tell the teacher from a model that is wrong on purpose: nothing is trained yet")
+
+
+def first_round(book: Sequence[Entry]) -> Entry:
+    """The training before this one, which has to be over."""
+    over = {e.body["of"] for e in book if e.kind == "result"}
+    plans = [e for e in book if e.kind == "preregister" and e.body.get("slice") == SLICE and "students" in e.body]
+    if not plans or plans[-1].seq not in over:
+        raise NotReady("there is no first round in the ledger, or it has no result yet")
+    return plans[-1]
 
 
 def climbed_to_training(book: Sequence[Entry], dataset: str) -> None:
@@ -97,8 +114,44 @@ def shape_of(rows: Sequence[Mapping[str, Any]]) -> Shape:
     return shape
 
 
+def again(before: Entry, lessons: Mapping[str, Any], dataset: Mapping[str, Any]) -> dict[str, Any]:
+    """What the second round says in other words than the first."""
+    if lessons["of"] != dataset["id"]:
+        raise NotReady("these lessons were chosen from other training questions")
+    n, all_of_them = lessons["lessons"], dataset["rows"]["train"]
+    return {
+        "after": before.seq,
+        "students": SECOND,
+        "lessons": dict(lessons),
+        "experiment": "Does the small model take over rewriting DocuMind's follow-up questions when it learns only "
+        "from rewrites with which the search found the answer?",
+        "hypothesis": "Qwen3.5-0.8B, taught by chosen lessons, finds the right part of the document as often as "
+        "gpt-oss-20b, within 3 points, and the exact answer within 5, at no more than a third of the "
+        "cost and in no more than 1.1 times its time. It does better than the same model taught by "
+        "everything the teacher said.",
+        "why_two": f"The first round (entry {before.seq}) taught the small model to hand a question on as it "
+        "came, because its teacher does that too. The two here have the same size and settings. One "
+        f"learns from every reply of the teacher ({all_of_them}), the other from {n} rewrites chosen "
+        "by what DocuMind's search finds with them (adr/0027-learn-only-what-worked.md). So what "
+        "choosing is worth can be seen apart from having more questions.",
+        "data": f"Made-up conversations about public documents: {all_of_them} calls to learn from, those of "
+        f"the first round among them, {dataset['rows']['dev']} for development, "
+        f"{dataset['rows']['golden']} goldens from people, conversations and documents that no "
+        "training and no earlier exam has seen. The teacher is gpt-oss-20b, run by us on Kaggle's "
+        "free cards.",
+        "training": f"LoRA rank {TRAINING['rank']}, {TRAINING['epochs']} epochs, batch {TRAINING['batch']}, "
+        f"learning rate {TRAINING['rate']}, seed {TRAINING['seed']}, one card each: as in the first "
+        "round. The first of the two is trained a second time with another seed, only to see how much"
+        " is luck: that one is never a candidate.",
+    }
+
+
 def entry(
-    dataset: Mapping[str, Any], summary: Mapping[str, Any], original: Mapping[str, Any], shape: Shape
+    dataset: Mapping[str, Any],
+    summary: Mapping[str, Any],
+    original: Mapping[str, Any],
+    shape: Shape,
+    second: tuple[Entry, Mapping[str, Any]] | None = None,
 ) -> dict[str, Any]:
     taught_by(dataset)
     if (summary.get("part"), summary.get("dataset")) != ("dev", dataset["id"]):
@@ -163,18 +216,22 @@ def entry(
         "that holds the goldens works this out itself before it starts.",
         "baselines": "The raw question without rewriting, and the chosen model untrained, which is asked for JSON. "
         "Reported, not compared for the decision.",
-    }
+    } | (again(*second, dataset) if second else {})
 
 
 if __name__ == "__main__":
     data = Path(sys.argv[1])
     dataset, summary = (json.loads(p.read_text(encoding="utf-8")) for p in (data / "dataset.json", Path(sys.argv[2])))
     learnt = [json.loads(x) for x in (data / "train.jsonl").read_text(encoding="utf-8").split("\n") if x]
-    book = read(ROOT / "results" / "ledger.jsonl")
-    body = entry(dataset, summary, measured_original(book, dataset["id"]), shape_of(learnt))
+    book, second, on = read(ROOT / "results" / "ledger.jsonl"), None, dataset["id"]
+    if "--second" in sys.argv:
+        chosen = json.loads(Path(sys.argv[sys.argv.index("--second") + 1]).read_text(encoding="utf-8"))
+        second = first_round(book), chosen
+        on = second[0].body["dataset"]
+    body = entry(dataset, summary, measured_original(book, on), shape_of(learnt), second)
     print(json.dumps(body, indent=1, ensure_ascii=False))
     try:
-        climbed_to_training(book, dataset["id"])
+        climbed_to_training(book, on)
     except NotReady as e:
         if "--write" in sys.argv[3:]:
             raise

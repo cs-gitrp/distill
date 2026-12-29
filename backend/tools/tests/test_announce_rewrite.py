@@ -61,6 +61,26 @@ def test_the_entry_has_what_the_ledger_and_the_card_ask_for():
     assert json.loads(json.dumps(body)) == body  # what the jobs read is what was written
 
 
+def test_the_second_round_changes_what_is_learnt_and_no_limit():
+    counts = summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85))
+    first = announce_rewrite.entry(DATASET, counts, ORIGINAL, SHAPE)
+    plan = Entry(7, "2026-12-28T12:40:19Z", "preregister", first | {"dataset": "sha256:old"}, "", "h7")
+    lessons = {"of": "sha256:d", "id": "sha256:l", "lessons": 1200}
+    body = announce_rewrite.entry(DATASET, counts, ORIGINAL, SHAPE, (plan, lessons))
+    same = ("rule", "extra_margin", "limits", "bar", "choice", "decision_rule", "stops", "served", "training_settings")
+    assert all(body[k] == first[k] for k in same) and body["after"] == 7 and body["lessons"]["id"] == "sha256:l"
+    assert [(s["model"], s["learns"]) for s in body["students"]] == [
+        ("Qwen/Qwen3.5-0.8B", "train"), ("Qwen/Qwen3.5-0.8B", "lessons"),
+    ]  # fmt: skip
+    assert "1200 rewrites chosen" in body["why_two"] and "2B" not in json.dumps(body["students"])
+    with pytest.raises(NotReady, match="other training questions"):
+        announce_rewrite.entry(DATASET, counts, ORIGINAL, SHAPE, (plan, lessons | {"of": "sha256:x"}))
+    with pytest.raises(NotReady, match="no result yet"):
+        announce_rewrite.first_round([plan])
+    over = Entry(9, "2026-12-29T12:00:00Z", "result", {"of": 7, "outcome": "missed"}, "h7", "h9")
+    assert announce_rewrite.first_round([plan, over]) is plan
+
+
 def test_the_shape_is_that_of_every_reply_the_teacher_gave():
     assert announce_rewrite.shape_of([reply("Why?"), reply("क्यों?", True)]) == SHAPE
     with pytest.raises(NotReady, match="don't share one shape"):
