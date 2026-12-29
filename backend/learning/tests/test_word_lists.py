@@ -2,14 +2,29 @@
 
 import pytest
 from distill_learning.names import narrowed
-from distill_learning.word_lists import CALLED, NO_NAME, builds, in_hindi, is_hindi, is_little_hindi, too
+from distill_learning.word_lists import (
+    CALLED,
+    IN_HINDI,
+    NO_NAME,
+    builds,
+    in_hindi,
+    is_hindi,
+    is_little_hindi,
+    too,
+)
 
 
 @pytest.mark.parametrize(
-    "word", ["provider", "lenders", "preparer", "policyholder", "firefighters", "verifier", "implementers"]
+    "word", ["provider", "borrowers", "preparer", "policyholder", "firefighters", "verifier", "implementers"]
 )
 def test_a_word_for_what_people_do_is_no_name(word):
     assert word in NO_NAME
+
+
+@pytest.mark.parametrize("word", ["huntsman", "swindler", "crumb", "trader", "plumber", "lenders", "letter", "milk"])
+def test_a_word_that_somebody_is_called_is_left_to_the_words_around_it(word):
+    assert word not in NO_NAME
+    assert too(word)
 
 
 @pytest.mark.parametrize(
@@ -26,7 +41,7 @@ def test_first_names_more_than_a_word(word):
 
 @pytest.mark.parametrize("word", ["thoda", "thora", "ladka", "byaaj", "subah", "bheje"])
 def test_hindi_words_in_any_spelling(word):
-    assert is_hindi(word) or builds(word)
+    assert is_hindi(word, IN_HINDI) or builds(word)
 
 
 @pytest.mark.parametrize("word", ["sharma", "rohan", "kiran", "suraj", "aarti"])
@@ -71,15 +86,17 @@ def test_whether_the_words_around_are_hindi(text, hindi):
         ("[two or more qualifying persons] live there", []),
         ("R[ohan Moyo] called", ["Rohan Moyo"]),
         ("[You’re special] is one of the tricks", []),
-        ("[housekeeper] ko kab paise dene hain", []),
+        ("[policyholder] ko kab paise dene hain", []),
         # Words in a Hindi sentence
-        ("[maine] kal form bhara tha", []),
+        ("[mujhe] kal form bharna tha", []),
         ("mujhe [thoda] time chahiye", []),
-        ("ghar mein [borni] rakhi hai", []),
-        ("[Abhi] timer ko band karo", []),
+        ("mujhe [zyada] paise lage", []),
         # Somebody
         ("kal [Kinsey] ko call karo", ["Kinsey"]),
-        ("[borni] ne form bhara", ["borni"]),  # a boy's name, and a jar
+        ("kal [Huntsman] aaya tha", ["Huntsman"]),  # that it is a role too is no reason to leave it
+        ("kal [prannath] aaya tha", ["prannath"]),  # nor that it is a Hindi word
+        ("kal [karun] aaya tha", ["karun"]),  # nor "what shall I do"
+        ("[borni] ne form bhara", ["borni"]),
         ("mujhe [Borni] se baat karni hai", ["Borni"]),
         ("[abhi] ko bolo ki main aa raha hoon", ["abhi"]),
         ("the lease is for [Mason]", ["Mason"]),
@@ -91,6 +108,12 @@ def test_whether_the_words_around_are_hindi(text, hindi):
         ("is it [Weaver] who signed", ["Weaver"]),
         ("the [Hicks] family moved", ["Hicks"]),
         ("[tenant hope] says no", ["hope"]),  # of a finding, what can be a name
+        ("a [Manager] also approves leave", []),
+        ("claim a [qualifying child] first", []),
+        ("how many children per [teacher] may come", []),
+        ("the [doctor] was late", []),
+        ("I spoke to [doctor] about it", ["doctor"]),  # somebody has that name, and nothing here says that it's none
+        ("ask [Julia Child] first", ["Julia Child"]),
     ],
 )
 def test_what_of_a_finding_can_be_a_name(text, left):

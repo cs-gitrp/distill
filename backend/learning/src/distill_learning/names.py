@@ -14,9 +14,11 @@ from typing import Any
 
 from distill_learning.word_lists import (
     A_NAME_WORD,
+    ALSO_ROLES,
     AROUND,
     AS_A_WORD,
     CALLED,
+    HARDLY,
     HINDI_LITTLE,
     LESS_COMMON,
     LITTLE,
@@ -26,6 +28,7 @@ from distill_learning.word_lists import (
     NOBODY,
     PEOPLE,
     RARELY,
+    ROLE_HARDLY,
     ROLE_OR_NOBODY,
     ROLES,
     builds,
@@ -58,13 +61,18 @@ SAID = [
         rf"\b(?:my|his|her) (?:full |first |last )?name(?: is|['’]s) {WORDS}",
         rf"\b(?:mer[aie]|[iu]s?n?k[aie]) (?:poora |pura )?naam {WORDS} (?:hai|h|tha)\b",
         rf"\bmain {WORDS} (?:bol|baat kar) rah[ai]\b",
+    )
+]
+HAS_A_NAME = [  # so can a thing: "policy ka number"
+    re.compile(p, re.I)
+    for p in (
         rf"(?:^|[,.;:!?]\s)\s*{WORDS} ke naam\b",
         rf"(?:^|[,.;:!?]\s)\s*{WORDS} k[aie] (?:pan|aadhaa?r|number|phone|mobile|account|upi|email)\b",
     )
 ]
-NOT_A_NAME = (
-    ROLES | LITTLE | set("kya kaun kis galat sahi nahi nahin bhi toh to abhi yahan wahan pe par mein me aur".split())
-)
+THINGS = NO_NAME | HARDLY | ROLE_HARDLY
+NOT_A_NAME = ROLES | ALSO_ROLES | LITTLE
+NOT_A_NAME |= set("kya kaun kis galat sahi nahi nahin bhi toh to abhi yahan wahan pe par mein me aur".split())
 # Two words in small letters, where a name often begins
 TWO_SMALL = re.compile(
     r"(?:^|[.,;:!?\n] ?|\b(?i:of|for|by|with|from|to|is|and|about|against|ask|tell|call|hi|hello|hey|dear|mrs?|ms|miss"
@@ -76,7 +84,7 @@ TWO_SMALL = re.compile(
 BEGINS = re.compile(r"(?:^|[.!?:|>\n•*\"“(\[])\s*$")  # a sentence
 FIRST_NAME = re.compile(r"(?<![\w'’-])([A-Z][a-z]{2,}) \Z")
 DOES = re.compile(r"(?:['’]s| (?:is|was|has|had|says|said|asks|asked|wants|told|called|signed|sent|lives|works)\b)")
-ONE_OF = re.compile(r"\b(?:an?|the|each|every|any|no|another|this|that)\s+$", re.I)
+ONE_OF = re.compile(r"\b(?:(an?|each|every|any|no|another|per)|the|this|that)\s+$", re.I)
 GOES_ON = re.compile(
     r"\s*(?:$|[.,;:!?)\n]|['’]s\b)|\s+(?:is|are|was|were|has|have|had|of|in|on|at|to|for|and|or|by|as|from|with|who|that|shall"
     r"|will|must|may|can|could|should|would|does|did)\b"
@@ -132,7 +140,7 @@ def is_description(text: str, start: int, end: int) -> bool:
         if w.isdigit() or low in NO_NAME or low in AROUND:
             return True
         return (w.islower() or (first and w[1:].islower())) and (
-            low in RARELY or low in LESS_COMMON or is_prefixed(low)
+            low in RARELY or low in LESS_COMMON or low in ROLE_HARDLY or low in ALSO_ROLES or is_prefixed(low)
         )
 
     several = len(words) > 1
@@ -142,14 +150,14 @@ def is_description(text: str, start: int, end: int) -> bool:
 
 
 def is_role(text: str, start: int, end: int) -> bool:
-    """ "the Fire Warden", "a mason": a word for people behind "a" or "the". If people are called that too, only where a
-    sentence goes on as it does behind a noun: "the Mason lease" may be about somebody."""
+    """ "the Fire Warden", "a mason": a word for people behind "a" or "the". If somebody is called that too, only if it
+    is one word behind "a", or a sentence goes on as it does behind a noun: "the Mason lease" may be about somebody."""
     words = [w.casefold() for w in A_NAME_WORD.findall(text[start:end])]
-    if not words or not ONE_OF.search(text[max(0, start - 12) : start]):
+    if not words or not (one := ONE_OF.search(text[max(0, start - 12) : start])):
         return False
     if not all(w in NO_NAME or too(w) or w in LESS_COMMON for w in words) or words[-1] not in ROLE_OR_NOBODY:
         return False
-    return words[-1] in NO_NAME or bool(GOES_ON.match(text, end))
+    return words[-1] in NO_NAME or (len(words) == 1 and bool(one[1])) or bool(GOES_ON.match(text, end))
 
 
 def is_group(found: str) -> bool:
@@ -163,8 +171,8 @@ def is_group(found: str) -> bool:
 
 
 def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
-    """What of a finding can be a name. Of "kamal ka phool" (lotus flower) that is at most "kamal": the other words are
-    nobody's name, and all are words."""
+    """What of a finding can be a name. Of "kamal ka phool" (lotus flower) that is not "ka", and the words around it
+    decide about the others (`scrub.py`)."""
     if text.endswith("(s)", start, end):  # "qualifying person(s)"
         end -= 3
     while start and text[start - 1].isalpha() and text[start].isalpha():  # the model saw "usiness Leader"
@@ -181,20 +189,16 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
     if is_group(text[start:end]):
         return []
     words = [(m.start(), m.end(), m[0].casefold()) for m in A_NAME_WORD.finditer(text, start, end)]
-    names = [(a, b) for a, b, w in words if w not in NO_NAME]
+    last = words[-1][0] if words else 0  # "tenant hope", but "Julia Child"
+    names = [(a, b) for a, b, w in words if w not in NO_NAME and (w not in ALSO_ROLES or a == last)]
     # A Hindi word with a capital beside a name belongs to it: "Raj Kumari"
     capitals = len(names) == len(words) > 1 and all(text[a:b].istitle() for a, b in names)
     if words and in_hindi(text, start, end):
+        # Only the words sentences are built with. That something is another Hindi word is no reason to leave it: a list
+        # made without half of the Indians we know of let 0.6% of that half through (ADR-0015)
         after = {a: then for (a, _, _), (_, _, then) in pairwise(words)}
         after[words[-1][0]] = then[0].casefold() if (then := A_NAME_WORD.match(text, end + 1)) else ""
-
-        def only_a_word(a: int, b: int) -> bool:
-            low = text[a:b].casefold()
-            # "ne" stands behind who did it, and no ordinary word has a capital inside a sentence
-            person = after[a] == "ne" or (text[a:b].istitle() and not BEGINS.search(text[max(0, a - 9) : a]))
-            return is_little_hindi(low, after[a]) or (is_hindi(low) and not person)
-
-        names = [(a, b) for a, b in names if not only_a_word(a, b)]
+        names = [(a, b) for a, b in names if not is_little_hindi(text[a:b].casefold(), after[a])]
     full = len(names) > 1 and not any(w in HINDI_LITTLE or builds(w) for _, _, w in words)  # not "kamal ka phool"
     if full or (names and capitals):
         return [(start, end)]
@@ -243,14 +247,15 @@ def with_first_name(text: str, start: int, end: int) -> int:
 def introduced(text: str) -> list[tuple[int, int]]:
     """Names by the words around them: "my name is lucky bisht", "mera naam ... hai", "... ke naam se"."""
     out = []
-    for m in (m for pattern in SAID for m in pattern.finditer(text)):
+    found = [(m, NO_NAME) for pattern in SAID for m in pattern.finditer(text)]
+    for m, nobody in found + [(m, THINGS) for pattern in HAS_A_NAME for m in pattern.finditer(text)]:
         end = m.start(1)
         said = list(re.finditer(r"\S+", m[1]))
         for w, then in zip(said, [*said[1:], None], strict=True):
             if w[0].casefold() in NOT_A_NAME or (m[1][0].isupper() and w[0].islower()):
                 break
-            if w[0].casefold() in NO_NAME and not w[0].istitle():  # "wrong", but "evidence makoni"
-                if not then or (low := then[0].casefold()) in NO_NAME or too(low) or low in LESS_COMMON:
+            if w[0].casefold() in nobody and not w[0].istitle():  # "wrong", but "evidence makoni"
+                if not then or (low := then[0].casefold()) in nobody or too(low) or low in LESS_COMMON:
                     break
             end = m.start(1) + w.end()
         if end > m.start(1):

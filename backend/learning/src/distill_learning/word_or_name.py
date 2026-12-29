@@ -34,7 +34,7 @@ def _words(text: str) -> frozenset[str]:
 # A word follows these, and hardly ever a name
 BEFORE_A_WORD = _words(
     """
-    a an the these those this each every any no some another other such which whose my your his her our their
+    a an the these those this each every any no some another other such which whose per my your his her our their
     more most much many few less very too two three four five six same own
     har koi kuch kitna kitni kitne pehla pahla pehli pahli
     """

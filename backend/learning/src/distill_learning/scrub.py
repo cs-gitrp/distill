@@ -21,6 +21,7 @@ from distill_learning.names import introduced, is_nobody
 from distill_learning.pii_rules import MONTHS, UNLOCKS, Span, find, mentioned, ordinary, rare, without_overlaps
 from distill_learning.stand_ins import JOINED_ON, TITLES, Known, StandIns, plain, split_name
 from distill_learning.word_lists import (
+    ALSO_ROLES,
     ALSO_WORDS,
     CALLED,
     LESS_COMMON,
@@ -401,7 +402,7 @@ def _names_again(
         first = {w.lower() for w, then in pairwise(words) if then.lower() in strangers}  # "Evidence Makoni"
         for w in {*words, *WORD.findall(" ".join(words))}:
             low = w.lower()
-            if len(w) < 3 or (unsure and w.islower()):
+            if len(w) < 3 or (unsure and w.islower()) or (low in ALSO_ROLES and w != words[-1]):  # "Doctor Shah"
                 continue
             named = low in introduced_as or (low in ALSO_WORDS and _two_names(words))
             named = named or (low in first if low in NO_NAME else bool(strangers - {low}))
@@ -461,9 +462,10 @@ def _names_again(
             return True
         if len(words) > 1:
             small = text[found.start : found.end].islower()
-            return not small or (lows[0] in CALLED and not any(flat.around.is_word(a, b) for a, b in words))
-        # In small letters what the model saw counts, unless the words around say otherwise: "is shields on the list"
-        return is_name(flat, *words[0]) or (lows[0] in text and not flat.around.is_word(*words[0]))
+            return not small or not any(flat.around.is_word(a, b) for a, b in words)
+        # What the model saw counts, unless the words around say otherwise: "is shields on the list"
+        a_word = lows[0] in unsure_words or lows[0] in terms or flat.around.is_word(*words[0])
+        return is_name(flat, *words[0]) or not (a_word or is_term(text, *words[0]))
 
     def is_whole(text: str, joined: str) -> bool:
         one_word = WORD.fullmatch(text) and len(joined) >= 8  # "rohansharma" is nobody else, "joan" is not Jo An

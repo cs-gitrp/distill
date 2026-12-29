@@ -8,13 +8,15 @@
   the transliteration given there. "ब्याज" is byāj there and byaj, byaaj or biyaj in a chat, so the list holds one
   spelling for all of them (`spelling.fold`), and what somebody typed is looked up in that form.
 - The counts of names are those of `ordinary_words.py`, brought to the same form. A word is only on the first list if
-  next to nobody is called that.
+  nobody is called that by any of them. The second list has those that hardly anybody is: they show that a sentence is
+  Hindi, but are not left because of that.
 - Suraj (sun), Kamal (lotus) and Sona (gold) are names that are things in nature. Which words are, their English meaning
   says, looked up in Open English WordNet 2024 (CC BY 4.0). Every other name that is somehow in the dictionary (Rohan)
-  is left out: it is a name. The third list has what only such a thing has: "suraj ki roshni" is the light of the sun.
-- The last two lists are the words sentences are built with, by Wiktionary's word classes: pronouns, postpositions,
-  conjunctions, determiners, particles and numbers, and then adverbs. Every sentence has some, so here a few more people
-  may be called that ("maine", "kya", "abhi"), but no more than a few Indians. In a chat "mujhe" is also "muje".
+  is left out: it is a name. The fourth list has what only such a thing has: "suraj ki roshni" is the light of the sun.
+- Then come the words sentences are built with, by Wiktionary's word classes: pronouns, postpositions,
+  conjunctions, determiners, particles and numbers, and then adverbs. They tell that a sentence is Hindi, so people
+  may be called that ("maine", "kya", "abhi"), but no more than a few Indians. In a chat "mujhe" is also "muje". The
+  list after them has those that somebody is called, by any count: being such a word is no reason to leave them.
 - The very last are names that come to the same spelling as such a word and aren't how it is written (Kinsey, Jessa),
   or are the family name of many (Barr).
 """
@@ -111,11 +113,13 @@ def main() -> None:
         for name, n in one.items():
             together[fold(name)] += n
     given, family, first, later, born = names
-    nobody, too = list[str](), list[str]()
+    held = {name for people in names for name in people}
+    nobody, hardly, too = list[str](), list[str](), list[str]()
     for w in sorted(w for w in words if len(w) > 2):
-        few = given[w] <= 2 and family[w] <= 10 and first[w] <= 1 and later[w] <= 2 and born[w] <= 50
-        if few:
+        if w not in held:
             nobody.append(w)
+        elif given[w] <= 2 and family[w] <= 10 and first[w] <= 1 and later[w] <= 2 and born[w] <= 50:
+            hardly.append(w)
         elif things.get(w, set()) & NATURE:
             too.append(w)
     for w in [w for w, of in classes.items() if of & BUILDS]:
@@ -125,9 +129,10 @@ def main() -> None:
         found = sorted(w for w in classes if len(w) > 1 and classes[w] & of)
         return [w for w in found if first[w] < 5 and later[w] < 100 and given[w] < 500 and born[w] < 10_000]
 
-    has = sorted(w for w in {*nobody, *too} if things.get(w, set()) & OF_NATURE)
+    has = sorted(w for w in {*nobody, *hardly, *too} if things.get(w, set()) & OF_NATURE)
     print(HEADER)
-    print("\n[hardly anybody is called this]", *nobody, sep="\n")
+    print("\n[nobody is called this]", *nobody, sep="\n")
+    print("\n[hardly anybody is called this]", *hardly, sep="\n")
     print("\n[things in nature that people are called after]", *too, sep="\n")
     print("\n[what such a thing has]", *has, sep="\n")
     builds = built_with(BUILDS)
@@ -139,6 +144,7 @@ def main() -> None:
     called = {name for people, n in many for name in people if people[name] >= n}
     sounds = {n for n in called if n.isascii() and fold(n) in little}
     others = sorted(n for n in sounds if n not in written or of_all[1][n] >= 200)
+    print("\n[of these, what somebody is called]", *sorted(little & held), sep="\n")
     print("\n[names that sound like one of these]", *others, sep="\n")
 
 

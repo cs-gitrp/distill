@@ -14,6 +14,8 @@
 - The names of children in the USA since 1880, given to at least five in a year: Social Security, as the R package
   `babynames` 1.0.1 (CC0), written out as name, tab, children. The other sources know the famous and the grown-up: by
   them nobody is called Serenity, and 53,830 children were.
+- A word that a single person is called by any of these is on another list, and only the words around it can say that it
+  is no name (ADR-0015).
 - How often a word was counted as a word: WordNet's counts, in Open English WordNet 2024 (CC BY 4.0). Only for the last
   list, of words that may be somebody in small letters though nobody of that name was found: "sunny", but not "home".
 """
@@ -53,7 +55,8 @@ def indians(path: str) -> tuple[Counter[str], Counter[str]]:
     """How often a word comes first, and how often later, in the names of people from India."""
     first, later = Counter[str](), Counter[str]()
     for line in Path(path).read_text(encoding="utf-8").splitlines():
-        if name := [w.lower() for w in re.findall(r"[A-Za-z]{2,}", line.removesuffix("@en"))]:
+        line = line.removesuffix("@en").split(" (")[0]  # "Vidhu (actor)"
+        if name := [w.lower() for w in re.findall(r"[A-Za-z]{2,}", line)]:
             first[name[0]] += 1
             later.update(name[1:])
     return first, later
@@ -99,13 +102,14 @@ def main() -> None:
     born = children(sys.argv[6])
     used = uses(sys.argv[7])
     called, anybody = {*women, *men}, {*women, *men, *last}
-    nobody, rarely, less_common, many, first_names = (list[str]() for _ in range(5))
+    held = {*given, *family, *first, *later}
+    nobody, hardly, rarely, less_common, many, first_names = (list[str]() for _ in range(6))
     for w in sorted(small | more):
         kids = 0 if w in NO_NAME_GIVEN else born[w]
         few = given[w] < 100 and first[w] < 2 and later[w] < 5 and w not in called and kids < 2000
-        none = given[w] <= 2 and family[w] <= 20 and not first[w] and later[w] <= 2 and w not in anybody and not kids
-        if w in small and none:
-            nobody.append(w)
+        almost = given[w] <= 2 and family[w] <= 20 and not first[w] and later[w] <= 2 and w not in anybody and not kids
+        if w in small and almost:
+            (hardly if w in held else nobody).append(w)
         elif few:  # "found", "return": somewhere a family name, but in small letters nearly always the word
             (rarely if w in small else less_common).append(w)
         elif given[w] < 2000 and kids < 100_000:  # not John or Harry, who are hidden whatever stands around them
@@ -114,6 +118,7 @@ def main() -> None:
             first_names.append(w)
     print(HEADER)
     print("\n[nobody is called this]", *nobody, sep="\n")
+    print("\n[hardly anybody is called this]", *hardly, sep="\n")
     print("\n[a family name, or rarely a first name]", *rarely, sep="\n")
     print("\n[less common, and at most rarely a first name]", *less_common, sep="\n")
     print("\n[many are called this]", *many, sep="\n")

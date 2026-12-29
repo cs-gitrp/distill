@@ -5,12 +5,12 @@
 
 - The words: Open English WordNet 2024 (CC BY 4.0), the nouns it files under "person", without names and what is
   written like one (Swiss, Marxist).
-- The counts of names are those of `ordinary_words.py`. A word that hardly anybody is called is no name wherever it
-  stands. One that people are called too (Dean, Mason, Buddy) is on the second list only if a person is its first
-  meaning, and there the words around it decide.
-- "Preparers" and "prover" are on no list, so the scrubber makes them from "preparer" and "prove" by itself. The third
-  list are the names that only look made that way: Hicks, Weaver, Samer. For it the list of words nobody is called is
-  read, so that one is made first.
+- The counts of names are those of `ordinary_words.py`. A word that nobody is called by any of them is no name wherever
+  it stands. For one that somebody is called the words around it decide: "huntsman" on the second list, and those that
+  more are called (Dean, Mason, Buddy) on the third, but only if a person is their first meaning.
+- "Preparers" and "prover" are on no list, so the scrubber makes them from "preparer" and "prove" by itself. If hardly
+  anybody is called such a word ("lenders"), it is on the second list. The last list are the names that only look made
+  that way: Glover, Samer. For it the list of words nobody is called is read, so that one is made first.
 """
 
 from __future__ import annotations
@@ -52,17 +52,20 @@ def main() -> None:
         few = given[w] <= 5 and family[w] <= 30 and last.get(w, 0) <= 0.001  # per cent of Americans
         return few and begins[w] < 2 and later[w] <= 5 and born < most_born and w not in women and w not in men
 
-    nobody = sorted(filter(hardly_anybody, words))
-    too = sorted(w for w in words.difference(nobody) if first.get(w) == PERSON)
+    held = {*given, *family, *begins, *later, *last, *women, *men, *(kids.keys() - NO_NAME_GIVEN)}
+    nobody = sorted(words - held)
+    few = set(filter(hardly_anybody, words & held))
+    too = sorted(w for w in (words & held) - few if first.get(w) == PERSON)
     used = uses(sys.argv[1])
     names = [w for w in too if is_first_name(kids[w], given[w], begins[w], used[w])]
-    many = {w + "s" for w in nobody}
-    fine = set(filter(lambda w: hardly_anybody(w, 100), many))
+    many, made = {w + "s" for w in {*nobody, *few}} & held, made_from(unused) & held
     anybody = {w for people in (given, family, begins, kids) for w, n in people.items() if n > 5} | {*last}
-    looks_made = (many - fine) | (made_from(unused) & anybody - fine)
-    others = sorted(looks_made.difference(nobody, unused))
+    looks_made = {w for w in many | (made & anybody) if not hardly_anybody(w, 100)}
+    few = (few | many | made).difference(looks_made, unused)
+    others = sorted((looks_made | {w + "s" for w in few} & held).difference(few, unused))
     print(HEADER)
-    print("\n[hardly anybody is called this]", *nobody, sep="\n")
+    print("\n[nobody is called this]", *nobody, sep="\n")
+    print("\n[hardly anybody is called this]", *sorted(few), sep="\n")
     print("\n[people are called this too]", *too, sep="\n")
     print("\n[of these, a first name more than a word]", *names, sep="\n")
     print("\n[names that look made from another word]", *others, sep="\n")
