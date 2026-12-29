@@ -19,7 +19,7 @@
 
 # %%
 DISTILL = "main"
-FIT = False  # True: two steps with lessons as long as they may be, nothing is kept
+FIT = False  # True: two steps with lessons as long as they may be, shorter if those don't fit, and nothing is kept
 REHEARSAL = False  # without a card: the smallest model, two short lessons, two steps
 LLAMA = "b13683"
 PACKED = "q8_0"
@@ -89,6 +89,7 @@ from distill_envs.whole import NOTHING, append_only, labelled
 from peft import LoraConfig, get_peft_model
 from torch.utils.checkpoint import checkpoint
 from transformers import AutoConfig, AutoTokenizer
+from transformers.integrations import sdpa_attention
 
 a = json.loads(sys.argv[1])
 out = Path(a["out"])
@@ -97,6 +98,14 @@ gpu = torch.cuda.is_available()
 if a["cards"] and not gpu:
     raise SystemExit("there is a card, and PyTorch can't use it")
 at = "cuda" if gpu else "cpu"
+print("torch", torch.__version__, "transformers", transformers.__version__, flush=True)
+if gpu:
+    # The slow kind of attention writes out the whole square, 8 GB for a long lesson. It is chosen in silence when keys
+    # are shared by several heads and the card is a T4. So each head gets its own copy, and the slow kind is forbidden.
+    if not hasattr(sdpa_attention, "use_gqa_in_sdpa"):
+        raise SystemExit("transformers decides about shared keys elsewhere now")
+    sdpa_attention.use_gqa_in_sdpa = lambda *_, **__: False
+    torch.backends.cuda.enable_math_sdp(False)
 tok = AutoTokenizer.from_pretrained(a["model"])
 template = append_only(tok.chat_template)
 (out / "chat_template.jinja").write_text(template, encoding="utf-8")
@@ -257,9 +266,16 @@ print(f"{(time.time() - START) / 60:.1f} min")
 
 
 def train(card, name):
+    for longest in (TRAINING["longest"], 12288, 8192) if FIT else (TRAINING["longest"],):
+        if tried(card, name, longest):
+            return longest
+    return 0
+
+
+def tried(card, name, longest):
     settings = {
         "model": str(FOLDERS[name]), "lessons": str(LESSONS), "out": str(OUT / f"run-{name}"), "cards": GPUS,
-        **TRAINING, "batch": TRAINING["batch"] if GPUS else 1,
+        **TRAINING, "longest": longest, "batch": TRAINING["batch"] if GPUS else 1,
         "steps": 2 if FIT or REHEARSAL else 0, "short": 0 if GPUS else 2,
         "keep": "" if FIT else str(W / f"merged-{name}"),
     }  # fmt: skip
@@ -268,16 +284,17 @@ def train(card, name):
         "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
         "PYTHONPATH": os.pathsep.join([*([str(W / "quick")] if GPUS else []), *SRC, os.environ.get("PYTHONPATH", "")]),
     }  # fmt: skip
-    with open(OUT / f"train-{name}.log", "w") as log:
+    with open(OUT / f"train-{name}-{longest}.log" if FIT else OUT / f"train-{name}.log", "w") as log:
         cmd = [sys.executable, f"{W}/train.py", json.dumps(settings)]
         code = subprocess.run(cmd, stdout=log, stderr=log, env=env).returncode
-    print(f"{(time.time() - START) / 60:5.1f} min  {name}: exit {code}")
-    print((OUT / f"train-{name}.log").read_text()[-2500:], flush=True)
+    print(f"{(time.time() - START) / 60:5.1f} min  {name}, lessons up to {longest} tokens: exit {code}")
+    print(Path(log.name).read_text()[-2500:], flush=True)
     return code == 0
 
 
 with ThreadPoolExecutor(2) as pool:
     fine = dict(zip(MODELS, pool.map(train, range(len(MODELS)), MODELS)))
+print("fits:", fine)
 if FIT or not any(fine.values()):
     shutil.rmtree(W / "distill", ignore_errors=True)
     raise SystemExit(0 if all(fine.values()) else f"did not finish: {[n for n, ok in fine.items() if not ok]}")
