@@ -128,7 +128,7 @@ sources know famous people and the grown-ups of 1990; 53,830 children in the USA
   "the mason" isn't. Nor are groups: "staff with cybersecurity duties". A name that only looks made from such a word is
   one: Hicks, Weaver, Samer.
 - **Hindi words in Latin letters** (Wiktionary) are no names, in a Hindi sentence only: "Khans" are people in an English
-  one and coughs in Hindi. Suraj and Kiran, things in nature that people are called after, are names unless what
+  one and coughs in Hindi. (Taken out again the same day, see the end.) Suraj and Kiran, things in nature that people are called after, are names unless what
   follows is what such a thing has ("suraj ki roshni"). Somebody "ne" follows did something, so that is a person.
 - **A term with capitals** ("the Buddy Scheme") is one in the whole request.
 
@@ -168,3 +168,14 @@ for the model that sees every one of them. In small letters, what the whole scru
 
 So a rare name that is also a role or a Hindi word, alone and in small letters, is what the shorter list of garbled
 phrases costs.
+
+## Hiding people comes first (29 Dec 2026, later)
+
+A word that the model takes for a person and any of our sources has as a name, even once, is now left alone only if the
+words around it say that it is nobody, never for being a role or a Hindi word; the rule about the Hindi dictionary is
+gone, because even a list made without half of the Indians we know of let 0.6% of that half through. Counted over every name in the sources, in the six
+sentences above and in small letters, American family names alone went from 0.26% to 0.05% and Indian first names alone
+from 0.40% to 0.05%, and family names with a capital at the start of a sentence ("Taylor came late yesterday") from 5.8%
+to 0.09%. The price is that 15 of the second set's 300 conversations about nobody are touched instead of 4, and
+something is replaced in 86 of 1,614 and 659 of 1,715 recorded calls instead of 52 and 572; only pronouns, little words
+and words such as "person" and "staff" are still never names.
