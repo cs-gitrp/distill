@@ -38,9 +38,7 @@ LLAMA = "b13683"
 PARTS = "minicheck-t5 minicheck-deberta factcg hhem documind-large documind-small"  # who sits it here, or "none"
 SLOTS = 4  # questions at once on each card
 MINUTES = 60  # that the large model gets for its questions
-ENDS = (
-    150  # minutes from the start. Whoever isn't done by then is stopped, since Kaggle keeps nothing of a run it stops
-)
+ENDS = 150  # minutes from the start: Kaggle keeps nothing of a run that it has to stop
 REHEARSAL = False
 
 # %%
