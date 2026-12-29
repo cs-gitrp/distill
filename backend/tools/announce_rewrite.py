@@ -129,8 +129,9 @@ def again(before: Entry, lessons: Mapping[str, Any], dataset: Mapping[str, Any])
         "gpt-oss-20b, within 3 points, and the exact answer within 5, at no more than a third of the "
         "cost and in no more than 1.1 times its time. It does better than the same model taught by "
         "everything the teacher said.",
-        "why_two": f"The first round (entry {before.seq}) taught the small model to hand a question on as it "
-        "came, because its teacher does that too. The two here have the same size and settings. One "
+        "why_two": f"After the first round (entry {before.seq}) the small model still handed questions on as they "
+        "came. Its teacher does that too, and so does the small model untrained. The two here have the same size and "
+        "settings. One "
         f"learns from every reply of the teacher ({all_of_them}), the other from {n} rewrites chosen "
         "by what DocuMind's search finds with them (adr/0027-learn-only-what-worked.md). So what "
         "choosing is worth can be seen apart from having more questions.",
@@ -143,6 +144,13 @@ def again(before: Entry, lessons: Mapping[str, Any], dataset: Mapping[str, Any])
         f"learning rate {TRAINING['rate']}, seed {TRAINING['seed']}, one card each: as in the first "
         "round. The first of the two is trained a second time with another seed, only to see how much"
         " is luck: that one is never a candidate.",
+        "also_reported": "On the development questions, with the result: how far two trainings with different seeds lie "
+        "apart, and what 8 bits cost against the 16 it was trained in. The registration of 25 Dec also promises a "
+        "repeat with the same seed and the exam in 16 bits. Those aren't done.",
+        "known_weakness": "Of 40 answer keys of the first round's development questions, read by hand after its exam, "
+        "29 marked words that answer the question, 5 in part and 6 did not. The new exam's keys are made the same way. "
+        "They are the same for every model, but a difference on the exact answer looks about a seventh smaller than it "
+        "is. No bar moves for that.",
     }
 
 
