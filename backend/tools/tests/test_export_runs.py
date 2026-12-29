@@ -2,7 +2,7 @@ import json
 
 import pytest
 from distill_learning.rewrite import OPENING
-from export_runs import export
+from export_runs import export, followups
 
 PRICES = {
     "models": [{"model": "openai/gpt-oss-20b", "provider": "Groq", "in": 1, "out": 2}],
@@ -33,7 +33,7 @@ def story(run="r", at=1_800_000_000.0, answer="20 euros [1]", **more):
 
 
 def made(rows, model="ggml-org/gpt-oss-20b-GGUF/gpt-oss-20b-MXFP4.gguf"):
-    return export(rows, {"model": model}, "label", PRICES)
+    return export(rows, {"model": model}, PRICES)
 
 
 def test_the_page_is_told_who_really_answered_and_what_the_person_really_typed():
@@ -48,6 +48,26 @@ def test_the_page_is_told_who_really_answered_and_what_the_person_really_typed()
     assert run["steps"][2]["pages"] == [4]
     stand_in = made(story(), "Qwen/Qwen3-0.6B-GGUF/Qwen3-0.6B-Q8_0.gguf")
     assert (stand_in["model"], stand_in["giant"]) == ("Qwen3-0.6B", False)
+
+
+def test_a_question_in_hindi_is_shown_as_it_was_typed():
+    into = "Translate this question into English. Return only the translation.\n\nQuestion: पालतू जानवर का खर्च?"
+    rows = [call("r", 1_800_000_000.0, into, "What does a pet cost?"), *story()[1:]]
+    (run,) = made(rows)["runs"]
+    assert run["question"] == run["steps"][0]["query"] == "पालतू जानवर का खर्च?"
+
+
+def test_the_first_lesson_comes_only_from_what_the_small_model_learns_from():
+    def row(i, typed):
+        return {"request_id": i, "prompt": [{"role": "user", "content": REWRITE.replace("and for pets?", typed)}]}
+
+    train = [row("a", "Why?"), row("b", "why?"), row("c", "and for pets?"), row("d", "x" * 45)]
+    recorded = [call("r", 1, REWRITE, '{"question": "What does a pet cost?"}', request_id=i) for i in ("c", "exam")]
+    out = followups(train, recorded, "c")
+    assert out["lesson"] == {"asked": "and for pets?", "said": "What does a pet cost?", "in": 10, "out": 5}
+    assert out["falling"] == ["Why?", "and for pets?"]
+    with pytest.raises(SystemExit, match="learns from"):
+        followups(train, recorded, "exam")
 
 
 def test_runs_that_failed_or_said_nothing_are_left_out_and_real_people_are_refused():
