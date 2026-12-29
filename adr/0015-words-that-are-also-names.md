@@ -1,7 +1,6 @@
 # ADR-0015: A word that nobody is called is not hidden
 
-**Status:** accepted, 26 Dec 2026. Two of three bars are missed on a set somebody else wrote. What changed since then
-has only been measured on practice material: see the end
+**Status:** accepted, 26 Dec 2026. Two of three bars are missed on each of two sets that somebody else wrote: see the end
 
 ## Context
 
@@ -179,3 +178,23 @@ from 0.40% to 0.05%, and family names with a capital at the start of a sentence 
 to 0.09%. The price is that 15 of the second set's 300 conversations about nobody are touched instead of 4, and
 something is replaced in 86 of 1,614 and 659 of 1,715 recorded calls instead of 52 and 572; only pronouns, little words
 and words such as "person" and "staff" are still never names.
+
+## The third set says no, too (29 Dec 2026)
+
+Written by somebody else again, announced with its fingerprint, and scored once on the finished rules
+([results](../results/2026-12-29-c4-names-that-are-words-3.json)):
+
+| | The second set, practice by then | The third set, blind | Bar |
+|---|---|---|---|
+| Mentions in small letters hidden | 850 of 863 (98.5%) | 800 of 893 (89.6%) | 95% |
+| With a capital | 809 of 810 (99.9%) | 792 of 829 (95.5%) | 95% |
+| Conversations about nobody like that, touched | 15 of 300 (5%) | 231 of 600 (38.5%) | 1% |
+
+- **What it takes for a name** is Hindi: 273 of the 348 replaced phrases stand in Hindi sentences ("haan" 30 times,
+  "zameen", "jurmana", "beti"). The model reads Hindi in Latin letters badly, and the rule that knew
+  such words was taken out for the sake of people. The rest are form labels, headings and roles.
+- **What it misses** is spread over 69 names. 80 of the 130 mentions stand in Hindi sentences, too: "ration card mein
+  mangal aur kalpana ka naam jodna hai".
+- **What we learnt.** Three times a practice set said "nearly there" and a stranger's sentences said no. Rules about
+  single words don't carry over; Hindi in Latin letters needs something that has learnt from much text nobody here
+  wrote. Until a fourth set says yes, nothing from real users is taken in.

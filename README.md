@@ -29,10 +29,10 @@ written and off by default. CardioSense and a public result on tau2-bench come l
   or small model fails, the original model still answers.
 - **The memory.** Calls are joined into runs, and the personal details it finds are replaced before anything is stored.
   In a blind test on 26 Dec it found [743 of 750](results/2026-12-26-c4-second-set.json) of them, in made-up sentences.
-  It still misses some people called Poppy or Cash when their name is in small letters: a second blind test on 28 Dec
-  found [91.4% of those mentions, and the bar is 95%](results/2026-12-28-c4-names-that-are-words-2.json), and in one conversation in
-  ten it took something else for a name. Home addresses and birth dates in a
-  sentence aren't looked for yet. Records go after 90 days at most, or at once when a person, conversation or document is
+  It still misses some people whose name is also a word, like Joy or April, when it is in small letters: a third blind
+  test on 29 Dec found [89.6% of those mentions, and the bar is 95%](results/2026-12-29-c4-names-that-are-words-3.json).
+  It also takes ordinary words for people, mostly in Hindi: it changed something in 231 of 600 conversations that were
+  written to mislead it. Home addresses and birth dates in a sentence aren't looked for yet. Records go after 90 days at most, or at once when a person, conversation or document is
   deleted.
 - **The exam.** A decision rule that answers yes, no or "can't tell yet", an evidence card, a guard that keeps test
   questions out of training, and a hash-chained [logbook](results/ledger.jsonl).

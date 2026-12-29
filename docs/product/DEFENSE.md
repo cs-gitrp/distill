@@ -182,7 +182,7 @@ of full fine-tuning.)
 | Gateway overhead p99 | 7.56 ms with 10 requests at once, a first look on one CI machine; on kind and on the Space *(to fill)* | `2026-12-24-spike-c.json` |
 | Rollback time in the drill | *(to fill)*; so far only simulated replies | |
 | PII recall, blind set | 743 of 750 (99.1%); Aadhaar, PAN and cards 225 of 225 | `2026-12-26-c4-second-set.json` |
-| People whose name is also a word, in small letters | 789 of 863 (91.4%): misses its bar of 95% | `2026-12-28-c4-names-that-are-words-2.json` |
+| People whose name is also a word, in small letters | 800 of 893 (89.6%) on the third blind set: misses its bar of 95% | `2026-12-29-c4-names-that-are-words-3.json` |
 | The 2B student on a CPU, in 4 bits | reads 37.2 and writes 11.8 tokens a second, on Kaggle's machine | `2026-12-24-spike-a.json` |
 | Router: failure rate at α, share sent to student | *(to fill)* | |
 | GPU hours spent per promotion | *(to fill)* | |

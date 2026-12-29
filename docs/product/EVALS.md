@@ -60,6 +60,12 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
   810 with a capital (99.5%), and in 30 of 300 conversations about nobody of that kind something was taken for a name,
   where 3 were allowed. On the builder's own practice set the same version had 97.6% and 0 of 300. So the practice set
   was too easy: it had no roles ("Ward Sister", "Fire Warden") and too few ways to speak of a person.
+- **A third set, by somebody else again, misses the same two** (29 Dec, scored once after the rules had been changed,
+  [announced](../../evals/bars/2026-12-29-phase1-c4-names-that-are-words-3.json),
+  [results](../../results/2026-12-29-c4-names-that-are-words-3.json)): 800 of 893 mentions in small letters (89.6%), 792
+  of 829 with a capital (95.5%, met), and something taken for a name in 231 of 600 conversations about nobody of that kind
+  (38.5%, where 1% is allowed and we had expected about 5%). 273 of the 348 replaced phrases stand in Hindi sentences:
+  "haan", "zameen", "jurmana".
 - Overhead: a first look, not the bar's setup (ADR-0004).
 
 **Checked by unit tests only:** fail-open, no raw PII stored, the contamination guard. **Not measured yet:** stitching.

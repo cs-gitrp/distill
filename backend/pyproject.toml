@@ -48,7 +48,7 @@ dev = [
 [tool.ruff]
 line-length = 120
 target-version = "py312"
-# a blind set: whoever works on the scrubber doesn't see a line of it before its score is out
+# left as its writer handed it in: the bars of 29 Dec 2026 hold its fingerprint
 extend-exclude = ["evals/src/distill_evals/word_names_3.py"]
 
 [tool.ruff.lint]
