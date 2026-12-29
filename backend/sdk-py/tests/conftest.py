@@ -15,6 +15,7 @@ import pytest
 import uvicorn
 from distill_control.server import build
 from distill_core.events import Keep
+from distill_core.store import LATER
 from distill_gateway.config import App, Settings, key_digest
 from distill_sdk import client
 from fastapi import FastAPI, Request
@@ -195,7 +196,10 @@ def gateway(tmp_path):
         """What is recorded of a run, once so many calls of it are there: how many documents each names, and whether
         its text was kept. Sorted, because quick calls begin in the same tick of the clock."""
         end = time.monotonic() + 10
-        while len(found := ask(f"/{run}")["calls"]) != n and time.monotonic() < end:
+        while time.monotonic() < end:
+            found = ask(f"/{run}")["calls"]
+            if len(found) == n and all(c["no_text"] != LATER for c in found):  # the text follows the counts
+                break
             time.sleep(0.05)
         return sorted((c["said"]["documents"], c["request"] is not None) for c in found)
 
