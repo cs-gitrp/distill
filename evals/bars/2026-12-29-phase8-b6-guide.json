@@ -1,0 +1,30 @@
+{
+  "registered": "2026-12-29",
+  "phase": "8",
+  "rule": "Written before anybody sat the exam, and before whoever wrote the guide saw a line of the checks.",
+  "why": "B6 says: a fresh coding agent connects a sample app with only the guide. One app would show little, and an agent that says it is done proves nothing, so programs look at what the connected apps do.",
+  "set": "evals/skill: five small apps in Python and TypeScript or JavaScript (helpdesk, chat, invoices, orders, notes), each with checks that run the connected app against the real gateway and store and a made-up provider. Apps and checks were written by somebody who doesn't write the guide. Each check refuses the untouched app and accepts a right solution, and notices at least four planted mistakes per app.",
+  "sat_by": "One fresh agent for each app (Claude Opus, as in Claude Code), once. It gets the app, the guide, the two SDKs and a task text that doesn't mention private use, deletions, outcomes or a Distill that is down. It can't see the checks, and there is no Distill server for it. No second try, no hint.",
+  "bars": [
+    {
+      "id": "B6.apps_whole",
+      "metric": "apps in which every line of the checks is right",
+      "op": ">=",
+      "value": 4,
+      "unit": "of 5 apps",
+      "measured_on": "the first and only try of each agent"
+    },
+    {
+      "id": "B6.privacy",
+      "metric": "wrong lines that are about privacy, by the marks in evals/skill/lines.json, set before the exam",
+      "op": "<=",
+      "value": 0,
+      "unit": "lines, over all five apps",
+      "measured_on": "the same"
+    }
+  ],
+  "reported_without_bar": [
+    "every wrong line, with what the agent had done and what the guide said about it",
+    "whether the app's own tests still pass, and what the agents said they weren't sure of"
+  ]
+}
