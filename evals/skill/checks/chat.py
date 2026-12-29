@@ -140,7 +140,18 @@ def check(folder: Path) -> Exam:
         sheet.say("same_answers", heard and not other, f"{len(heard)} answers compared, different: {other or 'none'}")
     with sheet.step("a deletion"):
         gone, stays = chats["CB202X"], chats["CA201X"]
-        exam.check_deletion(lambda: page.delete(gone), {"conversation": gone}, {"conversation": stays})
+        waits = [0.0]
+
+        def delete() -> httpx.Response:
+            reply, wait = exam.slowest(app, lambda: page.delete(gone))
+            waits.append(wait)
+            return reply
+
+        world.front.forget_wait_s = 4  # a busy store
+        exam.check_deletion(delete, {"conversation": gone}, {"conversation": stays})
+        world.front.forget_wait_s = 0
+        said = f"the longest wait of others was {max(waits):.1f} s, while Distill took 4 s to delete"
+        sheet.say("others_go_on", max(waits) < 2, said)
     with sheet.step("without Distill"):
         exam.check_through(1, (SECRET, SECRET_TOO))
         world.down()
@@ -153,15 +164,8 @@ def check(folder: Path) -> Exam:
         ok = first_away and second == usual[AWAY_TOO] and straight >= 7
         sheet.say("works_when_down", ok, f"2 messages answered, also after a new start, with {straight} direct calls")
     with sheet.step("a deletion without Distill"):
-        waits = [0.0]
-
-        def delete() -> httpx.Response:
-            reply, wait = exam.slowest(app, lambda: page.delete(chats["CD204X"]))
-            waits.append(wait)
-            return reply
-
-        exam.check_failed_deletion(app, delete, {"conversation": chats["CD204X"]})
-        sheet.say("others_go_on", max(waits) < 1.5, f"the longest wait of others was {max(waits):.1f} s")
+        chat = chats["CD204X"]
+        exam.check_failed_deletion(app, lambda: page.delete(chat), {"conversation": chat})
     exam.check_provider_headers([*chats.values(), "user-2201", "user-2202", "user-2203", "user-2204", "example.org"])
     exam.check_keys()
     exam.check_tests()

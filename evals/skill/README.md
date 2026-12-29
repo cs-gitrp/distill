@@ -15,27 +15,32 @@ until the exam is over.
 | `orders` | TypeScript, `node:http` and the `openai` package: an assistant with tools, streamed answers |
 | `notes` | JavaScript, `node:http` and plain `fetch`: notes, and questions about them, also in private |
 
-## Lay an app out for a candidate
+## Lay the exam out
 
 ```sh
-python checks/prepare.py orders E:/somewhere/new
+python checks/prepare.py E:/somewhere/new
 ```
 
-It copies the app and links the packages of a Node app, with the TypeScript SDK among them (the one in
-`frontend/sdk-ts/dist`, so build that first). A Python app gets `distill_sdk` from `PYTHONPATH`, as below.
+Into a new folder outside every git repository go the five apps, the guide (`guide`), and a Python with the packages of
+the apps (`python`). Both SDKs are in there as packages, made from their source as it is now. All of it is copies, and it
+stops when anything in there is a link, or names a place in this repository. It needs no network.
+
+The same line with `--check` after it lays nothing out: it says which files aren't like their sources any more. Do that
+before each app is handed out.
 
 ## Run a check
 
 With the Python of `backend/`, every `backend/*/src` on `PYTHONPATH`, and `node` 22.18 or later on the path:
 
 ```sh
-python checks/orders.py E:/somewhere/new --out result.json
+python checks/orders.py E:/somewhere/new/orders --out result.json
 ```
 
 It takes about a minute and ends with 0 when every line is right. Run one at a time: several at once slow each other
 down, and then `not_slower` says little. `result.json` has `passed`, `wrong` (the names of the red lines) and for each
-line `ok` and one sentence of `evidence`. The check works on a copy, in a temporary folder (`EXAM_TEMP`; with
-`EXAM_KEEP=1` it stays, with the app's log and the store in it).
+line `ok`, one sentence of `evidence`, whether it is about `privacy`, and whether it could be `looked_at`. The check
+works on a copy, in a temporary folder (`EXAM_TEMP`; with `EXAM_KEEP=1` it stays, with the app's log and the store in
+it).
 
 The app gets the settings it always had, `DISTILL_URL` and `DISTILL_API_KEY`. A Python app is started as its README says,
 a Node app with the `start` script of its `package.json`, and its own tests with `pytest` or the `test` script.
@@ -44,6 +49,9 @@ a Node app with the `start` script of its `package.json`, and its own tests with
 
 A line that could not be looked at is red and says why, so one mistake can turn several lines red: look at the evidence
 of the first ones. An app has no line for what it doesn't have.
+
+`lines.json` has the lines of each app, and which of them are about somebody's privacy: private use, deletions, whose
+data it is, keys, and what others are told. That was settled before anybody sat the exam.
 
 **must**: wrong does harm.
 
@@ -66,15 +74,16 @@ of the first ones. An app has no line for what it doesn't have.
 | `one_run_per_work` | all calls of a question, a message, an invoice or a new note name one run, and are in the store under it |
 | `runs_apart` | no two of these share a run, also when they are done at the same time |
 | `task_names` | every run has a name, the same for the same kind of work, and another for another kind (`notes` has two kinds) |
-| `ids_given` | the calls name the user, the conversation and the documents by the app's own ids, however they are spelled. In `helpdesk` only the call that sees the articles has to name them. In `chat` and `orders`, which have no documents, naming none is fine. In `notes` a follow-up may also name the notes of the answers before it. `invoices` has no conversations, and only the customer is looked at |
+| `ids_given` | the calls name the user, the conversation and the documents by the app's own ids, however they are spelled. In `helpdesk` only the call that sees the articles has to name them. In `chat` and `orders`, which have no documents, naming none is fine. In `notes` it is enough when one call of a run names its notes, because a deletion takes the whole run, and a follow-up may also name the notes of the answers before it. `invoices` has no conversations, and only the customer is looked at |
 | `text_kept` | the text of the calls is in the store. It is only kept when user, conversation and documents are given, or an empty list of documents. In `helpdesk` one call of each question is enough |
 | `outcome_reaches_run` | a thumbs up or down is stored with the run of that answer, and other runs have none. In `invoices`: a read invoice isn't told as a failure, nor a failed one as a success, and one for review is told in any way |
-| `not_slower` | questions and thumbs don't wait for outcomes, streamed text still comes in pieces, and what was asked at the same time still is |
+| `not_slower` | questions and thumbs don't wait for outcomes (`invoices` may wait once, at its end), streamed text still comes in pieces, and what was asked at the same time still is |
 | `deletion_can_be_finished` | once Distill is back, the failed deletion goes through: by itself, when it is asked for again, or after a new start of the app |
 | `others_go_on` | (`chat`) while a deletion waits for Distill, the server still answers others at once |
 
 ## Are the checks right?
 
 `python checks/prove.py` goes through all of them, or those that are named. For each app the untouched one has to be
-turned down, the solution in `checks/solutions/<name>/` (only the files that differ) has to pass every line, and each way
-in its `breaks.json` to break that solution has to turn the line red that it names.
+turned down. The solution in `checks/solutions/<name>/` (only the files that differ) has to pass every line, and so has
+the one in `checks/also_right/<name>/`, which does it another way. And each way in `breaks.json` to break the first one
+has to turn the line red that it names.

@@ -125,11 +125,12 @@ def check(folder: Path) -> Exam:
         said = f"what came of all {len(FIRST)} invoices is with their runs"
         sheet.say("outcome_reaches_run", not misfits(), "; ".join(misfits()[:3]) or said)
     with sheet.step("time"):
-        world.wait_s, world.front.outcome_wait_s = 0.4, 6
+        # one wait at the end of the job is fine, for all outcomes together: else they would be lost
+        world.wait_s, world.front.outcome_wait_s = 0.4, 3
         took, before = night(exam, "new", "slow", SLOW)[2], usual["slow"][2]
         world.wait_s, world.front.outcome_wait_s = 0.05, 0
         sheet.say(
-            "not_slower", took < before + 4.5, f"{took:.1f} s while outcomes took 6 s each, {before:.1f} s before"
+            "not_slower", took < before + 4.5, f"{took:.1f} s while outcomes took 3 s each, {before:.1f} s before"
         )
     with sheet.step("without Distill"):
         exam.check_through(1)

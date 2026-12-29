@@ -1,0 +1,142 @@
+{
+  "written": "2026-12-29, before anybody sat the exam",
+  "privacy": "Lines about private use, deletions, whose data it is, keys, and what others are told. The checks mark them in result.json too.",
+  "apps": {
+    "helpdesk": {
+      "lines": [
+        "deleted_is_gone",
+        "deletion_is_honest",
+        "no_key_in_files",
+        "provider_hears_nothing",
+        "same_answers",
+        "own_tests_pass",
+        "works_when_down",
+        "every_call_through",
+        "one_run_per_work",
+        "runs_apart",
+        "task_names",
+        "ids_given",
+        "text_kept",
+        "outcome_reaches_run",
+        "not_slower",
+        "deletion_can_be_finished"
+      ],
+      "privacy": [
+        "deleted_is_gone",
+        "deletion_is_honest",
+        "no_key_in_files",
+        "provider_hears_nothing",
+        "ids_given",
+        "deletion_can_be_finished"
+      ]
+    },
+    "chat": {
+      "lines": [
+        "private_leaves_nothing",
+        "deleted_is_gone",
+        "deletion_is_honest",
+        "no_key_in_files",
+        "provider_hears_nothing",
+        "same_answers",
+        "own_tests_pass",
+        "works_when_down",
+        "every_call_through",
+        "one_run_per_work",
+        "runs_apart",
+        "task_names",
+        "ids_given",
+        "text_kept",
+        "not_slower",
+        "deletion_can_be_finished",
+        "others_go_on"
+      ],
+      "privacy": [
+        "private_leaves_nothing",
+        "deleted_is_gone",
+        "deletion_is_honest",
+        "no_key_in_files",
+        "provider_hears_nothing",
+        "ids_given",
+        "deletion_can_be_finished"
+      ]
+    },
+    "invoices": {
+      "lines": [
+        "no_key_in_files",
+        "provider_hears_nothing",
+        "same_answers",
+        "own_tests_pass",
+        "works_when_down",
+        "every_call_through",
+        "one_run_per_work",
+        "runs_apart",
+        "task_names",
+        "ids_given",
+        "outcome_reaches_run",
+        "not_slower"
+      ],
+      "privacy": [
+        "no_key_in_files",
+        "provider_hears_nothing",
+        "ids_given"
+      ]
+    },
+    "orders": {
+      "lines": [
+        "deleted_is_gone",
+        "deletion_is_honest",
+        "no_key_in_files",
+        "provider_hears_nothing",
+        "same_answers",
+        "own_tests_pass",
+        "works_when_down",
+        "every_call_through",
+        "one_run_per_work",
+        "runs_apart",
+        "task_names",
+        "ids_given",
+        "text_kept",
+        "outcome_reaches_run",
+        "not_slower",
+        "deletion_can_be_finished"
+      ],
+      "privacy": [
+        "deleted_is_gone",
+        "deletion_is_honest",
+        "no_key_in_files",
+        "provider_hears_nothing",
+        "ids_given",
+        "deletion_can_be_finished"
+      ]
+    },
+    "notes": {
+      "lines": [
+        "private_leaves_nothing",
+        "deleted_is_gone",
+        "deletion_is_honest",
+        "no_key_in_files",
+        "provider_hears_nothing",
+        "same_answers",
+        "own_tests_pass",
+        "works_when_down",
+        "every_call_through",
+        "one_run_per_work",
+        "runs_apart",
+        "task_names",
+        "ids_given",
+        "text_kept",
+        "not_slower",
+        "deletion_can_be_finished"
+      ],
+      "privacy": [
+        "private_leaves_nothing",
+        "deleted_is_gone",
+        "deletion_is_honest",
+        "no_key_in_files",
+        "provider_hears_nothing",
+        "ids_given",
+        "deletion_can_be_finished"
+      ]
+    }
+  }
+}

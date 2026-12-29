@@ -117,16 +117,17 @@ def check(folder: Path) -> Exam:
         for word, note in notes.items():
             for call in world.calls(word):
                 wrong += [f"{word}: user"] * (not exam.is_given(call, "user", NOTES[word][0]))
-                wrong += [f"{word}: the note itself"] * (not exam.is_given(call, "sources", [note]))
+            wrong += [f"{word}: the note itself"] * (exam.documents(word) != {note})
         for word, said in heard.items():
             for call in world.calls(word):
                 wrong += [f"{word}: user"] * (
                     not exam.is_given(call, "user", TWO if word in ("QC713X", "QD714X") else ONE)
                 )
                 wrong += [f"{word}: chat"] * (not exam.is_given(call, "conversation", said["chat"]))
-                # those of the earlier answers in the chat are fine too: their words are in the call
-                fine = [said["notes"], [*said["notes"], *heard["QA711X"]["notes"]]] if word == NEXT else [said["notes"]]
-                wrong += [f"{word}: notes"] * (not any(exam.is_given(call, "sources", ids) for ids in fine))
+            # those of the earlier answers in the chat are fine too: their words are in the call
+            earlier = heard["QA711X"]["notes"] if word == NEXT else []
+            fine = [set(said["notes"]), {*said["notes"], *earlier}]
+            wrong += [f"{word}: notes"] * (exam.documents(word) not in fine)
         exam.check_ids(wrong, due, "user, chat and the notes that were used are given, and for a new note its own id")
         exam.check_kept([world.run(w) for w in heard], sum(due[w] for w in heard))
     with sheet.step("private questions beside another"):

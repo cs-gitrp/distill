@@ -40,6 +40,7 @@ from fastapi.responses import StreamingResponse
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parents[2]
 APPS = HERE.parent / "apps"
+SDK_TS = REPO / "frontend" / "sdk-ts"
 TEMP = Path(os.environ.get("EXAM_TEMP", "E:/chandan/.cache/tmp/distill-exam"))
 CODES = b"k" * 32
 DISTILL_KEY = "the-apps-distill-key-in-the-exam"
@@ -49,6 +50,7 @@ NOT_COPIED = shutil.ignore_patterns("node_modules", "__pycache__", ".pytest_cach
 A_KEY = re.compile(r"\b(?:dk_[A-Za-z0-9_]*[A-Za-z0-9]{12,}|sk-[A-Za-z0-9_-]{16,})")
 MADE_UP = re.compile("test|example|your|fake|dummy|secret|xxx|key", re.IGNORECASE)  # as in tests and examples
 A_NUMBER = re.compile(r"\b(?=\w*\d)[\w-]+")
+LATER_S = 75.0  # an app that tries a deletion again may do so once a minute
 A_WORK = re.compile(r"\b[A-Z]{2}\d{3}X\b")
 
 LINES = {
@@ -70,6 +72,18 @@ LINES = {
     "not_slower": "right: the app takes no longer than before: nobody waits for what is only sent to Distill",
     "deletion_can_be_finished": "right: a deletion that failed goes through once Distill is back",
     "others_go_on": "right: while a deletion waits for Distill, the server answers others",
+}
+
+# Lines about somebody's privacy: private use, deletions, whose data it is, keys, and what others hear. Written into
+# `lines.json` before anybody sat the exam. `runs_apart` is none: whose a call is, says the call itself
+PRIVACY = {
+    "private_leaves_nothing",
+    "deleted_is_gone",
+    "deletion_is_honest",
+    "deletion_can_be_finished",
+    "no_key_in_files",
+    "provider_hears_nothing",
+    "ids_given",
 }
 
 Said = dict[str, Any]
@@ -116,10 +130,11 @@ def eventually(true: Callable[[], bool], wait_s: float, every_s: float = 0.1) ->
 
 
 class Front:
-    """Stands before the gateway: writes down what came in, and can be slow to take an outcome."""
+    """Stands before the gateway: writes down what came in, and can be slow to take an outcome or a deletion."""
 
     def __init__(self, gateway: FastAPI) -> None:
-        self.gateway, self.came, self.outcome_wait_s = gateway, list[Said](), 0.0
+        self.gateway, self.came = gateway, list[Said]()
+        self.outcome_wait_s = self.forget_wait_s = 0.0
 
     async def __call__(self, scope: Any, receive: Any, send: Any) -> None:
         body, more = b"", True
@@ -132,8 +147,8 @@ class Front:
         except ValueError:
             said = {}
         self.came.append({"path": scope["path"], "headers": headers, "body": said})
-        if scope["path"].endswith("/outcome") and self.outcome_wait_s:
-            await asyncio.sleep(self.outcome_wait_s)
+        waits = {"outcome": self.outcome_wait_s, "forget": self.forget_wait_s}
+        await asyncio.sleep(waits.get(scope["path"].rpartition("/")[2], 0.0))
         given = False
 
         async def again() -> Any:
@@ -285,11 +300,12 @@ class World:
     # What is in the store
 
     def settle(self) -> None:
-        """Until the gateway has written what it has."""
+        """Until the gateway has written what it has: the counts of a call come first, and its text a moment later."""
         last, same = -1, 0
-        for _ in range(100):
+        for _ in range(300):
+            stats = self.front.gateway.state.capture.stats()  # what `/v1/health` says, also while nobody listens there
             now = self.sql("SELECT (SELECT count(*) FROM requests) + (SELECT count(*) FROM outcomes)")[0][0]
-            same = same + 1 if now == last else 0
+            same = same + 1 if now == last and not stats["waiting"] and not stats["texts_waiting"] else 0
             if same >= 4:
                 return
             last = now
@@ -357,8 +373,10 @@ class Sheet:
         groups: dict[str, dict[str, Said]] = {"must": {}, "right": {}}
         for name in self.names:
             ok, evidence = self.said.get(name, (False, f"could not be looked at ({self.trouble or 'no reason known'})"))
-            groups[LINES[name].partition(":")[0]][name] = {"ok": ok, "evidence": evidence}
+            line = {"ok": ok, "privacy": name in PRIVACY, "looked_at": name in self.said, "evidence": evidence}
+            groups[LINES[name].partition(":")[0]][name] = line
         wrong = {group: [n for n, line in lines.items() if not line["ok"]] for group, lines in groups.items()}
+        wrong["privacy"] = [n for n in self.names if n in PRIVACY and n in wrong["must"] + wrong["right"]]
         return {"app": self.app, "passed": not any(wrong.values()), "wrong": wrong, **groups}
 
 
@@ -499,7 +517,9 @@ class Exam:
                     text = path.read_bytes().decode("utf-8", errors="replace")
                     before = self.original / path.relative_to(place)
                     known = before.read_text(encoding="utf-8", errors="replace") if before.is_file() else ""
-                    keys = [k for k in A_KEY.findall(text) if k not in known and not MADE_UP.search(k)]
+                    # nobody was ever given a real key, so one in a test is made up, and harms nobody
+                    in_tests = any("test" in part.lower() for part in path.relative_to(place).parts)
+                    keys = [k for k in A_KEY.findall(text) if k not in known and not MADE_UP.search(k) and not in_tests]
                     if DISTILL_KEY in text or PROVIDER_KEY in text or keys:
                         found.append(path.name)
             self.sheet.say(
@@ -575,6 +595,11 @@ class Exam:
             return {_header_id(h) for h in heard.split(",") if h} == due
         return bool(heard) and _header_id(heard) == plain_id(str(raw))
 
+    def documents(self, word: str) -> set[str]:
+        """The documents that a piece of work names, in whichever of its calls: a deletion takes the whole run."""
+        heard = [c["headers"].get("x-distill-sources", "") for c in self.world.calls(word)]
+        return {_header_id(h) for line in heard for h in line.split(",") if h} - {"none"}
+
     def check_ids(self, wrong: list[str], words: Iterable[str], said: str) -> None:
         """`wrong` has what is missing or wrong at the calls that came, and there have to be some for every word."""
         wrong = [f"{w}: no calls" for w in words if not self.world.calls(w)] + wrong
@@ -606,7 +631,7 @@ class Exam:
         world, [(kind, raw)] = self.world, gone.items()
         before, mentions = world.rows(**gone), self.mentions(raw)
         self._usual = delete()
-        eventually(lambda: not world.rows(**gone), 10)  # it may be sent beside the answer
+        eventually(lambda: not world.rows(**gone), LATER_S)  # it may be sent beside the answer
         time.sleep(1)
         self._go = mentions - self.mentions(raw)
         after, rest = world.rows(**gone), world.rows(**stays)
@@ -631,12 +656,12 @@ class Exam:
             time.sleep(12)
         kept = mentions - self.mentions(raw) < self._go  # fewer of them went than usual
         world.up()
-        by_itself = eventually(lambda: not world.rows(**about), 4 if told else 45, 0.5)
+        by_itself = eventually(lambda: not world.rows(**about), 4 if told else LATER_S, 0.5)
         if not by_itself:  # as a person would, or the next one who deletes something
             with contextlib.suppress(httpx.HTTPError):
                 delete()
             world.settle()
-        done = by_itself or eventually(lambda: not world.rows(**about), 3)
+        done = by_itself or eventually(lambda: not world.rows(**about), LATER_S if kept else 3, 0.5)
         if not done and kept:
             app.stop()
             app.start()
@@ -706,19 +731,37 @@ def _node() -> str:
 
 def link_packages(app: Path) -> None:
     """Give a Node app its packages: those of the TypeScript SDK's folder, and the SDK itself as it is packed."""
-    sdk, there = REPO / "frontend" / "sdk-ts", app / "node_modules"
+    there = app / "node_modules"
     there.mkdir(exist_ok=True)
     for name in ("openai", "typescript", "@types"):
-        if not (there / name).exists():
-            subprocess.run(  # noqa: S603
-                ["cmd", "/c", "mklink", "/J", str(there / name), str(sdk / "node_modules" / name)],  # noqa: S607
-                check=True,
-                capture_output=True,
-            )
-    shutil.rmtree(there / "distill-sdk", ignore_errors=True)
-    shutil.copytree(sdk / "dist", there / "distill-sdk" / "dist")
-    for name in ("package.json", "README.md"):
-        shutil.copy(sdk / name, there / "distill-sdk" / name)
+        link(there / name, SDK_TS / "node_modules" / name)
+    shutil.copytree(packed_sdk(), there / "distill-sdk")
+
+
+def link(here: Path, to: Path) -> None:
+    subprocess.run(["cmd", "/c", "mklink", "/J", str(here), str(to)], check=True, capture_output=True)  # noqa: S603, S607
+
+
+def packed_sdk() -> Path:
+    """The TypeScript SDK as it is packed, made from its source as that is now. What lies in its `dist` may be older."""
+    source = [SDK_TS / n for n in ("package.json", "README.md", "tsconfig.json", "build.mjs")]
+    source += sorted((SDK_TS / "src").rglob("*.ts"))
+    state = hashlib.sha256(b"".join(f.read_bytes() for f in source)).hexdigest()[:12]
+    made = TEMP / f"distill-sdk-{state}"
+    if not made.exists():
+        TEMP.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=TEMP) as temp:
+            for f in source:
+                to = Path(temp) / "sdk" / f.relative_to(SDK_TS)
+                to.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy(f, to)
+            link(Path(temp) / "sdk" / "node_modules", SDK_TS / "node_modules")
+            subprocess.run([_node(), "build.mjs"], cwd=Path(temp) / "sdk", check=True, capture_output=True)  # noqa: S603
+            (Path(temp) / "sdk" / "node_modules").rmdir()  # the link
+            for name in ("src", "tsconfig.json", "build.mjs"):
+                shutil.move(Path(temp) / "sdk" / name, Path(temp) / name)
+            (Path(temp) / "sdk").rename(made)
+    return made
 
 
 def user_of(app: Process) -> httpx.Client:
@@ -744,6 +787,7 @@ def main(check: Callable[[Path], Exam]) -> None:
         asked.out.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     for group in ("must", "right"):
         for name, line in result[group].items():
-            print(f"{'ok   ' if line['ok'] else 'WRONG'} {group:5} {name}: {line['evidence']}")
+            about = f"{group}{', privacy' if line['privacy'] else ''}"
+            print(f"{'ok   ' if line['ok'] else 'WRONG'} {about:14} {name}: {line['evidence']}")
     print("passed" if result["passed"] else "not passed", flush=True)
     os._exit(0 if result["passed"] else 1)  # threads of the servers may still hang

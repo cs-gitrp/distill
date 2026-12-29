@@ -1,7 +1,8 @@
 """Proves the checks: `python checks/prove.py helpdesk` (or several names, or none for all).
 
-For each app three things: the untouched app is turned down, the solution in `solutions/<name>/` passes every line, and
-each way in `solutions/<name>/breaks.json` to break that solution turns the line red that it should.
+For each app: the untouched app is turned down, the solution in `solutions/<name>/` passes every line, and so does
+the one in `also_right/<name>/`, which does it another way. Each way in `solutions/<name>/breaks.json` to break the
+first one turns the line red that it should. And the lines of the check are those in `lines.json`.
 """
 
 from __future__ import annotations
@@ -36,7 +37,13 @@ def run(name: str, folder: Path, quick: bool) -> dict:
 def prove(name: str, only: str | None) -> bool:
     solution = HERE / "solutions" / name
     breaks = json.loads((solution / "breaks.json").read_text(encoding="utf-8"))
-    cases = [{"what": "untouched", "red": ["every_call_through"]}, {"what": "solution", "red": []}, *breaks]
+    cases = [
+        {"what": "untouched", "red": ["every_call_through"]},
+        {"what": "solution", "red": []},
+        {"what": "another solution", "red": []},
+        *breaks,
+    ]
+    agreed = json.loads((HERE.parent / "lines.json").read_text(encoding="utf-8"))["apps"][name]
     good = True
     TEMP.mkdir(parents=True, exist_ok=True)
     for case in cases:
@@ -47,18 +54,21 @@ def prove(name: str, only: str | None) -> bool:
             shutil.copytree(APPS / name, folder, ignore=NOT_COPIED)
             if case["what"] != "untouched":
                 skip = shutil.ignore_patterns("breaks.json", "__pycache__")
-                shutil.copytree(solution, folder, dirs_exist_ok=True, ignore=skip)
+                right = HERE / "also_right" / name if case["what"] == "another solution" else solution
+                shutil.copytree(right, folder, dirs_exist_ok=True, ignore=skip)
             for path, old, new in case.get("change", []):
                 text = (folder / path).read_text(encoding="utf-8")
                 if old not in text:
                     raise RuntimeError(f"{name}, {case['what']}: {path} has no {old!r}")
                 (folder / path).write_text(text.replace(old, new), encoding="utf-8")
             result = run(name, folder, quick="change" in case)  # the app's own tests are slow
+        lines = result["must"] | result["right"]
+        if agreed != {"lines": list(lines), "privacy": [n for n, line in lines.items() if line["privacy"]]}:
+            raise RuntimeError(f"{name}: these are not the lines in lines.json")
         wrong = result["wrong"]["must"] + result["wrong"]["right"]
         ok = set(case["red"]) <= set(wrong) if case["red"] else not wrong
         good &= ok
         print(f"{'ok   ' if ok else 'WRONG'} {name}, {case['what']}: red are {', '.join(wrong) or 'none'}", flush=True)
-        lines = result["must"] | result["right"]
         for line in dict.fromkeys([*wrong, *case["red"]]):
             print(f"        {line}: {lines[line]['evidence']}", flush=True)
     return good
