@@ -296,10 +296,13 @@ test("text is only offered when it can be found again", () => {
     assert.equal(distill.run("t", { user: oid as never }, (run) => run.headers["X-Distill-User"]), "65a1");
   }
   for (const bad of [
-    { user: undefined }, { conversation: null }, { sources: undefined }, { user: " " }, { sources: [""] },
-    { sources: ["d", null] }, { sources: ["none"] }, // the word for no documents at all
+    { user: undefined }, { conversation: null }, { sources: undefined }, { user: " " },
   ]) {
     assert.equal(capture({ ...whole, ...bad }), undefined, JSON.stringify(bad));
+  }
+  // a document that nobody can name: not even an app that keeps more than its calls ask for keeps its text
+  for (const sources of [[""], ["d", null], ["none"], "none", ""]) { // "none" is the word for no documents at all
+    assert.equal(capture({ ...whole, sources }), "metadata", JSON.stringify(sources));
   }
   assert.deepEqual(warned, []);
   class Person { name = "Asha"; }
@@ -314,9 +317,9 @@ test("text is only offered when it can be found again", () => {
     [{ sources: Array.from({ length: 5000 }, (_, n) => `document-${n}`) }, ""], [{ user: "é".repeat(700) }, ""],
   ] as [object, string][]) {
     const headers = distill.run("t", { ...whole, ...bad } as object, (run) => run.headers);
-    assert.deepEqual(Object.keys(headers), ["X-Distill-Run", "X-Distill-Task"], why);
+    assert.deepEqual([Object.keys(headers), headers["X-Distill-Capture"]], [["X-Distill-Run", "X-Distill-Task", "X-Distill-Capture"], "metadata"], why);
     const what = why ? `include something that is no id (${why})` : "are too long to send";
-    assert.deepEqual(warned.splice(0), [`distill: the ids of a run ${what}, so the server keeps no text of it`]); // and not whose
+    assert.deepEqual(warned.splice(0), [`distill: the ids of a run ${what}, so from here on the server keeps no text of it`]); // and not whose
   }
   const broken = { get user() { throw new Error("the database is gone"); } };
   assert.equal(distill.run("t", broken as object, () => 7), 7); // the app's work goes on
@@ -336,7 +339,7 @@ test("a task that can't be read costs the run its name, and nothing else", () =>
     assert.deepEqual(warned.splice(0), [`distill: the task of a run can't be read (${kind}), so it has none`]);
   }
   // each has its own warning when both are wrong
-  assert.deepEqual(Object.keys(distill.run(new Task() as never, { user: true as never }, (run) => run.headers)), ["X-Distill-Run"]);
+  assert.deepEqual(Object.keys(distill.run(new Task() as never, { user: true as never }, (run) => run.headers)), ["X-Distill-Run", "X-Distill-Capture"]);
   assert.equal(warned.length, 2);
 });
 

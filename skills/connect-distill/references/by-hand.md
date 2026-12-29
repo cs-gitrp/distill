@@ -19,6 +19,10 @@ Distill speaks the OpenAI API. Change the address and the key, and add headers. 
 
 - **Text is kept only with `content` and all three of user, conversation and sources**, so that a deletion can find it.
   Leave out what you don't know, and don't say `content` then.
+- **Documents that are found on the way:** the calls before go without `X-Distill-Sources` and `content`. Every call from
+  the one that reads them on names all that were found until then.
+- **A document without an id,** or more ids than fit (some 4,000 letters in all): say `metadata`, and stay with it for the rest
+  of that piece of work.
 - Send them to Distill only. When the app calls the provider by itself, or follows a redirect to another host, leave them out:
   whose conversation it is, is nobody else's business.
 

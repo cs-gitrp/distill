@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import sys
+import threading
 import uuid
 from collections.abc import (
     AsyncGenerator,
@@ -18,7 +19,7 @@ from collections.abc import (
     Mapping,
 )
 from contextvars import ContextVar, Token
-from dataclasses import dataclass, is_dataclass
+from dataclasses import dataclass, is_dataclass, replace
 from numbers import Integral, Real
 from types import FrameType, TracebackType
 from typing import TYPE_CHECKING, Any, Self, overload
@@ -63,7 +64,7 @@ class Run:
         task: str,
         user: object,
         conversation: object,
-        sources: object,
+        sources: Iterable[object] | str | int | uuid.UUID | None,
         private: bool,
     ) -> None:
         outer = around()
@@ -71,24 +72,56 @@ class Run:
         self.id = (PRIVATE if self.private else "") + uuid.uuid4().hex
         self.of = distill
         self._open: list[tuple[FrameType, Inside, Token[Inside | None]]] = []  # every `with` that isn't left yet
-        said = {"X-Distill-Run": self.id}
+        self._name = {"X-Distill-Run": self.id}
         try:
-            said["X-Distill-Task"] = _shown(str(task))
+            self._name["X-Distill-Task"] = _shown(str(task))
         except Exception:
             warn(f"the task of a run can't be read ({type(task).__name__}), so it has none")
+        self._naming = threading.Lock()
+        self._whose: Whose | None = Whose()  # None once an id of it can't be read
         try:
-            said |= _whose(user, conversation, sources)
+            self._whose = Whose(id_of("user", user), id_of("conversation", conversation))
+            self._say(self._whose.headers())
         except Exception as e:
-            why = e if isinstance(e, NoIds) else f"they can't be read ({type(e).__name__})"
-            warn(f"the ids of a run are not sent, so the server keeps no text of it: {why}")
-        if self.private:
-            said["X-Distill-Capture"] = "off"
-        self._headers = {} if distill.off else said  # then a call with these goes to the provider
+            self._keep_no_text(e)
+        if sources is not None:
+            self.add_sources(sources)
+
+    def add_sources(self, sources: Iterable[object] | str | int | uuid.UUID) -> None:
+        """Documents that were found during the run: say them before the call that reads them. Every call from here on
+        names them, and those that the run named before. An empty list says that none was used until now.
+
+        It changes nothing about the calls before it. If the run hadn't named any sources by then, the server keeps
+        counts of those calls and no text. A run inside this one names its own sources."""
+        try:
+            more = _documents(sources)  # without the lock: the app's own code may run in here, and wait for a thread
+            with self._naming:
+                if self._whose:
+                    whose = self._whose.reading(more)
+                    self._say(whose.headers())
+                    self._whose = whose
+        except Exception as e:
+            self._keep_no_text(e)
+
+    def _keep_no_text(self, trouble: Exception) -> None:
+        """For good: nobody can say any more what is in the later calls."""
+        with self._naming:
+            known, self._whose = self._whose, None
+            self._say({"X-Distill-Capture": "metadata"})
+        if known:
+            why = trouble if isinstance(trouble, NoIds) else f"they can't be read ({type(trouble).__name__})"
+            warn(f"the ids of a run are not sent, so from here on the server keeps no text of it: {why}")
+
+    def _say(self, whose: dict[str, str]) -> None:
+        """All headers at once, as other threads may be reading them. With Distill off there are none, because then a
+        call with them goes to the provider."""
+        private = {"X-Distill-Capture": "off"} if self.private else {}
+        self._headers = {} if self.of.off else self._name | whose | private
 
     @property
     def headers(self) -> dict[str, str]:
         """For a client that isn't attached: `extra_headers=run.headers`, or `default_headers` for a client that lives
-        as long as the run."""
+        as long as the run. They don't change by themselves, so take them again after `add_sources`."""
         return dict(self._headers)
 
     def outcome(
@@ -227,14 +260,28 @@ class NoIds(ValueError):
     """What is wrong with the ids of a run, without any of their letters."""
 
 
-def _whose(user: object, conversation: object, sources: object) -> dict[str, str]:
-    """The headers that let a deletion find the text again. Without all three of them no text is offered."""
-    documents, all_named = _sources(sources)
-    whose = {"User": id_of("user", user), "Conversation": id_of("conversation", conversation), "Sources": documents}
-    if sum(map(len, whose.values())) > MOST_IDS:
-        raise NoIds("they are too long")
-    said = {f"X-Distill-{name}": value for name, value in whose.items() if value}
-    return said | ({"X-Distill-Capture": "content"} if all_named and all(whose.values()) else {})
+@dataclass(frozen=True, slots=True)
+class Whose:
+    """What a run is about, each id written as a header carries it."""
+
+    user: str = ""
+    conversation: str = ""
+    documents: tuple[str, ...] | None = None  # None as long as the app hasn't said
+
+    def reading(self, more: Iterable[str]) -> Whose:
+        return replace(self, documents=tuple(dict.fromkeys((*(self.documents or ()), *more))))
+
+    def headers(self) -> dict[str, str]:
+        """What lets a deletion find the text again. Without all three of them no text is offered."""
+        listed = ",".join(filter(None, self.documents or ())) if self.documents != () else "none"
+        whose = {"User": self.user, "Conversation": self.conversation, "Sources": listed}
+        if sum(map(len, whose.values())) > MOST_IDS:
+            raise NoIds("they are too long")
+        said = {f"X-Distill-{name}": value for name, value in whose.items() if value}
+        # "none" is the word for no documents, so a deletion can't name one that is called that, or one without an id
+        if {"", "none"} & set(self.documents or ()):
+            return said | {"X-Distill-Capture": "metadata"}
+        return said | ({"X-Distill-Capture": "content"} if all(whose.values()) else {})
 
 
 def id_of(name: str, raw: object) -> str:
@@ -253,14 +300,9 @@ def id_of(name: str, raw: object) -> str:
     raise NoIds(f"`{name}` is no id ({type(raw).__name__})")
 
 
-def _sources(raw: Any) -> tuple[str, bool]:
-    """As a header carries them, and whether a deletion could find the text by every one of them. "none" is the word for
-    no documents, so one that is called that can't be named."""
-    if raw is None:
-        return "", False
+def _documents(raw: Any) -> list[str]:
     one = isinstance(raw, str | bytes | bytearray | Mapping) or not isinstance(raw, Iterable)
-    ids = [id_of("sources", s) for s in ([raw] if one else raw)]  # one id on its own, not its letters
-    return (",".join(filter(None, ids)), not {"", "none"} & set(ids)) if ids else ("none", True)
+    return [id_of("sources", s) for s in ([raw] if one else raw)]  # one id on its own, not its letters
 
 
 def _shown(name: str) -> str:

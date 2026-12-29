@@ -25,6 +25,12 @@ _away: dict[str, float] = {}  # Distill's address, and when to try it again. Som
 _lock = threading.Lock()
 
 
+def is_away(ours: str) -> bool:
+    """Whether a call found out in the last half minute that nobody answers at this address."""
+    with _lock:
+        return now() < _away.get(ours, 0.0)
+
+
 @dataclass(frozen=True, slots=True)
 class Fallback:
     """The model provider's own address, as an OpenAI client takes it ("https://api.openai.com/v1"), and its key."""

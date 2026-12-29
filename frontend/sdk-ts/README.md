@@ -50,8 +50,37 @@ export async function answer(user: string, chat: string, question: string) {
 ```
 
 `user`, `conversation` and `sources` (the ids of the documents that were used, `[]` for none) let a deletion find the text
-again. Without one of them Distill keeps counts only. With `private: true` it keeps nothing. An id is a text or a whole number
-(`String(id)` makes one of an object). With anything else, such as a forgotten `await`, there is a warning and no text is kept.
+again. Without one of them Distill keeps counts only, unless your app is set up there to keep more. With `private: true` it keeps
+nothing. An id is a text or a whole number (`String(id)` makes one of an object). With anything else, such as a forgotten
+`await`, there is a warning and no text is kept.
+
+## Documents that are found on the way
+
+Leave `sources` out, and say them as soon as you have them, **before the call that reads them**:
+
+```ts
+// search.ts
+import { distill, openai } from "./distill.js";
+
+async function ask(content: string) {
+  const reply = await openai.chat.completions.create({ model: "llama-3.3-70b-versatile", messages: [{ role: "user", content }] });
+  return reply.choices[0]?.message.content ?? "";
+}
+
+export async function answerFrom(documents: Map<string, string>, user: string, chat: string, question: string) {
+  return distill.run("search", { user, conversation: chat }, async (run) => {
+    const word = await ask(`The one word to search for: ${question}`);
+    const found = [...documents].filter(([, text]) => text.includes(word));
+    run.addSources(found.map(([name]) => name));
+    return ask([question, ...found.map(([, text]) => text)].join("\n\n"));
+  });
+}
+```
+
+- The calls before it went out without sources, so Distill keeps counts of those. When you know that they hold nothing of a
+  document, not even in earlier answers that are sent along, begin with `sources: []`, and their text is kept too.
+- Say it as often as you like: the documents add up. An empty list means that none was used until now.
+- A run inside a run names its own.
 
 ## When Distill can't be reached
 
@@ -109,7 +138,8 @@ export async function deleteAccount(user: string) {
 }
 ```
 
-It is the one thing here that throws: with `NotForgotten` nobody said that it happened, so keep the id and ask again later.
+It is the one thing here that throws: with `NotForgotten` nobody said that it happened, so keep the id and ask again later. It
+tries three times, and only once when a call has just found Distill away. After 30 seconds (its second argument) it gives up.
 
 ## Streaming
 
@@ -164,9 +194,11 @@ export function chat(user: string, conversation: string, prompt: string) {
 - **A stream of Node** (`Readable.from`), a stream of `type: "bytes"`, a class made from `Response` or `ReadableStream`, such
   as `NextResponse`, a `Response` made of a generator without `ReadableStream.from`, or a generator inside another object.
   Give back the generator itself, as above, and make the rest of it outside.
-- **A queue, an event, or a client without a `fetch` option.** Give the call the run's headers, as below.
+- **A queue, an event, or a client without a `fetch` option.** Give the call the run's headers, as below. They are what the
+  run knows at that moment, so take them again after `addSources`.
 
-**A private run doesn't reach there either:** a call without its headers is recorded like any other.
+**A private run doesn't reach there either:** a call without its headers is recorded like any other. The first model call through
+`distill.fetch` that belongs to no run is a warning.
 
 ```ts
 // by-hand.ts

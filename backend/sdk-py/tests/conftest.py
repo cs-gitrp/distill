@@ -1,14 +1,31 @@
 """Real servers on this machine, and what the SDK says when something goes wrong."""
 
 import contextlib
+import itertools
+import json
 import socket
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from types import SimpleNamespace
 
 import httpx
 import httpx2
 import pytest
+import uvicorn
+from distill_control.server import build
+from distill_core.events import Keep
+from distill_gateway.config import App, Settings, key_digest
+from distill_sdk import client
+from fastapi import FastAPI, Request
+from fastapi.responses import StreamingResponse
+
+
+@pytest.fixture(autouse=True)
+def alone(monkeypatch):
+    """That a call belongs to no run is said once in a program. Here it has been said, as most tests are about something
+    else."""
+    monkeypatch.setattr(client, "_alone", itertools.count(1))
 
 
 class Server:
@@ -141,3 +158,52 @@ ANSWER = {
     "id": "x", "object": "chat.completion", "created": 1, "model": "big",
     "choices": [{"index": 0, "message": {"role": "assistant", "content": "ok"}, "finish_reason": "stop"}],
 }  # fmt: skip
+
+
+@pytest.fixture
+def gateway(tmp_path):
+    """The real server with its store, which keeps text, and a made-up model behind it that says what it was told."""
+    model, started = FastAPI(), []
+
+    @model.post("/v1/chat/completions")
+    async def answer(request: Request):
+        said = await request.json()
+        text, choice = f"You said: {said['messages'][-1]['content']}", ANSWER["choices"][0]
+        if not said.get("stream"):
+            return ANSWER | {"choices": [choice | {"message": {"role": "assistant", "content": text}}]}
+        deltas = [({"content": f"{word} "}, None) for word in text.split()] + [({}, "stop")]
+        chunks = [
+            ANSWER | {"object": "chat.completion.chunk", "choices": [{"index": 0, "delta": d, "finish_reason": why}]}
+            for d, why in deltas
+        ]
+        lines = [f"data: {json.dumps(chunk)}\n\n" for chunk in chunks]
+        return StreamingResponse(iter([*lines, "data: [DONE]\n\n"]), media_type="text/event-stream")
+
+    def start(app):
+        server = uvicorn.Server(uvicorn.Config(app, port=0, log_level="error"))
+        started.append((server, threading.Thread(target=server.run, daemon=True)))
+        started[-1][1].start()
+        while not server.started:
+            time.sleep(0.01)
+        return f"http://127.0.0.1:{server.servers[0].sockets[0].getsockname()[1]}"
+
+    def ask(path):
+        r = httpx.get(f"{url}/v1/runs{path}", headers={"Authorization": "Bearer rk"})
+        return r.json() if r.status_code == 200 else {"calls": []}
+
+    def calls(run, n):
+        """What is recorded of a run, once so many calls of it are there: how many documents each names, and whether
+        its text was kept. Sorted, because quick calls begin in the same tick of the clock."""
+        end = time.monotonic() + 10
+        while len(found := ask(f"/{run}")["calls"]) != n and time.monotonic() < end:
+            time.sleep(0.05)
+        return sorted((c["said"]["documents"], c["request"] is not None) for c in found)
+
+    provider = f"{start(model)}/v1"
+    apps = Settings({key_digest("dk"): App("t", "a", provider, "up", Keep.CONTENT)}, b"k" * 32)
+    readers = Settings({key_digest("rk"): App("t", "a", "", "")}, b"")
+    url = start(build(apps, str(tmp_path / "t.duckdb"), lambda text: [], readers=readers))
+    yield SimpleNamespace(url=url, provider=provider, calls=calls, runs=lambda: ask("")["runs"])
+    for server, thread in reversed(started):
+        server.should_exit = True
+        thread.join(10)

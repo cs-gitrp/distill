@@ -1,6 +1,6 @@
 /** Distill down is not the app down: while nobody answers there, calls to the model go straight to its provider. */
 
-import { ASTRAY, type Asked, type Fetch, FOR_ONE, isOurs, keep, nameOf, OURS } from "./fetch.js";
+import { ASTRAY, type Asked, type Fetch, FOR_ONE, isOurs, keep, nameOf, OURS, pathOf } from "./fetch.js";
 
 /** The model provider's own address, such as `https://api.openai.com/v1`, and the app's own key there. */
 export interface Provider {
@@ -11,10 +11,15 @@ export interface Provider {
 const AWAY_MS = 30_000; // so long nobody asks Distill again
 const NOBODY = [502, 503, 504]; // what a server in front of Distill says when Distill doesn't answer it
 // Orders to Distill itself. No provider should hear whose text is to be deleted
-const OWN = /^\/(runs|forget|ingest|registry|deletions|learned-from|board|slices|health)(\/|$)/;
+export const OWN = /^\/(runs|forget|ingest|registry|deletions|learned-from|board|slices|health)(\/|$)/;
 
 /** Distill's address, and when to try it again. For all objects together, as some apps make one for each request. */
 const away = new Map<string, number>();
+
+/** Whether a call found out in the last half minute that nobody answers there. */
+export function isAway(baseURL: string): boolean {
+  return Date.now() < (away.get(baseURL) ?? 0);
+}
 
 export class Fallback {
   readonly #to: string = "";
@@ -41,7 +46,7 @@ export class Fallback {
 
   /** The answer of Distill, or of the provider when there was none. */
   async send(asked: Asked, toDistill: () => Promise<Response>): Promise<Response> {
-    const path = asked.url.pathname.slice(new URL(this.#ours).pathname.length);
+    const path = pathOf(asked.url, this.root);
     if (!isOurs(asked.url, this.root) || OWN.test(path)) return toDistill();
     const until = away.get(this.#ours);
     if (until !== undefined && Date.now() < until) return this.#direct(asked, path);

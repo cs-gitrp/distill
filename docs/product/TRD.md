@@ -500,8 +500,13 @@ only. They keep the same rules:
 - **What isn't followed isn't private either.** The calls in there are recorded like any other. The docs of both say so.
 - **Names** (the user, the chat, the documents) go to Distill's own address only, never along with a redirect, and never
   over plain http when Distill's address is https. An id is a text or a whole number (in Python also a UUID or an object
-  with a `__str__` of its own). With anything else, such as a forgotten `await`, the run is sent without ids, so the
-  server keeps no text.
+  with a `__str__` of its own). With anything else, such as a forgotten `await`, the run is sent without ids. Then, and
+  with a document that has no id, it also says `metadata`, so the server keeps no text, whatever the app is set up for.
+- **Documents found during a run** (`run.add_sources(…)`, `run.addSources(…)`) are named by every call from there on, and
+  they add up; an empty list says that none was used until now. The calls before stay as they were sent: without sources
+  they are counts. In a run that has named some, or none, a document has to be named before the call that reads it: named
+  later, that call's text can't be found by it, and the SDK can't know. A run inside another names its own. What can't be
+  named keeps text out of the rest of the run, whatever is added later.
 - **When Distill can't be reached, calls to the model fail,** because they go through it. An app can give a `fallback`, its
   provider's address and its own key there. Then a call that got no answer (no connection, or a 502, 503 or 504 that
   Distill didn't write) goes straight to the provider, and so does everything in the next 30 seconds. After that one call
@@ -517,13 +522,16 @@ only. They keep the same rules:
   `waitUntil`, for servers that stop when the answer is out.
 - **A deletion** (`distill.forget(user=…)`, or `conversation=` or `source=`; `distill.forget({ user })`) goes to `/v1/forget`
   with the id spelled as the runs spelled it. It is the one thing that raises: when nobody said that it happened
-  (`NotForgotten`), the app has to ask again.
+  (`NotForgotten`), the app has to ask again. It asks up to three times within 30 seconds, and once when a call found
+  Distill away in the last half minute. Async Python code has `aforget`, which waits in a thread.
+- **A call outside every run** is recorded like any other, also when it was meant to be private. The first one in a
+  process is a warning, unless the call says itself what it belongs to.
 - **A redirect** of an outcome or a deletion is followed only from http to https on the same host, with the same path.
 - The TypeScript one refuses to run in a browser, where anyone could read the key.
 - **A history:** `python -m distill_sdk import FILE` brings one in, `… langfuse EXPORT` turns a Langfuse export into one
   (§7.21).
 
-**Planned:** documents found while a run is going on, and:
+**Planned:**
 
 - `run.tool(name, args, result)` records in-process tool calls that never pass through the gateway.
 - Emits OTel spans with GenAI semantic conventions (still "Development" status: pin the semconv version, map

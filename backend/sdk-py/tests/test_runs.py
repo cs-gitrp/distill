@@ -490,7 +490,7 @@ def test_what_is_no_id_leaves_the_run_without_ids(warned, given, name):
     whole = {"user": "u", "conversation": "c", "sources": ["d"]}
     whole |= {"sources": ["d", given]} if name == "one of the sources" else {name: given}
     run = DISTILL.run("support", **whole)
-    assert run.headers == {"X-Distill-Run": run.id, "X-Distill-Task": "support"}
+    assert run.headers == {"X-Distill-Run": run.id, "X-Distill-Task": "support", "X-Distill-Capture": "metadata"}
     (said,) = warned()
     assert type(given).__name__ in said and f"`{name.split()[-1]}`" in said and "asha" not in said
 

@@ -2,6 +2,8 @@
 
 import asyncio
 import contextvars
+import itertools
+import logging
 import subprocess
 import sys
 import threading
@@ -9,7 +11,7 @@ import threading
 import httpx
 import httpx2
 import pytest
-from distill_sdk import Distill, Fallback
+from distill_sdk import Distill, Fallback, client
 from openai import AsyncOpenAI, DefaultAsyncHttpxClient, DefaultHttpxClient, OpenAI
 
 DISTILL = Distill("https://distill.example.com/", "dk")
@@ -187,9 +189,10 @@ def test_text_is_only_offered_when_it_can_be_found_again():
     assert capture(**whole) == capture(**whole | {"sources": []}) == "content"
     for name in whole:
         assert capture(**whole | {name: None}) is None
-    assert capture(**whole | {"user": " "}) is None and capture(**whole | {"sources": [""]}) is None
-    for odd in (["none"], ["none", "d1"], ["d1", None], ["d1", ""], "none"):  # the text of a document nobody can name
-        assert capture(**whole | {"sources": odd}) is None
+    assert capture(**whole | {"user": " "}) is None
+    # the text of a document that nobody can name: not even an app that keeps more than its calls ask for keeps that
+    for odd in ([""], ["none"], ["none", "d1"], ["d1", None], ["d1", ""], "none"):
+        assert capture(**whole | {"sources": odd}) == "metadata"
     assert DISTILL.run("t", sources=[]).headers["X-Distill-Sources"] == "none"
     assert DISTILL.run("t", sources="doc-1").headers["X-Distill-Sources"] == "doc-1"  # one id, not five letters
 
@@ -208,7 +211,7 @@ def test_no_name_can_break_the_apps_call(server, odd):
     _, headers, _ = server.asked[0]
     assert "X-Evil" not in headers and sum(map(len, headers.values())) < 6_000
     if "sources" in odd:  # they can't all be named, so the text could not be found again
-        assert "X-Distill-Capture" not in run.headers
+        assert run.headers["X-Distill-Capture"] == "metadata"
 
 
 def test_the_sdk_needs_nothing_else_of_distills():
@@ -234,6 +237,7 @@ def test_without_an_address_it_is_off_and_the_same_code_calls_the_provider(lib, 
     distill.flush()
     distill.close()
     assert distill.forget(user="asha") == 0 and "a deletion was not sent" in warned()[-1]
+    assert asyncio.run(distill.aforget(user="asha")) == 0 and warned()[-1] == warned()[-2]
 
 
 def test_without_an_address_and_without_a_provider_nothing_could_be_called():
@@ -260,3 +264,64 @@ def test_what_a_call_says_of_itself_stands_and_the_run_adds_the_rest(seen, lib, 
     assert (step["x-distill-task"], step["x-distill-run"], step["x-distill-capture"]) == ("rewrite", run.id, "content")
     assert (quiet["x-distill-task"], quiet["x-distill-run"], quiet["x-distill-capture"]) == ("support", run.id, "off")
     assert private.get_list("x-distill-capture") == ["off"]
+
+
+# a call outside every run
+
+
+@pytest.fixture
+def afresh(monkeypatch):
+    monkeypatch.setattr(client, "_alone", itertools.count())
+
+
+def test_a_call_that_belongs_to_no_run_is_said_once(afresh, lib, world, seen, warned):
+    def ask():
+        http.post(f"{DISTILL.base_url}/chat/completions", json=SAID)
+
+    http = DISTILL.attach(lib.Client(transport=world))
+    with DISTILL.run("t", private=True):
+        ask()
+        assert not warned()
+        thread = threading.Thread(target=ask)  # which doesn't take the run along
+        thread.start()
+        thread.join()
+    ask()
+    Distill("https://other.example.com", "dk").attach(http).post("https://other.example.com/v1/responses")
+    (said,) = warned()
+    assert "belongs to no run" in said and "private" in said and "run.headers" in said
+    assert [r.headers.get("x-distill-capture") for r in seen] == ["off", None, None, None]
+
+
+def test_an_async_client_says_it_too(afresh, lib, world, warned):
+    async def go():
+        async with DISTILL.attach(lib.AsyncClient(transport=world)) as http:
+            for _ in range(2):
+                await http.post(f"{DISTILL.base_url}/embeddings", json={})
+
+    asyncio.run(go())
+    assert len(warned()) == 1
+
+
+def test_what_says_whose_it_is_or_asks_no_model_is_no_reason_to_warn(afresh, lib, world, seen, warned):
+    http = DISTILL.attach(lib.Client(transport=world))
+    url = f"{DISTILL.base_url}/chat/completions"
+    http.post(url, headers=DISTILL.run("t").headers)
+    http.post(url, headers={"X-Distill-Run": "by-hand"})
+    http.post(url, headers={"x-distill-task": "by-hand"})
+    http.post(url, headers={"X-Distill-Capture": "off"})
+    http.get(f"{DISTILL.base_url}/models")
+    for path in ("forget", "runs/r/outcome", "ingest/jsonl"):
+        http.post(f"{DISTILL.base_url}/{path}")
+    http.post("https://api.example.com/v1/chat/completions")
+    off = Distill(None, None, fallback=Fallback("https://api.example.com/v1", "sk"))
+    off.attach(lib.Client(transport=world)).post(f"{off.base_url}/chat/completions")
+    assert len(seen) == 10 and not [w for w in warned() if "no run" in w]
+
+
+def test_a_logger_that_raises_does_not_break_the_call(afresh, lib, world, seen, monkeypatch):
+    def refuse(record):
+        raise RuntimeError
+
+    monkeypatch.setattr(logging.getLogger("distill_sdk"), "handle", refuse)
+    http = DISTILL.attach(lib.Client(transport=world))
+    assert http.post(f"{DISTILL.base_url}/chat/completions").status_code == 200

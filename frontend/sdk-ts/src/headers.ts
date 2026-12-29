@@ -10,7 +10,8 @@ export type Id = string | number | bigint;
 export interface About {
   user?: Id | null | undefined;
   conversation?: Id | null | undefined;
-  /** Ids of the documents that were used. An empty list says that none was; leave it out when you don't know. */
+  /** Ids of the documents that were used. An empty list says that none was; leave it out when you don't know yet, and call
+   * `run.addSources` when you do. */
   sources?: Id | Iterable<Id> | null | undefined;
   /** Nothing is kept, not even counts, also in the runs that start inside this one. */
   private?: boolean | undefined;
@@ -20,31 +21,51 @@ const MOST_IDS = 4_000; // letters: servers on the way refuse a request whose he
 // What Python's strip() takes away. JavaScript's trim() takes a byte order mark too, and leaves the separators.
 const SPACE = /[\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]/;
 
-/** The headers for a run. When something is wrong with its ids none is sent, and the server keeps no text of the run,
- * because nobody could find it again to delete it. A task that can't be read costs only its name. */
-export function saidOf(task: unknown, who: About, warn: (message: string) => void): Record<string, string> {
-  const name: Record<string, string> = {};
+/** Writes the headers of a run, and gives back how it names more documents. It is one object all the time, because every
+ * context of the run holds it. When something is wrong with an id, the run has none from then on, and the server keeps no
+ * text of it, because nobody could find it again to delete it. A task that can't be read costs only its name. */
+export function saidOf(headers: Record<string, string>, task: unknown, who: About, hidden: boolean, warn: (message: string) => void) {
   try {
-    name["X-Distill-Task"] = shown(String(task));
+    headers["X-Distill-Task"] = shown(String(task));
   } catch {
     warn(`distill: the task of a run can't be read (${kindOf(task)}), so it has none`);
   }
-  try {
-    const { user, conversation, sources } = who;
-    const [u, c] = [written("user", user), written("conversation", conversation)];
-    const listed = sources == null || one(sources) ? [sources] : [...(sources as Iterable<unknown>)];
-    const ids = listed.map((source) => written("sources", source));
-    const s = ids.length ? ids.filter(Boolean).join(",") : "none";
-    if (u.length + c.length + s.length > MOST_IDS) throw new NoIds("are too long to send");
-    const said = { ...name, ...(u && { "X-Distill-User": u }), ...(c && { "X-Distill-Conversation": c }), ...(s && { "X-Distill-Sources": s }) };
-    // "none" is the word for no documents, so one that is called that can't be named
-    const all = u && c && s && !ids.includes("") && !ids.includes("none");
-    return all ? { ...said, "X-Distill-Capture": "content" } : said;
-  } catch (e) {
-    const why = e instanceof NoIds ? e.message : "can't be read";
-    warn(`distill: the ids of a run ${why}, so the server keeps no text of it`);
-    return name;
-  }
+  let [user, conversation] = ["", ""];
+  let documents: Set<string> | undefined; // none as long as the app hasn't said
+  let lost = false;
+  const say = (read: () => void) => {
+    let [u, c, s, keep] = ["", "", "", "metadata"];
+    try {
+      read(); // the app's own code may run in here
+      if (lost) return;
+      s = documents ? (documents.size ? [...documents].filter(Boolean).join(",") : "none") : "";
+      if (user.length + conversation.length + s.length > MOST_IDS) throw new NoIds("are too long to send");
+      [u, c] = [user, conversation];
+      // "none" is the word for no documents, so a deletion can't name one that is called that, or one without an id
+      if (!documents?.has("") && !documents?.has("none")) keep = u && c && s && "content";
+    } catch (e) {
+      if (lost) return;
+      lost = true;
+      s = "";
+      warn(`distill: the ids of a run ${e instanceof NoIds ? e.message : "can't be read"}, so from here on the server keeps no text of it`);
+    }
+    const said = { User: u, Conversation: c, Sources: s, Capture: hidden ? "off" : keep };
+    for (const [name, value] of Object.entries(said)) {
+      if (value) headers[`X-Distill-${name}`] = value;
+      else delete headers[`X-Distill-${name}`];
+    }
+  };
+  const add = (sources: unknown) => {
+    const more = sources == null || one(sources) ? [sources] : [...(sources as Iterable<unknown>)];
+    const ids = more.map((source) => written("sources", source));
+    documents = new Set([...(documents ?? []), ...ids]);
+  };
+  say(() => {
+    [user, conversation] = [written("user", who.user), written("conversation", who.conversation)];
+    const { sources } = who;
+    if (sources != null) add(sources);
+  });
+  return (sources: unknown) => say(() => add(sources));
 }
 
 /** The name of its class or type, never what is in it. */

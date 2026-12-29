@@ -31,6 +31,11 @@ export function isOurs(url: URL, root: URL): boolean {
   return url.origin === root.origin && url.pathname.startsWith(`${root.pathname.replace(/\/$/, "")}/v1/`);
 }
 
+/** What an address of ours asks for, such as "/chat/completions". */
+export function pathOf(url: URL, root: URL): string {
+  return url.pathname.slice(`${root.pathname.replace(/\/$/, "")}/v1`.length);
+}
+
 /** By its looks: an app's own `fetch` may come with a `Request` of its own. */
 function isRequest(it: unknown): it is Request {
   return typeof it === "object" && it !== null && "url" in it && "headers" in it;
@@ -45,6 +50,10 @@ export function isStream(body: unknown): boolean {
 export function nameOf(trouble: any): string {
   const code = trouble?.cause?.code ?? trouble?.code;
   return typeof code === "string" ? code : String(trouble?.name);
+}
+
+export function methodOf({ init, request }: Asked): string {
+  return (init?.method ?? request?.method ?? "GET").toUpperCase();
 }
 
 export function read(input: string | URL | Request, init: RequestInit | undefined): Asked {
@@ -107,7 +116,7 @@ export async function send(fetch: Fetch, call: Call): Promise<Response> {
   if (!call.follow) return fetch(input, { ...init, headers: call.headers });
   let { headers } = call;
   let { url, again } = asked;
-  let method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+  let method = methodOf(asked);
   let body = init?.body;
   let response = await fetch(input, { ...init, headers, redirect: "manual" });
   for (let hop = 1; ; hop++) {

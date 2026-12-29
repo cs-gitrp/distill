@@ -12,7 +12,7 @@
 - **It never breaks the app.** The only thing it sends on its own is an outcome. That happens in threads of its own,
   with a time limit, and what goes wrong is logged (logger "distill_sdk") and never raised.
 - **But a deletion that fails raises:** where the app deletes a user, a chat or a document, it calls
-  `distill.forget(user=user.id)`, and on `NotForgotten` it asks again later.
+  `distill.forget(user=user.id)`, or `await distill.aforget(...)`, and on `NotForgotten` it asks again later.
 - **When Distill can't be reached, a call to the model fails**, unless the app says where else it may go:
   `Distill(..., fallback=Fallback("https://api.openai.com/v1", os.environ["OPENAI_API_KEY"]))`. Then calls of an
   attached client go straight to the provider, without anything of Distill's and unrecorded, until Distill is back.
@@ -29,15 +29,18 @@
   - a client that isn't attached: give the call `extra_headers=run.headers`.
 
   **What isn't followed isn't private either:** a `private` run that doesn't reach a thread or a generator leaves the
-  calls in there to be recorded.
+  calls in there to be recorded. The first call of an attached client that belongs to no run is logged.
 - **Text is only kept when it can be found again to be deleted:** a run has to name its user, its conversation and its
-  sources. Without one of them the server keeps counts only, unless the app is set up there to keep more. An id is a
-  text, a whole number, a UUID, or an object with a `__str__` of its own. With anything else, such as a whole record or
-  a forgotten `await`, the run is sent without ids.
+  sources, which can also be said later (`run.add_sources`). Without one of them the server keeps counts only, unless
+  the app is set up there to keep more. An id is a text, a whole number, a UUID, or an object with a `__str__` of its
+  own. With anything else, such as a whole record or a forgotten `await`, the run is sent without ids and asks the
+  server for counts only.
 """
 
 from __future__ import annotations
 
+import asyncio
+import itertools
 from collections.abc import Callable, Iterable
 from time import monotonic
 from typing import Any, Protocol
@@ -46,12 +49,18 @@ from uuid import UUID
 import httpx
 
 from distill_sdk._log import warn
-from distill_sdk.fallback import STRAIGHT, Detour, Fallback
+from distill_sdk.fallback import OWN, STRAIGHT, Detour, Fallback, is_away
 from distill_sdk.forget import forget
 from distill_sdk.outcomes import Outcomes, fitting
 from distill_sdk.runs import PRIVATE, Run, around
 
 NAMES = "distill_sdk.names"  # what a request said to Distill, kept beside it: redirects take that along, and only that
+ALONE = (
+    "a call belongs to no run. It is recorded like any other, even if it was meant to be private. Make it inside "
+    "`with distill.run(...)`. Where a run doesn't reach, such as a thread or a generator, there are `with run:`, "
+    "`run.wrap` and `run.headers`. This is said only once"
+)
+_alone = itertools.count()  # calls like that
 
 
 class HttpClient(Protocol):
@@ -107,7 +116,8 @@ class Distill:
         """One piece of work, such as answering a question, however many calls it takes.
 
         `sources` are the ids of the documents that were used. An empty list says that none was; leave it out when you
-        don't know. `private` means that nothing is kept, not even counts, also in the runs that start inside this one.
+        don't know yet, and call `run.add_sources` when you do. `private` means that nothing is kept, not even counts,
+        also in the runs that start inside this one.
         """
         return Run(self, task, user, conversation, sources, private)
 
@@ -150,14 +160,23 @@ class Distill:
         """Delete what is kept about one user, conversation or document, and refuse its text from now on. Gives back how
         many records that were.
 
-        Call it where the app deletes them itself. It waits for the answer, and raises `NotForgotten` when there was
-        none: then nothing may have been deleted, and the app has to ask again later. In async code:
-        `await asyncio.to_thread(distill.forget, user=user.id)`."""
+        Call it where the app deletes them itself. It waits for the answer, about `timeout_s` at most, and raises
+        `NotForgotten` when there was none: then nothing may have been deleted, and the app has to ask again later. In
+        async code it would hold up everybody else, so there it is `await distill.aforget(user=user.id)`."""
         if self.off:
             warn("a deletion was not sent, because Distill is off here. What it kept while it was on is still there")
             return 0
         about = {"user": user, "conversation": conversation, "source": source}
-        return forget(self.base_url, self._key, about, timeout_s)
+        return forget(self.base_url, self._key, about, _end(timeout_s), once=is_away(self.base_url))
+
+    async def aforget(
+        self, *, user: object = None, conversation: object = None, source: object = None, timeout_s: float = 30.0
+    ) -> int:
+        """`forget` for async code: it waits in a thread. When the task is cancelled meanwhile, nobody knows whether the
+        deletion happened, so ask again."""
+        return await asyncio.to_thread(
+            self.forget, user=user, conversation=conversation, source=source, timeout_s=timeout_s
+        )
 
     def flush(self, timeout_s: float = 5.0) -> None:
         """Wait until the outcomes have been sent, or the time is up. For a server that may be stopped at any time."""
@@ -203,6 +222,9 @@ class Distill:
             request.headers["X-Distill-Capture"] = "off"
         if said := {k: v for k, v in request.headers.items() if k.startswith("x-distill-")}:
             request.extensions = {**request.extensions, NAMES: said}
+        elif request.method == "POST" and (self._asked(request) or "").partition("/")[0] not in OWN:
+            if next(_alone) == 0:  # one that asks a model
+                warn(ALONE)
 
     async def _say_async(self, request: Any) -> None:
         self._say(request)
