@@ -1,6 +1,7 @@
 # ADR-0015: A word that nobody is called is not hidden
 
-**Status:** accepted, 26 Dec 2026. Its last check, on names it had never seen, misses one bar of three: see the end
+**Status:** accepted, 26 Dec 2026. Two of three bars are missed on a set somebody else wrote. What changed since then
+has only been measured on practice material: see the end
 
 ## Context
 
@@ -106,8 +107,60 @@ banda"), the model is asked a second time with a capital on both, because it oft
 
 - **What it misses:** "put poppy on the early shift", "is cash working today", "evidence did the course last year". The
   rules do take the second for a person, but they are only asked about a word that was found as a name somewhere in the
-  run. How many of the 74 misses that explains isn't counted yet.
+  run. That explains 22 of the 78 missed mentions (counted later, from the published misses). The other 56 are below.
 - **What it takes for a name** are mostly roles, and those come from the model, not from these rules: "Ward Sister",
   "Fire Warden", "Buddy". Hindi words ("kamal ka phool") are the rest. That was there before; the practice set had none.
 - **What we do next:** roles and Hindi words get a check of their own, the blind set becomes practice, and somebody else
   writes a third one. Until that says yes, nothing from real users is taken in.
+
+## Roles, Hindi, and people nobody has found yet (29 Dec 2026)
+
+**Why the other 56 were missed.** The list of words "nobody is called" had Poppy, Serenity and Evidence on it. Its
+sources know famous people and the grown-ups of 1990; 53,830 children in the USA were called Serenity since then.
+
+**What changed.** Every list is made by a tool in `backend/tools` from an open source ([DATA.md](../docs/product/DATA.md)):
+
+- **Names of children in the USA since 1880** decide too which words nobody is called.
+- **People are looked for without the model** when their name is a first name more than a word (WordNet's counts of the
+  word against the counts of the name), in small letters, and only where the words around it hardly ever stand at a
+  word: "ask poppy", "a message from poppy", "poppy's birthday", "poppy ko message karo".
+- **Words for what people do or are** (WordNet, "noun.person") are no names. If somebody is called that too (Mason), only
+  "the mason" isn't. Nor are groups: "staff with cybersecurity duties". A name that only looks made from such a word is
+  one: Hicks, Weaver, Samer.
+- **Hindi words in Latin letters** (Wiktionary) are no names, in a Hindi sentence only: "Khans" are people in an English
+  one and coughs in Hindi. Suraj and Kiran, things in nature that people are called after, are names unless what
+  follows is what such a thing has ("suraj ki roshni"). Somebody "ne" follows did something, so that is a person.
+- **A term with capitals** ("the Buddy Scheme") is one in the whole request.
+
+**Practice, with the model's saved answers** (`backend/tools/measure_scrubber.py`). Half of the second set's scenes were
+put aside and only counted, never read, while the rules were written:
+
+| Second set | Small letters hidden | With a capital | Conversations about nobody, touched |
+|---|---|---|---|
+| Before, half used for building | 333 of 385 (86.5%) | 344 of 345 | 18 of 148 (12.2%) |
+| **After** | 381 of 385 (99.0%) | 345 of 345 | 1 of 148 (0.7%) |
+| Before, half put aside | 456 of 478 (95.4%) | 462 of 465 | 10 of 152 (6.6%) |
+| **After** | 457 of 478 (95.6%) | 463 of 465 | 3 of 152 (2.0%) |
+
+The half put aside is the honest line, and by it the third bar (1%) would still be missed. A third set, by somebody
+else again, decides.
+
+**On text nobody here wrote.** In requests to voice assistants, people in small letters were given names that are words:
+of 641 in English 546 are hidden (432 before), of 577 in Hinglish 501 (352 before). In the 16,432 English and 9,822
+Hinglish requests as they were, the rule that needs no model hit 36 places where nobody was marked; many of those are
+people too. In the first real recording, 52 of 1,614 calls still have something replaced (91 before): abbreviations like
+MAGI, Hindi in its own letters, a few real people from the documents.
+
+**What the rules let through.** 3,000 names each, drawn by how many people have them, in six sentences, with a stand-in
+for the model that sees every one of them. In small letters, what the whole scrubber leaves:
+
+| | Before | After |
+|---|---|---|
+| American full names | 0.10% | 0.03% |
+| American first name alone | 0.07% | 0.07% |
+| American family name alone | 0.07% | 0.30% (Huntsman, Swindler) |
+| Indian full names | 0% | 0.07% |
+| Indian first name alone | 0.07% | 0.37%, mostly in Hindi sentences |
+
+So a rare name that is also a role or a Hindi word, alone and in small letters, is what the shorter list of garbled
+phrases costs.

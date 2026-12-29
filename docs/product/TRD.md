@@ -519,7 +519,9 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
   stand around it ([ADR-0015](../../adr/0015-words-that-are-also-names.md)): what consists only of common words that
   nobody is called ("Authorized Provider") is not a name, by a list held against real name counts, on which Lucky,
   Sunny and Honey are not; who says what they are called ("mera naam lucky bisht hai") is found without the model; and
-  a description in small letters ("senior leadership", "the housekeeper") is not a name.
+  a description in small letters ("senior leadership", "the housekeeper"), a role ("the Fire Warden") or a Hindi word in
+  a Hindi sentence is not a name. If the name is also a word (Poppy), the words around it decide, and where they are
+  clear ("ask poppy") nobody has to be found first.
 - **Not found yet:** postal addresses and birth dates in running text (only fields that name them); an account, ID or
   phone number that has none of these shapes and no word next to it that says what it is; and the ids of any country not
   listed in the file, not even when a word names them.
@@ -539,7 +541,8 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
   26 Dec 2026 on a second set its builder had not opened ([results](../../results/2026-12-26-c4-second-set.json)).
   **Known gap:** a person whose first name is also a word, such as Poppy or Cash, is missed about one time in eleven when
   it is written in small letters, and in one conversation in ten a role or another word is taken for a name. Both bars
-  for that are missed ([results](../../results/2026-12-28-c4-names-that-are-words-2.json)).
+  for that are missed ([results](../../results/2026-12-28-c4-names-that-are-words-2.json)). The rules were changed after
+  that; whether it is enough, a third set by somebody else has to say.
 
 ### 7.5 Trace store
 

@@ -2,6 +2,7 @@ import re
 import time
 
 import pytest
+from distill_learning.names import NameFinder
 from distill_learning.scrub import Scrubber
 from distill_learning.word_or_name import Around, is_person, is_term, spoken_of
 
@@ -179,3 +180,25 @@ def test_a_long_line_full_of_somebody_is_scrubbed_in_no_time(text):
     begin = time.perf_counter()
     scrubber.find(line)
     assert time.perf_counter() - begin < 6  # here it takes 1 s; with a set of words made anew each time, 27 s
+
+
+class Sees:
+    """Stands in for a model that sees this one name."""
+
+    def __init__(self, name):
+        self.name = name
+
+    def predict_entities(self, text, labels, threshold):
+        return [{"start": m.start(), "end": m.end(), "score": 0.9} for m in re.finditer(self.name, text)]
+
+
+@pytest.mark.parametrize("name", ["shields", "burger", "Light", "mark shields"])
+@pytest.mark.parametrize("text", ["The report by {} is late.", "Is {} on the list?", "I spoke to {} about it."])
+def test_what_the_model_sees_stays_hidden_where_nothing_says_it_is_a_word(name, text):
+    found = Scrubber(NameFinder(Sees(name)), b"0" * 32).find(text.format(name))
+    assert [(s.start, s.end) for s in found] == [(text.index("{"), text.index("{") + len(name))]
+
+
+def test_a_term_the_model_takes_for_somebody_is_not_hidden():
+    text = "Our values are Teamwork, Courage and Kindness. Which value comes after Courage in the handbook?"
+    assert Scrubber(NameFinder(Sees("Courage")), b"0" * 32).find(text) == []

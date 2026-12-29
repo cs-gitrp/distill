@@ -462,7 +462,8 @@ def _names_again(
         if len(words) > 1:
             small = text[found.start : found.end].islower()
             return not small or (lows[0] in CALLED and not any(flat.around.is_word(a, b) for a, b in words))
-        return is_name(flat, *words[0])
+        # In small letters what the model saw counts, unless the words around say otherwise: "is shields on the list"
+        return is_name(flat, *words[0]) or (lows[0] in text and not flat.around.is_word(*words[0]))
 
     def is_whole(text: str, joined: str) -> bool:
         one_word = WORD.fullmatch(text) and len(joined) >= 8  # "rohansharma" is nobody else, "joan" is not Jo An

@@ -2,7 +2,8 @@
 
     python tools/measure_scrubber.py <findings.jsonl> [recordings...]  without the model: `save_findings.py` asked it
     python tools/measure_scrubber.py test                              with the model, on the half kept for the end
-    python tools/measure_scrubber.py second                            the same, on the set somebody else wrote
+    python tools/measure_scrubber.py second                            the same, on the set somebody else wrote, which
+                                                                       is practice since it was scored
 
 Two kinds of mistake. Missing a person: mentions of people left in the practice sets. Swapping an ordinary word:
 replaced words in conversations that name nobody, and in recordings of an app answering questions about documents.
@@ -139,6 +140,7 @@ def main() -> None:
     scrubber = Scrubber(NameFinder(model), key)
     print(json.dumps(practice(scrubber) | words_and_names(scrubber, word_names.build("dev", 600, 1)), indent=1))
     print("words as names:", json.dumps(words_and_names(scrubber, quiet_names.build(400, 1)), indent=1))
+    print("the same by somebody else:", json.dumps(words_and_names(scrubber, word_names_2.build()), indent=1))
     for path in map(Path, sys.argv[2:]):
         sides = [
             (read_request(e.request_body), read_reply(e.response_body))

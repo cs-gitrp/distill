@@ -15,7 +15,8 @@
 - The last two lists are the words sentences are built with, by Wiktionary's word classes: pronouns, postpositions,
   conjunctions, determiners, particles and numbers, and then adverbs. Every sentence has some, so here a few more people
   may be called that ("maine", "kya", "abhi"), but no more than a few Indians. In a chat "mujhe" is also "muje".
-- The very last are names that come to the same spelling as such a word and aren't how it is written: Kinsey, Jessa.
+- The very last are names that come to the same spelling as such a word and aren't how it is written (Kinsey, Jessa),
+  or are the family name of many (Barr).
 """
 
 from __future__ import annotations
@@ -136,7 +137,8 @@ def main() -> None:
     little = {*builds, *adverbs}
     many = ((of_all[0], 10), (of_all[1], 50), (of_all[2], 2), (of_all[4], 100))
     called = {name for people, n in many for name in people if people[name] >= n}
-    others = sorted(n for n in called if n.isascii() and fold(n) in little and n not in written)
+    sounds = {n for n in called if n.isascii() and fold(n) in little}
+    others = sorted(n for n in sounds if n not in written or of_all[1][n] >= 200)
     print("\n[names that sound like one of these]", *others, sep="\n")
 
 

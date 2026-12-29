@@ -17,6 +17,7 @@ from distill_learning.word_lists import (
     AROUND,
     AS_A_WORD,
     CALLED,
+    HINDI_LITTLE,
     LESS_COMMON,
     LITTLE,
     NO_FAMILY,
@@ -27,6 +28,7 @@ from distill_learning.word_lists import (
     RARELY,
     ROLE_OR_NOBODY,
     ROLES,
+    builds,
     in_hindi,
     is_hindi,
     is_little_hindi,
@@ -170,6 +172,8 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
         return []
     words = [(m.start(), m.end(), m[0].casefold()) for m in A_NAME_WORD.finditer(text, start, end)]
     names = [(a, b) for a, b, w in words if w not in NO_NAME]
+    # A Hindi word with a capital beside a name belongs to it: "Raj Kumari"
+    capitals = len(names) == len(words) > 1 and all(text[a:b].istitle() for a, b in names)
     if in_hindi(text, start, end):
         after = {a: then for (a, _, _), (_, _, then) in pairwise(words)}
         after[words[-1][0]] = then[0].casefold() if (then := A_NAME_WORD.match(text, end + 1)) else ""
@@ -181,6 +185,9 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
             return is_little_hindi(low, after[a]) or (is_hindi(low) and not person)
 
         names = [(a, b) for a, b in names if not only_a_word(a, b)]
+    whole = len(names) > 1 and not any(w in HINDI_LITTLE or builds(w) for _, _, w in words)  # not "kamal ka phool"
+    if whole or (names and capitals):
+        return [(start, end)]
     if len(names) < len(words) and all(too(text[a:b].casefold()) for a, b in names):
         around = Around(text)
         return [place for place in names if not around.is_word(*place)]  # not "families with young children"

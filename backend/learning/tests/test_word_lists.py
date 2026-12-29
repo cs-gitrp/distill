@@ -100,3 +100,9 @@ def test_words_with_something_before_them_and_abbreviations(text):
 @pytest.mark.parametrize("text", ["my friend underwood", "ramesh driver", "sunita nurse", "SAM", "friend SAM"])
 def test_somebody_beside_such_a_word_stays(text):
     assert narrowed(f"ask {text} first", 4, 4 + len(text))
+
+
+@pytest.mark.parametrize("name", ["amir alam khan", "Amir Alam Khan", "Raj Kumari", "Rakesh Barr"])
+def test_a_full_name_in_a_hindi_sentence_stays_whole(name):
+    text = f"kal {name} se baat hui thi"
+    assert narrowed(text, 4, 4 + len(name)) == [(4, 4 + len(name))]
