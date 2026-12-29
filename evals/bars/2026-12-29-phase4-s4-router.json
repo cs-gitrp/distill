@@ -1,0 +1,25 @@
+{
+  "registered": "2026-12-29",
+  "phase": "4",
+  "rule": "Written after the router was built and tried on the six practice jobs, and before anybody or any program had tried it on an exam job. No bar moves.",
+  "promise": "Of all questions, at most 3 in 100 get a worse answer than before, 95% sure. Worse means that the small model's answer was given and wrong where the original's was right. PRD S4 and EVALS §10 spoke of 3 in 100 of the questions the small model keeps. That share goes up and down with the limit, so no limit can be read off with a guarantee, and a router that keeps little could be over it by one bad answer. Of all questions is what an app notices, and it only grows with the limit.",
+  "set": "LLMRouterBench (https://arxiv.org/abs/2601.07206, MIT), the archive with sha256 b79f8cde1a6f029c2efa663a3a3b6f7748defb22341fe59f328cebef6648c8f1, cut into jobs by backend/tools/router_jobs.py. Exam: hle/test, korbench/test, livecodebench/test, medqa/test, meld/test, mmlupro/test_3000 and simpleqa/test. Practice: arcc/test, bbh/test, finqa/test, mbpp/test, mmlupro/test_1000 and winogrande/valid. The two halves were parted by the kind of job before any router was tried.",
+  "known_before": "Of the exam only this was looked at, by a program that prints counts: how many questions and models each job has, and that 998 of the 3,000 of mmlupro/test_3000 are among the practice questions too and 10 of korbench/test stand there twice. Those are left out.",
+  "how_it_is_tried": "In each job the model that is right most often plays the original. The best three of those that write less than half as much play small ones, or as many as there are. Twenty times, 60 in 100 of the questions, drawn anew, are what was seen in shadow: the router learns from them and draws its limit. The other 40 say what it does.",
+  "practice": "Six jobs, 17 pairs: it kept 34% of the answers where a draw under the same promise kept 22%, 1.59 times as many and better in all six; the worst job had 1.95% worse answers; 7.6% of the rounds were over 3% among their 40 in 100; 1.7 ms in the middle and 2.9 ms in 95 of 100 on Chandan's PC.",
+  "scored": "Once, by backend/tools/measure_router.py with --seed 0 and --without the practice jobs, as it stands in the commit the result names. A repeat only after a crash.",
+  "bars": [
+    {"id": "S4.promise_kept_in_every_job", "metric": "the job with the most worse answers, as a share of all its questions, mean of its pairs and rounds", "op": "<=", "value": 0.03, "unit": "share", "measured_on": "the 40 in 100 of each round"},
+    {"id": "S4.rounds_over_the_promise", "metric": "rounds with more than 3 in 100 worse answers among their 40 in 100", "op": "<=", "value": 0.10, "unit": "share of all rounds", "measured_on": "all pairs of all exam jobs"},
+    {"id": "S4.better_than_a_draw", "metric": "share of answers the small model keeps, divided by the share a draw may leave it under the same promise and the same bound; geometric mean over the jobs", "op": ">=", "value": 1.3, "unit": "times", "measured_on": "the same rounds"},
+    {"id": "S4.better_in_most_jobs", "metric": "exam jobs in which it keeps more than the draw", "op": ">=", "value": 6, "unit": "of 7 jobs", "measured_on": "the same rounds"},
+    {"id": "S4.time", "metric": "time for one decision on a question of 9,000 letters, 95 in 100", "op": "<=", "value": 5, "unit": "ms", "measured_on": "300 decisions one after another, on Chandan's PC or a faster one"}
+  ],
+  "what_follows": "All five met: it may be put into the gateway, for a slice whose own shadow pairs give it a limit, and switched on only with an approval. One of the first two missed: it is not put in. Only the third or the fourth missed: a draw does the same with less, so it stays out too.",
+  "reported_without_bar": [
+    "each job and pair, with the questions the small model would keep, the worse answers and the cost saved",
+    "rounds that are over the promise by more than chance (lower end of the exact 95% interval above 3 in 100)",
+    "the same router when it has to choose before the small model answers, from the question alone",
+    "later, on the same rounds: a ready-made router that reads the question only (RouteLLM's BERT classifier), with its limit drawn by the same rule"
+  ]
+}

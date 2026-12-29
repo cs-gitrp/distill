@@ -34,8 +34,15 @@ def test_a_job_is_tried_with_the_right_models_and_by_the_same_rules_for_both() -
     (pair,) = got["pairs"]
     assert pair["could_not_be_read"] == 0.02
     assert pair["keeps"] > pair["a_draw_keeps"]
+    assert pair["keeps_by_the_question_alone"] > pair["a_draw_keeps"]  # the questions give it away here
     assert max(pair["keeps"], pair["a_draw_keeps"]) <= 0.98 + 0.02
     assert pair["cost_saved"] > 0
+
+
+def test_what_was_practised_on_is_left_out_and_nothing_counts_twice() -> None:
+    all_of_it = {"questions": ["A b?", "c", "a  B", "d"], "models": {"m": [1, 2, 3, 4]}}
+    got = measure_router.new_ones(all_of_it, {measure_router.plain("C!")})
+    assert got == {"questions": ["A b?", "d"], "models": {"m": [1, 4]}, "left_out": 2}
 
 
 def test_surely_more_than_promised_needs_more_than_bad_luck() -> None:
