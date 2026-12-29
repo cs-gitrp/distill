@@ -66,7 +66,13 @@ def test_whether_the_words_around_are_hindi(text, hindi):
         # Words in a Hindi sentence
         ("[maine] kal form bhara tha", []),
         ("mujhe [thoda] time chahiye", []),
+        ("ghar mein [borni] rakhi hai", []),
+        ("[Abhi] timer ko band karo", []),
         # Somebody
+        ("kal [Kinsey] ko call karo", ["Kinsey"]),
+        ("[borni] ne form bhara", ["borni"]),  # a boy's name, and a jar
+        ("mujhe [Borni] se baat karni hai", ["Borni"]),
+        ("[abhi] ko bolo ki main aa raha hoon", ["abhi"]),
         ("the lease is for [Mason]", ["Mason"]),
         ("ask [Grace Warden]", ["Grace Warden"]),
         ("please call [Mr Seller]", ["Mr Seller"]),

@@ -71,6 +71,7 @@ TWO_SMALL = re.compile(
     r"|beti|beta|bete|bhai|behen|didi|im|i['’]m|am|did|does|has) )"
     r"([a-z]{3,}) ([a-z]{3,})(?![\w@/'’-])"
 )
+BEGINS = re.compile(r"(?:^|[.!?:|>\n•*\"“(\[])\s*$")  # a sentence
 FIRST_NAME = re.compile(r"(?<![\w'’-])([A-Z][a-z]{2,}) $")
 DOES = re.compile(r"(?:['’]s| (?:is|was|has|had|says|said|asks|asked|wants|told|called|signed|sent|lives|works)\b)")
 ONE_OF = re.compile(r"\b(?:an?|the|each|every|any|no|another|this|that)\s+$", re.I)
@@ -172,8 +173,14 @@ def narrowed(text: str, start: int, end: int) -> list[tuple[int, int]]:
     if in_hindi(text, start, end):
         after = {a: then for (a, _, _), (_, _, then) in pairwise(words)}
         after[words[-1][0]] = then[0].casefold() if (then := A_NAME_WORD.match(text, end + 1)) else ""
-        lows = ((a, b, text[a:b].casefold()) for a, b in names)
-        names = [(a, b) for a, b, w in lows if not is_hindi(w) and not is_little_hindi(w, after[a])]
+
+        def only_a_word(a: int, b: int) -> bool:
+            low = text[a:b].casefold()
+            # "ne" stands behind who did it, and no ordinary word has a capital inside a sentence
+            person = after[a] == "ne" or (text[a:b].istitle() and not BEGINS.search(text[max(0, a - 9) : a]))
+            return is_little_hindi(low, after[a]) or (is_hindi(low) and not person)
+
+        names = [(a, b) for a, b in names if not only_a_word(a, b)]
     if len(names) < len(words) and all(too(text[a:b].casefold()) for a, b in names):
         around = Around(text)
         return [place for place in names if not around.is_word(*place)]  # not "families with young children"
@@ -202,7 +209,7 @@ def asked_again(text: str) -> tuple[str, list[tuple[int, int]]]:
 def with_first_name(text: str, start: int, end: int) -> int:
     """Where a name begins of which the model saw only the last word: "Praise Joseph is my neighbour"."""
     if m := FIRST_NAME.search(text[max(0, start - 30) : start]):
-        begins = re.search(r"(?:^|[.!?:|>\n•*\"“(\[])\s*$", text[: start - len(m[0])][-9:])
+        begins = BEGINS.search(text[: start - len(m[0])][-9:])
         known = m[1].lower() in AS_A_WORD and not (begins and m[1].lower() in NOBODY)  # not "Yesterday Joseph called"
         if known and (not begins or DOES.match(text, end)):  # nor "Call Joseph"
             return start - len(m[0])

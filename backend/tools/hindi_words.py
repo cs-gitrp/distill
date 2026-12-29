@@ -15,6 +15,7 @@
 - The last two lists are the words sentences are built with, by Wiktionary's word classes: pronouns, postpositions,
   conjunctions, determiners, particles and numbers, and then adverbs. Every sentence has some, so here a few more people
   may be called that ("maine", "kya", "abhi"), but no more than a few Indians. In a chat "mujhe" is also "muje".
+- The very last are names that come to the same spelling as such a word and aren't how it is written: Kinsey, Jessa.
 """
 
 from __future__ import annotations
@@ -84,7 +85,7 @@ def meanings(folder: str) -> dict[str, set[int]]:
 
 def main() -> None:
     words, things = set[str](), dict[str, set[int]]()
-    classes = dict[str, set[str]]()
+    classes, written = dict[str, set[str]](), set[str]()
     english = meanings(sys.argv[6])
     with Path(sys.argv[1]).open(encoding="utf-8") as f:
         for entry in map(json.loads, f):
@@ -96,6 +97,7 @@ def main() -> None:
                     forms = {fold(w) for w in parts if re.fullmatch("[a-z]+", w)}
                     words |= forms
                     if " " not in said:
+                        written.update(parts)
                         for form in forms:
                             classes.setdefault(form, set()).add(entry["pos"])
                     if entry["pos"] == "noun":
@@ -129,7 +131,13 @@ def main() -> None:
     print("\n[what such a thing has]", *has, sep="\n")
     builds = built_with(BUILDS)
     print("\n[pronouns, postpositions, conjunctions, determiners, particles, numbers]", *builds, sep="\n")
-    print("\n[adverbs]", *sorted({*built_with({"adv"})}.difference(builds)), sep="\n")
+    adverbs = sorted({*built_with({"adv"})}.difference(builds))
+    print("\n[adverbs]", *adverbs, sep="\n")
+    little = {*builds, *adverbs}
+    many = ((of_all[0], 10), (of_all[1], 50), (of_all[2], 2), (of_all[4], 100))
+    called = {name for people, n in many for name in people if people[name] >= n}
+    others = sorted(n for n in called if n.isascii() and fold(n) in little and n not in written)
+    print("\n[names that sound like one of these]", *others, sep="\n")
 
 
 if __name__ == "__main__":

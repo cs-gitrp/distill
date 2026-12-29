@@ -55,8 +55,9 @@ NOBODY, RARELY, LESS_COMMON, MANY, FIRST_NAMES = _lists("ordinary_words.txt")
 ROLE, ROLE_TOO, ROLE_NAMES, LOOKS_MADE = _lists("role_words.txt")
 ROLE |= {word + "s" for word in ROLE} - LOOKS_MADE - RARELY - MANY
 # Hindi in Latin letters, in the spelling of `fold`: "subah"; "suraj" (sun), which is a name first; and "roshni"
-# (light), which the sun has and a person hasn't. Then the words that sentences are built with, "maine", and adverbs
-HINDI, HINDI_TOO, HINDI_HAS, HINDI_BUILDS, HINDI_ADVERBS = _lists("hindi_words.txt")
+# (light), which the sun has and a person hasn't. Then the words that sentences are built with, "maine", adverbs, and
+# names that only sound like one of these: "kinsey" is not "kinse"
+HINDI, HINDI_TOO, HINDI_HAS, HINDI_BUILDS, HINDI_ADVERBS, SOUNDS_HINDI = _lists("hindi_words.txt")
 # Names that are ordinary words too
 ALSO_WORDS = frozenset(
     """
@@ -134,14 +135,15 @@ def is_prefixed(word: str) -> bool:
 
 def builds(word: str) -> bool:
     """Whether Hindi sentences are built with this word: "maine", "kya", "sab"."""
-    return word.isascii() and fold(word) in HINDI_BUILDS
+    return word.isascii() and word not in SOUNDS_HINDI and fold(word) in HINDI_BUILDS
 
 
 def is_little_hindi(word: str, then: str) -> bool:
     """Whether this is such a word or an adverb, and not somebody as in "sada ko bolo", before the word after it."""
     if word in HINDI_LITTLE or builds(word):
         return True
-    return then not in CASE and (word in NO_FAMILY or (word.isascii() and fold(word) in HINDI_ADVERBS))
+    adverb = word.isascii() and word not in SOUNDS_HINDI and fold(word) in HINDI_ADVERBS
+    return then not in CASE and (word in NO_FAMILY or adverb)
 
 
 def is_hindi(word: str) -> bool:
