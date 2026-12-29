@@ -55,6 +55,20 @@ solved the task. tau2 leaves such conversations out of its average; we count the
 conversation is played again with another seed, at most twice, and then counts as not solved for whoever was playing. If
 our server breaks, the job stops, and what is unfinished doesn't count.
 
+**What a conversation costs**, settled before any was played. Both sides are counted over the first try of every task.
+
+- The teacher: its tokens at Groq's list price. An agent reads the same text again at every turn, and Groq takes half off
+  for what it has just read. So every token that our own server had read before gets that discount, although Groq
+  doesn't promise it. That makes the teacher cheaper and our bar harder to meet.
+- The student: the time one rented T4 needs. In the exam its card also waits for customers, so its calls are sent
+  again afterwards, in their order and as many conversations at once, to a server that hasn't seen them. As for the
+  rewriter this assumes that the machine always has work. What the card took in the exam, waiting included, is
+  published beside it.
+
+**A program holds the exam shut** (`backend/tools/tau2_exam.py`). It opens for the teacher, for the student that
+solved more of the practice tasks, and for that student's untrained model, and only while a plan is open in the ledger
+and game, weights, lessons and training settings are the plan's.
+
 ## What 40 tasks can and can't show
 
 With four tries of each task the 95% interval of the difference is about eight or nine points wide on each side

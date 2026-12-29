@@ -192,8 +192,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] DocuMind agent SFT card
 - [ ] L5 GRPO run 1
 - [ ] L5 GRPO run 2 + stop rule + paired result
-- [ ] tau2 version pinned + envs + bars pre-registered (pinned and registered 29 Dec: telecom only, ADR-0028; the job is
-  being written)
+- [ ] tau2 version pinned + envs + bars pre-registered (pinned and registered 29 Dec: telecom only, ADR-0028; every
+  step from playing to the score is built, and playing is rehearsed with a script on all 74 training tasks)
 - [ ] tau2 teacher traces
 - [ ] tau2 SFT student result
 - [ ] tau2 GRPO student result

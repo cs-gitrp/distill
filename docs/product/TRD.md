@@ -1537,9 +1537,18 @@ confirmed; here, point 4 and the synthesiser of point 7, which hasn't made a usa
 
 ### 15.3 tau2-bench (D3)
 
-**Being built** since 29 Dec 2026: telecom only, and why, in
+**Built and rehearsed without a real model** (29 Dec 2026), nothing measured: telecom only, and why, in
 [ADR-0028](../../adr/0028-a-public-agent-exam-on-tau2-telecom.md). Where it differs from the plan below, the ADR counts:
-the teacher is gpt-oss-20b on llama.cpp.
+the teacher is gpt-oss-20b on llama.cpp. In order:
+
+| Step | What | Where |
+|---|---|---|
+| Play | An agent serves tau2's customers, through Distill's gateway, and every conversation is recorded with its mark | `learning/kaggle/tau2_play.py` |
+| Learn from | The solved conversations, each a whole lesson. An exam task among them is refused | `tools/tau2_lessons.py` |
+| Announce | How long the teacher thinks, which students, how they learn, prices, bars | `tools/tau2_exam.py announce` |
+| Train | Two students on whole conversations, packed, and their untrained models beside them | `learning/kaggle/tau2_sft.py` |
+| Sit | Practice for both, the exam for the better one, its untrained model and the teacher | `tau2_play.py`, held shut by `tau2_exam.py sit` |
+| Score | By the registered bars | `tools/tau2_exam.py score` |
 
 The repo `sierra-research/tau2-bench` now ships **τ-bench 2.0** (after τ³-bench v1.0): domains `airline`, `retail`,
 `telecom`, `banking_knowledge`, `intake`, `mock`; CLI still `tau2`; an optional `gym` extra gives a Gymnasium RL
@@ -1552,7 +1561,7 @@ interface with train/test splits (read from the README, 24 Dec 2026). Plan:
 3. Student: SFT → GRPO in the gym env → (optional) OPD from the tutor.
 4. Measure on **test** tasks: pass^1 and pass^k (k=4), cost per task, latency, teacher vs student, same user simulator.
 5. **Human calibration (sim2real):** Chandan plays the user on 30 test tasks for teacher and student, blind to which
-   agent he is talking to; agreement between simulator-judged and human-judged success is reported.
+   agent they are talking to; agreement between simulator-judged and human-judged success is reported.
 6. Published frontier scores from taubench.com are shown as context only, labelled "different harness version and
    setup; not re-run by us".
 

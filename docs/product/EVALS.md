@@ -245,8 +245,9 @@ conversation has been played yet.
   only one of the three whose mark asks no model. 74 tasks teach, 40 are the exam, 20 more of tau2's own generator are for
   choices in between.
 - **Protocol:** teacher traces on train tasks only; student trained on them; both evaluated on test tasks with the
-  **same** user simulator and the same pinned tau2 version; 4 trials per task (pass^1 and pass^4); cost per task from
-  metered tokens and dated GPU/API prices. Who plays whom, with which settings, and what happens when something breaks is
+  **same** user simulator and the same pinned tau2 version; 4 trials per task (pass^1 and pass^4); cost per
+  conversation from metered tokens, with the provider's discount for text just read, against the time of a rented card.
+  Who plays whom, with which settings, and what happens when something breaks is
   [registered](../../evals/bars/2026-12-29-phase3-tau2.json).
 - **Two conditions** (added 29 Dec 2026, before anything was played): the teacher solves at least 30% of the exam's
   conversations, or being close to it proves nothing; and the student beats itself before training, with an interval
