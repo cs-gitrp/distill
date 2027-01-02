@@ -81,6 +81,11 @@ def test_the_second_round_changes_what_is_learnt_and_no_limit():
     # the unusable replies aren't learnt from, and what 1,100 goldens can settle is worked out, not guessed
     assert "every reply of the teacher (1745)" in body["why_two"] and "1745 calls to learn from" in body["data"]
     assert "20 of them from the notes" in body["why_two"]
+    # 783 questions to choose on, 677 of them from the exam that is over and what came with it: the plan says so
+    wide = DATASET | {"rows": DATASET["rows"] | {"dev": 783}, "practice": {"added": 677}}
+    body = announce_rewrite.entry(wide, counts, ORIGINAL, SHAPE, (plan, lessons))
+    assert "783 for development (677 of them from the first round" in body["data"]
+    assert "less than about 2 points can be luck" in body["why_two"]  # 1.96 * sqrt(0.097 / 783)
     assert body["goldens"] == 1100 and "1100 are enough for 12.6% of the questions" in body["stops"]
     assert goldens_needed(0.126, 0.03) <= 1100 < goldens_needed(0.127, 0.03)
     assert body["original_measured_on"] == "sha256:old" and body["original"] == first["original"]

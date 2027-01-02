@@ -19,6 +19,7 @@ tried on its data: the app asks in the same words. The first round has to have a
 from __future__ import annotations
 
 import json
+import math
 import sys
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
@@ -50,6 +51,7 @@ SECOND = [
     STUDENTS[0] | {"name": "0.8b-all", "learns": "train"},
     STUDENTS[0] | {"name": "0.8b-chosen", "learns": "lessons"},
 ]
+DIFFERED = 0.097  # share of the questions on which the first student and its teacher were not both right or both wrong
 
 
 def students_of(dataset: Mapping[str, Any]) -> list[dict[str, str]]:
@@ -135,6 +137,8 @@ def again(before: Entry, lessons: Mapping[str, Any], dataset: Mapping[str, Any])
     all_of_them, goldens = (dataset["rows"][part] - unusable.get(part, 0) for part in ("train", "golden"))
     enough = max(k for k in range(1000) if goldens_needed(k / 1000, RULE.margin) <= goldens) / 10
     notes = lessons["whose"].get(MEANT, 0)
+    dev, spent = dataset["rows"]["dev"], dataset.get("practice", {}).get("added", 0)
+    luck = 196 * math.sqrt(DIFFERED / dev)
     return {
         "after": before.seq,
         "students": SECOND,
@@ -156,11 +160,13 @@ def again(before: Entry, lessons: Mapping[str, Any], dataset: Mapping[str, Any])
         + (f", {notes} of them from the notes and the others the teacher's own" if notes else ", all the teacher's own")
         + ". Questions without a rewrite that finds the answer are left out there, so the second also learns from "
         "fewer questions and in fewer steps: that goes against choosing, and isn't corrected. How the two compare is "
-        "seen on the development questions only, where a difference of less than about 10 points can be luck. It is "
-        "reported and decides nothing but which of them sits the exam.",
+        f"seen on the development questions only, where less than about {luck:.0f} points can be luck if they disagree "
+        f"as often as the first student and its teacher did ({100 * DIFFERED:g}% of the questions). It is reported and "
+        "decides nothing but which of them sits the exam.",
         "data": f"Made-up conversations about public documents: {all_of_them} calls to learn from, those of "
-        f"the first round among them and the new ones pointing back more often, {dataset['rows']['dev']} for "
-        f"development, {goldens} goldens from people, conversations and documents that no "
+        f"the first round among them and the new ones pointing back more often, {dev} for development"
+        + (f" ({spent} of them from the first round, its exam among them, which is over)" if spent else "")
+        + f", {goldens} goldens from people, conversations and documents that no "
         "training and no earlier exam has seen. The teacher is gpt-oss-20b, run by us on Kaggle's "
         "free cards.",
         "training": f"LoRA rank {TRAINING['rank']}, {TRAINING['epochs']} epochs, batch {TRAINING['batch']}, "
