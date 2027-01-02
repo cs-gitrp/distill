@@ -2,8 +2,10 @@
 
     python slow_readers.py <address> <key> <result.json> <how many> <KB of an answer> <KB a second> <seconds>
 
-Each asks again when it has read everything, until the time is over. They take little at a time and have next to no
-room for more, so that the rest waits at Distill, not here. Each one knows which bytes it has to get (provider.py).
+Each asks again when it has read everything, until the time is over. They begin one after the other, spread over the
+time that one answer takes, so that they don't all ask again in the same second. They take little at a time and have
+next to no room for more, so that the rest waits at Distill, not here. Each one knows which bytes it has to get
+(provider.py).
 """
 
 from __future__ import annotations
@@ -77,8 +79,8 @@ class Readers:
         if not right(answer, self._kb, name):
             self.wrong.append(answer[:40].decode("latin-1"))
 
-    async def one(self, n: int, until: float) -> None:
-        await asyncio.sleep(n / 100)
+    async def one(self, n: int, begins_after: float, until: float) -> None:
+        await asyncio.sleep(begins_after)
         again = 0
         while time.monotonic() < until:
             try:
@@ -98,7 +100,7 @@ async def main(where: str, key: str, how_many: int, kb: int, kb_a_second: float,
             looks.append((time.time(), readers.reading))
             await asyncio.sleep(1)
 
-    await asyncio.gather(look(), *(readers.one(n, until) for n in range(how_many)))
+    await asyncio.gather(look(), *(readers.one(n, n / how_many * kb / kb_a_second, until) for n in range(how_many)))
     return {
         "readers": how_many, "kb": kb, "kb_a_second": kb_a_second, "answers_read": readers.done,
         "wrong": len(readers.wrong), "what_was_wrong": sorted(set(readers.wrong))[:5],

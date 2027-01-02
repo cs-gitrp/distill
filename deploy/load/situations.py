@@ -254,8 +254,9 @@ def lines_to(of: list[dict[str, str]], part: str) -> dict[str, int]:
         if p["part"] == part:
             pid = Path(p["group"], "cgroup.procs").read_text().split()[0]
             ss = run("sudo", "nsenter", "-t", pid, "-n", "ss", "-tnH", "state", "established", "sport", "=", ":8080")
-            rows = [line.split() for line in ss.splitlines()]
-            n, waiting = n + len(rows), waiting + sum(int(r[1]) for r in rows)
+            for row in map(str.split, ss.splitlines()):
+                ours = next(i for i, word in enumerate(row) if word.endswith(":8080"))
+                n, waiting = n + 1, waiting + int(row[ours - 1])
     return {"open": n, "bytes_not_read_yet": waiting}
 
 
@@ -263,7 +264,7 @@ def readers(folder: Path) -> dict[str, Any]:
     keys, out = json.loads((folder / "keys.json").read_text()), Path(tempfile.mkdtemp()) / "readers.json"
     # not through this machine's own address: Docker's proxy there would read fast, and keep it all
     node = run("docker", "inspect", "-f", "{{.NetworkSettings.Networks.kind.IPAddress}}", "distill-control-plane")
-    of = pods()
+    of, one_takes = pods(), READ_KB / KB_A_SECOND
 
     def during(first: float) -> dict[str, Any]:
         time.sleep(max(0.0, first + WARM + SECONDS / 2 - time.time()))
@@ -272,9 +273,9 @@ def readers(folder: Path) -> dict[str, Any]:
 
     going = subprocess.Popen(
         [sys.executable, str(HERE / "slow_readers.py"), node, keys["web"], str(out)]
-        + [str(x) for x in (READERS, READ_KB, KB_A_SECOND, WARM + SECONDS + 20)]
+        + [str(x) for x in (READERS, READ_KB, KB_A_SECOND, one_takes + WARM + SECONDS + 20)]
     )
-    time.sleep(5)  # all of them are reading by now
+    time.sleep(one_takes)  # all of them are reading by now
     f = ask(folder, 50, 0.05, "readers", during)
     if going.wait(120):
         raise RuntimeError("the slow readers failed")
