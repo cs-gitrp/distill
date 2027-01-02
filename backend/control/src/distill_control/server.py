@@ -24,6 +24,7 @@ DISTILL_WEBHOOK                  a Slack-style address that hears about every mo
 
 from __future__ import annotations
 
+import gc
 import json
 import logging
 import os
@@ -195,6 +196,14 @@ def more_files() -> None:
             log.warning("the limit on open files stays as it is (%s)", type(e).__name__)
 
 
+def settle() -> None:
+    """Python's collector goes through everything that was ever made, again and again, and nobody is served meanwhile:
+    at 200 requests a second that was 30 ms every six seconds. What is here when the server starts stays until it stops,
+    so it is looked at once more and never again."""
+    gc.collect()
+    gc.freeze()
+
+
 def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
     more_files()
     logging.getLogger("httpx").setLevel(logging.WARNING)  # it writes whole addresses, and the webhook's is a secret
@@ -217,7 +226,7 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
         tell = (lambda name, text: hooks[name](text)) if hooks else None
         Drift(found, routes, store, Path(ledger) if ledger else None, tell).keep_going()
 
-    return build(
+    api = build(
         settings,
         db,
         routes=routes,
@@ -234,6 +243,8 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
         prices=prices_from(json.loads(Path(listed).read_text(encoding="utf-8"))) if listed else None,
         watch=watch if any(s.learnt for s in found) else None,
     )
+    settle()
+    return api
 
 
 def _said_by_owners(settings: Settings) -> dict[Key, tuple[Kind, ...]]:

@@ -1,5 +1,6 @@
 """The whole path in one process: a request in, scrubbed and stitched records out, deletions honoured."""
 
+import gc
 import json
 import re
 import time
@@ -119,6 +120,16 @@ def test_nothing_is_recorded_unless_a_store_is_named():
         assert c.get("/v1/health").json()["ok"]
         r = c.post("/v1/forget", headers={"Authorization": "Bearer dk"}, json={"kind": "user", "id": "u"})
         assert r.status_code == 503
+
+
+def test_the_collector_has_next_to_nothing_to_look_through_once_the_server_is_up():
+    """It looks at all of it while nobody is served. Everything that is imported is some hundred thousand objects."""
+    gc.unfreeze()
+    try:
+        from_environment({"DISTILL_CODE_KEY": "x" * 32})
+        assert len(gc.get_objects()) < 5_000 < gc.get_freeze_count()
+    finally:
+        gc.unfreeze()
 
 
 def test_records_can_be_kept_shorter_and_never_longer(tmp_path):
