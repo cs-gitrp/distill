@@ -122,6 +122,18 @@ jobs:
         if: always()
         with: { name: "${{ matrix.name }}", path: "/tmp/${{ matrix.name }}.json", if-no-files-found: warn }
 
+  # the checks of ci.yml, which don't run on a branch without a pull request. Goes before this is merged
+  checks:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { fetch-depth: 0 }
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: 0.13.15, working-directory: backend, enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - run: uv sync -q --locked --project backend
+      - run: bash backend/tools/check.sh
+
   # without a cluster: what everybody was doing when the server's loop stood still, with one suspect after the other
   pauses:
     runs-on: ubuntu-24.04

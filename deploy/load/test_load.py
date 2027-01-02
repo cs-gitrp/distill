@@ -7,6 +7,7 @@ import pytest
 
 import profile_server
 import provider
+import together
 from provider import pieces
 from slow_readers import Readers, right, unchunked
 from writer import grows
@@ -91,3 +92,39 @@ def test_a_profile_is_counted_for_each_thread():
     assert found["MainThread"]["processors"] == 0.2 and found["asyncio"]["processors"] == 0.2
     assert found["MainThread"]["itself"] == {"send (pool.py)": 0.2}
     assert found["MainThread"]["within"] == {"run (app.py)": 0.2, "send (pool.py)": 0.2}
+
+
+def found(rate, added, recorded=1.0, kept=1.0, failed=0, takes=0.05):
+    return {
+        "requests_a_second": rate, "the_model_takes_s": takes, "not_sent": 0, "added_by_front": {"p99": added},
+        "front": {"n": 60 * rate, "failed": failed}, "recorded_share": recorded, "kept_share": kept,
+    }  # fmt: skip
+
+
+def test_the_worse_run_decides_and_what_is_left_out_is_named(tmp_path, monkeypatch, capsys):
+    def keep(run, job, steps, doubts=(), **bars):
+        (tmp_path / run / job).mkdir(parents=True)
+        says = [{"id": f"P7.{k}", "measured": v, "nothing_failed": True, "met": met} for k, (v, met) in bars.items()]
+        made = {"commit": "c" * 40, "where": "x (a processor), y", "steps": steps, "bars": says, "doubts": list(doubts)}
+        (tmp_path / run / job / f"{job}.json").write_text(json.dumps(made))
+
+    keep("1", "still-store", [found(50, 3, kept=1.0), found(200, 9, kept=0.3)], still_store=(9, True))
+    keep("2", "still-store", [found(50, 3, kept=1.0), found(200, 40, kept=0.3)], still_store=(40, False))
+    keep("1", "slow-models", [found(50, 3, 1.0, takes=3), found(200, 9, 0.2, takes=3)], slow_models=(9, True))
+    keep("2", "slow-models", [found(50, 3, 1.0, takes=3), found(200, 9, 0.2, takes=3)], slow_models=(8, True))
+    keep("1", "steps-50ms", [found(100, 3), found(150, 16), found(200, 4)])
+    keep("2", "steps-50ms", [found(100, 99)], doubts=["the provider was late"])
+    out = tmp_path / "result.json"
+    args = ["together.py", str(tmp_path), str(out), "--version", "now: 1 2", "--left-out", "2/load: it was cancelled"]
+    monkeypatch.setattr("sys.argv", args)
+    together.main()
+    made = json.loads(out.read_text())
+    now = made["versions"]["now"]
+    bars = {b["id"]: b for b in now["bars"]}
+    assert bars["P7.still_store"]["measured"] == 40 and not bars["P7.still_store"]["met"]
+    assert bars["P7.slow_models"]["measured"] == 9 and bars["P7.slow_models"]["met"]
+    assert not bars["P7.slow_readers"]["met"] and bars["P7.slow_readers"]["runs"] == 0
+    assert now["without_a_bar"]["highest_rate_up_to_which_every_run_met_15_ms"]["steps-50ms"] == 100
+    assert made["left_out"]["2/steps-50ms"] == "the provider was late" and "2/load" in made["left_out"]
+    first = now["what_comes_first"]
+    assert first["lowest"] == {"gateway": 150, "writer": 200} and first["first"] == "gateway"

@@ -260,6 +260,12 @@ def lines_to(of: list[dict[str, str]], part: str) -> dict[str, int]:
     return {"open": n, "bytes_not_read_yet": waiting}
 
 
+def not_read_yet(node: str) -> int:
+    """Bytes that have reached the slow readers' side, and that they haven't taken."""
+    rows = map(str.split, run("ss", "-tnH", "state", "established", "dst", node).splitlines())
+    return sum(int(row[-4]) for row in rows)
+
+
 def readers(folder: Path) -> dict[str, Any]:
     keys, out = json.loads((folder / "keys.json").read_text()), Path(tempfile.mkdtemp()) / "readers.json"
     # not through this machine's own address: Docker's proxy there would read fast, and keep it all
@@ -269,6 +275,7 @@ def readers(folder: Path) -> dict[str, Any]:
     def during(first: float) -> dict[str, Any]:
         time.sleep(max(0.0, first + WARM + SECONDS / 2 - time.time()))
         middle = {part: lines_to(of, part) for part in ("front", "server", "spares")}
+        middle["readers"] = {"bytes_not_read_yet": not_read_yet(node)}
         return {"in_the_middle": middle, "measured_from": first + WARM}
 
     going = subprocess.Popen(
