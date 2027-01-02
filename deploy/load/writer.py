@@ -4,7 +4,9 @@
 
 Runs in Distill's own image, on the store's disk. First a pile of records is written as fast as it goes. Then records
 come at steady rates for a minute each, and the line of those that wait is looked at every second. It counts as growing
-when its shortest in every ten seconds is longer than in the ten before.
+when its shortest in every ten seconds is longer than in the ten before, or when more than a second's records wait at
+the end. Then the faster rates aren't tried any more, nor when this script itself can't make the records fast enough: it
+makes them in the process that writes them, as the gateway does.
 """
 
 from __future__ import annotations
@@ -25,7 +27,7 @@ from distill_core.store import CountsFirst, TraceStore
 from distill_gateway.capture import Capture
 from distill_learning.stitch import Stitching
 
-PILE, RATES, SECONDS = 50_000, (500, 1000, 2000, 4000, 6000, 8000, 10_000, 12_000), 60
+PILE, RATES, SECONDS = 50_000, (500, 1000, 2000, 4000, 6000, 8000, 10_000), 60
 USAGE = b'word word"}}],"usage":{"prompt_tokens":1000,"completion_tokens":100,"total_tokens":1100}}'
 
 
@@ -39,9 +41,9 @@ def record(n: int) -> CaptureEvent:
     )  # fmt: skip
 
 
-def grows(line: list[int]) -> bool:
+def grows(line: list[int], rate: int) -> bool:
     shortest = [min(line[i : i + 10]) for i in range(0, len(line) - 9, 10)]
-    return len(shortest) > 1 and all(a < b for a, b in pairwise(shortest))
+    return len(shortest) > 1 and (all(a < b for a, b in pairwise(shortest)) or shortest[-1] > rate)
 
 
 async def all_written(capture: Capture) -> None:
@@ -53,7 +55,7 @@ async def steady(capture: Capture, rate: int) -> dict[str, Any]:
     began, sent, line, busy = time.monotonic(), 0, list[int](), time.process_time()
     had = capture.written
     while (gone := time.monotonic() - began) < SECONDS:
-        while sent < gone * rate:
+        while sent < gone * rate and time.monotonic() - began < gone + 0.05:  # and now it is the writer's turn
             capture.put(record(sent))
             sent += 1
         if len(line) < int(gone):
@@ -63,7 +65,7 @@ async def steady(capture: Capture, rate: int) -> dict[str, Any]:
     await all_written(capture)
     return {
         "records_a_second": rate, "came": sent, "written_a_second": round(written / took), "line_every_5_s": line[::5],
-        "grows": grows(line), "processors_busy": round(busy / took, 2),
+        "grows": grows(line, rate), "processors_busy": round(busy / took, 2),
     }  # fmt: skip
 
 
@@ -84,7 +86,7 @@ async def main(path: Path) -> dict[str, Any]:
     for rate in RATES:
         found.append(await steady(capture, rate))
         print(json.dumps(found[-1]), file=sys.stderr, flush=True)
-        if found[-1]["grows"]:
+        if found[-1]["grows"] or found[-1]["came"] < 0.98 * rate * SECONDS:
             break
     await capture.stop()
     store.close()

@@ -74,9 +74,10 @@ def test_the_provider_counts_who_asks_and_the_readers_get_their_bytes(monkeypatc
 
 
 def test_a_line_grows_only_when_it_never_gets_shorter():
-    assert grows([n * 7 for n in range(60)])
-    assert not grows([0, 90, 3, 0, 50] * 12)
-    assert not grows([*range(50), *[0] * 10])
+    assert grows([n * 7 for n in range(60)], 1000)
+    assert not grows([0, 90, 3, 0, 50] * 12, 1000)
+    assert not grows([*range(50), *[0] * 10], 1000)
+    assert grows([2000] * 60, 1000)  # it is longer than a second's work all the time
 
 
 def test_a_profile_is_counted_for_each_thread():
