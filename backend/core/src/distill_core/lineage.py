@@ -23,7 +23,7 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .store import DAY, MAY_TEACH, TraceStore
+from .store import DAY, HAS_LESSON, MAY_TEACH, TraceStore
 
 REPLACE_WITHIN_DAYS = 7.0
 LONGEST_DAYS = 30.0
@@ -120,7 +120,7 @@ class Lineage:
             SELECT r.tenant, r.request_id, r.user_code, r.conversation_code, r.run_id, r.started_at FROM requests r
             WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ? AND {MAY_TEACH}
                 AND r.request_id IN (SELECT unnest(?::VARCHAR[]))
-                AND r.request_id IN (SELECT request_id FROM texts WHERE tenant = r.tenant)"""  # noqa: S608
+                AND {HAS_LESSON}"""  # noqa: S608
         count = """SELECT count(*), count(DISTINCT coalesce(user_code, run_id, request_id)), min(started_at),
             max(started_at) FROM those"""
         mark = MARK.format(salt="?", of="t")

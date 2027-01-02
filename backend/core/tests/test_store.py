@@ -152,6 +152,61 @@ def test_a_failed_batch_leaves_nothing_behind(make):
     assert store.count("documind") == 0
 
 
+@pytest.mark.parametrize("side", [0, 1], ids=["the request", "the reply"])
+def test_what_the_scrubber_was_not_sure_of_is_never_learnt_from(make, tmp_path, side):
+    """Whatever it handed over: the store is where every training job starts."""
+
+    def unsure(run, request, reply):
+        sides = [Scrubbed("shown <X>", "learn this", ()), Scrubbed("shown <Y>", "learn that", ())]
+        if run == "run2":
+            sides[side] = Scrubbed("shown <Z>", "learn this too", ("PERSON",), ("number", "name", "name"))
+        return tuple(sides)
+
+    store = make(unsure)
+    store.write([event(1, task=None), event(2, task=None), event(3, task=None, route="shadow:s", shadow_of="r2")])
+    assert [r["request_id"] for r in store.training_rows("documind")] == ["r1"]
+    sure, doubtful = store.calls("documind", "web")
+    assert sure["request"] and sure["text_code"] and doubtful["request"] is doubtful["text_code"] is None
+    (step,) = [c for c in store.run("documind", "web", "run2") if c["id"] == "r2"]  # people still see it, and why
+    assert step["request"].startswith("shown") and step["reply"] and step["doubts"] == '["name", "number"]'
+    store.close()
+    assert b"learn this too" not in on_disk(tmp_path)
+
+
+def test_the_piles_are_counted_for_one_app_of_one_tenant(make, clock):
+    about = {"run1": (), "run2": ("name",), "run3": ("name", "address"), "run4": None, "run9": ("language",)}
+
+    def scrubber(run, request, reply):
+        doubts = about[run]
+        return None if doubts is None else (Scrubbed("x", "x", (), doubts), Scrubbed("y", "y", ()))
+
+    store = make(scrubber)
+    store.write([event(n) for n in range(1, 5)])
+    store.write([event(5, run="run1", keep=Keep.METADATA), event(6, run="run1", status=500)])
+    store.write([event(7, run="run1", shadow_of="r1", route="shadow:s")])  # a copy nobody saw is no call
+    store.write([event(8, run="run9", tenant="other"), event(9, run="run9", app="two")])
+    assert store.piles("documind", "web") == {
+        "sure": 1, "not_sure": 2, "not_safely_scrubbed": 1, "counts_only": 2,
+        "not_sure_about": {"address": 1, "name": 2},
+    }  # fmt: skip
+    assert store.piles("other", "web")["not_sure_about"] == {"language": 1}
+    clock[0] = NOW + 91 * DAY
+    assert not any(store.piles("documind", "web").values())
+
+
+def test_a_file_from_before_there_were_doubts_still_opens(make, tmp_path):
+    store = make()
+    store.write([event(1)])
+    store.close()
+    with duckdb.connect(str(tmp_path / "t.duckdb")) as db:
+        db.execute("ALTER TABLE requests DROP COLUMN doubts")
+        db.execute("ALTER TABLE texts ALTER COLUMN train SET NOT NULL")
+    store = make(lambda *_: (Scrubbed("x", "x", (), ("name",)), Scrubbed("y", "y", ())))
+    store.write([event(2)])
+    assert [r["request_id"] for r in store.training_rows("documind")] == ["r1"]
+    assert store.piles("documind", "web")["sure"] == store.piles("documind", "web")["not_sure"] == 1
+
+
 def test_token_counts():
     assert token_counts(b'{"usage":{"prompt_tokens": 12,"total_tokens":15,"completion_tokens":3}}') == (12, 3)
     assert token_counts(b"data: [DONE]") == (None, None)

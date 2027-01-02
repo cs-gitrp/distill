@@ -228,7 +228,7 @@ def announcement(job: str, a: Announce, hours: float) -> dict[str, Any]:
 
 
 WHY: dict[Reason, str] = {
-    "no_text": "no text of its calls is kept, so there is nothing to learn from",
+    "no_text": "no text of its calls is kept that a model may learn from",
     "too_few": "it has too few conversations to ever show that a small model is as good",
     "cheaper_as_it_is": "the provider charges less for it than a machine of its own costs",
     "may_not_teach": "the terms of a model that answered don't allow learning from it",

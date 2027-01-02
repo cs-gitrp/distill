@@ -14,7 +14,8 @@ SERVED = ("documind", "served-rewrite-1")
 
 
 def scrub(run, request, reply):
-    return Scrubbed("<X>", "fake request", ()), Scrubbed("<Y>", "fake reply", ())
+    doubts = ("address",) if run == "unsure" else ()
+    return Scrubbed("<X>", "fake request", ()), Scrubbed("<Y>", "fake reply", (), doubts)
 
 
 def event(n, user="asha", at=NOW, **changes):
@@ -67,6 +68,11 @@ def until(lineage):
 
 def one(lineage, name="rewrite-1"):
     return next(m for m in lineage.models("documind", "web") if m["name"] == name)
+
+
+def test_a_job_is_told_not_to_use_what_the_scrubber_was_not_sure_of(store, lineage):
+    store.write([event(1), event(2, run_id="unsure")])
+    assert lineage.begin(plan(), ["r1", "r2"]).leave_out == {"r2"}
 
 
 def test_before_training_the_store_says_what_may_not_be_used_any_more(store, lineage):

@@ -94,12 +94,14 @@ def add_runs(
 
     @api.get("/v1/board", response_model=None)
     async def jobs(request: Request) -> Response:
-        """What a small model could take over, and what stands in the way of each job."""
+        """What a small model could take over, what stands in the way of each job, and how many of the app's calls
+        models may learn from."""
         app = reader(request)
         if isinstance(app, Response) or store is None:
             return app  # type: ignore[return-value]
         calls = await run_in_threadpool(store.calls, app.tenant, app.name)
-        return JSONResponse(await run_in_threadpool(board, calls, prices.models, prices.machine_usd_per_hour))
+        made = await run_in_threadpool(board, calls, prices.models, prices.machine_usd_per_hour)
+        return JSONResponse(made | {"piles": await run_in_threadpool(store.piles, app.tenant, app.name)})
 
     @api.get("/v1/runs/{run_id:path}", response_model=None)
     async def run(request: Request, run_id: str) -> Response:
@@ -254,6 +256,7 @@ def _call(r: Mapping[str, Any], start: float, prices: Prices, earlier: list[list
         "output_tokens": used_out,
         "provider_usd": usd,
         "no_text": None if r["request"] else r["no_text"] or "counts only",
+        "not_sure_about": json.loads(r["doubts"] or "[]"),  # then no model learns from this call
         "request": None,
         "reply": None,
         "tags": [],

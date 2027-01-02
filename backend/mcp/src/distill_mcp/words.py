@@ -38,7 +38,7 @@ WHO_APPROVES = (
     "it on the Distill server itself (POST /v1/slices/start, with the hash of the evidence card). No tool here can."
 )
 IN_THE_WAY = (
-    "What can stand in the way of a job: no_text = only counts are kept, so there is nothing to learn from; too_few = "
+    "What can stand in the way of a job: no_text = no text of it is kept that a model may learn from; too_few = "
     "too few conversations to show later that a small model is as good (more_conversations_needed says how many are "
     "missing); cheaper_as_it_is = the provider charges less than a machine of its own would cost; cost_unknown = "
     "tokens or a price are missing, or less than a day was seen; repeats = many requests are the same, so an answer "
@@ -205,9 +205,21 @@ def board(found: dict[str, Any]) -> str:
         f"Jobs: {len(jobs)}, the biggest bill first ({len(shown)} shown). Counted from what the original model "
         f"answered, over {f'{days:.1f} days' if days >= 1 else 'less than a day'}: calls {int(found['calls'])}, of "
         f"them in no job {int(found['without_a_job'])}. Money is what the provider charged; nothing here is a saving "
-        f"or a chance of success, which Distill doesn't know. {IN_THE_WAY}"
+        f"or a chance of success, which Distill doesn't know. {IN_THE_WAY}{_piles(found.get('piles'))}"
     )
     return fenced(words, shown)
+
+
+def _piles(piles: dict[str, Any] | None) -> str:
+    """How much of the app's traffic models may learn from. An older server doesn't say."""
+    if not piles:
+        return ""
+    about = ", ".join(f"{cut(kind)} {int(n)}" for kind, n in list(piles["not_sure_about"].items())[:MOST])
+    return (
+        f" Calls with a text that models may learn from: {int(piles['sure'])}. Left out because the scrubber wasn't "
+        f"sure that every personal detail is gone: {int(piles['not_sure'])}{f' ({about})' if about else ''}; because "
+        f"it couldn't scrub them safely: {int(piles['not_safely_scrubbed'])}."
+    )
 
 
 def _job(j: dict[str, Any]) -> dict[str, Any]:
@@ -308,6 +320,7 @@ def _call(c: dict[str, Any], n: int, with_text: bool) -> dict[str, Any]:
         **_tokens(c),
         "provider_charged_usd": known(c["provider_usd"]),
         "text_kept": "yes" if c["no_text"] is None else f"no: {cut(c['no_text'])}",
+        "scrubber_not_sure_about": cut(c.get("not_sure_about") or []),
     }
     if with_text and c["no_text"] is None:
         out |= _said(c)

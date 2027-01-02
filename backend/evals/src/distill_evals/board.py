@@ -4,7 +4,7 @@ A job is what the app itself calls a kind of work, or, for calls it gave no name
 board says only what was counted: how often, for how many people, what the provider charged. It gives no chance of
 success: no job has been tried yet, so any number would be made up. What stands in the way is a list:
 
-- `no_text`: only counts are kept of this job, so there is nothing to learn from;
+- `no_text`: no text is kept of this job that a model may learn from: only counts are, or the scrubber wasn't sure;
 - `too_few`: too few conversations to show later that a small model is as good (EVALS §4.4), and how many are missing;
 - `cheaper_as_it_is`: the provider charges less for the job than a machine of its own would cost around the clock;
 - `cost_unknown`: tokens or a price are missing, or less than a day was seen, so nobody can tell;

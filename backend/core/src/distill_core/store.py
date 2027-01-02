@@ -12,6 +12,8 @@ What it guarantees, whoever calls it:
 - **Copies can be checked.** `gone` says which records of an exported set may no longer be used, and
   `distill_core.lineage` which models have learned from somebody.
 - **People read tags.** `runs` and `run` hand out the display text only, never the stand-ins made for training.
+- **What the scrubber isn't sure of is never learnt from** (ADR-0035). If either side of a call has a doubt, no training
+  text of that call is written, whatever the scrubber handed over. `piles` says how many calls that is.
 """
 
 from __future__ import annotations
@@ -21,6 +23,7 @@ import json
 import logging
 import re
 import threading
+from collections import Counter
 from collections.abc import Callable, Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -46,10 +49,12 @@ ALTER TABLE requests ADD COLUMN IF NOT EXISTS shadow_of VARCHAR;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS first_word_ms DOUBLE;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS no_text VARCHAR;
 ALTER TABLE requests ADD COLUMN IF NOT EXISTS host VARCHAR;
+ALTER TABLE requests ADD COLUMN IF NOT EXISTS doubts VARCHAR;
 CREATE TABLE IF NOT EXISTS sources (tenant VARCHAR NOT NULL, request_id VARCHAR NOT NULL, source_code VARCHAR NOT NULL);
 CREATE TABLE IF NOT EXISTS texts (
     tenant VARCHAR NOT NULL, request_id VARCHAR NOT NULL, side VARCHAR NOT NULL,
-    display VARCHAR NOT NULL, train VARCHAR NOT NULL, tags VARCHAR NOT NULL);
+    display VARCHAR NOT NULL, train VARCHAR, tags VARCHAR NOT NULL);
+ALTER TABLE texts ALTER COLUMN train DROP NOT NULL;
 CREATE TABLE IF NOT EXISTS outcomes (
     tenant VARCHAR NOT NULL, app VARCHAR NOT NULL, run_id VARCHAR NOT NULL, kind VARCHAR NOT NULL,
     value VARCHAR NOT NULL, told_at DOUBLE NOT NULL, PRIMARY KEY (tenant, app, run_id, kind));
@@ -64,6 +69,10 @@ CREATE TABLE IF NOT EXISTS unclean (since DOUBLE NOT NULL);
 # its own answers, and one from the cache is a copy, perhaps of the answer to other words. A new route stays out until
 # it is named here. `import` is what the app's model answered before Distill was there; that is the app's word.
 MAY_TEACH = "r.shadow_of IS NULL AND (r.route IN ('original', 'import') OR r.route LIKE 'escalated:%')"
+# And only calls that have a training text: one the scrubber wasn't sure of has none
+HAS_LESSON = """r.doubts IS NULL AND r.request_id IN
+    (SELECT request_id FROM texts WHERE tenant = r.tenant AND train IS NOT NULL)"""
+NOT_SAFE = "not safely scrubbed"
 
 FIND = {
     "user": "user_code = ?",
@@ -75,11 +84,14 @@ FIND = {
 
 @dataclass(frozen=True, slots=True)
 class Scrubbed:
-    """One side of a request with personal details removed: tags for display, stand-in values for training."""
+    """One side of a request with personal details removed: tags for display, stand-in values for training.
+
+    `doubts` says what the scrubber wasn't sure of: name, address, birth_date, number or language."""
 
     display: str
     train: str
     tags: tuple[str, ...]
+    doubts: tuple[str, ...] = ()
 
 
 # Given a run id (or request id), the request body and the reply. Returns None if it could not be scrubbed safely.
@@ -181,16 +193,18 @@ class TraceStore:
         if self._scrub is None or e.request_body is None or e.response_body is None:
             return (), "counts only"
         sides = self._scrub(e.run_id or e.request_id, e.request_body, e.response_body)
-        return (sides, None) if sides else ((), "not safely scrubbed")
+        return (sides, None) if sides else ((), NOT_SAFE)
 
     def _write_one(self, e: CaptureEvent, sides: tuple[Scrubbed, ...], why_not: str | None) -> None:
         if self._is_blocked(e):
             return
         used_in, used_out = token_counts(e.usage_tail)
+        doubts = sorted({kind for side in sides for kind in side.doubts})
         row = [
             e.request_id, e.tenant, e.app, e.at, e.run_id, e.task, e.endpoint, e.model, e.route, e.status, e.streamed,
             e.completed, e.total_ms, e.upstream_ms, e.overhead_ms, e.first_byte_ms, used_in, used_out, self._source,
             e.links.user, e.links.conversation, e.shadow_of, e.first_word_ms, why_not, e.host,
+            json.dumps(doubts) if doubts else None,
         ]  # fmt: skip
         insert = "INSERT"
         if e.route == "import":  # it may bring the text of a call of which only counts were kept before
@@ -200,7 +214,8 @@ class TraceStore:
         for code in e.links.sources:
             self._db.execute("INSERT INTO sources VALUES (?, ?, ?)", [e.tenant, e.request_id, code])
         for side, text in zip(("request", "reply"), sides, strict=False):
-            values = [e.tenant, e.request_id, side, text.display, text.train, json.dumps(text.tags)]
+            train = None if doubts else text.train
+            values = [e.tenant, e.request_id, side, text.display, train, json.dumps(text.tags)]
             self._db.execute("INSERT INTO texts VALUES (?, ?, ?, ?, ?, ?)", values)
 
     def _is_blocked(self, e: CaptureEvent) -> bool:
@@ -336,7 +351,7 @@ class TraceStore:
             FROM requests r
             JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
             JOIN texts a ON a.request_id = r.request_id AND a.tenant = r.tenant AND a.side = 'reply'
-            WHERE r.tenant = ? AND r.started_at >= ? AND {MAY_TEACH}
+            WHERE r.tenant = ? AND r.started_at >= ? AND {MAY_TEACH} AND {HAS_LESSON}
               AND r.task IS NOT DISTINCT FROM coalesce(?, r.task) AND r.app = coalesce(?, r.app)
             ORDER BY r.started_at, r.request_id"""  # noqa: S608
         names = (
@@ -378,7 +393,8 @@ class TraceStore:
         sql = """
             SELECT r.request_id AS id, r.started_at AS at, r.task, r.endpoint, r.model, r.route, r.status, r.completed,
                 r.streamed, r.total_ms, r.first_word_ms, r.overhead_ms, r.input_tokens, r.output_tokens, r.shadow_of,
-                r.no_text, q.display AS request, a.display AS reply, q.tags AS request_tags, a.tags AS reply_tags
+                r.no_text, r.doubts, q.display AS request, a.display AS reply, q.tags AS request_tags,
+                a.tags AS reply_tags
             FROM requests r
             LEFT JOIN texts q ON q.request_id = r.request_id AND q.tenant = r.tenant AND q.side = 'request'
             LEFT JOIN texts a ON a.request_id = r.request_id AND a.tenant = r.tenant AND a.side = 'reply'
@@ -390,7 +406,8 @@ class TraceStore:
 
     def calls(self, tenant: str, app: str) -> list[dict[str, Any]]:
         """Every call the original model answered, oldest first, to work out what kinds of work there are. With the
-        text only of those the app gave no name, since for the others its name says what they are."""
+        text only of those the app gave no name, since for the others its name says what they are; and never of one the
+        scrubber wasn't sure of."""
         sql = f"""
             SELECT r.request_id AS id, coalesce(r.run_id, r.request_id) AS run, r.task, r.started_at AS at, r.model,
                 r.input_tokens, r.output_tokens, r.total_ms, r.user_code AS person, r.conversation_code AS conversation,
@@ -402,6 +419,23 @@ class TraceStore:
             ORDER BY r.started_at, r.request_id"""  # noqa: S608
         with self._held():
             return self._rows(sql, [tenant, app, self._clock() - self._keep_s])
+
+    def piles(self, tenant: str, app: str) -> dict[str, Any]:
+        """How many calls models may learn from, how many the scrubber wasn't sure of and why, how many it couldn't
+        scrub safely, and of how many only counts were meant to be kept. Nothing of what was said."""
+        sql = """
+            SELECT CASE WHEN r.doubts IS NOT NULL THEN 'not_sure' WHEN r.no_text = ? THEN 'not_safely_scrubbed'
+                    WHEN r.request_id IN (SELECT request_id FROM texts WHERE tenant = r.tenant) THEN 'sure'
+                    ELSE 'counts_only' END AS pile, r.doubts, count(*)
+            FROM requests r WHERE r.tenant = ? AND r.app = ? AND r.started_at >= ? AND r.shadow_of IS NULL
+            GROUP BY ALL ORDER BY ALL"""
+        with self._held():
+            found = self._db.execute(sql, [NOT_SAFE, tenant, app, self._clock() - self._keep_s]).fetchall()
+        piles, about = dict.fromkeys(("sure", "not_sure", "not_safely_scrubbed", "counts_only"), 0), Counter[str]()
+        for pile, doubts, n in found:
+            piles[pile] += n
+            about.update(dict.fromkeys(json.loads(doubts or "[]"), n))
+        return piles | {"not_sure_about": dict(sorted(about.items()))}  # a call with two doubts is in both
 
     def outcome(self, tenant: str, app: str, run_id: str) -> dict[str, str]:
         with self._held():

@@ -153,6 +153,7 @@ def test_the_board_says_what_stands_in_the_way_and_what_it_cant_know(tmp_path):
         async with chat(distill_server(tmp_path, *events)) as client:
             words, jobs = recorded((await ask(client, "get_board"))[1])
             assert "Jobs: 2" in words and "calls 3," in words and "nothing here is a saving" in words
+            assert "may learn from: 3. Left out because the scrubber wasn't sure" in words
             rewrite, plan = jobs
             assert rewrite["job"] == "rewrite" and rewrite["provider_charged_usd"] == pytest.approx(0.0024)
             assert rewrite["provider_charged_usd_a_week"] == "not known"  # less than a day was seen

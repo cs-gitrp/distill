@@ -92,8 +92,9 @@ def test_an_agents_loop_shows_each_message_once():
             {
                 "id": e.request_id, "at": e.at, "task": None, "model": "big", "route": "original", "status": 200,
                 "completed": True, "streamed": False, "total_ms": 1.0, "first_word_ms": None, "input_tokens": 1,
-                "output_tokens": 1, "shadow_of": None, "no_text": None, "request": e.request_body.decode(),
-                "reply": e.response_body.decode(), "request_tags": "[]", "reply_tags": "[]",
+                "output_tokens": 1, "shadow_of": None, "no_text": None, "doubts": None,
+                "request": e.request_body.decode(), "reply": e.response_body.decode(), "request_tags": "[]",
+                "reply_tags": "[]",
             }
         )  # fmt: skip
     steps = told("run1", rows, PRICES)["calls"]
@@ -141,6 +142,21 @@ def test_a_call_without_text_says_why(server, changes, scrubber, why):
     assert (step["no_text"], step["request"], step["reply"]) == (why, None, None)
     (run,) = c.get("/v1/runs", headers=READ).json()["runs"]
     assert run["with_text"] == 0 and run["failed"] == (why == "no whole answer")
+
+
+def test_people_see_what_the_scrubber_was_not_sure_of_and_how_often(server):
+    def scrubber(run, request, reply):
+        doubts = {"run2": ("name",), "far": ("address",)}.get(run, ())
+        return Scrubbed(request.decode(), "TRAINING", ()), Scrubbed(reply.decode(), "TRAINING", (), doubts)
+
+    c, _ = server(call(1), call(2, run="run2"), call(3, run="far", tenant="another"), scrubber=scrubber)
+    (sure,), (unsure,) = (c.get(f"/v1/runs/{r}", headers=READ).json()["calls"] for r in ("run1", "run2"))
+    assert sure["not_sure_about"] == [] and unsure["not_sure_about"] == ["name"] and unsure["request"]
+    made = c.get("/v1/board", headers=READ).json()
+    assert made["jobs"][0]["with_text"] == 1  # of two calls only one may teach
+    assert made["piles"] == {  # and nothing of the other tenant's
+        "sure": 1, "not_sure": 1, "not_safely_scrubbed": 0, "counts_only": 0, "not_sure_about": {"name": 1},
+    }  # fmt: skip
 
 
 def test_only_the_reading_key_reads_and_only_its_own_app(server):
