@@ -1,18 +1,25 @@
-"""Connections to the models, a set of its own for each app and each small model, and how much one app may hold open.
+"""Connections to the models, sets of its own for each app and each small model, and how much one app may hold open.
 
 One set for everybody would tie them together: when one app's provider hangs, that app's calls hold on to every
 connection there is, and all the other apps wait in the same line for models that are working fine.
 
-Nor may an app's own calls stand in line. For every one that waits the HTTP library looks through all the connections
-of the set, and it does so in the one thread that serves everybody: with a thousand calls open and a hundred waiting,
-other apps waited seconds for it. So who finds every place taken hears so at once.
+For every call that begins or ends the HTTP library looks through all the connections of its set, and it does so in the
+one thread that serves everybody. So no set gets large: a few calls share one, and the next ones get another. With one
+set for an app, 100 open calls took more time than they left, and a server that had once fallen behind stayed there.
+
+Nor may an app's own calls stand in line, where each would be looked at again and again: who finds every place taken
+hears so at once.
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import time
 from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass, field
 from http.cookiejar import CookieJar, DefaultCookiePolicy
 
 import httpx
@@ -21,8 +28,18 @@ from .config import App, Settings
 from .students import Student
 
 log = logging.getLogger(__name__)
-KEPT = 100  # open connections that wait for the next call, in each set
+TOGETHER = 32  # calls that share a set
+UNUSED_S = 30.0  # a set that nobody has needed for so long is closed
 LIGHT = 64_000  # bytes: a body up to here isn't weighed
+
+
+@dataclass(slots=True)
+class Few:
+    """A set of connections, and how many calls have it."""
+
+    client: httpx.AsyncClient
+    open: int = 0
+    left: float = field(default_factory=time.monotonic)  # when the last call gave it back
 
 
 class Connections:
@@ -30,25 +47,45 @@ class Connections:
 
     def __init__(self, settings: Settings, only: httpx.AsyncClient | None = None) -> None:
         self._timeout = httpx.Timeout(settings.read_timeout_s, connect=settings.connect_timeout_s)
-        self._limits = httpx.Limits(max_connections=None, max_keepalive_connections=KEPT)
-        self._sets: dict[tuple[str, ...], httpx.AsyncClient] = {}
+        self._limits = httpx.Limits(max_connections=None, max_keepalive_connections=TOGETHER)
+        self._sets: dict[tuple[str, ...], list[Few]] = {}
+        self._closing: set[asyncio.Task[None]] = set()
         self._only = only
         self._trust = httpx.create_ssl_context()  # reading the certificates takes a while, so once for all
 
-    def of(self, whose: App | Student) -> httpx.AsyncClient:
+    @contextmanager
+    def lend(self, whose: App | Student) -> Iterator[httpx.AsyncClient]:
+        """For one call, until its answer is out. The first set that has room is taken, so the others get empty when
+        there is less to do, and a connection that is open already is used again."""
         if self._only:
-            return self._only
+            yield self._only
+            return
         key = ("app", whose.tenant, whose.name) if isinstance(whose, App) else ("student", whose.base_url)
-        if key not in self._sets:
-            # a cookie would go from one person's answer to the next person's question
-            no_cookies = CookieJar(DefaultCookiePolicy(allowed_domains=[]))
-            self._sets[key] = httpx.AsyncClient(
-                timeout=self._timeout, limits=self._limits, verify=self._trust, cookies=no_cookies
-            )
-        return self._sets[key]
+        sets = self._sets.setdefault(key, [])
+        few = next((f for f in sets if f.open < TOGETHER), None)
+        if few is None:
+            sets.append(few := Few(self._new()))
+        last = sets[-1]
+        if last is not few and not last.open and time.monotonic() - last.left > UNUSED_S:
+            self._close(sets.pop())
+        few.open += 1
+        try:
+            yield few.client
+        finally:
+            few.open -= 1
+            few.left = time.monotonic()
+
+    def _new(self) -> httpx.AsyncClient:
+        # a cookie would go from one person's answer to the next person's question
+        no_cookies = CookieJar(DefaultCookiePolicy(allowed_domains=[]))
+        return httpx.AsyncClient(timeout=self._timeout, limits=self._limits, verify=self._trust, cookies=no_cookies)
+
+    def _close(self, few: Few) -> None:
+        self._closing.add(task := asyncio.create_task(few.client.aclose()))
+        task.add_done_callback(self._closing.discard)
 
     async def close(self) -> None:
-        await asyncio.gather(*(c.aclose() for c in self._sets.values()))
+        await asyncio.gather(*self._closing, *(f.client.aclose() for sets in self._sets.values() for f in sets))
 
 
 class Room:

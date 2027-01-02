@@ -268,7 +268,6 @@ def create_app(
         if not plan.student and not plan.shadow:
             parsed = {}  # nobody needs it any more, and a call can stay open for minutes
         connections: Connections = request.app.state.connections
-        http = connections.of(app)
         headers = [(b"Authorization", f"Bearer {app.upstream_key}".encode()), (b"Accept-Encoding", b"identity")]
         for name in ("content-type", "accept"):
             if value := request.headers.get(name):
@@ -298,7 +297,8 @@ def create_app(
         if plan.student and not parsed.get("stream"):
             route = f"escalated:{plan.student.name}"
             try:
-                answer = await ask_student(connections.of(plan.student), plan.student, plan, parsed)
+                with connections.lend(plan.student) as http:
+                    answer = await ask_student(http, plan.student, plan, parsed)
                 if answer.result.used:
                     note(plan, answer.result)
                     by = f"student:{plan.student.name}"
@@ -314,13 +314,15 @@ def create_app(
                 note(plan, failed)
 
         async def copy_to(shadow: Student) -> None:
-            answer = await ask_student(connections.of(shadow), shadow, plan, parsed, shadow=True)
+            with connections.lend(shadow) as http:
+                answer = await ask_student(http, shadow, plan, parsed, shadow=True)
             note(plan, answer.result)
             capture.put(tried(answer, f"shadow:{shadow.name}", request_id))
 
         if not room.enter(app):  # not the student's fault either, so it isn't judged
             return error(*FULL)
         held.callback(room.leave, app)
+        http = held.enter_context(connections.lend(app))
         sending = time.perf_counter()
         overhead_ms = (sending - started) * 1000
 
