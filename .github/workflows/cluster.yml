@@ -96,6 +96,10 @@ jobs:
           - { name: steps-50ms-unrecorded, what: steps 0.05, keep: "off" }
           - { name: steps-3s-unrecorded, what: steps 3, keep: "off" }
           - { name: writer-alone, what: writer }
+          # one number changed, to see what it would bring. Whether it changes for good is decided elsewhere
+          - { name: slow-models-900, what: slow, in: deploy/helm/distill/values.yaml, try: "s/serverTakes: 100/serverTakes: 900/" }
+          - { name: steps-3s-900, what: steps 3, in: deploy/helm/distill/values.yaml, try: "s/serverTakes: 100/serverTakes: 900/" }
+          - { name: still-store-20000, what: still, in: backend/gateway/src/distill_gateway/config.py, try: "s/buffer_events: int = 2_000/buffer_events: int = 20_000/" }
           - { name: profile, what: profile }
     name: ${{ matrix.name }}
     runs-on: ubuntu-24.04
@@ -106,13 +110,16 @@ jobs:
         with: { version: 0.13.15, working-directory: backend, enable-cache: true, cache-dependency-glob: backend/uv.lock }
       - run: uv sync -q --locked --project backend
       - run: bash deploy/tools.sh
+      - if: matrix.try
+        run: sed -i "$TRY" "$IN"; git --no-pager diff; if git diff --quiet; then exit 1; fi
+        env: { TRY: "${{ matrix.try }}", IN: "${{ matrix.in }}" }
       - if: matrix.what == 'profile'
         run: uv venv -q /tmp/spy && uv pip install -q --python /tmp/spy --require-hashes -r deploy/load/py-spy.txt
       - run: docker build -q -f deploy/image/Dockerfile --target counts -t distill:counts .
       - run: bash deploy/chaos/up.sh distill:counts /tmp/world --provider deploy/load/provider.py --apps web --keep "${KEEP:-content}"
         env: { KEEP: "${{ matrix.keep }}" }
       - run: uv run --no-sync --project backend python deploy/load/situations.py /tmp/world "/tmp/$NAME.json" $WHAT
-        env: { NAME: "${{ matrix.name }}", WHAT: "${{ matrix.what }}" }
+        env: { NAME: "${{ matrix.name }}", WHAT: "${{ matrix.what }}", TRY: "${{ matrix.try }}" }
       - name: What happened to the pods
         if: always()
         run: |

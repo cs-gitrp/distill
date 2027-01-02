@@ -17,6 +17,7 @@ how long they read. What can't be shown is a doubt, and a doubt fails the run. A
 from __future__ import annotations
 
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -356,7 +357,13 @@ def verdict(name: str, measured: float, whole: bool = True) -> dict[str, Any]:
 if __name__ == "__main__":
     folder, out, which, *more = Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:]
     does = {"slow": slow, "still": still, "readers": readers, "steps": steps, "writer": writer, "profile": profile}
-    made = {"situation": " ".join([which, *more]), **this_run(), "rule": RULE, **does[which](folder, *map(float, more))}
+    made = {
+        "situation": " ".join([which, *more]),
+        **this_run(),
+        "tried": os.environ.get("TRY", ""),
+        "rule": RULE,
+        **does[which](folder, *map(float, more)),
+    }
     out.write_text(json.dumps(made, indent=1) + "\n")
     print(json.dumps({k: v for k, v in made.items() if k != "steps"}, indent=1))
     for b in made.get("bars", ()):
