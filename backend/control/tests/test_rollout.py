@@ -1,7 +1,8 @@
 import random
 
 import pytest
-from distill_control.rollout import STEPS, Limits, Rollout, Seen, Stage, WrongCard, at_least
+from distill_control.rollout import STEPS, Limits, Rollout, Seen, Stage, WrongCard
+from distill_control.watched import at_least
 from distill_core.alike import Usual
 
 CARD = "sha256:card"
@@ -193,7 +194,9 @@ def test_answers_that_read_well_and_are_wrong_send_a_model_back():
         r.saw(Seen(float(n)))  # nothing is wrong with them as far as anybody can see
         r.looked(float(n), answer(random.Random(n), wrong=1.0))
     assert r.stage is Stage.ROLLED_BACK and len(r.history) == 2
-    assert r.history[-1].why.startswith("answers less like the original's in “question” than in its exam: the last ")
+    assert r.history[-1].why.startswith(
+        "answers less like the original's in “question” than before it went live: the last "
+    )
     assert r.waits_for(9.0) == [] and not r._looks
 
 

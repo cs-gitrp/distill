@@ -54,6 +54,7 @@ from fastapi.responses import JSONResponse
 from distill_control.alerts import Webhook
 from distill_control.rollout import Event, Limits, Rollout, Stage, WrongCard
 from distill_control.routing import Key, Route, Routes
+from distill_control.watched import Notes
 
 log = logging.getLogger(__name__)
 WAIT_S = 0.2  # for the disk, while every request waits too. A healthy one needs a few milliseconds
@@ -281,8 +282,8 @@ def _line(s: Slice, e: Event) -> str:
     return json.dumps(row | {"share": e.share, "why": e.why})
 
 
-def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) -> Routes:
-    routes = {}
+def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None, notes: Notes | None = None) -> Routes:
+    routes, notes = {}, notes or Notes(None)
     for s in slices:
         limits = Limits(slow_s=s.slow_s) if s.slow_s else Limits()
         rollout = Rollout(s.name, s.student.model, s.card, limits, has_cases=bool(s.cases), second=s.usual)
@@ -290,6 +291,7 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
             rollout.resume(diary.moves(s) if s.card else [], clock.now())
         except ValueError as e:
             log.error("%s: its record doesn't fit (%s), so it is back in shadow", s.name, e)
+        _remember(s, rollout, notes)
         hook = Webhook(webhook, s.name) if webhook else None
         rollout.tell = _teller(s, rollout, diary, hook)
         alert = hook.say if hook else None
@@ -297,6 +299,17 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
         whose = s.from_people, s.weights, s.tools
         routes[s.key] = Route(rollout, s.student, s.opening, s.reads, cases, s.ending, alert, *whose)
     return Routes(routes)
+
+
+def _remember(s: Slice, rollout: Rollout, notes: Notes) -> None:
+    """Goes on with the counts of its copies and its second looks, and keeps them from now on."""
+    whose = {"student": s.student.model, "card": s.card}
+    if (kept := notes.of(s.name, whose)) and rollout.stage is not Stage.ROLLED_BACK:
+        try:
+            rollout.watched.load(kept, live=rollout.stage is not Stage.SHADOW)
+        except (ValueError, KeyError, TypeError, IndexError) as e:
+            log.error("%s: the counts of its second looks don't fit (%s), so they begin anew", s.name, type(e).__name__)
+    rollout.keep = lambda counts, wait: notes.keep(s.name, whose | counts, wait)
 
 
 def _teller(s: Slice, rollout: Rollout, diary: Diary, webhook: Webhook | None) -> Callable[[Event], None]:

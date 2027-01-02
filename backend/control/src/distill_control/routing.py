@@ -89,7 +89,7 @@ class Routes:
             second = partial(self._compare, route) if again else None
             return Plan(route.student, readable=route.readable, seen=partial(self._note, route), second=second)
         if stage is Stage.SHADOW:
-            return Plan(shadow=route.student, readable=route.readable)
+            return Plan(shadow=route.student, readable=route.readable, second=partial(self._copied, route))
         return Plan(readable=route.readable)  # the original answers; the cache keeps it only if the app can read it
 
     def keys(self) -> list[Key]:
@@ -111,6 +111,9 @@ class Routes:
             with self._lock:
                 first = rollout.first_move(at, card)
                 self._key, self._stop = key, None
+                counts = rollout.watched.dump()
+            if rollout.keep:
+                rollout.keep(counts, True)  # what its live answers are held against has to outlast a restart
             if rollout.tell:
                 rollout.tell(first)
             with self._lock:
@@ -163,6 +166,7 @@ class Routes:
                     "waits_for": r.rollout.waits_for(now),
                     "held": self._held.get((t, a, task)),
                     "cases_checked": r.rollout.checked,
+                    "compared": r.rollout.watched.copies,  # requests of its time in shadow that both answered
                     "card": r.rollout.approval,
                     "history": [asdict(e) for e in r.rollout.history],
                 }
@@ -174,6 +178,11 @@ class Routes:
         how = alike(given, original, route.reads)
         with self._lock:
             route.rollout.looked(clock.now(), how)
+
+    def _copied(self, route: Route, copy: str, original: str) -> None:
+        how = alike(copy, original, route.reads)
+        with self._lock:
+            route.rollout.copied(how)
 
     def _note(self, route: Route, r: Result) -> None:
         with self._lock:

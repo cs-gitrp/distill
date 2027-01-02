@@ -97,7 +97,7 @@ class Plan:
     shadow: Student | None = None  # gets a copy of it
     readable: Callable[[str], bool] = bool  # whether the app could read this answer
     seen: Callable[[Result], None] | None = None
-    # gets the student's answer and the original's to the same request, a moment after somebody was given the first
+    # gets the student's answer and the original's to the same request, a moment after somebody was given one of them
     second: Callable[[str, str], None] | None = None
 
 
@@ -145,10 +145,10 @@ def the_original(app: App, model: object) -> Student:
     return Student("original", app.base_url, str(model), app.upstream_key, timeout_s=SECOND_LOOK_S, drop=())
 
 
-def compare(plan: Plan, given: Answer, other: Answer) -> None:
+def compare(plan: Plan, students: Answer, originals: bytes) -> None:
     """Only two answers that the app can read say something about each other."""
-    if plan.second and given.result.used and other.result.used:
-        plan.second(_text(given.reply), _text(other.reply))
+    if plan.second and students.result.used and _readable(plan, originals):
+        plan.second(_text(students.reply), _text(originals))
 
 
 def note(plan: Plan, result: Result) -> None:

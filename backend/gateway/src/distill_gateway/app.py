@@ -317,7 +317,7 @@ def create_app(
         async def look_again(given: Answer) -> None:
             other = await ask_student(http, the_original(app, model), plan, parsed, shadow=True)
             capture.put(tried(other, "second:original", request_id))
-            compare(plan, given, other)
+            compare(plan, given, other.reply if other.result.used else b"")
 
         failed: Result | None = None  # of a student whose answer was thrown away
         # a streamed answer can't be checked before it is shown, so only the original streams
@@ -341,10 +341,11 @@ def create_app(
             if failed and not failed.excused(status, reply_end):
                 note(plan, failed)
 
-        async def copy_to(shadow: Student) -> None:
+        async def copy_to(shadow: Student, given: bytes) -> None:
             answer = await ask_student(connections.of(shadow), shadow, plan, parsed, shadow=True)
             note(plan, answer.result)
             capture.put(tried(answer, f"shadow:{shadow.name}", request_id))
+            compare(plan, answer, given)
 
         if not room.enter(app):  # not the student's fault either, so it isn't judged
             return error(*FULL)
@@ -433,7 +434,9 @@ def create_app(
                         log.warning("gateway: the cache could not keep an answer (%s)", type(e).__name__)
                 # a pair is only worth making when both halves may be kept
                 if plan.shadow and content and completed and upstream.status_code == 200:
-                    shadows.run(copy_to(plan.shadow))
+                    # a small model never answers in a stream, so a streamed answer says nothing about what it will do
+                    given = reply if reply and not streamed and len(reply) <= LONGEST_ANSWER else b""
+                    shadows.run(copy_to(plan.shadow, given))
 
         back = {k: v for k, v in upstream.headers.items() if _passes(k.lower(), v)}
         back["X-Distill-Route"] = route

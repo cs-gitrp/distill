@@ -296,6 +296,28 @@ def test_a_short_reply_that_does_not_fit_is_the_originals_to_answer(world, bad):
     assert not world.results[0].used
 
 
+def test_a_copy_is_compared_with_the_answer_that_somebody_got(world):
+    pairs = []
+    with world(shadow=STUDENT, second=lambda *both: pairs.append(both)) as c:
+        assert post(c).headers["x-distill-route"] == "original"
+        until(lambda: pairs)
+    assert pairs == [('{"question": "what does the student say?"}', '{"question": "the original?"}')]
+    assert len(world.models.asked["up"]) == 1  # nothing was asked twice for it
+
+
+@pytest.mark.parametrize("broken", ["student", "original"])
+def test_a_copy_says_nothing_when_the_app_could_not_read_one_of_the_two(world, broken):
+    pairs, junk = [], said("no JSON")
+    if broken == "student":
+        world.models.student = lambda: httpx.Response(200, json=junk)
+    else:
+        world.models.original = (200, junk)
+    with world(shadow=STUDENT, second=lambda *both: pairs.append(both)) as c:
+        post(c)
+        until(lambda: len(world.sink.events) == 2)
+    assert pairs == []
+
+
 def test_a_second_look_asks_the_original_afterwards_and_nobody_waits_for_it(world):
     pairs, slow = [], threading.Event()
     with world(student=STUDENT, second=lambda *both: pairs.append(both)) as c:

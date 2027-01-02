@@ -54,9 +54,10 @@ class Usual:
     def lower_by(self, places: Sequence[float]) -> float:
         """How surely these places are lower than the exam's, in standard errors. The exam is a sample too."""
         n = len(places)
-        if n < FEWEST:
-            return 0.0
-        return (0.5 - SLACK - sum(places) / n) / math.sqrt((1 / n + 1 / len(self.values)) / 12)
+        return self.lower(sum(places) / n, n) if n >= FEWEST else 0.0
+
+    def lower(self, mean: float, n: int) -> float:
+        return (0.5 - SLACK - mean) / math.sqrt((1 / n + 1 / len(self.values)) / 12)
 
     def counted(self) -> list[list[float]]:
         """For the evidence card: each value and how often it came."""

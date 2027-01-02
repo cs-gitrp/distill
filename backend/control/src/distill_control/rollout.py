@@ -10,7 +10,8 @@ out of ten is noise for a model that may fail 1 in 200, five out of fifty are no
 too bad can go unproven for long, but it rarely climbs meanwhile.
 
 Some of its answers get a second look: the original is asked the same afterwards, and both answers are compared as they
-were in the exam (`distill_core.alike`). They are counted apart from the requests, because there are few of them.
+were in the exam (`distill_core.alike`) and in shadow (`distill_control.watched`). They are counted apart from the
+requests, because there are few of them.
 """
 
 from __future__ import annotations
@@ -24,6 +25,8 @@ from enum import StrEnum
 
 from distill_core.alike import Usual
 
+from distill_control.watched import KEPT_EVERY, Keep, Watched, at_least
+
 STEPS = (0.01, 0.05, 0.25, 0.50, 1.0)
 ALARM = 0.001
 LOOKS = (20, 50, 200)  # the newest second looks, judged side by side
@@ -31,6 +34,7 @@ LEAST_LOOKS = 20  # per step
 # How many standard errors below the exam send a model back: chance does that once in 10,000 times, and once in a
 # million where it answers everybody, since that goes on for years. And how many keep it from going up.
 LOWER, LOWER_FOR_GOOD, DOUBT = 3.72, 4.75, 2.33
+OFTENER = {False: 1e-4, True: 1e-6}  # the same two chances for strange answers; True is for good
 
 
 class Stage(StrEnum):
@@ -105,6 +109,12 @@ class Rollout:
     _bad: list[int] = field(default_factory=lambda: [0, 0, 0, 0])  # how many of the recent ones, for each rule
     _looks: deque[dict[str, float]] = field(default_factory=lambda: deque(maxlen=max(LOOKS)))  # their places
     _looked: int = 0  # on this step
+    keep: Keep | None = None  # writes the counts of copies and looks down, and waits for the disk if told to
+    watched: Watched = field(init=False)
+    _unkept: int = 0
+
+    def __post_init__(self) -> None:
+        self.watched = Watched(self.second)
 
     @property
     def share(self) -> float:
@@ -125,10 +135,26 @@ class Rollout:
             raise ValueError(f"a rollout that is {self.stage} can't be started again")
         if not self.approval or self.approval != card:
             raise WrongCard("nobody approved this evidence card")
+        if why := self.watched.against_the_exam(LOWER):
+            raise ValueError(why)
         return Event(at, Stage.CANARY, self.steps[0], "approved")
 
     def begin(self, first: Event) -> None:
+        self.watched.begin()
+        self._unkept = 0
         self._go(first, 0)
+
+    def copied(self, alike: Mapping[str, float]) -> None:
+        """Take in how alike the two answers to one request were, while people only got the original's."""
+        if self.stage is Stage.SHADOW and self.second:
+            self.watched.copy(alike)
+            self._note_down()
+
+    def _note_down(self) -> None:
+        self._unkept += 1
+        if self.keep and self._unkept >= KEPT_EVERY[self.stage is Stage.SHADOW]:
+            self._unkept = 0
+            self.keep(self.watched.dump(), False)
 
     def resume(self, moves: Sequence[Event], at: float) -> None:
         """Go on where a server that stopped had got to. The step it was on starts over: its counts are gone."""
@@ -168,14 +194,17 @@ class Rollout:
         """Take in how alike the original's answer was to one that somebody got."""
         if self.stage not in LIVE or not self.second:
             return
-        self._looks.append({name: exam.place(alike[name]) for name, exam in self.second.items()})
+        usual, for_good = self.watched.usual, self.stage is Stage.PRODUCTION
+        self._looks.append({name: u.place(alike[name]) for name, u in usual.items()})
         self._looked += 1
-        most = LOWER_FOR_GOOD if self.stage is Stage.PRODUCTION else LOWER
-        for name, exam in self.second.items():
+        for name, u in usual.items():
             newest = [look[name] for look in reversed(self._looks)]
             for places in (newest[:window] for window in LOOKS):
-                if exam.lower_by(places) > most:
+                if u.lower_by(places) > (LOWER_FOR_GOOD if for_good else LOWER):
                     return self.roll_back(at, _unlike(name, places))
+        if why := self.watched.look(alike, OFTENER[for_good]):
+            return self.roll_back(at, why)
+        self._note_down()
 
     def _had_enough(self, at: float) -> bool:
         return self._count >= self.limits.least_requests and at - self._since >= self.limits.least_s
@@ -196,6 +225,8 @@ class Rollout:
 
     def waits_for(self, at: float) -> list[str]:
         """What still keeps this step from being left, in words."""
+        if self.stage is Stage.SHADOW:
+            return [why] if (why := self.watched.against_the_exam(LOWER)) else []
         if self.stage is not Stage.CANARY:
             return []
         out = []
@@ -207,8 +238,8 @@ class Rollout:
             out.append("the must-pass cases")
         if self.second and (m := LEAST_LOOKS - self._looked) > 0:
             out.append(f"{m} more second looks")
-        for name, exam in self.second.items():
-            if exam.lower_by(places := [look[name] for look in self._looks]) > DOUBT:
+        for name, usual in self.watched.usual.items():
+            if usual.lower_by(places := [look[name] for look in self._looks]) > DOUBT:
                 out.append(_unlike(name, places))
         n = len(self._recent)  # the steps before count as well: 200 replies alone say little
         for k, (name, _, allowed) in zip(self._bad, self._rules(), strict=True):
@@ -252,6 +283,7 @@ class Rollout:
         ):  # between steps the newest results stay: a leak must not start from nothing each time
             self._recent.clear()
             self._looks.clear()
+            self.watched.end()
             self._bad = [0, 0, 0, 0]
         if move.stage is Stage.CANARY:
             self.checked = None
@@ -261,18 +293,6 @@ class Rollout:
 def _unlike(name: str, places: Sequence[float]) -> str:
     n, mean = len(places), sum(places) / len(places)
     return (
-        f"answers less like the original's in “{name}” than in its exam: "
+        f"answers less like the original's in “{name}” than before it went live: "
         f"the last {n} stand at {100 * mean:.0f} of 100, and 50 is usual"
     )
-
-
-def at_least(k: int, n: int, p: float) -> float:
-    """Chance of k or more failures in n requests when each fails with chance p."""
-    if k <= 0:
-        return 1.0
-    log_p, log_q = math.log(p), math.log1p(-p)
-    below = sum(
-        math.exp(math.lgamma(n + 1) - math.lgamma(i + 1) - math.lgamma(n - i + 1) + i * log_p + (n - i) * log_q)
-        for i in range(k)
-    )
-    return max(0.0, 1.0 - below)

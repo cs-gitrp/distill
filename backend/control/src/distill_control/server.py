@@ -60,6 +60,7 @@ from distill_control.routing import Key, Routes
 from distill_control.runs import Prices, add_runs, prices_from, readers_from
 from distill_control.slices import Diary, Slice, add_controls, routes_for
 from distill_control.stitchers import Stitchers, stitching
+from distill_control.watched import Notes
 
 log = logging.getLogger(__name__)
 PURGE_EVERY_S = 6 * 3600.0
@@ -204,7 +205,8 @@ def from_environment(env: Mapping[str, str] = os.environ) -> FastAPI:
     diary = Diary(Path(rollouts) if rollouts else None)
     settings, db = from_env(env), _set(env, "DISTILL_DB")
     found = slices.from_env(env, owner_says=_said_by_owners(settings))
-    routes = routes_for(found, diary, webhook)
+    notes = Notes(Path(f"{rollouts}.counts.json") if rollouts else None)
+    routes = routes_for(found, diary, webhook, notes)
     _tell_owners(found, _said_by_owners(settings))
     if routes.keys():
         Patrol(routes).keep_going(diary.catch_up)
