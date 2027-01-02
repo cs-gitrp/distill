@@ -23,6 +23,7 @@ DISTILL = "main"
 DOCUMIND = "304672c"
 PART = "dev"
 LLAMA = "b13683"
+STOP_AFTER_H = 11
 
 # %%
 import hashlib, json, os, shutil, subprocess, sys, time, urllib.request
@@ -190,6 +191,7 @@ import hashlib
 import json
 import os
 import sys
+import time
 from concurrent.futures import ProcessPoolExecutor
 from dataclasses import replace
 
@@ -230,6 +232,8 @@ def mark(row, reply):
 
 def one(job):
     row, out = job
+    if len(out) < len(row["replies"]) and time.time() > float(os.environ["STOP_AT"]):
+        return None
     prepare_turn, search, now = documind()
     known = {w["search"]: w["found"] for w in out.values()}
     for who, reply in row["replies"].items():
@@ -257,15 +261,24 @@ if __name__ == "__main__":
         sum(len(r["replies"]) for r in rows), "rewrites,", sum(len(out) for _, out in jobs), "already done", flush=True
     )
     with ProcessPoolExecutor(4) as pool, open("/kaggle/working/found.jsonl", "w", encoding="utf-8") as f:
+        began, done = time.time(), 0
         for r in pool.map(one, jobs, chunksize=4):
+            if r is None:
+                continue
             f.write(json.dumps(r, ensure_ascii=False) + "\n")
             f.flush()
+            done += 1
+            if done % 100 == 0:
+                print(done, "questions,", round((time.time() - began) / 60), "minutes", flush=True)
 
 # %%
 ENV |= {"INDEX_DIR": f"{W}/indexes", "UPLOAD_DIR": f"{W}/docs", "DATABASE_URL": f"sqlite:///{W}/dm.db"}
 ENV |= {"GROQ_API_KEY": "local", "LLM_PROVIDERS": "groq", "LLM_TIMEOUT_S": "900", "LIMITS_ENABLED": "0"}
 ENV |= {"GROQ_MODEL": "openai/gpt-oss-20b", "QUOTA_TOKENS_GROQ": "1000000000"}
 ENV |= {"SCORED_WITH": f"{DOCUMIND} {DATASET}"}
+# Four searches at a time on four cores: one core each, or they and the translator hold each other up. And Kaggle throws
+# a job out after 12 hours, and lets no other go on from it: so this one stops in time by itself.
+ENV |= {"OMP_NUM_THREADS": "1", "TOKENIZERS_PARALLELISM": "false", "STOP_AT": str(START + STOP_AFTER_H * 3600)}
 DM = f"cd {W}/documind && {W}/dm/bin/python"
 run(f"{DM} {W}/index.py")
 languages = json.loads(run(f"{DM} {W}/languages.py").split("languages ", 1)[1])
@@ -306,15 +319,19 @@ run(f"{DM} {W}/search.py")
 
 # %% [markdown]
 # ## What the results are worth
+# Without the last question there are no scores, only what was found so far: attach this run to the next one.
 
 # %%
 found = {r["id"]: r for r in map(json.loads, open(OUT / "found.jsonl", encoding="utf-8"))}
 failed = sum(w["failed"] for r in found.values() for w in r["who"].values())
 if failed:
     raise SystemExit(f"{failed} translations failed, so nothing is scored")
+WHOLE = len(found) == len(asks)
+if not WHOLE:
+    print(f"OUT OF TIME: {len(found)} of {len(asks)} questions. Nothing is scored; go on with --from this run")
 chunks = {n: json.loads((W / "indexes" / f"{n}_meta.json").read_text(encoding="utf-8"))["chunks"] for n in names}
 out = []
-for r, a in zip(rows, asks, strict=True):
+for r, a in zip(rows, asks, strict=True) if WHOLE else ():
     d, turn = talk_of(r)
     last = turn == len(d["leans"]) - 1
     judge = Judge(d["passage"], d.get("answer", "") if last else "")
@@ -331,8 +348,9 @@ for r, a in zip(rows, asks, strict=True):
         "rank": {m: judge.rank(w["found"]) for m, w in who.items()},
         "opinion": {m: w["opinion"] for m, w in who.items()},
     })  # fmt: skip
-with open(OUT / f"{PART}-scores.jsonl", "w", encoding="utf-8") as f:
-    f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in out)
+if WHOLE:
+    with open(OUT / f"{PART}-scores.jsonl", "w", encoding="utf-8") as f:
+        f.writelines(json.dumps(r, ensure_ascii=False) + "\n" for r in out)
 
 
 def share(rows, test):
@@ -356,16 +374,17 @@ def summary(rows):
     return out
 
 
-groups = {"all": out} | {k: [r for r in out if r["language"] == k] for k in sorted(set(languages))}
-groups["needs_the_chat"] = [r for r in out if (r["left_out"] or 0) >= 0.25]
-total = {"part": PART, "dataset": DATASET, "rows": sha(ROWS), "answers": {m: sha(p) for m, p in MODELS.items()}}
-total |= {
-    "scores": sha(OUT / f"{PART}-scores.jsonl"),
-    "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),
-    "documind": DOCUMIND,
-}
-total |= {name: summary(some) for name, some in groups.items()}
-total["minutes"] = round((time.time() - START) / 60, 1)
-(OUT / f"{PART}-summary.json").write_text(json.dumps(total, indent=1))
-print(json.dumps(total, indent=1))
+if WHOLE:
+    groups = {"all": out} | {k: [r for r in out if r["language"] == k] for k in sorted(set(languages))}
+    groups["needs_the_chat"] = [r for r in out if (r["left_out"] or 0) >= 0.25]
+    total = {"part": PART, "dataset": DATASET, "rows": sha(ROWS), "answers": {m: sha(p) for m, p in MODELS.items()}}
+    total |= {
+        "scores": sha(OUT / f"{PART}-scores.jsonl"),
+        "distill": run(f"git -C {W}/distill rev-parse HEAD").strip(),
+        "documind": DOCUMIND,
+    }
+    total |= {name: summary(some) for name, some in groups.items()}
+    total["minutes"] = round((time.time() - START) / 60, 1)
+    (OUT / f"{PART}-summary.json").write_text(json.dumps(total, indent=1))
+    print(json.dumps(total, indent=1))
 subprocess.run("pkill llama-server", shell=True)
