@@ -319,7 +319,7 @@ def writer(folder: Path) -> dict[str, Any]:
     run("kubectl", "wait", "pod/distill-server-0", "-n", "distill", "--for=delete", "--timeout=200s")
     said = subprocess.run(
         ["docker", "run", "--rm", "-v", f"{STORE}:/data", "-v", f"{HERE}:/load:ro", "--entrypoint", "/app/bin/python",
-         f"{image['repository']}:{image['tag']}", "/load/writer.py", "/data/alone.duckdb"],
+         f"{image['repository']}:{image['tag']}", "/load/writer.py", "/data"],
         check=True, stdout=subprocess.PIPE, text=True,
     ).stdout  # fmt: skip
     return json.loads(said) | {"doubts": []}
