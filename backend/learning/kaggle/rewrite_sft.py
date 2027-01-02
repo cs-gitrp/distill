@@ -11,8 +11,12 @@
 # [cs-gitrp/distill](https://github.com/cs-gitrp/distill), as it is on GitHub: without an open plan for this data
 # nothing is trained. A `REHEARSAL` takes the settings of a plan that was not announced yet, and says so. With `TRY` it
 # trains only the small model, once for each name, each with its own change to these settings: that is how a setting is
-# looked at before a plan is written, on data whose exam is over. The goldens are not touched here. All data is
-# synthetic.
+# looked at before a plan is written, on data whose exam is over (`rewrite_practice.py` makes a used-up exam into
+# development questions). The goldens are not touched here. All data is synthetic.
+#
+# Besides the loss of a whole reply it is measured where it sits: on the words the person left out and that stand in the
+# chat before (these are the job), on words they typed themselves, and on everything else. `weight` makes the first
+# kind count more.
 
 # %%
 DISTILL = "main"
@@ -59,7 +63,8 @@ from distill_evals.ledger import read
 BOOK = read(W / "distill" / "results" / "ledger.jsonl")
 if TRY:
     over = {e.body["of"] for e in BOOK if e.kind == "result"}
-    if DATASET["id"] not in {e.body.get("dataset") for e in BOOK if e.seq in over}:
+    exam = DATASET.get("practice", {}).get("exam_that_is_over", DATASET["id"])
+    if exam not in {e.body.get("dataset") for e in BOOK if e.seq in over} or DATASET.get("round", 1) != 1:
         raise SystemExit("settings are tried on data whose exam is over, and on no other")
 if REHEARSAL:
     from announce_rewrite import TRAINING, shape_of, students_of
@@ -90,14 +95,19 @@ print(json.dumps(PLAN["students"]), TRAINING, SHAPE)
 # %%
 TAUGHT = {name: s.get("learns", "train") for name, s in STUDENTS.items()}  # the file each student learns from
 SETS = {part: IN / f"{part}.jsonl" for part in ("train", "dev")}
-if "lessons" in TAUGHT.values():  # chosen among several rewrites (ADR-0027)
+if "lessons" in [*TAUGHT.values(), *(t.get("learns") for t in TRY.values())]:  # chosen among several (ADR-0027)
     (SETS["lessons"],) = Path("/kaggle/input").rglob("lessons.jsonl")
     chosen = "sha256:" + hashlib.sha256(SETS["lessons"].read_bytes()).hexdigest()
     if not REHEARSAL and chosen != PLAN["lessons"]["id"]:
         raise SystemExit("these aren't the lessons of the plan")
+learnable = {json.loads(line)["request_id"] for line in open(SETS["train"], encoding="utf-8")}
 for part, path in SETS.items():
     with open(W / "data" / f"{part}.jsonl", "w", encoding="utf-8") as f:
         for row in map(json.loads, open(path, encoding="utf-8")):
+            if part == "lessons" and row["request_id"] not in learnable:
+                if not TRY:
+                    raise SystemExit("a lesson isn't from this training part")
+                continue  # the lessons are of both rounds, and settings are tried on the first one's
             if "completion" in row:
                 short = SHAPE.shorten(row["completion"][0]["content"])
                 if short is None:
@@ -114,8 +124,10 @@ quick = GPUS and sh(
 # %% file: /tmp/w/train.py
 import json
 import math
+import re
 import sys
 import time
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import torch
@@ -176,7 +188,80 @@ config = SFTConfig(
 lora = LoraConfig(
     r=a["rank"], lora_alpha=2 * a["rank"], target_modules=tower + f"({names})", task_type="CAUSAL_LM"
 )  # fmt: skip
-trainer = SFTTrainer(
+WORD = re.compile(r"[\w\u0900-\u097f]+")
+
+
+def kinds(prompt, ids, labels):
+    """What each token of a reply is for: it fills in a word the person left out and that was said before, it repeats
+    what they typed, or neither ("other": words nobody said yet, little words, signs, the line for the opinion)."""
+    before, _, rest = prompt.rpartition("Latest message: ")
+    typed = {w.lower() for w in WORD.findall(rest.partition("\n\nReturn ONLY JSON")[0])}
+    said = {w.lower() for w in WORD.findall(before)} - typed
+    at = [i for i, x in enumerate(labels) if x != -100]
+    reply = [labels[i] for i in at]
+    text, ends = tok.decode(reply), [len(tok.decode(reply[: n + 1])) for n in range(len(reply))]
+    spans = [(m.start(), m.end(), m[0].lower()) for m in WORD.finditer(text.split("\n")[0])]
+    out, start = {}, 0
+    for i, end in zip(at, ends, strict=True):
+        word = next((w for a, b, w in spans if a < end and b > start), "")
+        filled = word in said and (len(word) > 3 or word.isdigit())
+        out[i] = "typed" if word in typed else "filled_in" if filled else "other"
+        start = end
+    return out
+
+
+class Trainer(SFTTrainer):
+    """Learns like any other, but what was left out counts `weight` times. Development is measured unweighted."""
+
+    def prepare(self, rows, prompts):
+        self.what = {}
+        for row, prompt in zip(rows, prompts, strict=True):
+            one = self.data_collator([row])
+            ids, labels = one["input_ids"][0].tolist(), one["labels"][0].tolist()
+            self.what[tuple(ids)] = kinds(prompt, ids, labels)
+        return Counter(k for what in self.what.values() for k in what.values())
+
+    def losses(self, model, inputs):
+        """The loss of every token that is learnt, with the kind it is of."""
+        labels = inputs["labels"]
+        first = int((labels != -100).int().argmax(1).min())
+        keep = labels.shape[1] - first + 1  # only the replies: the scores of a whole chat don't fit on a card
+        given = {k: v for k, v in inputs.items() if k in ("input_ids", "attention_mask")}
+        scores = model(**given, logits_to_keep=keep).logits[:, :-1]
+        wanted = labels[:, labels.shape[1] - keep + 1 :]
+        mask = wanted != -100
+        loss = torch.nn.functional.cross_entropy(scores[mask].float(), wanted[mask], reduction="none")
+        kind = []
+        for row, (ids, seen) in enumerate(zip(inputs["input_ids"], inputs["attention_mask"], strict=True)):
+            what = self.what[tuple(ids[seen.bool()].tolist())]
+            shift = int(seen.int().argmax())  # should the padding ever stand in front
+            kind += [what[int(i) + labels.shape[1] - keep + 1 - shift] for i in mask[row].nonzero()[:, 0]]
+        return loss, kind
+
+    def compute_loss(self, model, inputs, return_outputs=False, **more):
+        if not model.training or a["weight"] == 1:
+            return super().compute_loss(model, inputs, return_outputs=return_outputs, **more)
+        loss, kind = self.losses(model, inputs)
+        weigh = torch.tensor([a["weight"] if k == "filled_in" else 1.0 for k in kind], device=loss.device)
+        return (loss * weigh).sum() / weigh.sum()
+
+    def apart(self, rows):
+        """Where the loss sits: the mean for each kind of word, over the development questions."""
+        self.model.eval()
+        every = defaultdict(list)
+        order = sorted(range(len(rows)), key=lambda i: len(rows[i]["input_ids"]))
+        with torch.no_grad(), self.autocast_smart_context_manager():
+            for i in range(0, len(order), a["batch"]):
+                batch = self.data_collator([rows[j] for j in order[i : i + a["batch"]]])
+                batch = {k: v.to(self.model.device) for k, v in batch.items() if hasattr(v, "to")}
+                loss, kind = self.losses(self.model, batch)
+                for k, x in zip(kind, loss.tolist(), strict=True):
+                    every[k].append(x)
+        self.model.train()
+        return {k: {"words": len(v), "loss": round(sum(v) / len(v), 4)} for k, v in sorted(every.items())}
+
+
+trainer = Trainer(
     model=model, args=config, train_dataset=train, eval_dataset=dev, processing_class=tok, peft_config=lora
 )
 # a name that is missing from the list goes unnoticed otherwise: the layer just doesn't learn
@@ -199,9 +284,14 @@ if not whole.startswith(asked) or not learnt.startswith(reply) or len(learnt) > 
 longest = max(len(r["input_ids"]) for r in trainer.train_dataset)
 if longest >= config.max_length:
     raise SystemExit(f"a row has {longest} tokens and would be cut, reply first")
+both = [*trainer.train_dataset, *trainer.eval_dataset], [r["prompt"][0]["content"] for s in (train, dev) for r in s]
+print("KINDS", trainer.prepare(*both), flush=True)
+sits = {"before": trainer.apart(trainer.eval_dataset)} if not a["steps"] else {}
 t = time.time()
 trainer.train()
 seconds = time.time() - t
+if not a["steps"]:
+    sits["after"] = trainer.apart(trainer.eval_dataset)
 logs = trainer.state.log_history
 report = {
     "settings": a,
@@ -215,6 +305,7 @@ report = {
     "seconds_per_step": round(seconds / steps, 2),
     "loss": [(h["step"], h["loss"]) for h in logs if "loss" in h],
     "dev_loss": [(h["step"], h["eval_loss"]) for h in logs if "eval_loss" in h],
+    "where_the_dev_loss_sits": sits,
     "peak_gb": round(torch.cuda.max_memory_allocated() / 1e9, 2) if gpu else None,
     "quick_kernels": "/tmp/w/quick" in sys.path,
     "versions": {"torch": torch.__version__, "transformers": transformers.__version__},
@@ -316,11 +407,14 @@ def step(card, script, *args, quick=None):
 def settings(name, out, **more):
     base = {"model": FOLDERS[STUDENTS[name]["model"]], "data": str(W / "data"), "learns": TAUGHT[name]}
     base |= {"out": str(out)} | TRAINING
-    return json.dumps(base | {"steps": 0, "rows": 0, "cards": GPUS, "deaf": False} | ({} if GPUS else SMALLER) | more)
+    rest = {"steps": 0, "rows": 0, "cards": GPUS, "deaf": False, "weight": 1}
+    return json.dumps(base | rest | ({} if GPUS else SMALLER) | more)
 
 
 SMALLER = {"epochs": 1, "batch": 2, "rows": 8}  # a rehearsal without a card
-if quick:
+if quick and TRY:  # measured twice already: 5.3 s for a step against 47
+    QUICK = True
+elif quick:
     with ThreadPoolExecutor(2) as pool:
         for i in range(2):
             pool.submit(step, i, "train", settings(BIG, OUT / f"speed-{i}", steps=8), quick=bool(i))
@@ -339,20 +433,25 @@ FEW = "0" if GPUS else str(WITHOUT_A_CARD)
 DEV = str(IN / "dev.jsonl")
 
 
-def train(card, name, run, **more):
+def train(card, name, run, answer=None, **more):
     """One training, its answers and, for a candidate, one plain model for the jobs that come after this."""
     out = OUT / f"run-{run}"
     if not step(card, "train", settings(name, out, **more)):
         raise RuntimeError(f"the training of {run} failed: {(OUT / f'train-{card}.log').read_text()[-2500:]}")
     merged = str(OUT / f"merged-{run}") if run == name else "-"
-    return answers(card, name, run, str(out / "adapter"), merged)
+    return answers(card, name, run, str(out / "adapter"), merged, answer)
 
 
-def answers(card, name, run, adapter="-", merged="-"):
+def answers(card, name, run, adapter="-", merged="-", few=None):
     raw = W / f"{run}.jsonl"
-    if not step(card, "answer", FOLDERS[STUDENTS[name]["model"]], adapter, DEV, str(raw), FEW, merged):
+    if not step(card, "answer", FOLDERS[STUDENTS[name]["model"]], adapter, DEV, str(raw), str(few or FEW), merged):
         raise RuntimeError(f"no answers of {run}: {(OUT / f'answer-{card}.log').read_text()[-2500:]}")
-    with open(OUT / f"dev-{run}-16bit.jsonl", "w", encoding="utf-8") as f:
+    if few:  # taught and asked the same few questions: can it learn them by heart at all?
+        told = [json.loads(line) for line in open(W / "data" / "dev.jsonl", encoding="utf-8")][:few]
+        said = {r["request_id"]: r["text"].strip() for r in map(json.loads, open(raw, encoding="utf-8"))}
+        heart = sum(said[r["request_id"]] == r["completion"][0]["content"].strip() for r in told if "completion" in r)
+        print(f"{run}: {heart} of {len(told)} replies by heart, word for word", flush=True)
+    with open(OUT / f"{'few' if few else 'dev'}-{run}-16bit.jsonl", "w", encoding="utf-8") as f:
         for row in map(json.loads, open(raw, encoding="utf-8")):
             if adapter != "-":  # as the app would read it, and what the student wrote
                 row |= {"text": SHAPE.expand(row["text"]), "wrote": row["text"]}
