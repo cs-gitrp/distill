@@ -40,6 +40,8 @@ written and off by default. CardioSense and a public result on tau2-bench come l
   every step and then every hour. Some answers get a [second look](adr/0011-a-second-look-at-live-answers.md): the original
   is asked the same afterwards, and a model whose answers drift from its exam is sent back. One that is wrong in every
   third answer was caught in [943 of 1,000](results/2026-12-29-s7-second-look-2.json) made-up rollouts, just under the bar.
+  Since 2 Jan the time in shadow says what is usual: one wrong answer in ten is noticed, one in twenty
+  [mostly isn't](results/2027-01-02-s7-one-in-twenty.json), and a wrong number in the right words not at all.
 - **The web app**, where you play the small model. It has no public address yet: `cd frontend/web`, `npm install`,
   `npm run dev`.
 
@@ -99,7 +101,9 @@ GRPO, GKD · Inspect AI · multi-LoRA serving, XGrammar, EAGLE-3, AWQ ·
 Evidently · tau2-bench + BFCL · MCP, A2A, AG-UI · OpenTelemetry → Prometheus/Grafana/Tempo/Loki, Langfuse · Kubernetes,
 Helm, Terraform, ArgoCD, Argo Rollouts, Chaos Mesh, k6 · Stripe · Slack, n8n, webhooks.
 
-To run the checks: `cd backend && uv sync`, then `bash tools/check.sh`. How the repo is laid out:
+To see the engine work on your own machine, without a key or an account: `cd backend && uv sync`, then
+`uv run python tools/try_it.py` (two minutes; the two models are stand-ins, the server is the real one). To run the
+checks: `bash tools/check.sh`. How the repo is laid out:
 [AGENTS.md](AGENTS.md).
 
 Distill builds the first pieces of Meridian, a platform to be shared by Chandan's projects: the gateway, the eval runner

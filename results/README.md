@@ -61,3 +61,6 @@ accelerator attached (Kaggle bills the session, not the number of cards).
 `2026-12-29-s7-second-look.json` and `-2.json`: whether a second look at live answers notices a model that is wrong, on
 made-up rollouts of real answers. The first rule missed two bars of three and isn't used. The second misses one by a
 little: 943 of 1,000 where 950 were needed.
+
+`2027-01-02-s7-one-in-twenty.json`: whether one wrong answer in ten or in twenty is noticed once the time in shadow says
+what is usual. One in ten yes, one in twenty no: one of three bars missed.

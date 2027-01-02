@@ -49,6 +49,38 @@ Scored once, on 1,000 made-up rollouts for each line with the real answers to 54
 It is on all the same. Nothing else notices such a model, and it leaves a good one alone. On trial 200 looks are 2,000
 answers, so this is a net under the exam and the cases, and no exam of its own.
 
+## The time in shadow says more than the exam (2 Jan 2027)
+
+With 549 questions as the only measure of what is usual, a model that is wrong in every twentieth answer went
+unnoticed: sent off in none of 10 made-up rollouts of 2,000 looks. While a model is in shadow, both models answer every
+request anyway. So now these pairs are compared too, up to the newest 20,000, and only their numbers are kept. From the
+start on they say what is usual instead of the exam, and on top of the mean place the answers that are as little alike
+as the strangest tenth of the pairs are counted, over the newest 500, 2,000, 5,000 and 10,000 looks. The counts outlast
+a restart. Fewer than 1,000 pairs leave everything as it was.
+
+What was wrong in shadow already would count as usual. So the pairs are held against the exam, and a start is refused
+when they are less alike than chance allows once in 10,000 times: then the model needs an exam from newer requests.
+
+Scored once, 300 made-up rollouts for each line, on the answers of a model that this rule had never met
+([bars](../evals/bars/2027-01-02-phase7-one-in-twenty.json), registered before;
+[result](../results/2027-01-02-s7-one-in-twenty.json)):
+
+| From its start on | Sent off within 10,000 looks | Bar |
+|---|---|---|
+| wrong in every tenth answer, after 5,000 pairs | 99.0%, after 2,100 looks half of the time | at least 99% |
+| wrong in every twentieth answer, after 20,000 pairs | **28%** | at least 95%: **missed** |
+| as it was in shadow, 20,000 looks | 0% | at most 1% |
+| one number or word wrong in every tenth answer | 0.7% | none |
+| as it was, but asked other questions than before | 33% | none |
+
+- **One in ten is noticed, one in twenty mostly isn't.** In simulations on the answers of the trained model, which the
+  rule was built on, one in twenty was caught every time. This model's good answers are less like the original's, so
+  wrong ones stand out less. How much is noticed depends on the model, and the better it is, the more.
+- **2,100 looks are 105,000 answers** once one in fifty gets a look. This is a slow net, not an alarm bell.
+- **A wrong number in the right words isn't noticed at all.** That needs a judge that reads the answer, or the app's own
+  word on how it ended.
+- A third of the good models were sent off when the questions changed. That is the safe side, and it costs a new exam.
+
 ## Tried before
 
 The first rule only asked whether two answers were far apart, as far as the least alike tenth of the exam. Scored once

@@ -929,7 +929,10 @@ which model it has: other weights, twice in a row, roll back. When nobody could 
 one in fifty after it: the original is asked the same once the person has their answer, and how alike the two are is
 compared with the exam (`distill_core.alike`; the numbers are on the card, as `usual`). A model that is wrong in every
 third answer is sent back within 200 looks in 94% of rollouts, which is just under its bar of 95%
-([results](../../results/2026-12-29-s7-second-look-2.json)).
+([results](../../results/2026-12-29-s7-second-look-2.json)). The pairs of its time in shadow then say what is usual
+(`distill_control.watched`, up to 20,000, kept beside the rollouts' record as `<file>.counts.json`): one wrong answer in
+ten is noticed after about 2,100 looks, one in twenty in 28% of rollouts within 10,000
+([results](../../results/2027-01-02-s7-one-in-twenty.json)).
 **Not connected yet:** the sampled judge (PLAN day 21), user feedback and tool errors in the table below, and grading of
 shadow pairs.
 

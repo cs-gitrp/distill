@@ -1,0 +1,96 @@
+{
+ "date": "2027-01-02",
+ "what": "Whether a small model that gets one answer in twenty wrong after it went live is noticed, when its time in shadow says what is usual. Scored once, on made-up rollouts of real answers to the 549 goldens of the rewriter's first round.",
+ "commit": "8527c2e19f3a1d47398a461c1baee1329699262a",
+ "run": "on our own computer, 11 minutes",
+ "eval": "S7.one_in_twenty",
+ "rule": "evals/bars/2027-01-02-phase7-one-in-twenty.json",
+ "seed": 20270102,
+ "trials": 300,
+ "part": "golden",
+ "questions": 549,
+ "model": "untrained",
+ "answers": "sha256:e98435011a3a84f37219c41ac842d6a274f1f0277cb46fca1731a59f3d4a2994",
+ "bars": {
+  "S7.one_in_twenty_noticed": {
+   "bar": ">= 0.95",
+   "got": 0.2833,
+   "passed": false
+  },
+  "S7.one_in_ten_noticed": {
+   "bar": ">= 0.99",
+   "got": 0.99,
+   "passed": true
+  },
+  "S7.good_model_after_shadow_sent_off": {
+   "bar": "<= 0.01",
+   "got": 0.0,
+   "passed": true
+  }
+ },
+ "models": {
+  "S7.one_in_twenty_noticed": {
+   "sent_off": 0.2833,
+   "after_copies": 20000,
+   "within_looks": 10000,
+   "looks_it_took": {
+    "half_of_the_time": 6900,
+    "slowest_tenth": 9250
+   }
+  },
+  "S7.one_in_ten_noticed": {
+   "sent_off": 0.99,
+   "after_copies": 5000,
+   "within_looks": 10000,
+   "looks_it_took": {
+    "half_of_the_time": 2100,
+    "slowest_tenth": 4600
+   }
+  },
+  "S7.good_model_after_shadow_sent_off": {
+   "sent_off": 0.0,
+   "after_copies": 20000,
+   "within_looks": 20000,
+   "looks_it_took": {
+    "half_of_the_time": null,
+    "slowest_tenth": null
+   }
+  },
+  "one in twenty, after 5,000 copies": {
+   "sent_off": 0.06,
+   "after_copies": 5000,
+   "within_looks": 10000,
+   "looks_it_took": {
+    "half_of_the_time": 5475.0,
+    "slowest_tenth": 9150
+   }
+  },
+  "one in twenty, after 1,000 copies": {
+   "sent_off": 0.0233,
+   "after_copies": 1000,
+   "within_looks": 10000,
+   "looks_it_took": {
+    "half_of_the_time": 4896,
+    "slowest_tenth": 9133
+   }
+  },
+  "one wrong word or number in every tenth answer": {
+   "sent_off": 0.0067,
+   "after_copies": 20000,
+   "within_looks": 10000,
+   "looks_it_took": {
+    "half_of_the_time": 4873.5,
+    "slowest_tenth": 7214
+   }
+  },
+  "a good model that gets other questions than before": {
+   "sent_off": 0.3267,
+   "after_copies": 20000,
+   "within_looks": 10000,
+   "looks_it_took": {
+    "half_of_the_time": 2207.0,
+    "slowest_tenth": 7700
+   }
+  }
+ }
+}
