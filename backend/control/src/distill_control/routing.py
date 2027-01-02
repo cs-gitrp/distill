@@ -112,7 +112,7 @@ class Routes:
                 first = rollout.first_move(at, card)
                 self._key, self._stop = key, None
                 counts = rollout.watched.dump()
-            if rollout.keep:
+            if rollout.keep and rollout.watched.copies:
                 rollout.keep(counts, True)  # what its live answers are held against has to outlast a restart
             if rollout.tell:
                 rollout.tell(first)

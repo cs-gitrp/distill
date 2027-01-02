@@ -204,12 +204,12 @@ class Notes:
     def _write(self, path: Path) -> None:
         with self._writing:
             with self._lock:
-                text = json.dumps(self._kept)
+                text = json.dumps(self._kept).encode()
             new = path.with_name(path.name + ".new")
             try:
-                with new.open("w", encoding="utf-8") as f:
-                    f.write(text)
-                    f.flush()
+                with new.open("wb", buffering=0) as f:
+                    if f.write(text) != len(text):
+                        raise OSError("only a part could be written")
                     os.fsync(f.fileno())
                 os.replace(new, path)
             except OSError:

@@ -81,7 +81,7 @@ def test_a_model_whose_answers_read_well_and_are_wrong_is_sent_back(monkeypatch)
             if w.rollout.stage is Stage.ROLLED_BACK:
                 break
     assert 5 * 8 < n < 200  # one answer in ten is looked at, and about eight looks are enough
-    assert "answers less like the original's in “question” than in its exam" in w.rollout.history[-1].why
+    assert "answers less like the original's in “question” than before it went live" in w.rollout.history[-1].why
 
 
 def test_a_good_student_is_looked_at_too_and_stays(monkeypatch):
