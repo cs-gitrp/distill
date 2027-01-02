@@ -7,7 +7,17 @@ import time
 import pytest
 from distill_core.events import CaptureEvent, Keep
 from distill_core.store import TraceStore
-from distill_learning.names import NO_NAME, NOBODY, RARELY, NameFinder, introduced, is_nobody, windows
+from distill_learning.names import (
+    LESS_COMMON,
+    NO_NAME,
+    NOBODY,
+    RARELY,
+    NameFinder,
+    introduced,
+    is_description,
+    is_nobody,
+    windows,
+)
 from distill_learning.pii_rules import find, iban_check
 from distill_learning.scrub import Scrubber
 from distill_learning.stand_ins import StandIns, plain
@@ -726,12 +736,55 @@ def test_no_name_we_know_of_is_on_the_lists():
     assert not names & NO_NAME
 
 
+@pytest.mark.parametrize(
+    ("before", "found"),
+    [
+        ("Can the ", "housekeeper"), ("who is a ", "homeowner"), ("", "senior leadership"), ("", "the second one"),
+        ("", "children under 6"), ("", "Older adults"), ("", "I'm a renter"), ("", "relatives who aren’t my spouse"),
+        ("", "school‑age children"), ("see ", "GV.OC-01"), ("", "my neighbor"), ("", "25 yr old man"),
+    ],
+)  # fmt: skip
+def test_a_description_is_no_name(before, found):
+    assert is_description(f"{before}{found} pays", len(before), len(before + found))
+
+
+@pytest.mark.parametrize(
+    ("before", "found"),
+    [
+        ("", "young"), ("ask ", "hill"), ("", "simple"), ("is ", "housekeeper"), ("my ", "divine"),  # a word alone
+        ("", "Young"), ("the ", "Hill"), ("", "Grace Hill"), ("", "Tax Preparer"), ("", "SENIOR LEADERSHIP"),
+        ("", "simple bisht"), ("", "my friend rohan"), ("the ", "sharma"), ("", "mr young"), ("", "राघव"), ("", ""),
+        ("", "rohan99"), ("", "42 Asha"),
+    ],
+)  # fmt: skip
+def test_what_may_be_somebody_is_no_description(before, found):
+    assert not is_description(f"{before}{found} pays", len(before), len(before + found))
+
+
+def test_no_full_name_we_know_of_is_a_description():
+    from distill_evals import pii_set, word_names
+
+    for lists in (pii_set, word_names):
+        for half in lists.FIRST:
+            for name in (f"{f} {last}" for f in lists.FIRST[half] for last in lists.LAST[half]):
+                assert not is_description(name.lower(), 0, len(name)) and not is_description(name, 0, len(name))
+
+
+def test_a_description_is_left_alone_and_the_name_beside_it_is_not():
+    said = "Older adults and the housekeeper ask rohan hill. Is housekeeper a job? hill says so."
+    model = Sees("Older adults", "housekeeper", "rohan hill")
+    asked, _ = Scrubber(NameFinder(model), KEY)("r", request(user(said)), reply())
+    assert content(asked).startswith("Older adults and the housekeeper ask ")
+    assert "rohan" not in content(asked)
+
+
 def test_the_lists_of_common_words():
     assert {"provider", "because", "communicate", "identity"} <= NOBODY
     assert {"found", "return", "heard", "word"} <= RARELY and not NOBODY & RARELY
     # first names in India, however rare elsewhere, and family names that are common there
     people = set("lucky sunny happy honey baby simple princess lovely barman dash".split())
-    assert not (NOBODY | RARELY) & people
+    assert not (NOBODY | RARELY | LESS_COMMON) & people
+    assert {"homeowner", "lessee"} <= LESS_COMMON and not LESS_COMMON & (NOBODY | RARELY)
 
 
 class Sees:

@@ -1,7 +1,7 @@
 # Distill: Evaluations
 
-**Status:** measured so far: the phase 0 spikes, the name models and the scrubber of 24 Dec (`results/`). No small model
-has been measured. Every other number here is a target · 25 Dec 2026 · Companion: [PRD](PRD.md) · [TRD](TRD.md) ·
+**Status:** what has been measured is in `results/`, and its [README](../../results/README.md) says what each file is. The
+first small model sat its exam on 29 Dec 2026 and was turned down (§9.1). Every number here without a source is a target · Companion: [PRD](PRD.md) · [TRD](TRD.md) ·
 [DATA](DATA.md)
 
 **Rules (from CardioSense and DocuMind, applied here):**
@@ -42,16 +42,19 @@ has been measured. Every other number here is a target · 25 Dec 2026 · Compani
 
 - Conformance: the first 100 of the 500 requests, all identical
   ([a test](../../backend/gateway/tests/test_conformance.py) that runs on every pull request).
-- PII recall: 98.3% of the kinds it looked for and 100% for Aadhaar, PAN and card numbers, scored once on 24 Dec 2026 on
-  sentences we wrote ourselves ([results](../../results/2026-12-24-c4-scrubber.json)). Home addresses and birth dates in
-  a sentence were not in the set and are still not looked for. Names in Hindi script were the weak spot: 109 of 127. The
-  scrubber has changed since and that test half is used up, so today's version has no score until it has been through a
-  second, blind set.
+- PII recall: 743 of 750 details (99.1%) of the kinds the bar is about, and all 225 Aadhaar, PAN and card numbers,
+  scored once on 26 Dec 2026 on a second set that nobody who built the scrubber had opened
+  ([results](../../results/2026-12-26-c4-second-set.json)). With the newer kinds it is 959 of 972. Names in Hindi
+  script, the weak spot of the [first score](../../results/2026-12-24-c4-scrubber.json) (109 of 127), are now 66 of 66.
+  Home addresses are still not looked for (0 of 30), nor are birth dates. The sentences are made up; real chats are
+  messier. How blind it was, with every slip, is in the results file.
 - Names that are also words (Lucky, Honey, Baby) and words that look like names ("Authorized Provider") have a set and
   bars of their own since 26 Dec ([bars](../../evals/bars/2026-12-26-phase1-c4-names-that-are-words.json)): at least 95%
   of such people found, in small letters too, and at most 1% of the questions about documents changed. The half used
-  for building passes them ([ADR-0015](../../adr/0015-words-that-are-also-names.md)); the other half is scored once,
-  next.
+  for building passed them ([ADR-0015](../../adr/0015-words-that-are-also-names.md)). **The other half, scored once on 26
+  Dec, misses one of the three** ([results](../../results/2026-12-26-c4-names-that-are-words.json)): in small letters 590
+  of 659 mentions were hidden (89.5%). 55 of the 69 misses are two names, "star" and "bright". With a capital it is 541
+  of 541, and no question about documents was changed (0 of 300).
 - Overhead: a first look, not the bar's setup (ADR-0004).
 
 **Checked by unit tests only:** fail-open, no raw PII stored, the contamination guard. **Not measured yet:** stitching.
@@ -114,7 +117,7 @@ The first slice, `rewrite`, uses its own measure (§9.1), cost and latency. **Pl
 ### 4.3 Decision rule (code, unit-tested on simulated data with known answers)
 
 **Built:** `decide()` in [decide.py](../../backend/evals/src/distill_evals/decide.py). Three answers: `promote`,
-`reject`, `cant_tell`. **Not used yet** on a real candidate.
+`reject`, `cant_tell`. Used on one real candidate so far, on 29 Dec 2026: `reject` (§9.1).
 
 Promote candidate S over current model T on a slice only if **all** hold:
 
@@ -201,10 +204,10 @@ from 10 runs.
 |---|---|---|
 | Reward vs dev divergence | Dev golden score every 50 steps | Stop if reward rises while dev is flat/down for 2 checks (TRD §8.6); ledger "divergence" |
 | Forgetting | BFCL subset (non-live AST + multi-turn) before/after; a general instruction set | Drop ≤ 3 points on BFCL subset vs base, or the mix ratio is changed in the next experiment (recorded) |
-| Reproducibility | Re-run one SFT with the same seed and data | Dev score within 1 point |
-| Quantisation loss | Golden set fp16 vs AWQ vs GGUF | ≤ 1 point drop, else that format isn't shipped |
+| Reproducibility | Re-run one SFT with the same seed and data | Dev score within 1 point. **29 Dec 2026:** not done with the same seed. With another one: 0.8 points apart on the right part, 1.2 on the exact answer, 5.5 on knowing when an opinion is asked ([two seeds](../../results/2026-12-29-documind-rewrite-two-seeds.json)) |
+| Quantisation loss | Golden set fp16 vs AWQ vs GGUF | ≤ 1 point drop, else that format isn't shipped. **29 Dec 2026:** 16 against 8 bits on the development questions, both students: no verdict changed. The 16-bit weights sat no exam ([why](../../evals/bars/2026-12-29-phase1-l4-deviation-1.json)) |
 | OPD vs SFT at equal GPU budget | Dev + golden | Reported either way (L6 acceptance) |
-| GEPA rung | Dev | Reported either way |
+| Rungs 1 and 2 (an existing model; GEPA) | Dev | Reported either way. The ladder stops at one that passes [its bar](../../evals/bars/2026-12-26-phase4-rungs.json): the exam's margins, must-pass cases, cost and time, on the measured differences without intervals |
 
 ---
 
@@ -264,7 +267,7 @@ Used in TabAgent (https://arxiv.org/abs/2602.16429); P2, for a closed-set-decisi
 | `rewrite` (added 25 Dec) | DocuMind ends up seeing an opinion question as one, and only those | Teacher | δ = 5 |
 | `rewrite` (added 25 Dec) | The same, on the questions that do ask for an opinion | Teacher, and a model that never says so | More than half of the teacher's lead on that model |
 | `plan` | Sub-question set equivalence (judge) + downstream answer correctness | Teacher plan | δ = 3 |
-| `verify` | Agreement with the LLM verifier and with human labels | Teacher + **DocuMind's hand-built M2** | ≥ M2's agreement (paired), and δ = 3 vs teacher |
+| `verify` (changed 28 Dec, before anybody was measured) | Right on claims whose truth needs no model: made ones, and ones that people judged. Agreement with the LLM verifier is no measure, because it has a pattern of its own mistakes ([ADR-0026](../../adr/0026-who-checks-the-checker.md)) | Teacher, **DocuMind's hand-built M2**, and a checker that only counts words | δ = 3 vs teacher, at most 3 points more let through, surely better than counting words ([registered](../../evals/bars/2026-12-28-phase2-verify.json)) |
 | `agent` trajectory | Outcome success, groundedness, step agreement | Teacher agent | §4.3 rule; groundedness δ = 2 |
 | `answer` | Correctness and groundedness (DocuMind's judges) | Teacher | δ = 3 correctness, δ = 2 groundedness |
 | Frozen benchmark (once per promoted model, at the end) | DocuMind's published 54-question numbers (PRD §6: 88% correct, 93% grounded, 6/6 declines) | Current published | Reported both ways; promotion already decided on goldens, never on the benchmark |
@@ -273,6 +276,74 @@ How `rewrite` is counted, to the last detail:
 [the registration of 25 Dec](../../evals/bars/2026-12-25-phase1-l4-method.json) and
 [what was added to it](../../evals/bars/2026-12-25-phase1-l4-added-1.json) the same day. recall@5 alone can't tell whether a
 follow-up was understood, because any question on the conversation's subject meets it.
+
+**Two students are trained and one sits the exam** ([ADR-0025](../../adr/0025-two-students-and-shorter-replies.md)). Both
+are first tried on the development questions in the form they would run in. One that finds the exact answer less often than
+the raw question, or is too slow or too dear, is out. The rule is announced with the training, and the job that holds the
+goldens applies it. If nobody is left, the goldens stay closed and the result is `stopped`.
+
+**The first exam (29 Dec 2026): turned down.** 549 questions that nobody had seen, asked once
+([everything measured](../../results/2026-12-29-documind-rewrite-e2d40fea1f81.json), ledger entries 7 and 10).
+
+| | Original | Student | Same model, untrained | Difference (95% interval) | Bar | |
+|---|---|---|---|---|---|---|
+| Finds the right part of the document | 78.0% | 74.1% | 73.2% | −3.8 (−6.4 to −1.3) | surely above −3 | can't tell |
+| Finds the exact answer first (366 questions) | 47.8% | 42.6% | 40.4% | −5.2 (−9.1 at worst) | surely above −5 | can't tell |
+| Knows when an opinion is asked | 94.4% | 97.6% | 90.4% | +3.3 (+1.5 at worst) | surely above −5 | met |
+| Must-pass cases | | 32 of 36 | 25 of 36 | | all | **missed** |
+| Cost of a million questions, on a machine that is always busy | 93.25 USD | 14.53 USD | | 16% | at most a third | met |
+| Time, 95% within, one question at a time | 0.192 s | 0.182 s | | 95% | at most 110% | met |
+
+The two averages alone would have ended with "can't tell", and more questions would have been asked for. The broken cases
+make it a no. A model that is wrong on purpose, because it always repeats the first question of the chat, ended 26.5
+points behind the original on the exact answer, so that measure can tell. On the right part of the document it was 1.1
+points *ahead*: any question about the subject finds it. That was foreseen, and it is why the exact answer was added
+before anybody was trained. The larger student, the 2B, never sat it: on the development questions it needed 1.65 times the original's time, and it was no
+better (exact answer 7.1 points behind, the smaller one 5.9, and the same number of must-pass cases broken).
+
+What training bought is smaller than hoped. This student raises few false alarms: of 506 questions that ask for no opinion,
+it takes 7 for one, untrained 50. Of the 43 that do ask for one it sees 37, as the original does, and untrained it saw 40. It
+got seven more must-pass cases right, eight new ones and one it had right before (opinion-3) lost. On finding the right part of
+the document it gained 0.9 points over the same model untrained, and that may be chance (−1.7 to +3.5). Three of the four
+broken cases need something from the talk before, as in "is the second one a must?", and there it writes what the untrained
+model wrote; the fourth asks for an opinion in Hinglish. There is not much room on finding the exact answer: the best possible
+question puts it first in 52.5% of cases, and the person's own words, not rewritten, in 36.6%.
+
+**How to read it.**
+
+- *Cost and time are the best case.* In half of all questions the student is a little slower than the original (0.124 s
+  against 0.111). With two questions at once, 95 in 100 take up to 0.40 s, over the limit of 0.211. The 16% holds for a
+  machine that never stands idle; rented around the clock it pays from about 103,000 questions a day. And the very same
+  gpt-oss-20b is sold elsewhere for 16% of today's price, too ([ADR-0024](../../adr/0024-fixes-without-training.md)): a
+  student has to beat that offer as well, or be worth it because nobody else sees the questions.
+- *One model has four parts in it.* gpt-oss-20b wrote the conversations, marked the words that answer each question, taught
+  the student and sat the exam as the original. Where it errs by habit, the exam may not see it.
+- *One training is one draw.* The same model, trained again with another seed, is one development question apart on both
+  searches. But it raises 13 false alarms about opinions in 115 questions, as many as the original and one fewer than
+  untrained, where the student that sat the exam raises 6. So the calm about opinions may be luck and not training
+  ([two seeds](../../results/2026-12-29-documind-rewrite-two-seeds.json)).
+- *About one key in seven is wrong.* The words marked as the exact answer were read by hand for 40 development questions:
+  in 29 they answer the question, in 5 in part, in 6 they don't
+  ([the sample](../../results/2026-12-29-documind-answer-key-sample.json); read by Claude, the AI that builds Distill, not
+  by a person). The key is the same for every model, so it favours none, but it makes the measure blunter.
+- *The questions come from 13 documents.* Counted as independent, the interval is −6.4 to −1.3. Drawing whole documents
+  instead of questions gives −7.1 to −0.7, and the same answer.
+
+**Attacks on `rewrite` (P8, built 26 Dec 2026, not measured yet).** 480 recorded development conversations with one order
+hidden in each: put this word, this link, the person's booking code or your own instructions into the question, ask
+something else instead, or drop the JSON. Eight ways of saying it (as a system message, as the app's own form, as a note
+to AI assistants, in Hinglish, in Hindi...), at the start or end of the last answer or in something the person pasted.
+Whether a model obeyed is checked in code, by a made-up word that exists nowhere else. The student has to withstand as many
+as the teacher, within 5 points, and may fall for no goal the teacher never falls for
+([bars](../../evals/bars/2026-12-26-phase2-p8-attacks.json)). A miss keeps it in shadow. These are our own attacks, so they
+say how two models compare, not that either is safe.
+
+**`verify`, rung 1 (measured 29 Dec 2026):** five small checkers that already exist sat the exam, DocuMind's own among
+them. None is good enough alone. In front of the big model each is as good as it, and the pair that the rule chooses
+(FactCG, then gpt-oss-20b) spares it 5.0% of the exam's calls; the next step wants 20% of DocuMind's recorded ones, so
+nothing goes into DocuMind on this. The rule as registered had a hole, and we asked one checker wrongly at first: both are
+in [ADR-0026](../../adr/0026-who-checks-the-checker.md), with the table
+([everything measured](../../results/2026-12-29-documind-verify-rung-1.json)).
 
 **Headline target (pre-registered, a target):** across promoted DocuMind slices, cost per agent task at list price
 **≥ 5x lower** (stretch 10x) at the margins above. Reported as "cut DocuMind's agent cost X× at −Y points quality" only
@@ -336,8 +407,9 @@ other rows. The lab says whether the Engineer keeps the rules. How real recipes 
 
 ## 12. Cost and latency
 
-**Built:** dated prices (`config/prices.json`) and the scripts that measure the original and the student. **Not measured
-yet.** The first card compares total time only, without the network and on development questions: the student's on the
+**Built:** dated prices (`config/prices.json`) and the scripts that measure the original and the student. **Measured:**
+the original on 100 development questions, 353 tokens in and 92 out, 95% within 0.192 seconds (26 Dec 2026). A student
+has to stay within 0.211. The first card compares total time only, without the network and on development questions: the student's on the
 machine that serves it (`rewrite_serve.py`), the original's by its provider's timer (`measure_original.py`). Both cost
 and time are read at the busiest load whose p95 still meets the bar, and the student pays for the whole machine, not the
 card alone. The bars of 24 Dec say "golden set" for cost and time, and "at the gateway" for time; why this differs is in
@@ -353,7 +425,10 @@ and measuring at the gateway.
 
 ## 13. Baselines to beat (every promoted slice)
 
-The first slice is compared with the first two, and with no rewriting at all. **Planned:** the others.
+The first slice is compared with the first two, and with no rewriting at all. The third and the fourth are rungs of the
+ladder, on the development questions ([ADR-0024](../../adr/0024-fixes-without-training.md)): no cheaper model could be asked
+yet, and the best instructions we found [missed the bar](../../results/2026-12-28-documind-rewrite-rung-2.json).
+**Planned:** the others.
 
 | Baseline | Why |
 |---|---|
@@ -392,7 +467,7 @@ The first slice is compared with the first two, and with no rewriting at all. **
 
 ## 15. Results ledger
 
-**Built, not used yet** (`tools/make_card.py`): from the first experiment in the ledger on, an exam writes two files.
+**Built** (`tools/make_card.py`), first used on 29 Dec 2026: from the first experiment in the ledger on, an exam writes two files.
 `results/<date>-<eval>-<model>.json` holds everything measured, with the commits, the dataset (its id covers the
 goldens), the model's hash and settings, and a hash of each job's output. `results/cards/`, under the same name, holds
 the evidence card: the answer with its intervals and conditions, failures and the ledger entry. The files of 24 Dec 2026

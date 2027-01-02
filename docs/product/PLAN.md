@@ -95,15 +95,17 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 - [x] C1 gateway pass-through + conformance subset (100 of 100 identical)
 - [x] C1 capture + fail-open
+- [ ] C4 people called Star or Bright, in small letters (ADR-0015): close the gap and score it on a new set, before the
+      first trace from real users
 - [ ] D1 DocuMind provider + headers: written in DocuMind (PR #70) and off by default; a run through it is still to be
       shown
 - [x] C5 import of JSON lines, OpenTelemetry (JSON) and Langfuse exports, on made-up data. DocuMind's own history stays
       out: it is from before its privacy page told people about training
 - [ ] C5 scores of an export as outcomes (which score means success is the app's to say)
-- [x] C4 scrubber v1 + seeded PII set: 98.3% of the kinds it looked for, 100% of Aadhaar/PAN/card numbers, scored once
-      on 24 Dec on sentences we made up (`results/2026-12-24-c4-scrubber.json`). Home addresses and birth dates in a
-      sentence aren't looked for. It has changed since and that test half is used up: a second, blind test set comes
-      next, and today's version has no score yet. It used to take ordinary phrases for names ("Where Based Paint") and
+- [x] C4 scrubber v1 + seeded PII set: 743 of 750 details and all Aadhaar/PAN/card numbers, scored once on 26 Dec on a
+      blind second set (`results/2026-12-26-c4-second-set.json`). Home addresses and birth dates in a sentence aren't
+      looked for. Names that are also words miss one of their three bars: 89.5% in small letters, against 95%
+      (`results/2026-12-26-c4-names-that-are-words.json`). It used to take ordinary phrases for names ("Where Based Paint") and
       swap those words everywhere, also in the app's own instructions: a rehearsal on 25 Dec lost 6 of 534 prompts to
       this (1.1%; the job stops above 1%, and did). Now 1 of the same 534 (ADR-0015)
 - [ ] C3 stitcher: built; to be scored on the recording
@@ -113,11 +115,13 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [x] C8 contamination guard, with DocuMind's test sets registered (paraphrases aren't caught yet: day 43)
 - [x] L9 ledger v1
 - [ ] Kaggle runner activity: `backend/tools/kaggle_run.py` pushes, waits and fetches, started by hand; no Temporal yet
-- [ ] L4 SFT on `rewrite`: the job is written and rehearsed
-- [ ] P1/P4/P6 evaluator v1 + decision-rule tests: the rule is tested; no candidate measured yet
-- [ ] P7 evidence card JSON: built; no card made yet
-- [ ] S1 GGUF export + CPU serving: the packing job is rehearsed
-- [ ] S4 static route policy + escalation: built; no student to send anything to yet
+- [x] L4 SFT on `rewrite` (28 Dec 2026, 0.58 GPU hours for two students; announced as ledger entry 7)
+- [x] P1/P4/P6 evaluator v1 + decision-rule tests: the [first candidate](../../results/2026-12-29-documind-rewrite-e2d40fea1f81.json)
+      sat its exam on 29 Dec 2026 and was turned down: 3.8 points behind, 4 of 36 must-pass cases broken
+- [x] P7 evidence card JSON: the first one is in `results/cards/`
+- [ ] S1 GGUF export + CPU serving: 8-bit packing for the exam is `rewrite_pack.py`; a 4-bit copy for a plain CPU gets a
+      plan of its own after it (ADR-0025)
+- [ ] S4 static route policy + escalation: built; no student has passed yet, so nothing is sent to one
 - [ ] S6 shadow: copies are made and stored, and [nobody waits for them](../../results/2026-12-25-s6-shadow-isolation.json);
       pairs aren't graded
 - [x] S7 canary + rollback: approval, manual stop and state that survives a restart (`/v1/slices`) on a disk that lasts;
@@ -125,9 +129,9 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
       errors, hand-backs and speed, and asks the must-pass cases every hour; it doesn't judge people's own answers
       (day 21)
 - [ ] S8 sabotage drill + Slack alert (both work on simulated bad replies; a really sabotaged model is still to come)
-- [ ] U1 cost meter: Replay shows the original's bill; the small model's needs a trained model
-- [ ] U4 evidence card + approval + promotion moment: the Proof page is built, without a card; approval is an API call
-- [ ] U3 side-by-side replay: the original's side is built, with data from a rehearsal
+- [ ] U1 cost meter: Replay shows the original's bill; the small model's waits for one that passes
+- [ ] U4 evidence card + approval + promotion moment: the Proof page shows the first card, a no; approval is an API call
+- [ ] U3 side-by-side replay: the original's side is built, with a recorded run of gpt-oss-20b
 - [ ] 60-second demo video (both themes)
 - [ ] `v0.1.0`
 
@@ -157,9 +161,11 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
       without a `yes` or a signature. Groq's terms came out as "ask", so training on DocuMind's own Groq answers waits
       for a signed file; the self-hosted teacher doesn't (ADR-0016)
 - [ ] BFCL forgetting harness
-- [ ] P8 red-team on students
+- [ ] P8 red-team on students (480 attacks on `rewrite` built 26 Dec 2026, bars registered; no student asked yet)
 - [ ] `plan` slice card
-- [ ] `verify` slice card + M2 comparison
+- [ ] `verify` slice card + M2 comparison (exam and its rule written 28 Dec 2026, ADR-0026. Rung 1 sat it on 29 Dec, M2
+      among them: nobody is good enough alone; in front of the big one they are as good and spare it 8% of the calls at
+      most, where the next step wants 20%. Next: a student of its own)
 
 ## Phase 3: Environments and RL (days 27-36)
 
@@ -203,8 +209,11 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 
 - [x] L1/S5 answer cache for the same request. For other wordings, rules were tried, passed their bar (0 of 771 near-misses
       wrong) and found 3 of 337 rewordings somebody else had written, so they were taken out (ADR-0012)
-- [ ] L2 cheaper-model rung
-- [ ] L3 GEPA rung
+- [x] L2 cheaper-model rung (price, companies and terms first, then the same questions as everybody). In the ledger for the
+      first slice: skipped. 5 of 12 offers are cheap enough and none may be asked yet; DocuMind's owner
+      said yes to two of them on 29 Dec, not to a bill yet: that opens it again
+- [x] L3 GEPA rung. In the ledger for the first slice: missed. 5.9 points behind on the exact answer (limit 5), 26 of 36
+      must-pass cases, and too slow
 - [ ] L6 tutor
 - [ ] L6 OPD result
 - [ ] OPD on tau2 or second slice

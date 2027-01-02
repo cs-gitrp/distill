@@ -98,7 +98,7 @@ class Patrol:
         if r.status_code != 200:
             raise NoAnswer(f"status {r.status_code}")
         try:
-            return str(r.json()["choices"][0]["message"].get("content") or "")
+            return s.heard(str(r.json()["choices"][0]["message"].get("content") or ""))
         except (ValueError, KeyError, IndexError, TypeError, AttributeError) as e:
             raise NoAnswer("no answer in the reply") from e
 

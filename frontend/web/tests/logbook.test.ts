@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import book from "../data/ledger.json" with { type: "json" };
 import { holds, read } from "../lib/ledger.ts";
-import { forge, headline, paths, rest } from "../lib/logbook.ts";
+import { forge, headline, paths, rest, short } from "../lib/logbook.ts";
 
 test("every real entry can be told: a sentence, and no raw objects", () => {
   for (const line of book) {
@@ -20,14 +20,30 @@ test("sentences come first, in the order somebody asks for them; numbers and lis
   assert.deepEqual(all.find((f) => f.name === "Looked at")!.says, ["m from P through R, 43% of today’s price or more. In the way: its price.", "seen: none"]);
 });
 
+test("a result says what it comes down to, and its heap of numbers is small print", () => {
+  const all = book.map(read);
+  const say = (seq: number) => short(all.find((e) => e.seq === seq)!);
+  assert.equal(say(4), null);
+  assert.match(say(6)!, /^Not met: “Finds the exact answer too”, “Gets every must-pass case right”, “Costs far less”, “Is not slower”\. Met: “Finds what the giant finds”/);
+  assert.match(say(9)!, /^The pair that passed is “factcg, then the original”\. It spares the original 5% of the calls\. Hhem is never sure/);
+  assert.match(say(10)!, /^549 questions\. Not met: “Gets every must-pass case right”\. Can’t tell: “Finds what the giant finds”, “Finds the exact answer too”\. Met: /);
+  for (const seq of [6, 9, 10]) {
+    const fields = rest(all.find((e) => e.seq === seq)!);
+    assert.equal(fields[0]!.name, "In short");
+    assert.ok(fields.find((f) => f.name === "Measured")!.small);
+  }
+});
+
 test("a forged sentence is shown and caught, the same sentence is not", async () => {
+  const result = { kind: "result" as const, body: { of: 1, outcome: "missed" } }; // shown as "It missed the bar"
+  assert.equal(forge('{"of":1,"outcome":"missed"}', { ...read(book[0]!), ...result }, "It missed the bar"), '{"of":1,"outcome":"missed"}');
   for (let i = 0; i < book.length; i++) {
     const e = read(book[i]!);
     const as = (said: string) => book.map((l, j) => (j === i ? { ...l, text: forge(l.text, e, said) } : l));
     const forged = as(`${headline(e)}, honest`);
     assert.equal(headline(read(forged[i]!)), `${headline(e)}, honest`);
     assert.equal(await holds(forged, i), false);
-    assert.equal(await holds(as(String(e.body[Object.keys(e.body).find((k) => String(e.body[k]) === headline(e))!])), i), true);
+    assert.equal(await holds(as(headline(e)), i), true);
   }
 });
 

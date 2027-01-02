@@ -9,6 +9,10 @@
 .words h2 { margin-top: var(--apart); font-size: calc(var(--say) * 1.06); font-stretch: 130%; line-height: 1; }
 .words p { margin-top: var(--near); max-width: 32em; font-size: var(--read); }
 .words .measured { font-weight: 650; }
+/* who jumps, and then in the same place what came of it: both take their room from the start, so that nothing moves */
+.told { display: grid; }
+.told > * { grid-area: 1 / 1; }
+.told :is([data-later], [data-gone]) { visibility: hidden; }
 .measured b { font: 900 1.5em/1 var(--loud); font-stretch: 70%; }
 .words .act { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: var(--next); }
 

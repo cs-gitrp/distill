@@ -1,20 +1,23 @@
 """Run a job on Kaggle as a readable notebook, and log GPU time.
 
     python tools/kaggle_run.py push  learning/kaggle/<job>.py [--gpu] [--name N] [--set KEY=VALUE] [--from KERNEL]
+                                     [--with FILE]
     python tools/kaggle_run.py wait  <name> [--poll 30]
     python tools/kaggle_run.py pull  <name>
     python tools/kaggle_run.py log   <name> --purpose TEXT --hours H --status complete
 
 A job is a Python file split by `# %%` lines. `# %% [markdown]` starts a text cell, `# %% file: x.py` a cell that writes
 that file on Kaggle. `--set` replaces the value of a top-level `KEY = ...` line, because Kaggle does not pass on our
-environment; a word that isn't Python becomes text. GPU jobs always ask for the T4 by name: the default maps to a
-retired card and can queue for hours.
+environment; a word that isn't Python becomes text. `--from` attaches what another job left behind, `--with` puts a
+small file from here into the notebook itself, for jobs that look in `/tmp/w/given`. GPU jobs always ask for the T4 by
+name: the default maps to a retired card and can queue for hours.
 """
 
 from __future__ import annotations
 
 import argparse
 import ast
+import base64
 import csv
 import json
 import os
@@ -31,6 +34,7 @@ ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / ".kaggle-out"
 OWNER = os.environ.get("KAGGLE_OWNER", "chandan294")
 ACCELERATOR = "NvidiaTeslaT4"
+GIVEN = "/tmp/w/given"  # noqa: S108 (on Kaggle)
 
 
 def notebook(source: str) -> dict[str, Any]:
@@ -64,6 +68,18 @@ def with_settings(source: str, settings: list[str]) -> str:
     return source
 
 
+def carrying(files: list[str], source: str, where: str = GIVEN) -> str:
+    """The job with these files in a first cell, byte for byte: scores name the answers they are of by their hash."""
+    if not files:
+        return source
+    held = {Path(f).name: base64.b64encode(Path(f).read_bytes()).decode() for f in files}
+    if len(held) != len(files):
+        raise SystemExit("--with: two files of the same name")
+    cell = f"import base64, pathlib\n\nfolder = pathlib.Path({where!r})\nfolder.mkdir(parents=True, exist_ok=True)\n"
+    cell += "".join(f"(folder / {name!r}).write_bytes(base64.b64decode({text!r}))\n" for name, text in held.items())
+    return f"# %%\n{cell}\n{source}"
+
+
 def kaggle(*args: str) -> str:
     env = {**os.environ, "PYTHONUTF8": "1"}
     exe = os.environ.get("KAGGLE_EXE", "E:/chandan/.tools/trainenv/Scripts/kaggle.exe")
@@ -75,7 +91,7 @@ def push(a: argparse.Namespace) -> None:
     name = a.name or "distill-" + Path(a.job).stem.replace("_", "-")
     folder = OUT / name / "push"
     folder.mkdir(parents=True, exist_ok=True)
-    source = with_settings(Path(a.job).read_text(encoding="utf-8"), a.set)
+    source = carrying(a.given, with_settings(Path(a.job).read_text(encoding="utf-8"), a.set))
     (folder / "job.ipynb").write_text(json.dumps(notebook(source), indent=1), encoding="utf-8")
     meta = {
         "id": f"{OWNER}/{name}",
@@ -130,7 +146,8 @@ def pull(a: argparse.Namespace) -> None:
 def log(a: argparse.Namespace) -> None:
     now = datetime.now(UTC).date()
     year, week, _ = now.isocalendar()
-    row = [now.isoformat(), f"{year}-W{week:02d}", a.name, a.purpose, "T4 x2", f"{a.hours:.2f}", a.status, a.note]
+    machine = "T4 x2" if a.hours else "none"
+    row = [now.isoformat(), f"{year}-W{week:02d}", a.name, a.purpose, machine, f"{a.hours:.2f}", a.status, a.note]
     with (ROOT / "results" / "gpu-ledger.csv").open("a", encoding="utf-8", newline="") as f:
         csv.writer(f, lineterminator="\n").writerow(row)
     print(row)
@@ -145,6 +162,7 @@ def main() -> None:
     s.add_argument("--name")
     s.add_argument("--set", action="append", default=[])
     s.add_argument("--from", dest="source", action="append", default=[])
+    s.add_argument("--with", dest="given", action="append", default=[])
     s.add_argument("--timeout", type=int, help="seconds; 2 hours with a card, 12 without: those cost nothing")
     s.set_defaults(run=push)
     s = sub.add_parser("wait")
@@ -158,7 +176,7 @@ def main() -> None:
     s = sub.add_parser("log")
     s.add_argument("name")
     s.add_argument("--purpose", required=True)
-    s.add_argument("--hours", type=float, required=True)
+    s.add_argument("--hours", type=float, required=True, help="of the cards; 0 for a run without any")
     s.add_argument("--status", required=True, choices=["complete", "error", "cancelled"])
     s.add_argument("--note", default="")
     s.set_defaults(run=log)

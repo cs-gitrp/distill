@@ -1,7 +1,7 @@
 # Distill: Product Requirements
 
-**Status:** phase 1 (the first slice) is being built; no small model has been trained on recorded work or promoted yet ·
-25 Dec 2026 · **Owner:** Chandan · **Companion docs:** [TRD](TRD.md) (how) · [PLAN](PLAN.md) (when) · [EVALS](EVALS.md)
+**Status:** phase 1 (the first slice) is being built; the first small model was trained and turned down by its exam, none
+has been promoted yet · 29 Dec 2026 · **Owner:** Chandan · **Companion docs:** [TRD](TRD.md) (how) · [PLAN](PLAN.md) (when) · [EVALS](EVALS.md)
 (how we know) · [DATA](DATA.md) (what we use) · [DEFENSE](DEFENSE.md) (interviews) · [DESIGN](DESIGN.md) (how it looks)
 · [ADR](../../adr/) (decisions)
 
@@ -137,14 +137,17 @@ and no screen. **Planned:** M3 and M5, whose hard gate is already in the decisio
 
 ### 5.3 Train: the cheapest-first ladder
 
-**Built:** L9, and the training job of L4 for one slice, rehearsed but not yet run for real. **Planned:** the rest. That
-first slice is trained before rungs 0-2 exist, so its card can't answer "why not a cheaper model?" yet.
+**Built:** L1, L8, L9 and L10, and L7 in part; L2 and L3 for one slice, with their results in the ledger: no cheaper model
+might be asked (two may be since 29 Dec, once somebody pays for the questions), and better instructions alone missed the bar
+([ADR-0024](../../adr/0024-fixes-without-training.md)). L4 has trained the first two students; the one
+that sat the exam was turned down ([EVALS §9.1](EVALS.md)).
+**Planned:** L5 and L6.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
 | L1 | **Rung 0: cache** | P1 | Gives an earlier answer again when the same person sends the same request. Not when it is worded differently: what we tried was safe and found 1% of the rewordings, so it was left out (ADR-0012). | False-hit rate < 1% on a paraphrase / near-miss set, for anything that takes other wordings. |
-| L2 | **Rung 1: cheaper existing model** (added in planning) | P0 | Before any training, try the slice on cheaper hosted models. Often the answer to "why not just a cheaper API?" is "we tried it first". | Every ladder run records this rung's result. |
-| L3 | **Rung 2: prompt optimisation (DSPy GEPA)** | P0 | Optimised prompt for a small model, no training. | Runs within a token budget; result in the ledger either way. |
+| L2 | **Rung 1: cheaper existing model** (added in planning) | P0 | Before any training, look at cheaper hosted models: what each would cost on this slice, who would see the questions, what its terms say. Those that are left are tried. Often the answer to "why not just a cheaper API?" is "we looked there first". | Every ladder run records this rung's result. |
+| L3 | **Rung 2: prompt optimisation (GEPA)** | P0 | Better instructions for a small model, no training. Only the app's own words change, and never by copying from somebody's conversation. | Runs within a token budget; result in the ledger either way. |
 | L4 | **Rung 3: SFT (LoRA)** | P0 | Fine-tune a small model on good runs (filtered by outcome, deduped, capped per end user). | Reproducible from dataset hash + config; model card generated. |
 | L5 | **Rung 4: GRPO in an environment** | P0 | RL inside an environment rebuilt from the slice's traces, with verifiable rewards. | Reward on a held-out env split rises and the golden set does not fall; reward-hacking checks pass (TRD §8.6). |
 | L6 | **Rung 5: on-policy distillation** | P1 | The student samples; a teacher grades every token. Uses an open "tutor" model when the frontier teacher gives no token probabilities. | Beats or matches SFT at equal GPU budget on at least one slice, or the ledger records that it didn't. |
@@ -174,7 +177,8 @@ question, 200 labels by people to admit a judge, and others for each rate it giv
 
 **Built:** S7; S6 without grading the pairs; S8 with simulated replies; of S4 a fixed route per task that hands back to
 the original. The canary watches whether the app can read an answer, errors, hand-backs and speed, not yet whether the
-answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond a rehearsed packing job.
+answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond
+the 8-bit GGUF the first students were packed in.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -232,8 +236,8 @@ of A3, a separate approver's key without which no rollout starts; of A4, budgets
 
 ### 5.9 Signature UI (see [DESIGN](DESIGN.md))
 
-**Built:** four pages: Home, Replay (U3, the original's side only), Proof (U4 and U7, with no result to show yet) and
-Logbook. Until the real recording exists they show a rehearsal and a simulated drill. **Planned:** U1, U2, U5, U6, U8.
+**Built:** four pages: Home, Replay (U3, the original's side only), Proof (U4 and U7, with the first student's no) and
+Logbook. The drill on the home page is simulated, and says so. **Planned:** U1, U2, U5, U6, U8.
 
 | ID | Feature | Pri | What the user gets |
 |---|---|---|---|

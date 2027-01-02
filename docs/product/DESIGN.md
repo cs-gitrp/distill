@@ -9,8 +9,8 @@ italic word), which looked like any other generated page.
 Distill is about a very large thing teaching a small thing one job. So the site is that: **two creatures made of beads,
 and the visitor plays the small one.**
 
-**One bead is one million parameters, always.** The giant (gpt-oss-20b) has 20,915 beads and the small one (Qwen3.5-2B)
-has 2,274. Beads have one size, so the difference between the two on screen is the real difference between the models.
+**One bead is one million parameters, always.** The giant (gpt-oss-20b) has 20,915 beads and the small one (Qwen3.5-0.8B)
+has 873. Beads have one size, so the difference between the two on screen is the real difference between the models.
 Nothing on the site is drawn at another scale "because it looks better".
 
 | What you see | What it stands for |
@@ -40,7 +40,7 @@ Each page is one act that can only belong to Distill, done by the visitor.
 | **Proof** | A high jump. The giant's head is "as good as the giant", the bar hangs 3 points lower. Pull the bar: it bends, springs back, the giant says no. The same bar as in the exam on Home | Height is measured quality. Three jumps show the lowest, the highest and the measured result; the orange column between them must clear the bar |
 | **Logbook** | The string hangs from the headline's full stop. Change a word in an entry: its beads change, the next entry can't hold on, the pages below hang crooked. A forgery is an orange strip pasted over the words | SHA-256 in the browser over the same text Python hashed |
 | **No such page** | The wrong address falls on the giant's head. "Never heard of it." Ask it again as often as you like | The address that was asked for |
-| **Something broke** | "I slipped." The small one lies on its side, all 2,274 beads of it | One still picture, drawn without WebGL, because the moving one may be what broke |
+| **Something broke** | "I slipped." The small one lies on its side, all 873 beads of it | One still picture, drawn without WebGL, because the moving one may be what broke |
 
 Still to design, in this language, when their features exist: the board of jobs that could be taken over, the trace of a
 single run with personal details removed, live savings, and the approver's own screen.

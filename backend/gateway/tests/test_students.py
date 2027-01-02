@@ -2,10 +2,13 @@ import asyncio
 import json
 import threading
 import time
+from dataclasses import replace
 
 import httpx
 import pytest
 from distill_core.events import Keep
+from distill_core.frames import Frame, OtherWords, Swap
+from distill_core.shapes import Shape
 from distill_gateway import students
 from distill_gateway.app import create_app
 from distill_gateway.config import App, Settings, key_digest
@@ -218,3 +221,76 @@ def test_a_slow_student_does_not_pile_up_copies(world, monkeypatch):
         for _ in range(5):
             assert post(c).status_code == 200
         assert c.get("/v1/health").json()["shadows_skipped"] == 3
+
+
+WORDS = Swap(Frame("Rewrite this.\n", "\nJSON only"), Frame("Say it in full:\n", "\nReply with JSON"))
+
+
+def in_the_apps_words(text):
+    return [{"role": "user", "content": f"Rewrite this.\n{text}\nJSON only"}, {"role": "user", "content": "Rewrite"}]
+
+
+def test_a_student_can_be_asked_in_other_words_and_everyone_else_in_the_apps(world):
+    student = replace(STUDENT, words=WORDS)
+    mine = in_the_apps_words("user: Rewrite this.\n\nJSON only \u200b")
+    with world(student=student) as c:
+        assert post(c, messages=mine).headers["X-Distill-Route"] == "student:rewrite-1"
+        world.models.student = lambda: httpx.Response(200, json=said("not json"))
+        assert post(c, messages=mine).headers["X-Distill-Route"] == "escalated:rewrite-1"
+    new = "Say it in full:\nuser: Rewrite this.\n\nJSON only \u200b\nReply with JSON"
+    assert [x["messages"] for x in world.models.asked["student"]] == [[mine[0] | {"content": new}, mine[1]]] * 2
+    assert [x["messages"] for x in world.models.asked["up"]] == [mine]  # it answers what the app asked
+
+
+@pytest.mark.parametrize("messages", [[], None, [{"role": "user", "content": "Rewrite this.\nwhy?\nJSON"}]])
+def test_a_request_in_words_it_does_not_know_never_reaches_it(world, messages):
+    student = replace(STUDENT, words=WORDS)
+    with pytest.raises(OtherWords):
+        student.asked({"messages": messages})
+    with world(student=student) as c:
+        assert "the original?" in post(c, messages=messages).text
+    assert world.models.asked["student"] == []
+
+
+def test_a_copy_goes_out_in_its_own_words_too(world):
+    with world(shadow=replace(STUDENT, words=WORDS)) as c:
+        post(c, messages=in_the_apps_words("why?"))
+        post(c)  # not in the app's words: no copy, and the caller notices nothing
+        until(lambda: len(world.sink.events) == 3)
+    (copy,) = world.models.asked["student"]
+    assert copy["messages"][0]["content"] == "Say it in full:\nwhy?\nReply with JSON"
+
+
+SHORT = replace(STUDENT, shape=Shape((("question", "text"), ("asks_for_opinion", "yes_or_no"))))
+
+
+def test_an_app_never_sees_that_the_student_leaves_out_the_wrapping(world):
+    whole = json.dumps(said('Is "net 30" \ud83d the rule?\nfalse') | {"usage": {"n": 9}}).encode()
+    world.models.student = lambda: httpx.Response(200, content=whole)
+    with world(student=SHORT) as c:
+        r = post(c)
+    assert r.headers["X-Distill-Route"] == "student:rewrite-1" and r.json()["usage"] == {"n": 9}
+    heard = {"question": 'Is "net 30" \ud83d the rule?', "asks_for_opinion": False}
+    assert json.loads(r.json()["choices"][0]["message"]["content"]) == heard
+    assert world.sink.events[0].response_body == r.content  # what is kept is what the app got
+
+
+@pytest.mark.parametrize(
+    "bad",
+    [
+        said("What is it?"),
+        said("What is it?\nperhaps"),
+        said("What is it?\nfalse", finish="length"),
+        said(None),
+        {"choices": [{"finish_reason": "stop"}]},
+        {"choices": None},
+        [],
+        {"error": "no"},
+    ],
+)
+def test_a_short_reply_that_does_not_fit_is_the_originals_to_answer(world, bad):
+    world.models.student = lambda: httpx.Response(200, json=bad)
+    with world(student=SHORT) as c:
+        r = post(c)
+    assert "the original?" in r.text and r.headers["X-Distill-Route"] == "escalated:rewrite-1"
+    assert not world.results[0].used

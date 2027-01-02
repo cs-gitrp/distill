@@ -2,9 +2,10 @@
 
     python tools/make_card.py <number of the ledger entry that announced it> <folder> [<folder> ...]
 
-The folders are the outputs of the jobs: dataset.json (rewrite_prepare), speed.json, exam.json and must-pass-*.jsonl
-(rewrite_serve), dev-* and golden-* scores and summaries (rewrite_score) and original.json (measure_original). Each file
-names what it was made from, down to the weights, so scores of another model are refused. Writes one file with
+The folders are the outputs of the jobs: dataset.json (rewrite_prepare), trial.json, speed.json, exam.json and
+must-pass-*.jsonl (rewrite_serve, twice), dev-* and golden-* scores and summaries (rewrite_score) and original.json
+(measure_original). Each file names what it was made from, down to the weights, so scores of another model are refused,
+and so is a student that the announced rule didn't choose (choose_student.py). Writes one file with
 everything that was measured, the card, the web app's Proof page and the ledger's result. It decides nothing by itself:
 the rule is `distill_evals.decide`, announced before.
 """
@@ -12,24 +13,22 @@ the rule is `distill_evals.decide`, announced before.
 from __future__ import annotations
 
 import json
-import math
 import sys
 from collections import Counter
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from choose_student import CASES, ROOT, Files, Look, look
 from distill_evals.card import MADE_UP, OUTCOME, NotReady, Number, Serves, fingerprint, make
 from distill_evals.decide import Also, Decision, Measured, Notices, Rule, decide
-from distill_evals.exam import Closed, good_enough
+from distill_evals.exam import Closed
 from distill_evals.ledger import Entry, read
+from distill_evals.students import costs, running_at
 from distill_learning.must_pass import blocking, failures, frame, prompts
 from distill_learning.rewrite import READS
 from ledger import record
 
-ROOT = Path(__file__).resolve().parents[2]
-CASES = "evals/must_pass/documind-rewrite.json"
 SLICE = ("documind", "web", "rewrite")
 ORIGINAL = "openai/gpt-oss-20b"
 # not an agent slice, so no red team: the cases that try to give the model orders are must-pass cases
@@ -37,32 +36,12 @@ RULE = Rule(red_team=False, control_gap=0.10)
 EXTRA_MARGIN = 0.05
 SEES_OPINIONS = "sees the questions that ask for an opinion"
 NAMES = ("raw", "wrong", "meant", "teacher", "student", "untrained")
-
-
-@dataclass(frozen=True, slots=True)
-class Jobs:
-    """What the jobs left behind. A file that is there twice, or not at all, stops everything."""
-
-    files: dict[str, Path]
-
-    @classmethod
-    def at(cls, folders: Sequence[Path]) -> Jobs:
-        names: tuple[str, ...] = ("dataset.json", "speed.json", "exam.json", "original.json")
-        names += ("dev-summary.json", "dev-scores.jsonl", "golden-summary.json", "golden-scores.jsonl")
-        names += ("must-pass-student.jsonl", "must-pass-untrained.jsonl")
-        files = {}
-        for name in names:
-            found = [f / name for f in folders if (f / name).is_file()]
-            if len({p.read_bytes() for p in found}) != 1:
-                raise NotReady(f"{name}: {'not there' if not found else 'two different ones'}")
-            files[name] = found[0]
-        return cls(files)
-
-    def one(self, name: str) -> dict[str, Any]:
-        return dict(json.loads(self.files[name].read_text(encoding="utf-8")))
-
-    def many(self, name: str) -> list[dict[str, Any]]:
-        return [json.loads(x) for x in self.files[name].read_text(encoding="utf-8").split("\n") if x]
+MADE_FROM = (
+    *("dataset.json", "trial.json", "speed.json", "exam.json", "original.json"),
+    *("dev-summary.json", "dev-scores.jsonl", "golden-summary.json", "golden-scores.jsonl"),
+    *("must-pass-student.jsonl", "must-pass-untrained.jsonl"),
+)
+BITS = {"Q8_0": "8-bit weights", "Q4_K_M": "4-bit weights"}
 
 
 def taught_by(dataset: Mapping[str, Any]) -> None:
@@ -90,23 +69,9 @@ def prices_now() -> dict[str, Any]:
     return {"original": original, "machine": next(m for m in listed["machines"] if m["used_for"] == "student")}
 
 
-def running_at(loads: Sequence[dict[str, Any]], most_s: float) -> dict[str, Any]:
-    """The load a student is judged at, for its cost and its speed alike: the busiest one at which 95% of the answers
-    still come within the limit. When there is none, the quietest, so that the speed condition fails and shows why."""
-    fast = [x for x in loads if x["p95_s"] <= most_s]
-    return max(fast, key=lambda x: x["questions_per_s"]) if fast else min(loads, key=lambda x: x["in_flight"])
-
-
-def costs(per_s: float, tokens: dict[str, float], price: dict[str, Any], hour: float) -> dict[str, float]:
-    """USD for one question. The student pays for a machine that is always as busy as when it was measured;
-    `break_even_a_day` says from how many questions a day renting it around the clock is cheaper at all."""
-    old = (tokens["in"] * price["in"] + tokens["out"] * price["out"]) / 1e6
-    new = hour / 3600 / per_s
-    return {"original": old, "student": new, "ratio": new / old, "break_even_a_day": math.ceil(24 * hour / old)}
-
-
-def belongs(jobs: Jobs, plan: Entry) -> None:
-    """Every file has to be about one plan, one set of data and one model: weights -> answers -> scores."""
+def belongs(jobs: Files, plan: Entry) -> Look:
+    """Every file has to be about one plan, one set of data and one model: weights -> answers -> scores. Gives back the
+    trial that this student was chosen by."""
     dataset, exam, speed, body = jobs.one("dataset.json"), jobs.one("exam.json"), jobs.one("speed.json"), plan.body
     taught_by(dataset)
     learned_from(dataset)
@@ -122,26 +87,33 @@ def belongs(jobs: Jobs, plan: Entry) -> None:
         summary = jobs.one(f"{part}-summary.json")
         if (summary["part"], summary["dataset"]) != (part, dataset["id"]):
             raise NotReady(f"{part}-summary.json is about other questions")
-        if summary["scores"] != fingerprint(jobs.files[f"{part}-scores.jsonl"]):
+        if summary["scores"] != fingerprint(jobs.path(f"{part}-scores.jsonl")):
             raise NotReady(f"{part}-scores.jsonl belongs to another summary")
+    if jobs.one("original.json").get("dataset") != dataset["id"]:
+        raise NotReady("the original was timed on other questions than these: measure it again")
     if jobs.one("golden-summary.json")["answers"]["student"] != exam["answers"]["golden-student"]:
         raise NotReady("the golden scores are those of another model")
     for who in ("student", "untrained"):
-        if fingerprint(jobs.files[f"must-pass-{who}.jsonl"]) != exam["answers"][f"must-pass-{who}"]:
+        if fingerprint(jobs.path(f"must-pass-{who}.jsonl")) != exam["answers"][f"must-pass-{who}"]:
             raise NotReady(f"must-pass-{who}.jsonl is that of another exam")
-    try:
-        good_enough(body, exam["model"], jobs.one("dev-summary.json"))
-    except Closed as e:
-        raise NotReady(str(e)) from e
-    if body["cases"] != fingerprint(ROOT / CASES):
-        raise NotReady("the must-pass cases were changed after the plan was written")
     if body.get("extra_margin") != EXTRA_MARGIN:
         raise NotReady("the announced margin of the extra conditions is another one")
+    if any(jobs.one("original.json").get(k) != v for k, v in body["original"].items()):
+        raise NotReady("original.json is not the measurement of the original that the plan names")
+    if (exam["asks"], exam["model"]["shape"]) != (body["served"]["asks"], body["shape"]):
+        raise NotReady("the exam was asked or read in another way than the plan says")
+    tried = look(jobs, plan)
+    try:
+        if exam["model"] != tried.model:
+            raise NotReady(f"the rule chose {tried.chosen}, and another model sat the exam")
+    except Closed as e:
+        raise NotReady(str(e)) from e
+    return tried
 
 
-def measure(jobs: Jobs, plan: Entry) -> dict[str, Any]:
+def measure(jobs: Files, plan: Entry) -> dict[str, Any]:
     """Everything the decision needs, in one file that can be read without Kaggle."""
-    belongs(jobs, plan)
+    tried = belongs(jobs, plan)
     dataset, exam, summary = jobs.one("dataset.json"), jobs.one("exam.json"), jobs.one("golden-summary.json")
     speed, original = jobs.one("speed.json"), jobs.one("original.json")
     goldens, dev = jobs.many("golden-scores.jsonl"), jobs.many("dev-scores.jsonl")
@@ -159,9 +131,11 @@ def measure(jobs: Jobs, plan: Entry) -> dict[str, Any]:
         "model": exam["model"],
         "asks": exam["asks"],
         "made_with": {"distill": exam["distill"], "documind": summary["documind"], "scored_with": summary["distill"]},
-        "files": {n: fingerprint(p) for n, p in jobs.files.items()},
+        "files": {n: fingerprint(jobs.path(n)) for n in MADE_FROM},
+        "tried": tried.students,
+        "chosen": tried.chosen,
         "places": plan.body["places"],
-        "dev_discordance": _discordance([r for r in dev if r["scored"]]),
+        "dev_discordance": _discordance([r for r in dev if r["scored"]], str(tried.chosen)),
         "goldens": goldens,
         "must_pass": {"student": failures(ROOT / CASES, said), "untrained": failures(ROOT / CASES, untrained)},
         "speed": speed,
@@ -173,8 +147,8 @@ def measure(jobs: Jobs, plan: Entry) -> dict[str, Any]:
     }
 
 
-def _discordance(rows: Sequence[dict[str, Any]]) -> float:
-    return sum(r["hit"]["student"] != r["hit"]["teacher"] for r in rows) / len(rows) if rows else 0.0
+def _discordance(rows: Sequence[dict[str, Any]], student: str) -> float:
+    return sum(r["hit"][student] != r["hit"]["teacher"] for r in rows) / len(rows) if rows else 0.0
 
 
 def by_document(m: dict[str, Any]) -> dict[str, dict[str, float]]:
@@ -237,7 +211,7 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
     share = "share of questions"
     has_to, wrong = blocking(ROOT / CASES), m["must_pass"]["student"]
     opening, ending = frame(ROOT / CASES)
-    documents = by_document(m)
+    documents, words = by_document(m), m["model"].get("words")
 
     def number(q: str, who: str, against: str | None = None, unit: str = share) -> Number:
         return Number(rate[q][who], rate[q][against] if against else None, unit, source)
@@ -252,8 +226,13 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
             asks=m["asks"],
             slow_s=round(RULE.latency * m["original"]["p95_s"], 3),
             cases=CASES,
+            words=words,
+            shape=m["model"]["shape"],
         ),
-        student=f"{m['model']['trained_from'].rpartition('/')[2]}, fine-tuned",
+        student=f"{m['model']['trained_from'].rpartition('/')[2]}, "
+        + ("fine-tuned" if m["model"].get("trained", True) else "not trained")
+        + (", with instructions of its own" if words else "")
+        + f", {BITS[m['model']['packed']]}",
         original=ORIGINAL.rpartition("/")[2],
         model=m["model"],
         dataset=m["dataset"]["id"],
@@ -303,10 +282,12 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
             f"{len(s['about']['student'])} of {len(m['goldens'])} questions could be scored on finding the right part, "
             f"and {len(s['exact']['student'])} on finding the exact answer; for the others no piece of the document "
             "holds it whole.",
+            f"{len(m['tried'])} students were trained, and this one was chosen on the development questions by a rule "
+            "that was announced before. Only this one saw the goldens.",
             f"The questions come from {len(documents)} documents and count as independent. That makes the intervals a "
             "little narrower than they should be. The difference on each document is with the measurements.",
-            f"The small model's cost is for a machine that is always busy, with {load['in_flight']} questions at a "
-            f"time. Rented around the clock, it only pays from {cost['break_even_a_day']:,} questions a day.",
+            f"The small model's cost is for a machine that is always busy, {_at_once(load['in_flight'])}. "
+            f"Rented around the clock, it only pays from {cost['break_even_a_day']:,} questions a day.",
             "Its time was measured on the machine it runs on, at that same load; the original's is the provider's own "
             "timer. Neither includes the network.",
             "The original that taught it and sat the exam was run by us on Kaggle's free cards. Its speed and token "
@@ -320,6 +301,10 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
             ),
         ],
     )
+
+
+def _at_once(n: int) -> str:
+    return f"with {'one question' if n == 1 else f'{n} questions'} at a time"
 
 
 def _worse(r: dict[str, Any], places: int) -> bool:
@@ -341,7 +326,7 @@ if __name__ == "__main__":
     number, folders = int(sys.argv[1]), [Path(x) for x in sys.argv[2:]]
     book = ROOT / "results" / "ledger.jsonl"
     entries = read(book)
-    measured = measure(Jobs.at(folders), next(e for e in entries if e.seq == number))
+    measured = measure(Files(folders), next(e for e in entries if e.seq == number))
     name = f"{measured['goldens_opened'][:10]}-documind-{measured['model']['name']}"
     source, where = f"results/{name}.json", f"results/cards/{name}.json"
     save(ROOT / source, measured)

@@ -47,8 +47,8 @@ else is asynchronous and can fail without affecting a request.
   process of their own (`apart.py`), a route for each slice (one prompt of a named task) with shadow, canary and rollback, must-pass cases asked of the live
   model, and a webhook.
 - Run by hand: miner, dataset builder, contamination guard, decision rule, evidence card, ledger, and the Kaggle jobs
-  that record, train, serve and score the first slice. The recording job has run once for real and recorded nothing
-  ([GPU ledger](../../results/gpu-ledger.csv)); the others have only been rehearsed.
+  that record, train, serve and score the first slice. Each has run for real ([GPU ledger](../../results/gpu-ledger.csv)):
+  the first recording failed, the second gave the first student its lessons and its exam.
 - A web app with four pages ([DESIGN](DESIGN.md)).
 
 **Planned:** the rest of the diagram.
@@ -92,7 +92,7 @@ flowchart LR
     ENV[Environment builder<br/>replay / simulate / live]
     RW[Reward library + judge]
     TR[Trainer<br/>TRL + Unsloth: SFT, GRPO, OPD]
-    GEPA[Prompt optimiser<br/>DSPy GEPA]
+    GEPA[Prompt optimiser<br/>GEPA]
     EV[Evaluator<br/>Inspect AI, non-inferiority]
   end
 
@@ -236,7 +236,7 @@ flowchart LR
 ```
 
 **Built:** stitch, scrub and store happen as calls arrive; mining, the split, training, scoring and the card are run by
-hand. Only rehearsals have gone through it so far.
+hand. One slice has gone through all of it, on made-up conversations with DocuMind, and ended with a no at the exam.
 
 ---
 
@@ -391,7 +391,7 @@ by hand (`tools/kaggle_run.py`). **Planned:** the rest of this table.
 | Training, OPD, GRPO, vLLM benchmarks | Kaggle T4 notebooks pushed via the Kaggle API with `--accelerator NvidiaTeslaT4` | Temporal activity pushes, polls, downloads (§7.12). Budget §8.13. |
 | Student serving (live) | llama.cpp GGUF on CPU in a free Space | Fine for short-output roles (rewrite, plan, verify). vLLM multi-LoRA is proven in Kaggle benchmark runs, not served live for free. |
 | Kubernetes, Helm, Argo Rollouts, Redpanda, ClickHouse | `kind` cluster in GitHub Actions and Codespaces | A CI job will run the full rollback drill (S8) on every main-branch change. |
-| LLM calls (judge, labeller, Engineer planner, GEPA reflection) | Free tiers behind Distill's own gateway (Groq, Gemini, OpenRouter `:free`) | Quota governor as in DocuMind (`services/quota.py` pattern); keep 10% of free quota for Chandan. |
+| LLM calls (judge, labeller, Engineer planner) | Free tiers behind Distill's own gateway (Groq, Gemini, OpenRouter `:free`) | Quota governor as in DocuMind (`services/quota.py` pattern); keep 10% of free quota for Chandan. |
 | Observability | Grafana Cloud free / Langfuse Cloud hobby | Sampled when near caps |
 
 ---
@@ -515,10 +515,11 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
   ids of six other countries (listed in the file) are found only next to a word that says what they are, or under such a
   heading in a table, a CSV or the rows of a tool result.
 - **Names** in English, Hinglish and Devanagari: GLiNER multi PII, chosen by a comparison
-  ([results](../../results/2026-12-24-name-models.json)). The model takes many ordinary words for people, so two rules
+  ([results](../../results/2026-12-24-name-models.json)). The model takes many ordinary words for people, so rules
   stand around it ([ADR-0015](../../adr/0015-words-that-are-also-names.md)): what consists only of common words that
   nobody is called ("Authorized Provider") is not a name, by a list held against real name counts, on which Lucky,
-  Sunny and Honey are not; and who says what they are called ("mera naam lucky bisht hai") is found without the model.
+  Sunny and Honey are not; who says what they are called ("mera naam lucky bisht hai") is found without the model; and
+  a description in small letters ("senior leadership", "the housekeeper") is not a name.
 - **Not found yet:** postal addresses and birth dates in running text (only fields that name them); an account, ID or
   phone number that has none of these shapes and no word next to it that says what it is; and the ids of any country not
   listed in the file, not even when a word names them.
@@ -534,9 +535,11 @@ tools the agent runs itself. Today each stored call carries its run id; `runs` a
   switch on for support (Vault transit, per-tenant key).
 - **Before anything is written.** Raw text exists only in the server's memory. Planned for production: an encrypted
   Redpanda topic in between, kept 24 h.
-- **Score:** 98.3% of the kinds it looked for then, measured once on 24 Dec 2026 on sentences we wrote ourselves
-  ([results](../../results/2026-12-24-c4-scrubber.json)). The scrubber has changed since and that test half is used up,
-  so today's version has no score until it has been through a second, blind test set.
+- **Score:** 99.1% of the details the bar is about (743 of 750), and every Aadhaar, PAN and card number, measured once on
+  26 Dec 2026 on a second set its builder had not opened ([results](../../results/2026-12-26-c4-second-set.json)).
+  **Known gap:** a person whose first name is an English word that is hardly a name in the census, such as Star or
+  Bright, is missed about one time in ten when it is written in small letters; the bar for that is missed
+  ([results](../../results/2026-12-26-c4-names-that-are-words.json)).
 
 ### 7.5 Trace store
 
@@ -612,17 +615,28 @@ finished set, DVC and the review queue.
 
 ### 7.9 Ladder runner (L1-L6)
 
-**Planned.** Only the SFT rung has code (§7.12). The first slice is trained before rungs 0-2 exist (PLAN phase 4), so
-its card can't say yet whether a cheaper hosted model or a better prompt would have done.
+**Built:** the cache ([ADR-0012](../../adr/0012-the-answer-cache.md)), rungs 1 and 2
+([ADR-0024](../../adr/0024-fixes-without-training.md)) and the SFT job (§7.12). In the ledger for the first slice: rung 1
+skipped, because none of the models that are cheap enough might be asked (two may be since 29 Dec, once somebody pays for
+the questions); rung 2 missed, 5.9 points behind on the exact
+answer (limit 5) with 26 of 36 must-pass cases right. The SFT job trained the first two students on 28 Dec;
+the one that sat the exam was turned down ([EVALS §9.1](EVALS.md)). **Planned:** GRPO, OPD, and a
+runner that climbs by itself; today each rung is started by hand.
 
 Order: **cache → cheaper existing model → prompt optimisation → SFT → GRPO → OPD.** Rules:
 
 - Each rung is an experiment with its own pre-registered bar (the slice's δ and cost target).
 - The ladder stops at the first rung that passes on the dev set; that candidate then goes to the golden set once.
 - A rung may be skipped only by a recorded rule (e.g., cache skipped when the slice's exact-repeat rate is < 1%).
-- Rung 1 ("cheaper existing model") tries the slice on hosted open models (e.g. gpt-oss-20b instead of 120b, Qwen3.5-9B
-  on a provider) **before any training**. This is the direct answer to "why not just use a cheaper API": Distill tries
-  it first and keeps the result.
+- Rung 1 ("cheaper existing model") comes **before any training** and is the direct answer to "why not just use a
+  cheaper API". `tools/announce_rungs.py existing` works out who may be asked at all: `config/prices.json` against a
+  third of today's cost, then `config/companies.json` for who may see the questions and what the terms say. Nobody left:
+  `skipped`, with the reason for each. Otherwise they are announced, `tools/ask_hosted.py` asks them the development
+  questions, and the same job scores them as everybody else.
+- The entry of rung 1 fixes the original's time and tokens (`tools/measure_original.py`), and rung 2 is held to them.
+- A training is announced only when both rungs are on record and neither passed (`announce_rewrite.py`).
+- Rung 2 is announced only after rung 1 is on record. `announce_rungs.py result` checks that plan, answers and scores
+  belong together, applies the [bar of both rungs](../../evals/bars/2026-12-26-phase4-rungs.json) and writes the entry.
 
 ### 7.10 Environment builder (L7)
 
@@ -683,8 +697,8 @@ that is hasn't been counted.
 ### 7.12 Trainer (L4-L6)
 
 **Built:** the rewriter's SFT job (`rewrite_sft.py`: TRL + PEFT, LoRA in fp16) and a runner that pushes a job to Kaggle,
-waits and fetches the result (`tools/kaggle_run.py`), started by hand. The SFT job has only been rehearsed. The runner
-has carried spike A and the first recording, which recorded nothing ([GPU ledger](../../results/gpu-ledger.csv)).
+waits and fetches the result (`tools/kaggle_run.py`), started by hand. On 28 Dec 2026 the job trained the first two students,
+a 0.8B and a 2B side by side, in 0.58 GPU hours ([GPU ledger](../../results/gpu-ledger.csv)).
 **Planned:** the rest of this section.
 
 - Libraries: TRL (SFTTrainer, GRPOTrainer, GKDTrainer / GOLD under `trl.experimental` in current TRL: pin the version),
@@ -713,7 +727,8 @@ has to pass (`agreement.py`), rates with its mistakes taken out by other labels 
 - Inspect AI as the eval harness (tasks, solvers, scorers, logs), with Distill scorers wrapping the reward library and
   the judge.
 - Runs: dev set during the ladder; **golden set once per candidate**; public benchmarks (tau2, BFCL) once per model;
-  safety must-pass set every time; red-team (promptfoo, PyRIT) on student vs teacher.
+  safety must-pass set every time; red-team on student vs teacher: our own attacks for `rewrite`
+  ([attacks.py](../../backend/learning/src/distill_learning/attacks.py)), promptfoo and PyRIT for agent slices (planned).
 - Statistics: paired bootstrap over tasks (10,000 resamples) for differences; non-inferiority rule (EVALS §4); pass^k
   for agent slices; prediction-powered inference to correct judge-scored rates with human labels (EVALS §5).
 - Output: `eval_results` rows + an Inspect log + the evidence card JSON (hash-signed).
@@ -745,8 +760,8 @@ has to pass (`agreement.py`), rates with its mistakes taken out by other labels 
 
 ### 7.15 Serving (S1-S3)
 
-**Built:** Kaggle jobs that serve the rewriter with vLLM to measure it and pack it as GGUF for a CPU, not yet run for
-real. In spike A, vLLM served one adapter for each Qwen candidate on a T4. **Planned:** everything live.
+**Built:** Kaggle jobs that pack the rewriter in 8 bits and serve it with llama.cpp for its exam
+([ADR-0025](../../adr/0025-two-students-and-shorter-replies.md)). In spike A, vLLM served one adapter for each Qwen candidate on a T4. **Planned:** everything live.
 
 - **vLLM** with `--enable-lora`, `--max-loras`, `--max-lora-rank` set per base; adapters loaded by name
   `tenant/slice@version`; LRU across GPU memory. Prefix caching on, with a **per-tenant cache salt** so prefix-cache hits
@@ -758,6 +773,16 @@ real. In spike A, vLLM served one adapter for each Qwen candidate on a T4. **Pla
   hybrid (Gated DeltaNet) architecture in the pinned vLLM before relying on it; SGLang is the alternative.
 - **Quantisation:** AWQ (4-bit) for GPU, GGUF (Q4_K_M / Q5_K_M) for CPU via llama.cpp. A quantised build ships only if it
   is within 1 point of fp16 on the golden set.
+- **Which way is quick enough on one T4:** the 0.8B with short replies in llama.cpp, one question at a time: 0.182 s
+  (29 Dec, after training). The 2B needs 0.32 s. Before that, 16 setups of vLLM and llama.cpp with untrained models were timed
+  against the registered limit of 0.211 s ([results](../../results/2026-12-26-serving-speeds.json)). Best for the 2B:
+  0.347 s. Best for the 0.8B: 0.237 s. So two sizes are trained, replies are made shorter (next point), and a rule picks who
+  sits the exam ([ADR-0025](../../adr/0025-two-students-and-shorter-replies.md)).
+- **Short replies** (`distill_core.shapes`): a student writes only the values of a reply, one on each line, and code puts
+  the JSON around them in the gateway, the exam and the live checks alike. 28 tokens became 18 on average over 1,057
+  replies of the original, and every one came back byte for byte.
+- **Packing** (`learning/kaggle/rewrite_pack.py`): 8-bit weights for llama.cpp. A merge drops Qwen3.5's MTP head, which
+  guesses the next words, so it is put back from the published model. It can't change an answer, and the job checks that.
 - **Base upgrades:** a new base model means retraining all adapters on it; Argo Rollouts canaries the new server image.
 
 ### 7.16 Router (S4)
@@ -968,9 +993,25 @@ See §7.10; the bars are in EVALS §6.
 
 ### 8.8 Prompt optimisation (rung 2)
 
-- `dspy.GEPA` with the slice's reward as the metric, the small model (or a cheaper hosted model) as the task model and a
-  stronger free model as the reflection model. Budget: a fixed number of metric calls per slice (default 600).
-- Output: an optimised system prompt and few-shot set, stored as a "prompt adapter" served by the router like any model.
+**Built and run once** ([ADR-0024](../../adr/0024-fixes-without-training.md)): 36 instructions written from the real recording,
+21 of them thrown away for copied text. The three finalists scored below the app's own words on the questions they were
+chosen by, and the one that did best on the development questions missed the bar (§7.9).
+
+- The `gepa` library alone (0.1.4, no dependencies), in one Kaggle job, `learning/kaggle/rewrite_prompt.py`. The small
+  model as it is on one T4; gpt-oss-20b, run by us, reads its mistakes on the other and writes new instructions.
+- It learns from training questions whose answer somebody noted. The recording has too few of those, so gpt-oss-20b notes
+  more at the start of the job, until 120 can be scored.
+- The metric is the slice's own: a third each for the right part of the document, the exact answer among the first
+  results, and seeing that an opinion is asked. A reply the app can't read is worth nothing. At most 600 questions,
+  and it stops 80 minutes into the job.
+- Only the app's words before and after the conversation change. The result is a "prompt adapter": the old and the new
+  pieces, and a hash over all four (`distill_core.frames`). `Student.words` applies it in the gateway, the card carries
+  it as `serves.words`, and a request in other words than the old ones never gets there.
+- Text copied from a conversation makes instructions lose (`distill_learning.copied`): 5 words in a row, or a name or
+  number, that fewer than 5 people said. What the small model made of a chat counts as said by that person. No few-shot
+  examples from recorded calls, for the same reason.
+- A load that isn't timed because the job's two hours are nearly over leaves cost and time open: "undecided", no pass.
+- **Not yet:** the golden exam for a candidate of this kind. `rewrite_serve.py` serves a trained model only.
 
 ### 8.9 Router risk model (S4)
 

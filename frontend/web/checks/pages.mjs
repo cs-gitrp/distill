@@ -90,6 +90,13 @@ const PAGES = {
     await look("snapped");
     await go("beads", 1);
     await look("below the break");
+    await page.evaluate(() => document.querySelectorAll("main details").forEach((d) => { d.open = true; }));
+    await sleep(1500);
+    await look("small print open");
+    await go("beads", 1);
+    await look("small print of the last");
+    await page.evaluate(() => document.querySelectorAll("main details").forEach((d) => { d.open = false; }));
+    await sleep(400);
     await press("Put the real words back");
     await sleep(1500);
     await go("string", 0);

@@ -41,8 +41,9 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
           // the giant looks over the edge of the paper, the small one from behind it
           if (tall) return { big: big(W * 0.6, H * 0.52 + W * 0.7, W * 0.7), small: small(W * 0.24, H * 0.965 - W * 0.19, W * 0.2) };
           const side = m.right(W * 0.6);
-          const you = Math.min((W - side) * 0.36, H * 0.19);
-          return { big: big(Math.max(W * 0.98, side + you * 2.9), H * 0.22 + you * 3, you * 3, { lid: 0.3, turn: -0.34, up: 0.6 }), small: small(side + you * 0.82, H * 0.965 - you * 0.96, you, { turn: -0.2 }) };
+          const you = Math.min((W - side) * 0.22, H * 0.15);
+          const r = you * SCALE;
+          return { big: big(side + r * 0.74, H * 0.24 + r, r, { lid: 0.3, turn: -0.34, up: 0.6 }), small: small(side + you * 0.82, H * 0.965 - you * 0.96, you, { turn: -0.2 }) };
         }
         if (m.low) {
           const p = halves(m);
@@ -66,14 +67,14 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
   return (
     <div ref={root}>
       <World {...world} />
-      <Jump {...{ stage, card, plan, margin, view, tries: earlier.length, active: scene === "ready" && chapter === "jump" }} sockets={gates.map((g) => (card && g.ok !== null ? (g.ok ? "yes" : "no") : null))} />
+      <Jump {...{ stage, name, card, plan, margin, view, tries: earlier.length, active: scene === "ready" && chapter === "jump" }} sockets={gates.map((g) => (card && g.ok !== null ? (g.ok ? "yes" : "no") : null))} />
 
       <section data-chapter="sheet" className={css.pages}>
         <div className={`sheet ${css.sheet}`} data-words>
         <h2>{number(gates.length)} things must hold.</h2>
         <p className={css.lead}>
           {keep(card ? `${card.student}, instead of ${card.original}, for one job: ` : "A small model instead of gpt-oss-20b, for one job: ")}
-          {keep(name.toLowerCase())}.
+          {keep(name.toLowerCase())}.{card && ` Measured on ${count(card.quality.n)} questions it had never seen, ${when(card.measured_at)}. A point is one of them in a hundred.`}
         </p>
         <ul className={css.gates}>
           {gates.map((g) => (
@@ -81,7 +82,7 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
               <i aria-hidden="true" />
               <b>{PLAIN[g.name] ?? g.name}</b>
               <span>{limit(g.name, card?.rule, extra, card?.must_pass.must) || g.limit}</span>
-              <em>{card ? reading(g) : "not in yet"}</em>
+              <em>{card ? reading(g, card.must_pass.must) : "not in yet"}</em>
             </li>
           ))}
         </ul>
@@ -106,7 +107,7 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
         <h3>What was announced</h3>
         {plan ? (
           <>
-            <p className={css.claim}>{headline(plan)}</p>
+            <p className={css.claim}>{keep(headline(plan))}</p>
             <dl className={css.plan}>
               <div><dt>Written</dt><dd>{when(plan.at)}, as <Link href={`/logbook/#entry-${plan.seq}`}>entry {plan.seq} in the logbook</Link></dd></div>
             </dl>
@@ -131,7 +132,7 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
             </div>
             <h3>The same exam, sat by others</h3>
             <dl className={css.plan}>
-              {measured.filter(([, n]) => n.original === null).map(([k, n]) => <div key={k}><dt>{k}</dt><dd>{amount(n.student, n.unit)}</dd></div>)}
+              {measured.filter(([, n]) => n.original === null).map(([k, n]) => <div key={k}><dt>{keep(k)}</dt><dd>{amount(n.student, n.unit)}</dd></div>)}
             </dl>
             <h3>Where it did worse</h3>
             {missed.length > 0 && (
@@ -159,7 +160,7 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
             {card.caveats.length > 0 && (
               <>
                 <h3>What this doesn’t show</h3>
-                <ul className={css.caveats}>{card.caveats.map((c) => <li key={c}>{c}</li>)}</ul>
+                <ul className={css.caveats}>{card.caveats.map((c) => <li key={c}>{keep(c)}</li>)}</ul>
               </>
             )}
           </>
@@ -171,7 +172,7 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
               {earlier.toReversed().map((c) => (
                 <div key={c.hash}>
                   <dt>{WORD[verdict(c).word]}</dt>
-                  <dd>{c.student}, {day(c.measured_at.slice(0, 10))}, announced as <Link href={`/logbook/#entry-${c.announced.entry}`}>entry {c.announced.entry}</Link>. {verdict(c).says}</dd>
+                  <dd>{keep(c.student)}, {day(c.measured_at.slice(0, 10))}, announced as <Link href={`/logbook/#entry-${c.announced.entry}`}>entry {c.announced.entry}</Link>. {verdict(c).says}</dd>
                 </div>
               ))}
             </dl>
@@ -186,12 +187,12 @@ export function Proof({ name, steps, plan, card, earlier, yes }: { name: string;
 }
 
 type Here = Pick<ReturnType<typeof useStage<Chapter>>, "stage"> & { card: Card | null };
-type JumpProps = Here & { plan: Entry | null; margin: number; view: View; tries: number; active: boolean; sockets: Socket[] };
+type JumpProps = Here & { name: string; plan: Entry | null; margin: number; view: View; tries: number; active: boolean; sockets: Socket[] };
 const NAMES = { low: "at worst", high: "at best", mean: "measured" } as const;
 
 /** The pass mark, and whoever wants the job below it. With a result it jumps three times: as low as it may really be, as
  *  high, and as high as was measured. */
-function Jump({ stage, card, plan, margin, view, tries, active, sockets }: JumpProps) {
+function Jump({ stage, name, card, plan, margin, view, tries, active, sockets }: JumpProps) {
   const quality = card?.quality;
   const v = card && verdict(card);
   const [said, say] = useState<string | null>(null);
@@ -237,7 +238,7 @@ function Jump({ stage, card, plan, margin, view, tries, active, sockets }: JumpP
   const refuse = () => {
     const s = stage.current;
     if (s) s.big.no = 0.8;
-    say(plan ? `No. It was sealed on ${day(plan.at.slice(0, 10))}, before the exam.` : "No. It’s written in the rules. It stays.");
+    say(plan ? "No. It was sealed before the exam." : "No. It’s written in the rules. It stays.");
   };
   const all = done.length === 3;
   return (
@@ -246,12 +247,17 @@ function Jump({ stage, card, plan, margin, view, tries, active, sockets }: JumpP
         <div className={css.words} data-words data-card={Boolean(card) || undefined}>
           <h1><span>The bar</span> <span>goes up first.</span></h1>
           <h2 aria-live="polite">{said ?? (v ? (all ? WORD[v.word] : "Watch.") : tries ? "The next one hasn’t jumped yet." : "Nobody has jumped yet.")}</h2>
-          {quality && all && <p className={css.measured}><b>{points(quality.mean)}</b> points against the giant, somewhere between {points(quality.low)} and {points(quality.high)}.</p>}
-          <p>
-            {v && card
-              ? all && `${v.says} Measured on ${count(card.quality.n)} questions it had never seen, ${when(card.measured_at)}.`
-              : `To take over a job, the small one may be at most ${margin} points worse than the giant, and it has to be 95% sure. A point is one right answer in a hundred. Go on, pull the bar.`}
-          </p>
+          {quality && v && card ? (
+            <div className={css.told}>
+              <p data-gone={all || undefined}>Here comes {keep(card.student.split(",")[0]!)}. It wants one job: to {keep(name.toLowerCase())} so that the search finds the right place. A point is one question in a hundred.</p>
+              <div data-later={!all || undefined}>
+                <p className={css.measured}><b>{points(quality.mean)}</b> points against the giant, somewhere between {points(quality.low)} and {points(quality.high)}.</p>
+                <p>{v.says}</p>
+              </div>
+            </div>
+          ) : (
+            <p>To take over a job, the small one may be at most {margin} points worse than the giant, and it has to be 95% sure. A point is one right answer in a hundred. Go on, pull the bar.</p>
+          )}
           <p className={css.act}>
             <button className="button" onClick={() => void jump()}>{card ? "Jump again" : "Make it jump"}</button>
             <button

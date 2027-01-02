@@ -54,6 +54,8 @@ class Serves:
     asks: Mapping[str, Any]  # what was added to every question in the exam, so it has to be added live
     slow_s: float  # a reply that takes longer is slow
     cases: str  # the must-pass cases, asked again of the live model
+    words: Mapping[str, str] | None = None  # `opening` and `ending` in place of the app's, if it was examined so
+    shape: Mapping[str, Any] | None = None  # how its short replies become the app's (distill_core.shapes)
 
 
 def make(

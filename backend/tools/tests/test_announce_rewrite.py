@@ -1,12 +1,24 @@
+import json
+
 import announce_rewrite
 import make_card
 import pytest
+from distill_core.shapes import Shape
 from distill_evals.card import NotReady
-from distill_evals.ledger import NEEDED
+from distill_evals.ledger import NEEDED, Entry
 
 DATASET = {"id": "sha256:d", "teacher": "gpt-oss-20b-Q8_0.gguf", "rows": {"train": 1800, "dev": 250, "golden": 1100}}
 DATASET |= {"teacher_reply_unusable": {"train": 55, "dev": 3}}
 DATASET |= {"teachers": [{"model": "gpt-oss-20b", "provider": "self-hosted", "policy": "yes"}]}
+
+
+ORIGINAL = {"p95_s": 0.1921, "tokens": {"in": 353.3, "out": 92.2, "thinking": 59.2}}
+SHAPE = Shape((("question", "text"), ("asks_for_opinion", "yes_or_no")))
+
+
+def reply(question, opinion=False):
+    text = json.dumps({"question": question, "asks_for_opinion": opinion}, ensure_ascii=False)
+    return {"completion": [{"role": "assistant", "content": text}]}
 
 
 def summary(teacher, wrong, **more):
@@ -14,7 +26,8 @@ def summary(teacher, wrong, **more):
     found = {
         f"in_first_{k}": who | {"teacher": t, "wrong": w} for k, t, w in zip((1, 3, 5), teacher, wrong, strict=True)
     }
-    return {"part": "dev", "dataset": "sha256:d", "all": {"about_the_subject": who} | found}
+    counted = {"questions": 250, "scored": 240, "answerable": 170}
+    return {"part": "dev", "dataset": "sha256:d", "all": counted | {"about_the_subject": who} | found}
 
 
 def test_the_first_place_that_tells_right_from_wrong_is_taken():
@@ -33,27 +46,81 @@ def test_the_count_is_not_chosen_after_a_student_was_seen():
 
 
 def test_the_entry_has_what_the_ledger_and_the_card_ask_for():
-    body = announce_rewrite.entry(DATASET, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)))
+    body = announce_rewrite.entry(DATASET, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)), ORIGINAL, SHAPE)
     assert all(body[k] for k in NEEDED["preregister"])
     assert body["places"] == 1 and body["extra_margin"] == make_card.EXTRA_MARGIN
     assert (body["slice"], body["dataset"]) == ("documind/rewrite", "sha256:d")
     assert (make_card.ROOT / announce_rewrite.BARS).is_file() and "1100 goldens" in body["data"]
     assert (make_card.ROOT / announce_rewrite.ADDED).is_file() and "1745 calls to learn from" in body["data"]
+    assert body["before_training"]["questions"] == 170  # the shares are of these, not of all development questions
+    assert "in the first result." in body["eval"]
     assert "above -3 points" in body["bar"] and "all 36 must-pass cases" in body["bar"]
     assert body["cases"].startswith("sha256:") and body["prices"]["original"]["model"] == make_card.ORIGINAL
+    assert body["limits"] == {"p95_s": 0.2113, "usd_for_a_million_questions": 31.08}  # those of the rungs before it
+    assert "Qwen3.5-0.8B or Qwen3.5-2B" in body["experiment"] and Shape.load(body["shape"]) == SHAPE
+    assert json.loads(json.dumps(body)) == body  # what the jobs read is what was written
+
+
+def test_the_shape_is_that_of_every_reply_the_teacher_gave():
+    assert announce_rewrite.shape_of([reply("Why?"), reply("क्यों?", True)]) == SHAPE
+    with pytest.raises(NotReady, match="don't share one shape"):
+        announce_rewrite.shape_of([reply("Why?"), {"completion": [{"content": "Why?"}]}])
+    with pytest.raises(NotReady, match="1 replies would not come back"):
+        announce_rewrite.shape_of([reply("Why?"), reply(" Why?")])
+
+
+def test_the_original_is_the_one_that_rung_1_timed():
+    book = climbed((1, "skipped"), (2, "missed"))
+    with pytest.raises(NotReady, match="rung 1 is not in the ledger"):
+        announce_rewrite.measured_original(book, "sha256:other")
+    timed = Entry(1, "", "decision", book[0].body | {"original": ORIGINAL}, "", "")
+    assert announce_rewrite.measured_original([timed], "sha256:d") == ORIGINAL
+
+
+def climbed(*rungs):
+    """A ledger with these rungs in it: (which, how it came out, or None while it is open)."""
+    book, on = [], {"slice": "documind/rewrite", "on": {"dataset": "sha256:d"}}
+    for rung, how in rungs:
+        body = on | {"rung": rung, "decision": "x", "why": "x"} | {k: "x" for k in NEEDED["preregister"]}
+        kind = "decision" if how == "skipped" else "preregister"
+        book.append(Entry.after(book[-1] if book else None, kind, body | {"outcome": how}, "2026-12-26T12:00:00Z"))
+        if how and how != "skipped":
+            result = {"of": book[-1].seq, "outcome": how, "metrics": {"a": 1}, "evidence": ["x"]}
+            book.append(Entry.after(book[-1], "result", result, "2026-12-26T12:00:00Z"))
+    return book
+
+
+@pytest.mark.parametrize(
+    ("rungs", "why"),
+    [
+        ([], "rung 1 .an existing cheaper model. is not in the ledger"),
+        ([(1, None)], "rung 1 .an existing cheaper model. is still open"),
+        ([(1, "skipped")], "rung 2 .better instructions. is not in the ledger"),
+        ([(1, "missed"), (2, None)], "rung 2 .better instructions. is still open"),
+        ([(1, "skipped"), (2, "passed")], "rung 2 .better instructions. passed: its candidate sits the exam first"),
+        ([(1, "passed"), (2, "missed")], "rung 1 .an existing cheaper model. passed"),
+    ],
+)
+def test_no_training_is_announced_before_the_cheaper_ways_are_on_record(rungs, why):
+    with pytest.raises(NotReady, match=why):
+        announce_rewrite.climbed_to_training(climbed(*rungs), "sha256:d")
+    for done in ("missed", "undecided"):
+        announce_rewrite.climbed_to_training(climbed((1, "skipped"), (2, done)), "sha256:d")
 
 
 def test_nothing_is_announced_for_what_nobody_may_have_taught():
     with pytest.raises(NotReady, match="nothing says that this was allowed"):
-        announce_rewrite.entry(DATASET | {"teachers": []}, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)))
+        announce_rewrite.entry(DATASET | {"teachers": []}, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)), ORIGINAL, SHAPE)
 
 
 @pytest.mark.parametrize("other", [{"part": "golden"}, {"dataset": "sha256:rehearsal"}])
 def test_only_this_datas_development_questions_decide_how_it_is_counted(other):
     with pytest.raises(NotReady, match="not the development questions"):
-        announce_rewrite.entry(DATASET, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)) | other)
+        announce_rewrite.entry(DATASET, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)) | other, ORIGINAL, SHAPE)
 
 
 def test_a_rehearsal_is_not_announced():
     with pytest.raises(NotReady, match="scripted"):
-        announce_rewrite.entry(DATASET | {"teacher": "scripted"}, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)))
+        announce_rewrite.entry(
+            DATASET | {"teacher": "scripted"}, summary((0.6, 0.8, 0.9), (0.4, 0.7, 0.85)), ORIGINAL, SHAPE
+        )

@@ -7,7 +7,7 @@ confirmed from a primary source yet; check the LICENSE file or model card before
 
 ## 1. Data Distill trains or evaluates on
 
-**In use:** the synthetic traffic (rehearsals only, no usable recording yet), DocuMind's test sets as an exclusion list,
+**In use:** the synthetic traffic (recorded on 26 Dec 2026), DocuMind's test sets as an exclusion list,
 the seeded PII set and spike A's chat set. **Planned:** the other rows. No trace of a real person has been taken in.
 
 | Data | Source / link | Licence | Size | Used for | Production implication |
@@ -20,17 +20,20 @@ the seeded PII set and spike A's chat set. **Planned:** the other rows. No trace
 | tau2-bench tasks, tools, policies, user simulator | https://github.com/sierra-research/tau2-bench (τ-bench 2.0) | verify (third-party indexes say MIT) | airline/retail/telecom + new domains; task counts: verify per pinned version | D3 train/test, gym env | If MIT, fine; respect train/test split |
 | BFCL V4 | https://gorilla.cs.berkeley.edu/leaderboard.html · `bfcl-eval` on PyPI | verify (Gorilla repo) | thousands of function-calling cases | Forgetting check, public number | Eval only |
 | General tool-use / instruction mix for SFT | Candidates: a permissively licensed function-calling dataset (e.g. Salesforce xLAM-60k: verify licence, it has had CC-BY-NC terms), Glaive function calling v2 (verify), NVIDIA/HF open instruction sets (verify) | **verify each** | 10-60k rows | 10-20% mix to limit forgetting | Production needs a commercially usable mix; prefer Apache/MIT/CC-BY sets |
-| Seeded PII set | Constructed: our own name lists + hand-written English, Hinglish and Devanagari sentences | own | 1,000 | C4 recall test; the test half is used up, a second, blind set is not scored yet | none |
-| Names that are words | Constructed: conversations about people called Lucky, Honey or Baby, and questions about terms that look like names | own | 600 | C4, the scrubber's two mistakes; half for building, half scored once | none |
-| Common words that nobody is called | SCOWL (Debian `wamerican-small` 2020.12.07), Wikidata, the US census of 1990 | SCOWL's own free licence (notice in the file), CC0, public domain | 39,635 words | Part of the scrubber (ADR-0015) | None; the notice travels with the file |
+| Seeded PII set | Constructed: our own name lists + hand-written English, Hinglish and Devanagari sentences | own | 1,000 | C4 recall test; its test half is used up; a second, blind set was scored once on 26 Dec and is used up too | none |
+| Names that are words | Constructed: conversations about people called Lucky, Honey or Baby, and questions about terms that look like names | own | 600 | C4, the scrubber's two mistakes; half for building, half scored once (26 Dec) and used up | none |
+| Common words that nobody is called | SCOWL (Debian `wamerican-small` and `wamerican` 2020.12.07), Wikidata, the US census of 1990 | SCOWL's own free licence (notice in the file), CC0, public domain | 63,143 words | Part of the scrubber (ADR-0015) | None; the notice travels with the file |
 | Small public chat set | https://huggingface.co/datasets/HuggingFaceTB/everyday-conversations-llama3.1-2k | verify | about 2,000 conversations | Spike A only: does each candidate train on a T4? | Not used for any model we keep |
 | Questions for the cache | Written by hand: rewordings, and near-misses with another number, name, person or order (`evals/cache/`) | own | 1,423 pairs in English, Hinglish and Hindi, and 1,110 in a second set by another writer | Test of false hits (EVALS §10) | None |
+| WiCE | https://github.com/ryokamoi/wice at `ddeb6c1` | labels ODC-BY 1.0, the Wikipedia text CC BY-SA (its README, read 28 Dec 2026) | 1,316 test claims on 355 pages, 1,298 dev | Exam for claim checking; its dev part chooses the cuts (ADR-0026) | Eval only. Named as the source wherever a number of it is shown; its texts are never republished |
+| DocuMind's made and hand-labelled claims | `documind-backend/training/m2_verifier/data` | own; the documents are public | 775 made, 72 labelled by hand, 900 of the training pairs for the cuts | The same exam | None |
 | Human labels | Chandan (DocuMind, CardioBot, tau2 human-played set) | own | ~200 per family to admit a judge, others for each rate it gives, + 30 tau2 tasks × 2 agents | Judge calibration, PPI, sim2real | Customers label their own in the review queue |
 | AppWorld (optional) | https://appworld.dev (verify) | verify | — | P2 comparison | Eval only |
 
 ## 2. Models
 
-**In use:** GLiNER (the scrubber) and Qwen3.5-2B (the first student, not trained on recorded work yet). Spike A also
+**In use:** GLiNER (the scrubber), gpt-oss-20b (the original, and the teacher) and Qwen3.5-0.8B and 2B (the first two
+students, trained on recorded work on 28 Dec 2026; the 0.8B was turned down). Spike A also
 tried Qwen3.5-4B, Gemma 4 E2B and Qwen3-4B-Instruct-2507, spike B Qwen3.5-9B. **Planned:** the others.
 
 | Model | Link | Licence | Role | Production implication |
@@ -41,6 +44,9 @@ tried Qwen3.5-4B, Gemma 4 E2B and Qwen3-4B-Instruct-2507, spike B Qwen3.5-9B. **
 | Qwen3-4B-Instruct-2507 | Hugging Face `Qwen/Qwen3-4B-Instruct-2507` (verify) | Apache-2.0 (verify) | Fallback student | Fine |
 | bge-m3 | Hugging Face `BAAI/bge-m3` | MIT (verify) | Signature embeddings (mining, router) | Fine |
 | GLiNER multi PII v1 | https://huggingface.co/urchade/gliner_multi_pii-v1 | Apache-2.0 (card read 24 Dec 2026) | Finds names in English, Hinglish and Devanagari; chosen by a comparison of 8 models (`results/2026-12-24-name-models.json`) | Fine |
+| MiniCheck (Flan-T5-Large, DeBERTa-v3-Large) | https://huggingface.co/lytang/MiniCheck-Flan-T5-Large (and sibling) | MIT (cards read 28 Dec 2026) | Checks claims: rung 1 of `verify` | Fine |
+| FactCG-DeBERTa-v3-Large | https://huggingface.co/yaxili96/FactCG-DeBERTa-v3-Large | MIT (card read 28 Dec 2026) | The same | Fine |
+| HHEM-2.1-Open | https://huggingface.co/vectara/hallucination_evaluation_model | Apache-2.0 (card read 28 Dec 2026) | The same | Runs code from its own repository, so its revision is pinned |
 | Arch-Router-1.5B | https://huggingface.co/katanemo/Arch-Router-1.5B | **Custom Katanemo licence** ("other"; commercial use outside Katanemo's own Apache-2.0 products appears to need a separate licence: verify the official LICENSE) | Router baseline comparison only | Not shipped in production without a licence |
 | RouteLLM routers | https://github.com/lm-sys/RouteLLM | Apache-2.0 (verify) | Router baselines | Fine |
 | EAGLE-3 draft heads | per base model (e.g. vLLM's `qwen3_eagle3` support: https://docs.vllm.ai/en/latest/api/vllm/model_executor/models/qwen3_eagle3/) | per draft (verify) | Speculative decoding | Train our own drafts if licences unclear |
@@ -87,6 +93,7 @@ the table is refused ([ADR-0016](../../adr/0016-who-may-teach.md)).
 | TRL | Apache-2.0 | SFT; later GRPO, GKD/GOLD (experimental namespace) |
 | PEFT, Transformers (v5 for Qwen3.5) | Apache-2.0 | LoRA |
 | vLLM | Apache-2.0 | serving the student on a T4 (Kaggle jobs) |
+| gepa | MIT | better instructions for the small model, in one Kaggle job; nothing in the workspace needs it |
 | llama.cpp | MIT | the self-hosted teacher; GGUF serving on a CPU |
 | Next.js 16, React 19 | MIT | web app |
 
@@ -100,7 +107,6 @@ Temporal and chDB were tried in spike C only.
 | Unsloth | Apache-2.0 (verify) | memory-efficient training on T4 |
 | OpenPipe ART (alternative GRPO path) | Apache-2.0 | agent RL, credited if used |
 | Prime Intellect `verifiers` | MIT (PyPI classifier; verify repo) | an adapter for our environments, run in GitHub Actions only |
-| DSPy (GEPA) | MIT | prompt optimisation |
 | Inspect AI | MIT | eval harness |
 | promptfoo / PyRIT | MIT / MIT | red team |
 | SGLang | Apache-2.0 | serving alternative |
@@ -135,7 +141,7 @@ requests, spike B). The workflow for GitHub Pages exists. **Planned:** the other
 | Service | Tier | Card needed? | Used for |
 |---|---|---|---|
 | Kaggle | free, ~30 GPU-h/week shared across projects | no | training, benchmarks |
-| Groq, Gemini (AI Studio), OpenRouter `:free` | free | no | judges, labeller, Engineer planner, GEPA reflection, rung 1 |
+| Groq, Gemini (AI Studio), OpenRouter `:free` | free | no | judges, labeller, Engineer planner; rung 1, if one of their models qualifies |
 | Hugging Face (Spaces, private datasets, Hub) | free | no | gateway/API host, CPU serving, snapshots, model hosting |
 | GitHub Pages | free | no | web app |
 | Neon or Supabase | free | no | Postgres |

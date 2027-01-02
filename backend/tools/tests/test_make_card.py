@@ -5,17 +5,31 @@ from pathlib import Path
 
 import make_card
 import pytest
+from announce_rewrite import SERVED, STUDENTS, TRAINING
+from choose_student import Files
+from distill_core.shapes import Shape
 from distill_evals.card import NotReady
 from distill_evals.ledger import Entry
 
 PLAN = {k: "x" for k in ("experiment", "hypothesis", "data", "eval", "bar", "decision_rule")}
 PLAN |= {"slice": "documind/rewrite", "dataset": "sha256:d", "rule": asdict(make_card.RULE), "places": 1}
 PLAN |= {"cases": make_card.fingerprint(make_card.ROOT / make_card.CASES), "prices": make_card.prices_now()}
-PLAN |= {"extra_margin": make_card.EXTRA_MARGIN}
+ORIGINAL = {"p95_s": 0.4, "tokens": {"in": 500, "out": 150}}
+SHAPE = Shape((("question", "text"), ("asks_for_opinion", "yes_or_no"))).body()
+PLAN |= {"extra_margin": make_card.EXTRA_MARGIN, "original": ORIGINAL, "shape": SHAPE, "students": STUDENTS}
+PLAN |= {"served": SERVED | {"loads": [1, 8, 32]}, "training_settings": TRAINING}
 BOOK = [Entry.after(None, "preregister", PLAN, "2026-12-24T12:00:00Z")]
 PRICES = json.loads((make_card.ROOT / "config" / "prices.json").read_text(encoding="utf-8"))
-MODEL = {"name": "rewrite-abc", "weights": "sha256:abc", "trained_from": "Qwen/Qwen3.5-2B", "dataset": "sha256:d"}
-MODEL |= {"dev_answers": "sha256:dev"}
+
+
+def model(student):
+    return {
+        "name": f"rewrite-{student['name']}", "weights": f"sha256:{student['name']}", "trained_from": student["model"],
+        "revision": student["revision"], "dataset": "sha256:d", "shape": SHAPE, "packed": "Q8_0", "settings": TRAINING,
+    }  # fmt: skip
+
+
+SMALL, BIG = map(model, STUDENTS)
 TEACHER = {"model": "gpt-oss-20b", "provider": "self-hosted", "policy": "yes", "calls": 200}
 BARS = make_card.ROOT / "evals" / "bars"
 
@@ -37,6 +51,7 @@ def sha(text):
 
 def golden(i, worse, lost, sharp, never=False):
     hit = {"raw": i % 2 == 0, "wrong": True, "meant": True, "teacher": True, "student": i >= worse, "untrained": True}
+    hit |= {"0.8b": i >= worse, "2b": i >= worse}
     rank = dict.fromkeys(hit, 1) | {"wrong": None if sharp else 1, "student": 1 if i >= lost else 4}
     lean = "opinion" if i % 14 == 0 else "pronoun"
     opinion = dict.fromkeys(hit, lean == "opinion") | {"wrong": lean == "opinion" and i % 3 == 0}
@@ -57,40 +72,53 @@ def folders(tmp_path: Path):
         loads=((1, 0.2, 5.0), (8, 0.4, 8.0), (32, 0.9, 20.0)),
         replies=None,
         never=False,
-        dev=0.7,
+        dev=0,
+        big=((1, 0.6, 4.0), (8, 0.9, 7.0), (32, 2.0, 9.0)),
         **more,
     ):
         rows = [golden(i, worse, lost, sharp, never) for i in range(1000)]
         rows.append(golden(0, 0, 0, True) | {"id": "out", "scored": False, "answerable": False})
-        steps = [{"in_flight": n, "p95_s": p, "questions_per_s": q} for n, p, q in loads]
+        steps, slow = (
+            [{"in_flight": n, "p95_s": p, "questions_per_s": q} for n, p, q in some] for some in (loads, big)
+        )
+        tried = [golden(i, 0, 0, sharp) for i in range(100)]
+        for i, row in enumerate(tried):
+            row["rank"] |= {"0.8b": 4 if i < dev else 1, "raw": None if i < 60 else 1}
         said = [{"request_id": k, "text": v} for k, v in (replies or good_replies()).items()]
 
         def lines(what):
             return "\n".join(map(json.dumps, what))
 
         def summary(part, rows, answers):
-            found = {f"in_first_{k}": {"raw": 0.4, "student": dev} for k in (1, 3, 5)}
-            of = {"part": part, "dataset": "sha256:d", "answers": {"student": answers}, "scores": sha(lines(rows))}
-            return of | {"distill": "a", "documind": "b", "all": found}
+            of = {"part": part, "dataset": "sha256:d", "answers": answers, "scores": sha(lines(rows))}
+            return of | {"distill": "a", "documind": "b"}
 
         answers = {"golden-student": "sha256:g"}
         answers |= {"must-pass-student": sha(lines(said)), "must-pass-untrained": sha(lines(said[:3]))}
+        passed = sha(lines(said))
+        students = {
+            "0.8b": {"model": SMALL, "loads": steps, "answers": {"dev": "sha256:dev", "must-pass": passed}},
+            "2b": {"model": BIG, "loads": slow, "answers": {"dev": "sha256:big", "must-pass": passed}},
+        }
         files = {
+            "trial.json": {"plan": BOOK[0].hash, "rehearsal": False, "dataset": "sha256:d", "students": students},
+            "must-pass-0.8b.jsonl": said,
+            "must-pass-2b.jsonl": said,
             "dataset.json": {
                 "id": "sha256:d",
                 "teacher": "gpt-oss-20b-Q8_0.gguf",
                 "teachers": [TEACHER],
                 "by_source": {"train": {"synthetic": 1800}, "dev": {"synthetic": 250}, "golden": {"synthetic": 1100}},
             },
-            "speed.json": {"student": {"loads": steps}, "model": MODEL},
+            "speed.json": {"student": {"loads": steps}, "model": SMALL},
             "exam.json": {
-                "goldens_opened": "2026-12-26T01:00:00Z", "goldens": 1001, "model": MODEL, "dataset": "sha256:d",
-                "distill": "a", "asks": {"x": 1}, "answers": answers, "plan": BOOK[0].hash, "rehearsal": False,
+                "goldens_opened": "2026-12-26T01:00:00Z", "goldens": 1001, "model": SMALL, "dataset": "sha256:d",
+                "distill": "a", "asks": SERVED["asks"], "answers": answers, "plan": BOOK[0].hash, "rehearsal": False,
             },
-            "original.json": {"p95_s": 0.4, "tokens": {"in": 500, "out": 150}},
-            "dev-summary.json": summary("dev", rows[:100], "sha256:dev"),
-            "golden-summary.json": summary("golden", rows, "sha256:g"),
-            "dev-scores.jsonl": rows[:100],
+            "original.json": ORIGINAL | {"dataset": "sha256:d", "model": "gpt-oss-20b"},
+            "dev-summary.json": summary("dev", tried, {"0.8b": "sha256:dev", "2b": "sha256:big"}),
+            "golden-summary.json": summary("golden", rows, {"student": "sha256:g"}),
+            "dev-scores.jsonl": tried,
             "golden-scores.jsonl": rows,
             "must-pass-student.jsonl": said,
             "must-pass-untrained.jsonl": said[:3],
@@ -108,7 +136,7 @@ def folders(tmp_path: Path):
 @pytest.fixture
 def card(folders, monkeypatch, tmp_path_factory):
     def made(**more):
-        m = make_card.measure(make_card.Jobs.at([folders(**more)]), BOOK[0])
+        m = make_card.measure(Files([folders(**more)]), BOOK[0])
         monkeypatch.setattr(make_card, "fingerprint", lambda path: "sha256:1")
         return make_card.card(m, "results/x.json", BOOK, 1)
 
@@ -127,14 +155,24 @@ def test_a_rehearsal_never_becomes_a_card(card, teacher):
         card(**{"exam.json": {"rehearsal": True, "plan": None}})
 
 
+def test_an_original_that_was_timed_on_other_questions_makes_no_card(card):
+    with pytest.raises(NotReady, match="original was timed on other questions"):
+        card(**{"original.json": {"dataset": "sha256:rehearsal"}})
+
+
 def test_a_good_student_passes_and_the_page_shows_where_it_was_worse(card):
     c = card(worse=4)
     assert c["answer"] == "promote", c["gates"]
     assert c["quality"]["n"] == 1000  # the question nobody could answer isn't counted
     assert c["failures"]["count"] == 4 and c["failures"]["shown"][0]["small model looked for"] == "student 0"
-    assert c["serves"]["model"] == "rewrite-abc" and c["serves"]["slow_s"] == 0.44
+    assert c["serves"]["model"] == "rewrite-0.8b" and c["serves"]["slow_s"] == 0.44
+    assert c["serves"]["words"] is None and c["student"] == "Qwen3.5-0.8B, fine-tuned, 8-bit weights"
+    assert c["serves"]["shape"] == SHAPE and c["serves"]["asks"]["top_k"] == 1  # asked and read as in the exam
     assert (c["must_pass"]["asked"], c["must_pass"]["must"], c["must_pass"]["failed"]) == (38, 36, {})
     assert c["numbers"]["finds the exact answer, first 1"]["student"] == 1.0
+
+
+LATE = {"speed.json": {"student": {"loads": [{"in_flight": 1, "p95_s": 0.9, "questions_per_s": 5.0}]}}}
 
 
 @pytest.mark.parametrize(
@@ -143,7 +181,7 @@ def test_a_good_student_passes_and_the_page_shows_where_it_was_worse(card):
         ({"worse": 200}, "quality", False),
         ({"lost": 200}, "finds the exact", False),  # on the right subject every time, but not the answer asked for
         ({"sharp": False}, "the exam catches", None),
-        ({"loads": ((1, 0.9, 5.0), (8, 1.2, 8.0))}, "p95", False),
+        (LATE, "p95", False),  # quick enough in the trial, and not on the day
         ({"replies": good_replies() | {"subject-1": "not json"}}, "must-pass", False),
         ({"never": True}, "sees the questions", False),
     ],
@@ -191,17 +229,26 @@ def test_cost_is_metered_tokens_against_a_busy_machine():
         ),
         ({"golden-summary.json": {"part": "dev"}}, "other questions"),
         ({"dev-summary.json": {"dataset": "sha256:old"}}, "other questions"),
-        ({"dev-summary.json": {"answers": {"student": "sha256:better"}}}, "scores are those of another model"),
+        (
+            {"dev-summary.json": {"answers": {"0.8b": "sha256:better"}}},
+            "scores of 0.8b are those of",
+        ),
         ({"must-pass-student.jsonl": [{"request_id": "subject-1", "text": "{}"}]}, "that of another exam"),
         ({"exam.json": {"plan": "0" * 64}}, "another plan"),
         ({"exam.json": {"goldens": 1002}}, "1001 goldens were scored and 1002"),
-        ({"dev": 0.39}, "the plan stops here"),
+        ({"dev": 70}, "the plan stops here: 0.8b: it finds the exact answer less often"),
+        ({"loads": ((1, 0.6, 5.0), (8, 0.9, 7.0), (32, 2.0, 9.0))}, "0.8b: over the limit for p95 time; 2b: over"),
+        ({"dev": 1, "big": ((1, 0.4, 5.0), (8, 0.9, 7.0), (32, 2.0, 9.0))}, "the rule chose 2b, and another model"),
+        ({"trial.json": {"rehearsal": True}}, "not tried under entry 1"),
+        ({"trial.json": {"plan": "0" * 64}}, "not tried under entry 1"),
+        ({"exam.json": {"asks": {}}}, "in another way than the plan"),
+        ({"original.json": {"p95_s": 0.5}}, "not the measurement of the original"),
         ({"dataset.json": {"by_source": {"train": {"synthetic": 9}, "golden": {"real": 1}}}}, "real people"),
     ],
 )
 def test_jobs_that_do_not_belong_together_are_refused(folders, more, why):
     with pytest.raises(NotReady, match=why):
-        make_card.measure(make_card.Jobs.at([folders(**more)]), BOOK[0])
+        make_card.measure(Files([folders(**more)]), BOOK[0])
 
 
 @pytest.mark.parametrize(
@@ -210,14 +257,14 @@ def test_jobs_that_do_not_belong_together_are_refused(folders, more, why):
 def test_nothing_the_plan_fixed_can_change_after_it(folders, change, why):
     plan = Entry.after(None, "preregister", PLAN | change, "2026-12-24T12:00:00Z")
     with pytest.raises(NotReady, match=why):
-        make_card.measure(make_card.Jobs.at([folders(**{"exam.json": {"plan": plan.hash}})]), plan)
+        make_card.measure(Files([folders(**{f: {"plan": plan.hash} for f in ("exam.json", "trial.json")})]), plan)
 
 
 def test_a_price_that_changed_after_the_plan_does_not_decide(folders):
     prices = json.loads(json.dumps(PLAN["prices"]))
     prices["machine"]["usd_per_hour"] *= 2
     plan = Entry.after(None, "preregister", PLAN | {"prices": prices}, "2026-12-24T12:00:00Z")
-    jobs = make_card.Jobs.at([folders(**{"exam.json": {"plan": plan.hash}})])
+    jobs = Files([folders(**{f: {"plan": plan.hash} for f in ("exam.json", "trial.json")})])
     assert make_card.measure(jobs, plan)["prices"]["machine"]["usd_per_hour"] == prices["machine"]["usd_per_hour"]
 
 
@@ -271,8 +318,8 @@ def test_a_missing_file_or_two_versions_of_one_are_refused(folders, tmp_path):
     other.mkdir()
     (other / "exam.json").write_text("{}")
     with pytest.raises(NotReady, match="two different"):
-        make_card.Jobs.at([here, other])
+        Files([here, other]).one("exam.json")
     (here / "exam.json").unlink()
     (other / "exam.json").unlink()
     with pytest.raises(NotReady, match="not there"):
-        make_card.Jobs.at([here, other])
+        Files([here, other]).one("exam.json")

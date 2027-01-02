@@ -89,5 +89,6 @@
   .intro h1 { font-size: 5.6vw; }
   .tail { padding-top: 14svh; }
   .panel { top: 1.4rem; }
+  .panel[data-on] { background: var(--air, var(--ground)); box-shadow: 0 0 0 0.7rem var(--air, var(--ground)); } /* so close to the string, loose beads would fall across the words */
 }
 @media (scripting: none) { .panel, .thread { display: none; } .entries li { width: auto; margin-right: var(--side); } }

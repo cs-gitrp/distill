@@ -2,8 +2,8 @@
 
 **For interviews.** Plain answers first, detail after. The present tense is only for what exists today; what is planned
 is said as planned. Numbers marked *(to fill)* come only from real runs in `results/`; never say a number that isn't
-there. On 25 Dec 2026 no small model has been trained on recorded work, so there is no saving and no quality result to
-quote.
+there. On 29 Dec 2026 the first small model has sat its exam and was turned down, so there is a quality result to quote and
+still no saving.
 
 ## 1. The 30-second pitch
 
@@ -13,8 +13,9 @@ jobs a small model could do and try the cheapest fix first: a cache, a cheaper m
 training: SFT, then RL inside environments rebuilt from the real runs, then on-policy distillation. The small model has
 to prove it is not worse on held-out work, against a pass bar written before training, with confidence intervals. Then
 come shadow, canary and automatic rollback, and a human approves every promotion. Today the gateway, the scrubber, the
-decision rule and the rollback work. The first small model, for my own app DocuMind, is next and goes straight to
-training. The cheaper steps, RL, CardioSense and a public tau2-bench result come later."
+decision rule and the rollback work. The first small model, for my own app DocuMind, was trained and sat the exam, and the
+exam turned it down: it broke 4 of 36 cases nobody may miss. A second round is on its way. RL, CardioSense and a public
+tau2-bench result come later."
 
 **One line:** "I'm building an AI post-training engineer that makes other agents cheaper, and proves it before it
 touches traffic."
@@ -29,9 +30,9 @@ touches traffic."
 | PII | GLiNER multi PII (Apache-2.0) for names | Patterns for Indian IDs (check digits for Aadhaar and cards), tags for display and stand-ins for training, seeded test set | Yes |
 | Mining | Nothing yet; later bge-m3, UMAP, HDBSCAN | Grouping calls by the app's own repeated wording; later stable slices, a quarantined labeller, a distillability score with "can't tell" | A first version, not scored |
 | Environments | Adapters for TRL and Prime Intellect's `verifiers`; later tau2's gym | Building environments from recorded runs with fidelity levels F0-F4, each measured per tool, and rewards that can't be farmed | Yes; nothing has been trained in one |
-| Training | TRL, PEFT; later Unsloth, ART as an alternative | The first SFT job and a Kaggle runner; later the ladder, reward library, tutor ladder for closed teachers, stop rules | SFT job written, not run for real |
-| Prompt optimisation | Later DSPy GEPA | Later: using it as a rung with the slice's reward | No |
-| Evals | numpy; later Inspect AI, promptfoo, PyRIT, tau2-bench, BFCL | Non-inferiority decision rule, golden builder, evidence card, contamination guard, ledger; later judge calibration with PPI | Yes, no candidate measured yet |
+| Training | TRL, PEFT; later Unsloth, ART as an alternative | The first SFT job and a Kaggle runner; later the ladder, reward library, tutor ladder for closed teachers, stop rules | SFT: two students trained, one examined and turned down |
+| Prompt optimisation | The `gepa` library | Using it as a rung with the slice's own score, changing only the app's words, and a check that throws out text copied from a conversation | Yes; run once, missed its bar |
+| Evals | numpy; later Inspect AI, promptfoo, PyRIT, tau2-bench, BFCL | Non-inferiority decision rule, golden builder, evidence card, contamination guard, ledger; later judge calibration with PPI | Yes; one candidate measured, and turned down |
 | Serving | vLLM, llama.cpp; later XGrammar, EAGLE-3 | Handing back to the original when the student fails; later adapters per tenant, cache salts, a risk-controlled router | The hand-back; nothing is served live |
 | Rollout | Nothing yet; later Argo Rollouts, Temporal | Canary per task with statistical stop rules, rollback that survives a restart, a drill with simulated replies | Yes; on the free Space, whose disk is wiped, a restart puts everything back to shadow |
 | The Engineer | Its harness is written here, to be shared with other projects; later Temporal, OPA | Harness, action set, budgets, goldens that are used up in the ledger, a made-up lab to try it in; later ledger memory, dual-LLM isolation | Up to a card, in the made-up lab only |
@@ -39,20 +40,30 @@ touches traffic."
 
 ## 3. The hardest questions
 
-**1. "Why not just use a cheaper API model?"** Often you should, and the ladder is designed to check that first: rung 1
-tries cheaper hosted models on the slice before any training, and keeps the result. That rung isn't built yet. My first
-slice goes straight to training, to prove the loop end to end, and its card will compare the trained model with the
-untrained one and with doing nothing. Training should win when the job is narrow and high-volume: a 2-4B model that only
-does "rewrite this follow-up" may match a large model on that job, can run on a cheap GPU or even a CPU, and is yours
-(no price changes, no rate limits, no data leaving). The answer is to be measured per slice, not argued.
+**1. "Why not just use a cheaper API model?"** Often you should, and the ladder checks that first. Rung 1 takes the
+slice's own token counts and a dated price list, throws out every model that can't cost a third of today's, then asks
+who would see people's questions and what the terms say. Who is left gets the same questions as everybody; if nobody is,
+the logbook has the reason for each. Rung 2 looks for better instructions for the untrained small model. For the first
+slice both are done: nobody cheap enough might be asked (two may be since 29 Dec 2026, once somebody pays for the
+questions), and the best instructions got 26 of 36 must-pass cases right, where all are needed. The price list holds an
+uncomfortable fact: the same gpt-oss-20b is sold elsewhere for 0.03 and 0.14 USD per million tokens, against 0.17 and
+0.36 at Groq (26 Dec 2026). That is 16% of today's cost, exactly what our first student would cost at best. So the reason
+to train isn't price alone: it is that no other company sees the questions. Training should win when the job is narrow and
+high-volume: a 2-4B model that only does "rewrite this follow-up" may match a large model on that job, can run on a
+cheap GPU or even a CPU, and is yours (no price changes, no rate limits, no data leaving). The answer is to be measured
+per slice, not argued.
 
-**2. "How do you know the small model is as good?"** I don't yet; no model has been through it. The test has four parts.
+**2. "How do you know the small model is as good?"** The first one isn't, and the test said so: it broke 4 of 36 cases
+that nobody may miss. On quality alone it would have been "can't tell": 3.8 points behind, 95% interval 1.3 to 6.4, and 3
+allowed. It was as quick, one question at a time, and at best 16% of the cost. On a demo it would have looked fine. The
+test has four parts.
 (a) Held-out work: the golden set is the newest calls, from other end users, never trained on. For the first slice those
-will be made-up conversations run through my real app. (b) A non-inferiority test: the lower end of the 95% interval of
+are made-up conversations run through my real app. (b) A non-inferiority test: the lower end of the 95% interval of
 (student − current) must be above −δ, with δ written in the ledger before training. (c) Must-pass cases must all pass,
 regardless of the average. (d) Then shadow and canary on live traffic with automatic rollback, which today notices
 answers the app can't read, errors and slowness, but not a well-formed wrong answer. If the golden set is too small to
-prove the margin, it says "can't tell yet" and won't promote. The rule is code, tested on simulated models. I can show
+prove the margin, it says "can't tell yet" and won't promote. The rule is code, tested on simulated models before it met
+a real one. I can show
 the sample-size table: proving a 3-point margin with 10% disagreement needs about 870 tasks.
 
 **3. "What about reward hacking?"** Expected, so it's designed for; no RL has run yet. The training judge and the
@@ -68,10 +79,11 @@ training reward: only on goldens and live checks.
 **4. "What if traces contain PII?"** Scrubbed before anything is stored: my own patterns, with check digits for Aadhaar
 and cards, plus an open model (GLiNER) for names in English, Hinglish and Hindi. Two versions: tags for display,
 realistic made-up values for training, so the model learns from natural text. Raw text lives only in the server's memory
-and is never written down, and records go after 90 days at most. On 24 December it found 98.3% of the kinds it looked
-for, in a test I wrote myself; the scrubber has changed since, and a second, blind test comes next. It doesn't look for
-home addresses or birth dates in a sentence yet. Each tenant's data trains only that tenant's models. Deletion removes
-the records and keeps them out of every later training set.
+and is never written down, and records go after 90 days at most. In a blind test on 26 December it found 743 of 750
+details, and every Aadhaar, PAN and card number. In a second test it missed its bar: people called Star or Bright, in
+small letters, are found 89.5% of the time, and I want 95%. It doesn't look for home addresses or birth dates in a
+sentence yet. Each tenant's data trains only that tenant's models. Deletion removes the records and keeps them out of
+every later training set.
 
 *"And the model that already learned from them?"* It has to be replaced within seven days, or the original model answers
 again. Before a training starts, the store notes for every person in it a hash with that model's own salt: a list that
@@ -162,6 +174,8 @@ of full fine-tuning.)
 
 | Number | Value | Source file |
 |---|---|---|
+| First student, DocuMind's follow-up rewriter: quality | **turned down**: 74.1% against 78.0%, −3.8 points (−6.4 to −1.3), and 32 of 36 must-pass cases | `2026-12-29-documind-rewrite-e2d40fea1f81.json` |
+| The same: cost and time | 14.53 against 93.25 USD for a million questions (16%), on a machine that is always busy; 0.182 against 0.192 s for 95 of 100 | the same |
 | DocuMind headline: cost per agent task, before vs after (list price) | *(to fill)* | |
 | DocuMind quality change on promoted slices (with CI) | *(to fill)* | |
 | DocuMind frozen benchmark before vs after (once) | *(to fill)* | |
@@ -173,10 +187,11 @@ of full fine-tuning.)
 | Judge κ vs humans per family | *(to fill)* | |
 | Gateway overhead p99 | 7.56 ms with 10 requests at once, a first look on one CI machine; on kind and on the Space *(to fill)* | `2026-12-24-spike-c.json` |
 | Rollback time in the drill | *(to fill)*; so far only simulated replies | |
-| PII recall on the seeded set | 98.3% of the kinds it looked for, on 24 Dec 2026, before later changes; today's version *(to fill)* | `2026-12-24-c4-scrubber.json` |
+| PII recall, blind set | 743 of 750 (99.1%); Aadhaar, PAN and cards 225 of 225 | `2026-12-26-c4-second-set.json` |
+| People whose name is also a word, in small letters | 590 of 659 (89.5%): misses its bar of 95% | `2026-12-26-c4-names-that-are-words.json` |
 | The 2B student on a CPU, in 4 bits | reads 37.2 and writes 11.8 tokens a second, on Kaggle's machine | `2026-12-24-spike-a.json` |
 | Router: failure rate at α, share sent to student | *(to fill)* | |
-| GPU hours spent per promotion | *(to fill)* | |
+| GPU hours spent per promotion | no promotion yet; training, trying and examining the first student took 1.03 | `gpu-ledger.csv` |
 | CardioBot hard gates (numbers, invented facts, red flags, helpful) | *(to fill)* | |
 
 ## 5. What failed and why
@@ -191,6 +206,7 @@ One line per failure: what was tried, what happened, what changed.
 | 25 Dec 2026 | The first recording that got through, scrubbed | 6 of 534 prompts had words of the app's own instructions swapped, because "Authorized Provider" was taken for a person. The job refused the set, as it should | Words that nobody is called are no longer names. A list of them had to be checked against real people first: Lucky and Honey are words and names |
 | 25 Dec 2026 | The first GPU recording of DocuMind's traffic | 2.75 GPU hours and nothing recorded: the model ran on the processor, and nothing in the job checked | The job has to check the cards and its speed before it records anything |
 | 26 Dec 2026 | Giving a cached answer to a question in other words, by rules | No wrong answer in 1,260 near-misses. It found 14% of the rewordings I had written, and 1% of those written by somebody who didn't know the rules | Taken out again. A test set by the author of the rules had measured the author |
+| 29 Dec 2026 | The first student, a 0.8B trained on 929 of the original's rewrites | Turned down: 4 of 36 must-pass cases broken. On quality alone, 3.8 points behind, it would have been "can't tell". It gained 0.9 points over the same model untrained, which may be chance | It hands on questions like "when do they do that?" as they came. The untrained model did the same, and training didn't cure it. In the next round DocuMind's search decides what is a good lesson, and the exam gets new questions |
 
 ## 6. Explain it: glossary in plain words
 

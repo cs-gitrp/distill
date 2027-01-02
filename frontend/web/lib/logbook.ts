@@ -1,3 +1,4 @@
+import { PLAIN } from "./proof.ts";
 import type { Entry } from "./types.ts";
 
 export const STAMPS: Record<Entry["kind"], string> = {
@@ -49,19 +50,48 @@ export function headline(e: Entry): string {
   return e.kind === "result" ? { passed: "It passed", missed: "It missed the bar", undecided: "Can't tell yet", stopped: "It was stopped" }[said] ?? said : said;
 }
 
+/** What a result comes down to, in sentences, where its numbers would only be a heap. */
+export function short(e: Entry): string | null {
+  const m = e.body.metrics as Record<string, unknown> | undefined;
+  if (e.kind !== "result" || !m) return null;
+  const gates = (m.gates ?? m.conditions) as { name?: string; ok: boolean | null }[] | undefined;
+  const spared = m.calls_that_no_longer_need_the_original as Record<string, number> | undefined;
+  if (spared) {
+    const pair = String(m.chosen_without_empty_pairs ?? m.chosen);
+    const share = spared[pair.split(",")[0]!];
+    const note = String(m.note ?? "");
+    return `The pair that passed is “${pair}”. It spares the original ${say(share ? Math.round(share * 1000) / 10 : 0)}% of the calls. ${note.charAt(0).toUpperCase()}${note.slice(1)}${note ? "." : ""}`.trim();
+  }
+  if (!gates?.every((g) => g.name)) return null;
+  const which = (ok: boolean | null) => gates.filter((g) => g.ok === ok).map((g) => `“${PLAIN[g.name!] ?? CONDITION[g.name!] ?? tidy(g.name!)}”`);
+  const [no, open, yes] = [which(false), which(null), which(true)];
+  const n = (m.quality as { n?: number } | undefined)?.n;
+  return [n && `${n} questions.`, no.length && `Not met: ${no.join(", ")}.`, open.length && `Can’t tell: ${open.join(", ")}.`, yes.length && `Met: ${yes.join(", ")}.`].filter(Boolean).join(" ");
+}
+/** The conditions of the steps before training have shorter names: backend/evals/src/distill_evals/rungs.py. */
+const CONDITION: Record<string, string> = {
+  about: PLAIN.quality!,
+  exact: PLAIN["finds the exact answer"]!,
+  opinion: PLAIN["knows when an opinion is asked"]!,
+  cost: PLAIN["cost against the current model"]!,
+  "p95 time": PLAIN["p95 latency against the current model"]!,
+};
+
 /** Everything else the entry says, as a plain name and its text, or a list of them, `without` some of its fields. `small`
  *  is what only somebody who checks the entry reads: numbers, settings and fingerprints. */
 export function rest(e: Entry, without: string[] = []): { name: string; says: string | string[]; small: boolean }[] {
   const order = Object.keys(NAMES);
   const place = (k: string) => (order.indexOf(k) + order.length + 1) % (order.length + 1); // what has no name comes last
-  return Object.entries(e.body)
+  const told = short(e);
+  const all = Object.entries(e.body)
     .filter(([k]) => k !== HEADLINE[e.kind] && !without.includes(k))
     .sort(([a], [b]) => place(a) - place(b))
     .map(([k, v]) => ({
       name: NAMES[k] ?? tidy(k),
       says: Array.isArray(v) && v.some((x) => x && typeof x === "object") ? v.map((x) => offer(x) ?? say(x)) : say(v),
-      small: !(place(k) <= order.indexOf("evidence") || k in LINKED || (typeof v === "string" && / .* .* /.test(v))),
+      small: (k === "metrics" && told !== null) || !(place(k) <= order.indexOf("evidence") || k in LINKED || (typeof v === "string" && / .* .* /.test(v))),
     }));
+  return told ? [{ name: "In short", says: told, small: false }, ...all] : all;
 }
 /** They point at another entry, or at a proof. */
 const LINKED = { of: 1, corrects: 1, approved: 1, rolled_back: 1 };
@@ -92,6 +122,7 @@ export function paths(text: string): { text: string; path?: string }[] {
 
 /** The entry's stored text with its sentence changed, the way a forger would. */
 export function forge(text: string, e: Entry, to: string): string {
+  if (to === headline(e)) return text; // nothing was changed: a result is shown in other words than it is stored
   const key = JSON.stringify(HEADLINE[e.kind]);
   return text.replace(`${key}:${JSON.stringify(e.body[HEADLINE[e.kind]])}`, () => `${key}:${JSON.stringify(to)}`);
 }
