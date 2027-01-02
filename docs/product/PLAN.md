@@ -251,7 +251,8 @@ rolled back, live in a web app with the cost meter, replay and evidence card.
 - [ ] A3/A4 policies, budgets, approvals: budgets, approvals and the order of things are in code; no rules per tenant yet
 - [ ] A5 memory + quarantine + injection tests
 - [ ] A2 lifecycle workflow + resume test
-- [ ] A6 MCP server + MCP App
+- [x] A6 MCP server: look and roll back (26 Dec 2026)
+- [ ] A6 card as an MCP App, savings, start, OAuth (after B2)
 - [ ] A7 A2A card
 - [ ] A8 AG-UI + U6 timeline
 - [ ] Autonomous slice run

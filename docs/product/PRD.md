@@ -202,7 +202,7 @@ answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond a re
 ### 5.7 The Engineer: Distill as an agent
 
 **Planned.** **Built:** of A1, everything up to the card for one job, tried in a made-up lab and not yet with real training;
-of A3, a separate approver's key without which no rollout starts; of A4, budgets per job.
+of A3, a separate approver's key without which no rollout starts; of A4, budgets per job; of A6, looking and rolling back.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -211,7 +211,7 @@ of A3, a separate approver's key without which no rollout starts; of A4, budgets
 | A3 | **Human approval gate** | P0 | Promotion beyond shadow, and any spend above a threshold, wait for a named human. | No code path promotes without an approval row (test). |
 | A4 | **Budgets and policy (OPA)** | P0 | GPU hours, judge tokens and experiments per slice are capped per tenant. | Over-budget actions are refused with a reason. |
 | A5 | **Memory: the ledger as lessons** | P1 | The Engineer reads past experiments ("GRPO collapsed at this LR on this slice") before planning. | Measured: fewer failed runs per promotion over time (reported, not promised). |
-| A6 | **MCP server (spec 2026-07-28)** | P0 | Tools: list slices, savings, start, status, rollback; the evidence card as an MCP App inside chat clients. Approval stays human. | Passes the MCP conformance checks the SDK offers (verify tooling); OAuth 2.1 + CIMD. |
+| A6 | **MCP server (spec 2026-07-28)** | P0 | Tools: list slices, savings, start, status, rollback; the evidence card as an MCP App inside chat clients. Approval stays human. | Passes the protocol's conformance scenarios that apply; no tool can approve or start. OAuth 2.1 + CIMD with B2, the card as an app once the API serves cards. |
 | A7 | **A2A agent card** | P1 | Other agents can delegate "make this agent cheaper". | Card validates; a sample client delegates a task. |
 | A8 | **Live activity (AG-UI)** | P1 | The Engineer's steps stream to the web app as they happen. | Timeline updates under 1 s after each step. |
 | A9 | **Distill distils itself** (added in planning) | P2 | The Engineer's own planner calls go through the gateway and become a slice. | Reported as a case study, not a promise. |
