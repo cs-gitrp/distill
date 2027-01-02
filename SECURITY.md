@@ -30,7 +30,8 @@ Only the newest `main` is looked after.
 - Every change is scanned for secrets, and its tests include attacks written by somebody who didn't write the code.
 - Our packages are fixed in lock files and checked for known holes each week and with every change to them. Actions and
   images are named by hash.
-- Model weights are read as safetensors or GGUF, never as pickles, and a model is known by the hash of its weights.
+- Our own models are safetensors or GGUF files and are known by the hash of their weights. The model that finds names is
+  published as a PyTorch file only: it is read by the loader that runs no code, at a fixed revision.
 - Each page of the web app says itself what it may load and run: only what belongs to the site, and scripts only by hash.
   A browser tries that on every change.
 

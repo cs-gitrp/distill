@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any
 
 MODEL = "urchade/gliner_multi_pii-v1"
+REVISION = "1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d"  # it reads raw text: a changed one must not come in by itself
 THRESHOLD = 0.5
 WINDOW, OVERLAP = 600, 100  # characters; the model reads a limited number of words at once
 REMEMBERED = 20_000  # pieces
@@ -143,7 +144,7 @@ class NameFinder:
         if model is None:
             from gliner import GLiNER  # type: ignore[import-not-found,unused-ignore]
 
-            model = GLiNER.from_pretrained(MODEL)
+            model = GLiNER.from_pretrained(MODEL, revision=REVISION)
         self._model = model
         self._seen: OrderedDict[bytes, list[tuple[int, int]]] = OrderedDict()  # hashes and positions, never text
 

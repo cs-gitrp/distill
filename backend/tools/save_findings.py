@@ -17,7 +17,7 @@ from pathlib import Path
 from typing import Any
 
 from distill_evals import pii_set, word_names
-from distill_learning.names import MODEL, NameFinder
+from distill_learning.names import MODEL, REVISION, NameFinder
 from distill_learning.recorded import events
 from distill_learning.scrub import Scrubber
 
@@ -48,7 +48,7 @@ class Writing:
     def __init__(self, path: Path) -> None:
         from gliner import GLiNER  # type: ignore[import-not-found,unused-ignore]
 
-        self._model = GLiNER.from_pretrained(MODEL)
+        self._model = GLiNER.from_pretrained(MODEL, revision=REVISION)
         self._file = path.open("w", encoding="utf-8")
         self.pieces = 0
 

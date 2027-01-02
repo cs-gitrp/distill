@@ -23,3 +23,9 @@ def test_every_image_is_pinned_by_its_hash():
 def test_no_workflow_may_write_unless_it_says_so():
     for p in WORKFLOWS:
         assert re.search(r"^permissions:\n  contents: read$", p.read_text("utf-8"), re.M), p.name
+
+
+def test_the_model_that_reads_raw_text_is_fixed_too():
+    for p in ("learning/src/distill_learning/names.py", "tools/save_findings.py"):
+        loads = re.findall(r"GLiNER\.from_pretrained\((.*?)\)", (ROOT / "backend" / p).read_text("utf-8"))
+        assert loads == ["MODEL, revision=REVISION"], p
