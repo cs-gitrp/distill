@@ -1,0 +1,31 @@
+name: Dependencies
+
+# Does anything we build on have a known hole? Asked when a lock file changes, and every Monday, because holes are found
+# in packages that stay the same. GitHub writes to the owner when the Monday run fails.
+on:
+  schedule:
+    - cron: "17 3 * * 1"
+  push:
+    branches: [main]
+    paths: [backend/uv.lock, frontend/web/package-lock.json, .github/workflows/dependencies.yml]
+  pull_request:
+    paths: [backend/uv.lock, frontend/web/package-lock.json, .github/workflows/dependencies.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  known-holes:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
+        with:
+          version: 0.13.15 # `uv audit` is new and may still change
+      - run: uv audit --frozen --preview-features audit-command
+        working-directory: backend
+      - if: always()
+        run: npm audit --package-lock-only
+        working-directory: frontend/web

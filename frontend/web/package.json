@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "dev": "next dev -p 3210",
-    "build": "next build",
+    "build": "next build && node tools/policy.mjs",
     "start": "next start -p 3210",
     "types": "tsc --noEmit",
     "test": "node --test --experimental-transform-types \"tests/*.test.ts\""

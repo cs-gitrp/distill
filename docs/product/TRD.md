@@ -1460,8 +1460,9 @@ start slice, rollback, get savings), signed webhooks, email digest.
 ### 16.1 Threat model
 
 **Built:** scrubbing before storage (what it doesn't find: §7.4), ids kept as keyed codes, upstream keys in memory only,
-a cap per person and near-copy removal in training sets (§7.8), a separate key for approval, fail open. **Planned:** the
-other controls.
+a cap per person and near-copy removal in training sets (§7.8), a separate key for approval, fail open, packages
+checked for known holes, actions and images pinned by hash, and a policy in every page of the web app
+([SECURITY.md](../../SECURITY.md)). **Planned:** the other controls.
 
 | Threat | Where | Control |
 |---|---|---|

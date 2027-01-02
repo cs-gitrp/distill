@@ -25,14 +25,14 @@ jobs:
         working-directory: backend
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - run: uv sync --locked && uv pip install --torch-backend cpu torch gliner==0.2.31 tiktoken protobuf
       - if: inputs.split == 'words'
         run: uv run --no-sync python tools/measure_scrubber.py test | tee score.json
       - if: inputs.split != 'words'
         run: uv run --no-sync python tools/score_scrubber.py ${{ inputs.split || 'dev' }} 1000 ${{ inputs.split == 'test' && 2026 || inputs.split == 'second' && 4051 || 1 }} | tee score.json
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: scrubber-${{ inputs.split || 'dev' }}
           path: backend/score.json

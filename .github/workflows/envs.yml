@@ -21,8 +21,8 @@ jobs:
         working-directory: backend
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - run: uv sync --locked && uv pip install --torch-backend cpu torch trl==1.20.0 transformers==5.27.1 datasets
       - run: uv run --no-sync pytest -q envs/tests
         env:
@@ -40,8 +40,8 @@ jobs:
         working-directory: backend
         shell: bash
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: astral-sh/setup-uv@d0cc045d04ccac9d8b7881df0226f9e82c39688e # v6.8.0
       - run: |
           uv venv --python 3.12 ../apart
           uv pip install --python ../apart verifiers==0.5.2 pytest mypy types-jsonschema ./core ./learning ./evals ./envs

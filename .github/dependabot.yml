@@ -1,0 +1,19 @@
+# Once a month one pull request for each kind, with everything in it. A hole that somebody reported comes at once.
+# What is found in between: .github/workflows/dependencies.yml
+version: 2
+updates:
+  - package-ecosystem: uv
+    directory: /backend
+    schedule: { interval: monthly }
+    groups: { python: { patterns: ["*"] } }
+  - package-ecosystem: npm
+    directory: /frontend/web
+    schedule: { interval: monthly }
+    groups: { web: { patterns: ["*"] } }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups: { actions: { patterns: ["*"] } }
+  - package-ecosystem: docker
+    directory: /deploy/space
+    schedule: { interval: monthly }
