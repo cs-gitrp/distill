@@ -36,7 +36,7 @@ import httpx
 from distill_core.codes import Coder
 
 from customers import FRONT, OPENING, PATIENCE_S, SERVER, WAYS, Customers, Got, cut_short, silence, wrong
-from make_world import OURS, PORTS, TASKS, WORLD, card, model
+from make_world import APPS, OURS, PORTS, TASKS, WORLD, card, model
 
 ROOT = Path(__file__).resolve().parents[2]
 BARS = [
@@ -303,6 +303,15 @@ def diary() -> list[dict[str, Any]]:
 
 
 # before the crowd: one request, and one model
+
+
+def everybody_is_let_in() -> None:
+    """The neighbour too. When the server did not know its key, its calls were refused, and nobody hung."""
+    for app in APPS:
+        said = {"model": "big", "messages": [{"role": "user", "content": "Hello, ask nobody."}]}
+        r = http.post(f"{FRONT}/chat/completions", headers={"Authorization": f"Bearer {KEYS[app]}"}, json=said)
+        assert r.status_code == 200, f"{app}: {r.status_code} {r.text}"
+    until(nothing_waits, 30, "they are recorded")
 
 
 def whole_path(facts: dict[str, Any]) -> None:
@@ -806,6 +815,7 @@ if __name__ == "__main__":
     began, facts = time.time(), {}
     walls()
     whole_path(facts)
+    everybody_is_let_in()
     crowd = Customers(KEYS["web"], [t for t in TASKS if t != "start"], usual="kept")
     with phase("nothing is wrong") as p:
         time.sleep(HELD)

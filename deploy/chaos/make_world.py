@@ -1,17 +1,17 @@
 """Writes everything the test cluster needs around the chart: fresh keys, a disk, the stand-ins, and small models that
 are already part of the way through their rollout.
 
-    python make_world.py <folder> <image> [another provider, as a script: then there is one app only]
+    python make_world.py <folder> <image> [--provider another.py] [--apps web other] [--keep off|metadata|content]
 
 Makes world.json (for kubectl), values.json (for helm), rollouts.jsonl (for the store's disk) and keys.json.
 """
 
 from __future__ import annotations
 
+import argparse
 import hashlib
 import json
 import secrets
-import sys
 import time
 from collections.abc import Sequence
 from pathlib import Path
@@ -23,6 +23,7 @@ from customers import OPENING
 
 HERE = Path(__file__).parent
 OURS, WORLD = "distill", "world"
+APPS = "web", "other"  # the crowd's, and a neighbour whose provider hangs (suite.py)
 READS = {"question": {"text": [3, 400]}, "asks_for_opinion": "yes_or_no"}
 CASES = {
     "prompt": OPENING + "\n{history}\n{question}",
@@ -88,7 +89,7 @@ def address(who: str) -> str:
     return f"http://{who}.{WORLD}.svc:9000/v1"
 
 
-def values(image: str, apps: Sequence[str] = ("web", "other")) -> dict[str, Any]:
+def values(image: str, apps: Sequence[str] = APPS, keep: str = "content") -> dict[str, Any]:
     def key(name: str) -> dict[str, str]:
         return {"secret": "keys", "key": name}
 
@@ -101,7 +102,7 @@ def values(image: str, apps: Sequence[str] = ("web", "other")) -> dict[str, Any]
     items = [{"key": f"{t}.json", "path": f"cards/{t}.json"} for t in TASKS] + [
         {"key": "cases.json", "path": "cases.json"}
     ]
-    app = {"tenant": "shop", "upstream": address("provider"), "upstreamKey": key("provider"), "keep": "content"}
+    app = {"tenant": "shop", "upstream": address("provider"), "upstreamKey": key("provider"), "keep": keep}
     world = {"namespaceSelector": {"matchLabels": {"kubernetes.io/metadata.name": WORLD}}}
     return {
         "image": {"repository": repository, "tag": tag, "pullPolicy": "Never"},
@@ -181,14 +182,17 @@ def world(image: str, keys: dict[str, str], provider: Path) -> dict[str, Any]:
 
 
 if __name__ == "__main__":
-    folder, image = Path(sys.argv[1]), sys.argv[2]
-    provider = Path(sys.argv[3]) if len(sys.argv) > 3 else HERE / "stand_ins.py"
-    keys = {
-        name: secrets.token_hex(24) for name in ("code", "approver", "web", "other", "reader", "provider", "student")
-    }
+    wanted = argparse.ArgumentParser()
+    wanted.add_argument("folder", type=Path)
+    wanted.add_argument("image")
+    wanted.add_argument("--provider", type=Path, default=HERE / "stand_ins.py")
+    wanted.add_argument("--apps", nargs="+", default=APPS, choices=APPS)
+    wanted.add_argument("--keep", default="content", choices=("off", "metadata", "content"))
+    args = wanted.parse_args()
+    keys = {name: secrets.token_hex(24) for name in ("code", "approver", *APPS, "reader", "provider", "student")}
     keys["webhook"] = f"http://room.{WORLD}.svc:9000/hook"
-    folder.mkdir(parents=True, exist_ok=True)
-    (folder / "world.json").write_text(json.dumps(world(image, keys, provider)))
-    (folder / "values.json").write_text(json.dumps(values(image, ("web", "other")[: 1 if len(sys.argv) > 3 else 2])))
-    (folder / "rollouts.jsonl").write_text(record())
-    (folder / "keys.json").write_text(json.dumps(keys))
+    args.folder.mkdir(parents=True, exist_ok=True)
+    (args.folder / "world.json").write_text(json.dumps(world(args.image, keys, args.provider)))
+    (args.folder / "values.json").write_text(json.dumps(values(args.image, args.apps, args.keep)))
+    (args.folder / "rollouts.jsonl").write_text(record())
+    (args.folder / "keys.json").write_text(json.dumps(keys))
