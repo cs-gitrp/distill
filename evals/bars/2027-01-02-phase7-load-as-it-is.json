@@ -1,0 +1,81 @@
+{
+  "registered": "2027-01-02",
+  "phase": "7",
+  "source": "docs/product/EVALS.md section 2 (gateway overhead, fail-open); adr/0014 (limits, and what would close them)",
+  "rule": "Written before any result of these situations exists. Never edited: a deviation is a new dated file in this folder. A miss is published.",
+  "adds_to": "C1.overhead_production in 2026-12-24-phase1.json, which was measured with answers of 50 ms and a store that works. Real models take seconds, so many calls are open at once; a disk can stand still; and some clients read slowly. What was known when this was written: four runs of the old steps on 29 Dec 2026 (GitHub Actions runs 52475408151, 52478842891, 52517036384, 52528204989) with the recorder of adr/0014's 28 Dec part: 50 a second met each time (p99 3.9 to 4.7 ms), 200 a second missed each time (29, 37, 2426 and 2504 ms), 1,000 missed by far.",
+  "setup": "One GitHub Actions machine, one kind node, the chart in deploy/helm/distill, k6 or a small client of our own, and a stand-in provider, all sharing that machine. Every way takes turns with the same call straight to the provider, and what is added is the difference of the two percentiles. Everything goes through the front, as customers do.",
+  "counts": "Whatever is measured, at least two complete runs are published, the worse one decides, and a run that is left out is named with its reason.",
+  "bars": [
+    {
+      "id": "P7.slow_models",
+      "evals": "2",
+      "metric": "added p99 when the model takes 3 s, with no request failed and none left unsent",
+      "op": "<",
+      "value": 15,
+      "unit": "ms",
+      "measured_on": "50 and 200 requests a second for 60 s each, so 150 and 600 are open at once; both have to meet it"
+    },
+    {
+      "id": "P7.slow_models_1000",
+      "evals": "2",
+      "metric": "the same at 1,000 requests a second, so 3,000 are open at once",
+      "op": "<",
+      "value": 15,
+      "unit": "ms",
+      "measured_on": "60 s. This machine may not be able to show it: if the calls straight to the provider are late or unsent themselves, the bar counts as missed and the report says that the machine is why"
+    },
+    {
+      "id": "P7.slow_models_recorded",
+      "evals": "2",
+      "metric": "answered requests that are in the store afterwards, when the model takes 3 s",
+      "op": ">=",
+      "value": 0.99,
+      "unit": "share",
+      "measured_on": "50 and 200 requests a second; both have to meet it. A request a spare answers is not recorded and counts against it"
+    },
+    {
+      "id": "P7.still_store",
+      "evals": "2",
+      "metric": "added p99 while the store's disk answers nothing at all, with no request failed",
+      "op": "<",
+      "value": 15,
+      "unit": "ms",
+      "measured_on": "50 and 200 requests a second, the disk frozen for 60 s of it by the kernel (as in the chaos suite); both have to meet it"
+    },
+    {
+      "id": "P7.still_store_kept",
+      "evals": "2",
+      "metric": "requests the server answered while the disk stood still that are in the store within 120 s after it moves again",
+      "op": "==",
+      "value": 1.0,
+      "unit": "share",
+      "measured_on": "50 and 200 requests a second; both have to meet it"
+    },
+    {
+      "id": "P7.slow_readers",
+      "evals": "2",
+      "metric": "added p99 of ordinary requests while 200 clients read a streamed answer of 20 KB at 1 KB a second, with no ordinary request failed and every slow reader given exactly the provider's bytes",
+      "op": "<",
+      "value": 15,
+      "unit": "ms",
+      "measured_on": "50 ordinary requests a second for 60 s"
+    }
+  ],
+  "measured_without_a_bar": [
+    "the highest rate that meets C1.overhead_production, in steps (100, 150, 200, 300, 400 a second), with 50 ms and with 3 s",
+    "the same with recording switched off, so that what the gateway itself costs and what recording costs are told apart",
+    "how many records a second the store's writer manages alone, and from which rate its line grows for a minute without getting shorter",
+    "processor time and memory of every part in every situation, and the server's memory before, during and after a frozen disk and slow readers",
+    "how many requests the front gives to spares, which record nothing"
+  ],
+  "what_comes_first": {
+    "why": "Kafka, ClickHouse and Redis are all built (Chandan, 2 Jan 2027). This result decides only their order, and the rule is written before it is known.",
+    "limits": {
+      "gateway": "the rate at which one server misses 15 ms, or answers that take 3 s go unrecorded because only one process may record",
+      "writer": "the rate at which the store's writer alone can't keep up, or the requests lost while its disk stands still",
+      "shared": "what several gateways must agree on: who answers what, budgets, limits for each key"
+    },
+    "rule": "The part whose limit is reached at the lowest rate goes first. Gateway: the stream (Kafka's protocol) between many gateways and the recorders. Writer: ClickHouse. Shared comes right before the second gateway that serves customers by small models or counts budgets, whichever of the other two is first, because two gateways without it can overspend or disagree."
+  }
+}
