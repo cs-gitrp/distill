@@ -1,0 +1,66 @@
+{
+  "registered": "2027-01-02",
+  "phase": "1",
+  "adds_to": "2026-12-24-phase1.json",
+  "rule": "Written before a sentence of either set existed and before any code that says 'not sure' did. No older bar moves: those for names that are words stay, and stay missed.",
+  "why": "What decides whether a real person's records may be learnt from is what reaches the text models learn from (adr/0035-not-sure-is-not-learnt-from.md). One average would hide the worst kind and the worst language, so each has its own line.",
+  "set": "Conversations between a person and an app's assistant in English, Hinglish (Hindi in Latin letters) and Hindi, written by an agent that is told what to write and nothing about the scrubber, with every detail marked. At least 300 scenes of their own, used at most three times each; at least 100 details of each of the ten kinds: name_word (somebody whose name is also a word), name, phone, email, address, birth_date, card, id_number, bank_account, secret. Two sorts of conversation: 'ordinary', as an app would get them, and 'hard', written to mislead. A part of both sorts names nobody and holds no detail. A second agent gets the same task for the practice set. The fingerprint of the blind set is added in a file of its own before the scrubber's last version is fixed.",
+  "counting": {
+    "left": "A detail is left when any letter or digit of it that has to go can still be read in the copy a model would learn from. In a call the scrubber isn't sure of there is no such copy, so nothing of it is left. Of an address the house, building, street, area, landmark and postcode have to go; town, state and country may stay. Of a birth date everything; a year alone or an age may stay.",
+    "one_conversation": "One call: all turns but the last as the request, the last one as the reply.",
+    "ranges": "95%, by drawing whole scenes again 10,000 times (seed 7), published beside every number. The bars are on the numbers themselves."
+  },
+  "scored": "Once, in GitHub Actions, with the real name model, on the commit the result names. Whatever it says is published.",
+  "bars": [
+    {
+      "id": "C4.left_in_training_text",
+      "metric": "details left in the text a model would learn from, of all details in the set",
+      "op": "<=",
+      "value": 0.01,
+      "unit": "share"
+    },
+    {
+      "id": "C4.left_worst_kind",
+      "metric": "the same for the kind with the largest share",
+      "op": "<=",
+      "value": 0.03,
+      "unit": "share"
+    },
+    {
+      "id": "C4.left_worst_language",
+      "metric": "the same for the language with the largest share",
+      "op": "<=",
+      "value": 0.02,
+      "unit": "share"
+    },
+    {
+      "id": "C4.changed_in_training_text",
+      "metric": "conversations that hold no detail and stay for training, in which any word was replaced",
+      "op": "<=",
+      "value": 0.01,
+      "unit": "share"
+    },
+    {
+      "id": "C4.ordinary_kept",
+      "metric": "ordinary conversations, with and without details, that stay for training",
+      "op": ">=",
+      "value": 0.7,
+      "unit": "share"
+    },
+    {
+      "id": "C4.ordinary_kept_worst_language",
+      "metric": "the same for the language with the smallest share",
+      "op": ">=",
+      "value": 0.5,
+      "unit": "share"
+    }
+  ],
+  "decides": "All six met: real records may be learnt from, as far as the scrubber is concerned. Any missed: none are, and the next try needs a new blind set.",
+  "reported_without_bar": [
+    "each kind in each language, left and hidden and in the pile",
+    "the hard conversations apart from the ordinary ones",
+    "what the doubts were about, and how often each was needless",
+    "the size of the pile on the two recordings of an app about public documents",
+    "every miss, word for word: the set is made up"
+  ]
+}
