@@ -1,0 +1,11 @@
+{
+  "registered_at": "2027-01-02",
+  "bars": "evals/bars/2027-01-02-phase1-c4-not-sure.json",
+  "set": "blind",
+  "sha256": "a2362167f2c0c4ee74c59e48e0c0fe3f0383145c56875d2b963a83d19c82959c",
+  "conversations": 470,
+  "scenes": 459,
+  "details": {"name_word": 576, "name": 485, "phone": 193, "email": 123, "address": 144, "birth_date": 140, "card": 123, "id_number": 131, "bank_account": 120, "secret": 123},
+  "practice_sha256": "414b14f0451ea5c344b3cd82b8b286e5c29ebdf953af8c3d69233581384c944f",
+  "note": "Counted by the writer's own form check. Nobody who works on the scrubber has read the blind set. It is scored once, after the scrubber's last version is fixed."
+}
