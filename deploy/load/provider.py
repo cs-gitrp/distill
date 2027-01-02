@@ -15,6 +15,7 @@ import re
 from collections import Counter
 
 LENGTH = re.compile(rb"\r\ncontent-length: *(\d+)", re.I)
+CLOSE = re.compile(rb"\r\nconnection: *close", re.I)
 TAKE = re.compile(rb"take ([\d.]+) s")
 STREAM = re.compile(rb"stream (\d+) KB for (\w+)")
 SAID = json.dumps({
@@ -48,7 +49,7 @@ now_open: Counter[str] = Counter()
 
 class Provider(asyncio.Protocol):
     def connection_made(self, transport: asyncio.BaseTransport) -> None:
-        self.line, self.came, self.open = transport, b"", 0
+        self.line, self.came, self.open, self.close = transport, b"", 0, False
         self.who = str((transport.get_extra_info("peername") or ("?",))[0])
 
     def connection_lost(self, exc: Exception | None) -> None:
@@ -63,6 +64,7 @@ class Provider(asyncio.Protocol):
             if not whole or len(rest) < size:
                 return
             body, self.came = rest[:size], rest[size:]
+            self.close = bool(CLOSE.search(head))
             if head.startswith(b"GET "):
                 self._tell(head)
             else:
@@ -102,6 +104,8 @@ class Provider(asyncio.Protocol):
         self.line.write(last)
         now_open[self.who] -= 1
         self.open -= 1
+        if self.close and not self.open:
+            self.line.close()
 
 
 async def main() -> None:

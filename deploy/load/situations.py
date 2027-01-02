@@ -100,8 +100,8 @@ class Watch:
         return {part: max(r[part] for r in rows) for part in rows[0]} if rows else {}
 
 
-def in_the_store(codes: set[str]) -> int:
-    """How many of these requests are recorded as answered. Reads a copy, which may be torn: then another one."""
+def conversations_in_the_store() -> set[str]:
+    """Whose calls are recorded as answered. Reads a copy, which may be torn: then another one."""
     for _ in range(20):
         try:
             with tempfile.TemporaryDirectory() as folder:
@@ -110,7 +110,7 @@ def in_the_store(codes: set[str]) -> int:
                         shutil.copy(f, folder)
                 with duckdb.connect(f"{folder}/traces.duckdb") as db:
                     sql = "SELECT conversation_code FROM requests WHERE status = 200 AND conversation_code IS NOT NULL"
-                    return sum(code in codes for (code,) in db.execute(sql).fetchall())
+                    return {code for (code,) in db.execute(sql).fetchall()}
         except (duckdb.Error, OSError):
             time.sleep(1)
     raise RuntimeError("the store can't be read")
@@ -146,6 +146,7 @@ def ask(
     watch.end()
     found |= read(json.loads(out.read_text()), FRONT) | extra
     found["asked_of_the_provider_by"] = by_part(seen["asked"], of)
+    found["asked_in_the_first_seconds_by"] = by_part(seen["warm"], of)
     found["open_at_once"] = by_part(seen["most_open"], of)
     found["processors_busy"] = {part: round((used[part] - before[part]) / took, 2) for part in used}
     found["memory_mb"] = {"before": rested, "most": watch.most_memory(first, ended), "after": memory_used(of)}
@@ -159,10 +160,13 @@ def ask(
     found["the_server_did_not_answer_our_look"] = sum("no_answer" in r for r in watch.rows)
     if mark:
         code = Coder(keys["code"].encode()).code
-        found["in_the_store"] = in_the_store(
-            {code("conversation", "shop", f"{mark}-{n}") for n in range(round(everything * (WARM + SECONDS + 2)))}
-        )
-        found["recorded_share"] = round(found["in_the_store"] / max(1, found["front"]["n"]), 4)
+        there, asked = conversations_in_the_store(), range(round(everything * (WARM + SECONDS + 2)))
+        kept = {
+            when: len(there & {code("conversation", "shop", f"{mark}-{when}{n}") for n in asked})
+            for when in ("", "warm-")
+        }
+        found["in_the_store"], found["of_the_first_seconds_in_the_store"] = kept[""], kept["warm-"]
+        found["recorded_share"] = round(kept[""] / max(1, found["front"]["n"]), 4)
     print(json.dumps(found, indent=1), flush=True)
     return found
 
@@ -227,7 +231,8 @@ def still(folder: Path) -> dict[str, Any]:
     for rate in (50, 200):
         f = ask(folder, rate, 0.05, f"still{rate}", during)
         # a spare records nothing whatever the disk does, and the bar is about those the server answered
-        f["kept_share"] = round(f["in_the_store"] / max(1, f["asked_of_the_provider_by"]["server"]), 4)
+        answered = f["asked_of_the_provider_by"]["server"] + f["asked_in_the_first_seconds_by"]["server"]
+        f["kept_share"] = round((f["in_the_store"] + f["of_the_first_seconds_in_the_store"]) / max(1, answered), 4)
         found.append(f)
         doubts += doubts_about(f)
         if not f["suspended_says_the_kernel"] or f["written_meanwhile"] or f["disk_stood_still_s"] < SECONDS:

@@ -31,7 +31,8 @@ export const options = {
 };
 
 function steady(seconds) { // so many requests can be open at once; what can't be sent any more is counted
-  return { executor: "constant-arrival-rate", rate: ALL, duration: `${seconds}s`, preAllocatedVUs: VUS, gracefulStop: WARM ? "65s" : "30s" };
+  const often = { rate: ALL * 4, timeUnit: "4s", duration: `${seconds}s` }; // k6 takes no 62.5 a second
+  return Object.assign(often, { executor: "constant-arrival-rate", preAllocatedVUs: VUS, gracefulStop: WARM ? "65s" : "30s" });
 }
 
 const text = `take ${__ENV.TAKES} s. ` + "How long does one have to report water damage in the basement? ".repeat(64); // 4 KB
@@ -41,7 +42,7 @@ const headers = { "Content-Type": "application/json", Authorization: `Bearer ${_
 
 function ask(n, what = body) {
   const way = TURNS[n % TURNS.length];
-  const whose = MARK ? { "X-Distill-User": `u${n % 500}`, "X-Distill-Conversation": `${MARK}-${n}`, "X-Distill-Sources": "none" } : {};
+  const whose = MARK ? { "X-Distill-User": `u${n % 500}`, "X-Distill-Conversation": `${MARK}-${what === body ? "" : "warm-"}${n}`, "X-Distill-Sources": "none" } : {};
   const r = http.post(`http://127.0.0.1:${WAYS[way]}/v1/chat/completions`, what, { headers: Object.assign(whose, headers) });
   return [way, r];
 }

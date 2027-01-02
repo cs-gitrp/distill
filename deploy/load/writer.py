@@ -25,7 +25,7 @@ from distill_core.store import CountsFirst, TraceStore
 from distill_gateway.capture import Capture
 from distill_learning.stitch import Stitching
 
-PILE, RATES, SECONDS = 50_000, (250, 500, 1000, 1500, 2000, 3000, 4000, 6000), 60
+PILE, RATES, SECONDS = 50_000, (500, 1000, 2000, 4000, 6000, 8000, 10_000, 12_000), 60
 USAGE = b'word word"}}],"usage":{"prompt_tokens":1000,"completion_tokens":100,"total_tokens":1100}}'
 
 

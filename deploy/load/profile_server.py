@@ -15,6 +15,7 @@ from typing import Any
 
 SPY = "/tmp/spy/bin/py-spy"  # noqa: S108
 RATE = 200  # looks a second
+WAITS = "_worker ", "Condition.wait ", "EpollSelector.select "  # it can't tell who waits when they are in a container
 THREAD = re.compile(r'^thread \((?:0x)?[0-9A-Fa-f]+\)(?:: "?(.*?)"?)?$')
 
 
@@ -31,6 +32,15 @@ def processor_time(pid: str) -> dict[int, float]:
     return out
 
 
+def inside(pid: str) -> dict[int, int]:
+    """Each thread's number in its container, where py-spy reads it -> its number here."""
+    out = {}
+    for task in Path(f"/proc/{pid}/task").iterdir():
+        said = re.search(r"^NSpid:.*?(\d+)$", (task / "status").read_text(), re.M)
+        out[int(said[1] if said else task.name)] = int(task.name)
+    return out
+
+
 def kind(thread: str) -> str:
     return re.sub(r"[-_]?\d+", "", thread.partition(" (")[0]) or "no name"
 
@@ -44,6 +54,8 @@ def count(stacks: str, seconds: float) -> dict[str, Any]:
         found = THREAD.match(first)
         who = kind(found[1] or "") if found else "no name"
         frames = [re.sub(r":\d+\)$", ")", f) for f in (frames if found else [first, *frames])]
+        if frames and frames[-1].startswith(WAITS):
+            continue
         all_[who] += int(n)
         if frames:
             own[who, frames[-1]] += int(n)
@@ -66,7 +78,11 @@ def count(stacks: str, seconds: float) -> dict[str, Any]:
 def look(group: str, wait_s: float, seconds: int) -> dict[str, Any]:
     time.sleep(wait_s)
     pid = min(Path(group, "cgroup.procs").read_text().split(), key=int)
-    names = {t["os_thread_id"]: kind(t.get("thread_name") or "") for t in json.loads(spy("dump", "--json", "-p", pid))}
+    here = inside(pid)
+    names = {
+        here.get(t["os_thread_id"]): kind(t.get("thread_name") or "")
+        for t in json.loads(spy("dump", "--json", "-p", pid))
+    }
     before, began, out = processor_time(pid), time.monotonic(), dict[str, Any]()
     for what, more in (("computing", ()), ("holding_the_lock", ("--gil",))):
         with tempfile.TemporaryDirectory() as folder:

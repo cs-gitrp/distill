@@ -45,7 +45,7 @@ jobs:
         run: |
           uv run --no-sync ruff check ../deploy && uv run --no-sync ruff format --check ../deploy
           uv run --no-sync pytest -q --rootdir ../deploy/chaos ../deploy/chaos
-          uv run --no-sync pytest -q --rootdir ../deploy/load ../deploy/load
+          timeout 120 uv run --no-sync pytest -q -o faulthandler_timeout=60 --rootdir ../deploy/load ../deploy/load
           bash ../deploy/helm/check.sh
       - run: docker build -q -f deploy/image/Dockerfile --target text -t distill:text .
       - run: bash deploy/image/check.sh distill:text text
@@ -117,7 +117,22 @@ jobs:
         if: always()
         run: |
           kubectl get pods -n distill; kubectl get events -n distill --sort-by=.lastTimestamp | grep -v Normal | tail -30
-          kubectl logs -n distill sts/distill-server --tail=20
+          kubectl logs -n distill sts/distill-server --tail=20 || true  # the writer is alone: no server
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: "${{ matrix.name }}", path: "/tmp/${{ matrix.name }}.json", if-no-files-found: warn }
+
+  # without a cluster: what everybody was doing when the server's loop stood still, with one suspect after the other
+  pauses:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - run: docker build -q -f deploy/image/Dockerfile --target counts -t distill:counts .
+      - name: Look at the pauses
+        run: |
+          mkdir -m 777 /tmp/stores
+          docker run --rm -v "$PWD/deploy/load:/load:ro" -v /tmp/stores:/stores --entrypoint /app/bin/python distill:counts /load/pauses.py /stores/pauses.json /stores
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: pauses, path: /tmp/stores/pauses.json, if-no-files-found: warn }
