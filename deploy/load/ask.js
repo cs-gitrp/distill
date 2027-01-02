@@ -1,10 +1,13 @@
 // The same request in turns: straight to the provider, through the server alone, and through the front. One after the
 // other within milliseconds, so whatever else the machine does hits all of them. RATE is what Distill gets a second.
+// With WARM, the first seconds of one steady stream of requests are not counted. With MARK, each request names its user
+// and its conversation, as the app of somebody who may delete things has to, and can be looked for in the store.
 import http from "k6/http";
 import exec from "k6/execution";
 import { Counter, Trend } from "k6/metrics";
 
 const [RATE, SECONDS, ROUNDS] = [Number(__ENV.RATE), Number(__ENV.SECONDS), Number(__ENV.ROUNDS)];
+const [WARM, MARK, VUS] = [Number(__ENV.WARM || 0), __ENV.MARK, Number(__ENV.VUS || 1500)];
 const WAYS = { direct: 30090, server: 30081, front: 30080 };
 const TURNS = __ENV.TURNS.split(" ");
 const names = Object.keys(WAYS);
@@ -21,25 +24,25 @@ const failed = Object.fromEntries(names.map((way) => [way, new Counter(`${way}_f
 export const options = {
   discardResponseBodies: true,
   summaryTrendStats: ["count", "med", "p(95)", "p(99)", "max"],
-  scenarios: {
+  scenarios: WARM ? { ask: steady(WARM + SECONDS) } : {
     warm: { executor: "constant-arrival-rate", exec: "warm", rate: ALL, timeUnit: "1s", duration: "10s", preAllocatedVUs: 750 },
-    ask: {
-      executor: "constant-arrival-rate",
-      startTime: "11s",
-      rate: ALL,
-      duration: `${SECONDS}s`,
-      preAllocatedVUs: 1500, // so many requests can be open at once; what can't be sent any more is counted
-    },
+    ask: Object.assign(steady(SECONDS), { startTime: "11s" }),
   },
 };
 
+function steady(seconds) { // so many requests can be open at once; what can't be sent any more is counted
+  return { executor: "constant-arrival-rate", rate: ALL, duration: `${seconds}s`, preAllocatedVUs: VUS, gracefulStop: WARM ? "65s" : "30s" };
+}
+
 const text = `take ${__ENV.TAKES} s. ` + "How long does one have to report water damage in the basement? ".repeat(64); // 4 KB
-const body = JSON.stringify({ model: "big", messages: [{ role: "user", content: text }] });
+const say = (content) => JSON.stringify({ model: "big", messages: [{ role: "user", content }] });
+const [body, warming] = [say(text), say(`warm ${text}`)];
 const headers = { "Content-Type": "application/json", Authorization: `Bearer ${__ENV.KEY}` };
 
-function ask(n) {
+function ask(n, what = body) {
   const way = TURNS[n % TURNS.length];
-  const r = http.post(`http://127.0.0.1:${WAYS[way]}/v1/chat/completions`, body, { headers });
+  const whose = MARK ? { "X-Distill-User": `u${n % 500}`, "X-Distill-Conversation": `${MARK}-${n}`, "X-Distill-Sources": "none" } : {};
+  const r = http.post(`http://127.0.0.1:${WAYS[way]}/v1/chat/completions`, what, { headers: Object.assign(whose, headers) });
   return [way, r];
 }
 
@@ -49,12 +52,15 @@ export function warm() {
 
 export default function () {
   const n = exec.scenario.iterationInTest;
+  const now = exec.instance.currentTestRunDuration / 1000 - WARM;
+  if (WARM && now < 0) return void ask(n, warming);
   const [way, r] = ask(n);
   if (r.status !== 200) {
     failed[way].add(1);
     return (why[r.status] ?? why[500]).add(1);
   }
-  const round = Math.min(ROUNDS - 1, Math.floor((n / (ALL * SECONDS)) * ROUNDS));
+  const gone = WARM ? now / SECONDS : n / (ALL * SECONDS);
+  const round = Math.min(ROUNDS - 1, Math.floor(gone * ROUNDS));
   took[way].add(r.timings.duration);
   took[way + round].add(r.timings.duration);
 }

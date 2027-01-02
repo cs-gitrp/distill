@@ -1,7 +1,8 @@
 name: Cluster
 
 # The first real deployment: the image, the chart in a kind cluster, one thing after another taken away while customers
-# keep calling (deploy/chaos), and how much time the gateway adds (deploy/load). Fails when a customer would notice.
+# keep calling (deploy/chaos), and how much time the gateway adds (deploy/load). Fails when a customer would notice, or
+# when a situation that should be tested wasn't there.
 on:
   workflow_dispatch:
   push:
@@ -44,6 +45,7 @@ jobs:
         run: |
           uv run --no-sync ruff check ../deploy && uv run --no-sync ruff format --check ../deploy
           uv run --no-sync pytest -q --rootdir ../deploy/chaos ../deploy/chaos
+          uv run --no-sync pytest -q --rootdir ../deploy/load ../deploy/load
           bash ../deploy/helm/check.sh
       - run: docker build -q -f deploy/image/Dockerfile --target text -t distill:text .
       - run: bash deploy/image/check.sh distill:text text
@@ -71,7 +73,7 @@ jobs:
       - run: bash deploy/tools.sh
       - run: docker build -q -f deploy/image/Dockerfile --target counts -t distill:counts .
       - run: bash deploy/image/check.sh distill:counts counts
-      - run: bash deploy/chaos/up.sh distill:counts /tmp/world deploy/load/provider.py
+      - run: bash deploy/chaos/up.sh distill:counts /tmp/world --provider deploy/load/provider.py --apps web
       - run: python3 deploy/load/load.py /tmp/world /tmp/load.json
       - name: What happened to the pods
         if: always()
@@ -79,3 +81,43 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: load, path: /tmp/load.json, if-no-files-found: warn }
+
+  # what deploy/load/situations.py tries, each in a cluster of its own and all side by side
+  situation:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: slow-models, what: slow }
+          - { name: still-store, what: still }
+          - { name: slow-readers, what: readers }
+          - { name: steps-50ms, what: steps 0.05 }
+          - { name: steps-3s, what: steps 3 }
+          - { name: steps-50ms-unrecorded, what: steps 0.05, keep: "off" }
+          - { name: steps-3s-unrecorded, what: steps 3, keep: "off" }
+          - { name: writer-alone, what: writer }
+          - { name: profile, what: profile }
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with: { version: 0.13.15, working-directory: backend, enable-cache: true, cache-dependency-glob: backend/uv.lock }
+      - run: uv sync -q --locked --project backend
+      - run: bash deploy/tools.sh
+      - if: matrix.what == 'profile'
+        run: uv venv -q /tmp/spy && uv pip install -q --python /tmp/spy --require-hashes -r deploy/load/py-spy.txt
+      - run: docker build -q -f deploy/image/Dockerfile --target counts -t distill:counts .
+      - run: bash deploy/chaos/up.sh distill:counts /tmp/world --provider deploy/load/provider.py --apps web --keep "${KEEP:-content}"
+        env: { KEEP: "${{ matrix.keep }}" }
+      - run: uv run --no-sync --project backend python deploy/load/situations.py /tmp/world "/tmp/$NAME.json" $WHAT
+        env: { NAME: "${{ matrix.name }}", WHAT: "${{ matrix.what }}" }
+      - name: What happened to the pods
+        if: always()
+        run: |
+          kubectl get pods -n distill; kubectl get events -n distill --sort-by=.lastTimestamp | grep -v Normal | tail -30
+          kubectl logs -n distill sts/distill-server --tail=20
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: "${{ matrix.name }}", path: "/tmp/${{ matrix.name }}.json", if-no-files-found: warn }
