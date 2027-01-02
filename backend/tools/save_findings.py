@@ -19,11 +19,11 @@ from pathlib import Path
 from typing import Any
 
 from distill_evals import pii_set, quiet_names, word_names, word_names_2
-from distill_learning.names import MODEL, NameFinder
+from distill_learning.names import MODEL, REVISION, NameFinder
 from distill_learning.recorded import events
 from distill_learning.scrub import Scrubber
 
-LOWEST = 0.3  # below the scrubber's own threshold, so that others can be tried too
+LOWEST = 0.05  # below the scrubber's own thresholds, so that others can be tried too
 REPLY = json.dumps({"choices": [{"message": {"content": "ok"}, "finish_reason": "stop"}]}).encode()
 
 
@@ -49,7 +49,7 @@ class Writing:
     def __init__(self, path: Path, known: Iterable[Path] = ()) -> None:
         from gliner import GLiNER  # type: ignore[import-not-found,unused-ignore]
 
-        self._model = GLiNER.from_pretrained(MODEL)
+        self._model = GLiNER.from_pretrained(MODEL, revision=REVISION)
         rows = [json.loads(line) for k in known for line in k.read_text(encoding="utf-8").splitlines()]
         self._known = {r["id"]: r["found"] for r in rows}  # by an earlier job of the same model
         self._file = path.open("w", encoding="utf-8")
