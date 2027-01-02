@@ -7,6 +7,7 @@ dependencies = [
     "distill-core",
     "fastapi>=0.168.4",
     "httpx>=0.29.0",
+    "sniffio>=1.3.1",  # httpx's core asks for it several times in each call, and not finding it takes longer than using it
     "uvicorn>=0.58.0",
 ]
 

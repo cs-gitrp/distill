@@ -2,6 +2,8 @@
 
 import asyncio
 import contextlib
+import tomllib
+from pathlib import Path
 
 from distill_gateway import connections
 from distill_gateway.config import App, Settings
@@ -78,3 +80,9 @@ def test_a_set_that_nobody_needs_any_more_is_closed(monkeypatch):
         assert clients[0].is_closed and others.is_closed
 
     asyncio.run(main())
+
+
+def test_what_the_http_library_looks_for_in_every_call_comes_with_the_gateway():
+    """It can do without, so nobody notices. Here the openai package brings it, and the image was without."""
+    ours = tomllib.loads((Path(__file__).parents[1] / "pyproject.toml").read_text(encoding="utf-8"))
+    assert any(d.startswith("sniffio") for d in ours["project"]["dependencies"])
