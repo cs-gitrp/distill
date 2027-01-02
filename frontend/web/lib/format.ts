@@ -8,6 +8,9 @@ export function money(usd: number, currency: Currency, rate: number): string {
   return sign + v.toLocaleString(currency === "INR" ? "en-IN" : "en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
+/** Hindi letters need more room above and below, and a screen reader the right voice. */
+export const tongue = (text: string) => (/\p{Script=Devanagari}/u.test(text) ? "hi" : undefined);
+
 export const count = (n: number) => n.toLocaleString("en-IN");
 
 export function day(iso: string): string {

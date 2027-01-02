@@ -1,0 +1,4232 @@
+{
+ "what": "Rung 1 of the `verify` slice: can a small model that already exists check DocuMind's claims, alone or in front of gpt-oss-20b? Ledger entry 8, adr/0026.",
+ "outcome": "passed",
+ "in_words": "The outcome is what the registered rule says, and it is worth little. No small model passes alone. The rule as registered chose a pair whose small model is never sure, so it is the big model under another name. Without such pairs it chooses FactCG in front of the big model: as good as the big one, and only 5.0% of the exam's calls need the big one no more. The next step asks for 20%, on DocuMind's own recorded calls.",
+ "bars": [
+  "evals/bars/2026-12-28-phase2-verify.json",
+  "evals/bars/2026-12-29-phase2-verify-added-1.json"
+ ],
+ "chosen_as_registered": "hhem, then the original",
+ "chosen_without_empty_pairs": "factcg, then the original",
+ "a_mistake_of_ours": {
+  "what": "FactCG was first asked in MiniCheck's words and not in its makers'. Its first answers don't count. The repeat was registered after they were read and before it was asked again; everybody else kept their answers.",
+  "first_sitting": {
+   "cut": {
+    "yes_from": 0.9049524664878845,
+    "sure_from": null
+   },
+   "alone": {
+    "certain": {
+     "right": {
+      "value": 0.5342,
+      "low": 0.5042,
+      "high": 0.562,
+      "n": 775
+     },
+     "lets_false_through": {
+      "value": 0.4763,
+      "low": 0.4234,
+      "high": 0.5263,
+      "n": 401
+     },
+     "accepts_true": {
+      "value": 0.5455,
+      "low": 0.4721,
+      "high": 0.6115,
+      "n": 374
+     }
+    },
+    "people": {
+     "right": {
+      "value": 0.4849,
+      "low": 0.4472,
+      "high": 0.5225,
+      "n": 1388
+     },
+     "lets_false_through": {
+      "value": 0.9272,
+      "low": 0.898,
+      "high": 0.9541,
+      "n": 728
+     },
+     "accepts_true": {
+      "value": 0.9394,
+      "low": 0.9115,
+      "high": 0.9648,
+      "n": 660
+     }
+    }
+   }
+  }
+ },
+ "runs": {
+  "exam": "distill-claims-cards and distill-claims-small, 29 Dec 2026",
+  "factcg_again": "distill-claims-factcg, 29 Dec 2026, 26.2 minutes on T4 x2"
+ },
+ "summary": {
+  "rehearsal": false,
+  "plan": "4c07ea8c5f8ef4e8ee34a86cc0bb3cf24b8eb76f8394920236e952172ed16b1f",
+  "exam": "sha256:08215b9e551999ea2c4af0540b03f2951525e8a2bd0e71ee9284c445c67b9e94",
+  "distill": "d90bf3006d4e7e6265fb6ca942ea8f2d8ba503ff",
+  "documind": "a77a17c",
+  "wice": "ddeb6c183665e2a20c5f03c5aa07f03888b9870f",
+  "sizes": {
+   "certain": {
+    "yes": 374,
+    "partial": 0,
+    "no": 401
+   },
+   "people": {
+    "yes": 660,
+    "partial": 386,
+    "no": 342
+   }
+  },
+  "calls": 761,
+  "left_out_for_time": 0,
+  "cuts": {
+   "documind-small": {
+    "yes_from": 0.031091947108507156,
+    "sure_from": 0.9885053038597107
+   },
+   "minicheck-t5": {
+    "yes_from": 0.19642521440982819,
+    "sure_from": 0.9750271439552307
+   },
+   "minicheck-deberta": {
+    "yes_from": 0.40839630365371704,
+    "sure_from": 0.9769877195358276
+   },
+   "factcg": {
+    "yes_from": 0.36719605326652527,
+    "sure_from": 0.8682764172554016
+   },
+   "hhem": {
+    "yes_from": 0.675179660320282,
+    "sure_from": null
+   },
+   "counts words": {
+    "yes_from": 0.7391304347826086,
+    "sure_from": null
+   }
+  },
+  "documind_small_yes_at": 0.995,
+  "no_answer_of_the_original": 0.0139,
+  "verdict": {
+   "outcome": "passed",
+   "chosen": "hhem, then the original",
+   "checks": {
+    "documind-small": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0348,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0125,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.2071,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": -0.0108,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0714,
+      "ok": false
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.082,
+      "ok": true
+     }
+    ],
+    "documind-small, then the original": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0219,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0075,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.195,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0209,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0151,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1155,
+      "ok": true
+     }
+    ],
+    "minicheck-t5": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": -0.009,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0599,
+      "ok": false
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1653,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0151,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0865,
+      "ok": false
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1073,
+      "ok": true
+     }
+    ],
+    "minicheck-t5, then the original": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0039,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.17,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0173,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0041,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1114,
+      "ok": true
+     }
+    ],
+    "minicheck-deberta": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0524,
+      "ok": false
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1765,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": -0.0137,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0069,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.0754,
+      "ok": true
+     }
+    ],
+    "minicheck-deberta, then the original": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1651,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0115,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0027,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1051,
+      "ok": true
+     }
+    ],
+    "factcg": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": -0.009,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0848,
+      "ok": false
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1663,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0274,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0041,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1188,
+      "ok": true
+     }
+    ],
+    "factcg, then the original": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0194,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0025,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1921,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0231,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0027,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1174,
+      "ok": true
+     }
+    ],
+    "hhem": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": -0.0116,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0998,
+      "ok": false
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1653,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": -0.0159,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0041,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.0771,
+      "ok": true
+     }
+    ],
+    "hhem, then the original": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1651,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.0931,
+      "ok": true
+     }
+    ]
+   }
+  },
+  "verdict_without_pairs_that_change_nothing": {
+   "outcome": "passed",
+   "chosen": "factcg, then the original",
+   "checks": {
+    "documind-small": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0348,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0125,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.2071,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": -0.0108,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0714,
+      "ok": false
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.082,
+      "ok": true
+     }
+    ],
+    "documind-small, then the original": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0219,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0075,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.195,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0209,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0151,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1155,
+      "ok": true
+     }
+    ],
+    "minicheck-t5": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": -0.009,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0599,
+      "ok": false
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1653,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0151,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0865,
+      "ok": false
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1073,
+      "ok": true
+     }
+    ],
+    "minicheck-t5, then the original": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0039,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.17,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0173,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0041,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1114,
+      "ok": true
+     }
+    ],
+    "minicheck-deberta": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0524,
+      "ok": false
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1765,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": -0.0137,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0069,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.0754,
+      "ok": true
+     }
+    ],
+    "minicheck-deberta, then the original": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1651,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0115,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0027,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1051,
+      "ok": true
+     }
+    ],
+    "factcg": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": -0.009,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0848,
+      "ok": false
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1663,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0274,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0041,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1188,
+      "ok": true
+     }
+    ],
+    "factcg, then the original": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0194,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0025,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1921,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": 0.0231,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0027,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.1174,
+      "ok": true
+     }
+    ],
+    "hhem": [
+     {
+      "part": "certain",
+      "is": "right as often, less 3 points at most",
+      "value": -0.0116,
+      "ok": true
+     },
+     {
+      "part": "certain",
+      "is": "lets 3 points more through at most",
+      "value": 0.0998,
+      "ok": false
+     },
+     {
+      "part": "certain",
+      "is": "surely better than counting words",
+      "value": 0.1653,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "right as often, less 3 points at most",
+      "value": -0.0159,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "lets 3 points more through at most",
+      "value": 0.0041,
+      "ok": true
+     },
+     {
+      "part": "people",
+      "is": "surely better than counting words",
+      "value": 0.0771,
+      "ok": true
+     }
+    ]
+   }
+  },
+  "calls_saved": {
+   "documind-small": 0.0762,
+   "minicheck-t5": 0.025,
+   "minicheck-deberta": 0.0092,
+   "factcg": 0.0499,
+   "hhem": 0.0,
+   "counts words": 0.0
+  },
+  "tokens_a_call": [
+   1859.6,
+   271.3
+  ],
+  "seconds_a_call": {
+   "minicheck-t5": {
+    "p50": 0.8738,
+    "p95": 2.8164,
+    "on": "cuda",
+    "parameters": 783150080
+   },
+   "minicheck-deberta": {
+    "p50": 0.6323,
+    "p95": 2.0165,
+    "on": "cuda",
+    "parameters": 435063810
+   },
+   "factcg": {
+    "p50": 0.69,
+    "p95": 2.1771,
+    "on": "cuda",
+    "parameters": 435063810
+   },
+   "hhem": {
+    "p50": 0.2486,
+    "p95": 0.8309,
+    "on": "cuda",
+    "parameters": 109630082
+   },
+   "documind-small": {
+    "p50": 3.7466,
+    "p95": 13.305,
+    "on": "cpu"
+   },
+   "original": {
+    "p50": 15.888,
+    "p95": 68.436,
+    "on": "4 at once on each card"
+   }
+  },
+  "who": {
+   "original": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9368,
+       "low": 0.9097,
+       "high": 0.9602,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0399,
+       "low": 0.0222,
+       "high": 0.0579,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9358,
+       "low": 0.9029,
+       "high": 0.9651,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1987,
+       "low": 0.1651,
+       "high": 0.2323,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.4638,
+       "low": -0.4988,
+       "high": -0.4305,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.0615,
+       "low": -0.0949,
+       "high": -0.0319,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.875,
+       "low": 0.7692,
+       "high": 0.9744,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.9643,
+       "low": 0.88,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.9118,
+       "low": 0.8529,
+       "high": 0.9608,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.8767,
+       "low": 0.8,
+       "high": 0.9452,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9697,
+       "low": 0.9395,
+       "high": 0.9907,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 0.9167,
+       "low": 0.8333,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 0.95,
+       "low": 0.8909,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 0.925,
+       "low": 0.8378,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9495,
+       "low": 0.9192,
+       "high": 0.9779,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.8055,
+       "low": 0.7788,
+       "high": 0.8324,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0934,
+       "low": 0.0709,
+       "high": 0.119,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.6955,
+       "low": 0.65,
+       "high": 0.7397,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1275,
+       "low": 0.0931,
+       "high": 0.1635,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2596,
+       "low": -0.3079,
+       "high": -0.2117,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": -0.0167,
+       "low": -0.0734,
+       "high": 0.0406,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9778,
+       "low": 0.9302,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 0.6667,
+       "low": 0.5,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 0.9524,
+       "low": 0.8571,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.8419,
+       "low": 0.7907,
+       "high": 0.8884,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.6577,
+       "low": 0.5676,
+       "high": 0.7477,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.9434,
+       "low": 0.9094,
+       "high": 0.973,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.903,
+       "low": 0.8529,
+       "high": 0.9464,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.6932,
+       "low": 0.6464,
+       "high": 0.7398,
+       "n": 528
+      }
+     }
+    }
+   },
+   "documind-small": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9716,
+       "low": 0.9589,
+       "high": 0.9845,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0524,
+       "low": 0.0275,
+       "high": 0.0773,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9973,
+       "low": 0.9912,
+       "high": 1.0,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0348,
+       "low": 0.0117,
+       "high": 0.0622,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0125,
+       "low": -0.016,
+       "high": 0.0399,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0615,
+       "low": 0.0318,
+       "high": 0.0951,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.2335,
+       "low": 0.2071,
+       "high": 0.2616,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.4514,
+       "low": -0.4947,
+       "high": -0.4085,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0,
+       "low": -0.008,
+       "high": 0.0079,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.975,
+       "low": 0.9231,
+       "high": 1.0,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.8571,
+       "low": 0.7353,
+       "high": 0.9643,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.9804,
+       "low": 0.9474,
+       "high": 1.0,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.9315,
+       "low": 0.8732,
+       "high": 0.9859,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9495,
+       "low": 0.9171,
+       "high": 0.9834,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.7947,
+       "low": 0.7685,
+       "high": 0.8202,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.1648,
+       "low": 0.1336,
+       "high": 0.1977,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.75,
+       "low": 0.7072,
+       "high": 0.7903,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": -0.0108,
+       "low": -0.0392,
+       "high": 0.0177,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0714,
+       "low": 0.0377,
+       "high": 0.1054,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0545,
+       "low": 0.0031,
+       "high": 0.1053,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1167,
+       "low": 0.082,
+       "high": 0.1526,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.1882,
+       "low": -0.2415,
+       "high": -0.1368,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0379,
+       "low": -0.0176,
+       "high": 0.0929,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9375,
+       "low": 0.8438,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.7814,
+       "low": 0.7256,
+       "high": 0.8372,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.6937,
+       "low": 0.6036,
+       "high": 0.7748,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.8415,
+       "low": 0.7953,
+       "high": 0.8852,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.8242,
+       "low": 0.7605,
+       "high": 0.8841,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.7519,
+       "low": 0.7105,
+       "high": 0.7927,
+       "n": 528
+      }
+     }
+    }
+   },
+   "documind-small, then the original": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9587,
+       "low": 0.9426,
+       "high": 0.9735,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0474,
+       "low": 0.0285,
+       "high": 0.0671,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9893,
+       "low": 0.9779,
+       "high": 1.0,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0219,
+       "low": 0.0079,
+       "high": 0.0376,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0075,
+       "low": 0.0,
+       "high": 0.0171,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0535,
+       "low": 0.0269,
+       "high": 0.0848,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.2206,
+       "low": 0.195,
+       "high": 0.2486,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.4564,
+       "low": -0.4909,
+       "high": -0.423,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.008,
+       "low": -0.0205,
+       "high": 0.0054,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.95,
+       "low": 0.8718,
+       "high": 1.0,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.9643,
+       "low": 0.88,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.9118,
+       "low": 0.8529,
+       "high": 0.9608,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.863,
+       "low": 0.7808,
+       "high": 0.9315,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9596,
+       "low": 0.9282,
+       "high": 0.9848,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9899,
+       "low": 0.9741,
+       "high": 1.0,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.8264,
+       "low": 0.8014,
+       "high": 0.8511,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.1085,
+       "low": 0.0845,
+       "high": 0.1352,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.7561,
+       "low": 0.7141,
+       "high": 0.7974,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0209,
+       "low": 0.0096,
+       "high": 0.0327,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0151,
+       "low": 0.0056,
+       "high": 0.0261,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0606,
+       "low": 0.0401,
+       "high": 0.0828,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1484,
+       "low": 0.1155,
+       "high": 0.1821,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2445,
+       "low": -0.292,
+       "high": -0.197,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0439,
+       "low": -0.0109,
+       "high": 0.0984,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9778,
+       "low": 0.9302,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 0.6667,
+       "low": 0.5,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.8186,
+       "low": 0.7628,
+       "high": 0.8698,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.7027,
+       "low": 0.6126,
+       "high": 0.7838,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.9358,
+       "low": 0.8996,
+       "high": 0.9683,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.8788,
+       "low": 0.8263,
+       "high": 0.9268,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.7576,
+       "low": 0.7137,
+       "high": 0.8,
+       "n": 528
+      }
+     }
+    }
+   },
+   "minicheck-t5": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9277,
+       "low": 0.9106,
+       "high": 0.9446,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0998,
+       "low": 0.0703,
+       "high": 0.1285,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9572,
+       "low": 0.9312,
+       "high": 0.9786,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": -0.009,
+       "low": -0.0362,
+       "high": 0.0212,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0599,
+       "low": 0.0323,
+       "high": 0.0857,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0214,
+       "low": -0.0205,
+       "high": 0.0618,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1897,
+       "low": 0.1653,
+       "high": 0.2158,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.404,
+       "low": -0.4456,
+       "high": -0.3627,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.0401,
+       "low": -0.0668,
+       "high": -0.0174,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.95,
+       "low": 0.8718,
+       "high": 1.0,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.8929,
+       "low": 0.7857,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.9118,
+       "low": 0.8526,
+       "high": 0.9633,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.8356,
+       "low": 0.7467,
+       "high": 0.9178,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9192,
+       "low": 0.8835,
+       "high": 0.9558,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 0.9722,
+       "low": 0.9091,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 0.95,
+       "low": 0.8833,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 0.975,
+       "low": 0.9189,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9545,
+       "low": 0.9227,
+       "high": 0.9814,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.8206,
+       "low": 0.7952,
+       "high": 0.8456,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.1799,
+       "low": 0.1448,
+       "high": 0.2176,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.8212,
+       "low": 0.7848,
+       "high": 0.8562,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0151,
+       "low": -0.016,
+       "high": 0.0456,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0865,
+       "low": 0.0489,
+       "high": 0.125,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.1258,
+       "low": 0.0752,
+       "high": 0.1765,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1427,
+       "low": 0.1073,
+       "high": 0.1784,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.1731,
+       "low": -0.2268,
+       "high": -0.1195,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.1091,
+       "low": 0.0538,
+       "high": 0.1647,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9556,
+       "low": 0.9,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 0.8333,
+       "low": 0.5714,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 0.9524,
+       "low": 0.8571,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.8233,
+       "low": 0.7721,
+       "high": 0.8744,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.6757,
+       "low": 0.5856,
+       "high": 0.757,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.8377,
+       "low": 0.7863,
+       "high": 0.8864,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.7212,
+       "low": 0.6463,
+       "high": 0.7907,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.8466,
+       "low": 0.813,
+       "high": 0.8787,
+       "n": 528
+      }
+     }
+    }
+   },
+   "minicheck-t5, then the original": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9406,
+       "low": 0.9151,
+       "high": 0.963,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0399,
+       "low": 0.0222,
+       "high": 0.0579,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9439,
+       "low": 0.9138,
+       "high": 0.9708,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0039,
+       "low": 0.0,
+       "high": 0.0108,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.008,
+       "low": 0.0,
+       "high": 0.0222,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.2026,
+       "low": 0.17,
+       "high": 0.2355,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.4638,
+       "low": -0.4988,
+       "high": -0.4305,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.0535,
+       "low": -0.0842,
+       "high": -0.0259,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.875,
+       "low": 0.7692,
+       "high": 0.9744,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.9643,
+       "low": 0.88,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.9118,
+       "low": 0.8529,
+       "high": 0.9608,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.8767,
+       "low": 0.8,
+       "high": 0.9452,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9697,
+       "low": 0.9395,
+       "high": 0.9907,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 0.9444,
+       "low": 0.8718,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 0.9667,
+       "low": 0.9091,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 0.925,
+       "low": 0.8378,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9545,
+       "low": 0.9256,
+       "high": 0.9834,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.8228,
+       "low": 0.7983,
+       "high": 0.8472,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0975,
+       "low": 0.0747,
+       "high": 0.1233,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.7364,
+       "low": 0.6938,
+       "high": 0.7783,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0173,
+       "low": 0.0092,
+       "high": 0.0262,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0041,
+       "low": 0.0,
+       "high": 0.0095,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0409,
+       "low": 0.024,
+       "high": 0.0595,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1448,
+       "low": 0.1114,
+       "high": 0.1788,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2555,
+       "low": -0.3038,
+       "high": -0.2075,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0242,
+       "low": -0.0319,
+       "high": 0.0809,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9778,
+       "low": 0.9302,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 0.6667,
+       "low": 0.5,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 0.9524,
+       "low": 0.8571,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.8372,
+       "low": 0.786,
+       "high": 0.8837,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.6667,
+       "low": 0.5766,
+       "high": 0.7568,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.9434,
+       "low": 0.9094,
+       "high": 0.973,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.8909,
+       "low": 0.8391,
+       "high": 0.9368,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.7424,
+       "low": 0.6986,
+       "high": 0.7853,
+       "n": 528
+      }
+     }
+    }
+   },
+   "minicheck-deberta": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9368,
+       "low": 0.9197,
+       "high": 0.9517,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0923,
+       "low": 0.0659,
+       "high": 0.1213,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9679,
+       "low": 0.9477,
+       "high": 0.985,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0,
+       "low": -0.0284,
+       "high": 0.0291,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0524,
+       "low": 0.0234,
+       "high": 0.0844,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0321,
+       "low": -0.0029,
+       "high": 0.0682,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1987,
+       "low": 0.1765,
+       "high": 0.2222,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.4115,
+       "low": -0.4478,
+       "high": -0.3753,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.0294,
+       "low": -0.0501,
+       "high": -0.0117,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.925,
+       "low": 0.8332,
+       "high": 1.0,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.9286,
+       "low": 0.8,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.8725,
+       "low": 0.8,
+       "high": 0.9358,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.8082,
+       "low": 0.7183,
+       "high": 0.8904,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9596,
+       "low": 0.9323,
+       "high": 0.9848,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 0.9333,
+       "low": 0.8615,
+       "high": 0.9846,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9747,
+       "low": 0.9495,
+       "high": 0.9949,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.7918,
+       "low": 0.7639,
+       "high": 0.819,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.1003,
+       "low": 0.0744,
+       "high": 0.129,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.6727,
+       "low": 0.6287,
+       "high": 0.7177,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": -0.0137,
+       "low": -0.0421,
+       "high": 0.015,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0069,
+       "low": -0.0231,
+       "high": 0.0363,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": -0.0227,
+       "low": -0.076,
+       "high": 0.03,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1138,
+       "low": 0.0754,
+       "high": 0.1526,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2527,
+       "low": -0.3047,
+       "high": -0.2021,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": -0.0394,
+       "low": -0.0978,
+       "high": 0.0178,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 0.8095,
+       "low": 0.619,
+       "high": 0.9524,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.9488,
+       "low": 0.9163,
+       "high": 0.9767,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.3874,
+       "low": 0.2973,
+       "high": 0.4775,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.8755,
+       "low": 0.8297,
+       "high": 0.9176,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.8303,
+       "low": 0.7647,
+       "high": 0.8902,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.7273,
+       "low": 0.684,
+       "high": 0.7688,
+       "n": 528
+      }
+     }
+    }
+   },
+   "minicheck-deberta, then the original": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9368,
+       "low": 0.9097,
+       "high": 0.9602,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0399,
+       "low": 0.0222,
+       "high": 0.0579,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9358,
+       "low": 0.9029,
+       "high": 0.9651,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1987,
+       "low": 0.1651,
+       "high": 0.2323,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.4638,
+       "low": -0.4988,
+       "high": -0.4305,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.0615,
+       "low": -0.0949,
+       "high": -0.0319,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.875,
+       "low": 0.7692,
+       "high": 0.9744,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.9643,
+       "low": 0.88,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.9118,
+       "low": 0.8529,
+       "high": 0.9608,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.8767,
+       "low": 0.8,
+       "high": 0.9452,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9697,
+       "low": 0.9395,
+       "high": 0.9907,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 0.9167,
+       "low": 0.8333,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 0.95,
+       "low": 0.8909,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 0.925,
+       "low": 0.8378,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9495,
+       "low": 0.9192,
+       "high": 0.9779,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.817,
+       "low": 0.792,
+       "high": 0.8422,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0962,
+       "low": 0.0731,
+       "high": 0.1221,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.7227,
+       "low": 0.6804,
+       "high": 0.7642,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0115,
+       "low": 0.0049,
+       "high": 0.019,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0027,
+       "low": 0.0,
+       "high": 0.007,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0273,
+       "low": 0.0139,
+       "high": 0.0418,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.139,
+       "low": 0.1051,
+       "high": 0.1746,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2569,
+       "low": -0.3052,
+       "high": -0.2091,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0106,
+       "low": -0.0444,
+       "high": 0.0662,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9778,
+       "low": 0.9302,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 0.6667,
+       "low": 0.5,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 0.9524,
+       "low": 0.8571,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.8419,
+       "low": 0.7907,
+       "high": 0.8884,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.6577,
+       "low": 0.5676,
+       "high": 0.7477,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.9396,
+       "low": 0.9051,
+       "high": 0.9699,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.897,
+       "low": 0.8466,
+       "high": 0.9416,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.7273,
+       "low": 0.6851,
+       "high": 0.77,
+       "n": 528
+      }
+     }
+    }
+   },
+   "factcg": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9277,
+       "low": 0.9096,
+       "high": 0.9455,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.1247,
+       "low": 0.0924,
+       "high": 0.1574,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.984,
+       "low": 0.9703,
+       "high": 0.995,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": -0.009,
+       "low": -0.038,
+       "high": 0.0223,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0848,
+       "low": 0.0514,
+       "high": 0.1183,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0481,
+       "low": 0.0149,
+       "high": 0.0828,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1897,
+       "low": 0.1663,
+       "high": 0.2159,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.3791,
+       "low": -0.4217,
+       "high": -0.3391,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.0134,
+       "low": -0.0289,
+       "high": 0.0,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.925,
+       "low": 0.8293,
+       "high": 1.0,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.9286,
+       "low": 0.8214,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.8431,
+       "low": 0.7647,
+       "high": 0.9118,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.7945,
+       "low": 0.6986,
+       "high": 0.88,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9141,
+       "low": 0.8737,
+       "high": 0.9558,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 0.9722,
+       "low": 0.9091,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 0.975,
+       "low": 0.9189,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9949,
+       "low": 0.9834,
+       "high": 1.0,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.8329,
+       "low": 0.8076,
+       "high": 0.8576,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0975,
+       "low": 0.0722,
+       "high": 0.1257,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.7561,
+       "low": 0.7136,
+       "high": 0.7966,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0274,
+       "low": -0.0007,
+       "high": 0.0556,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0041,
+       "low": -0.0249,
+       "high": 0.0334,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0606,
+       "low": 0.0104,
+       "high": 0.1098,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1549,
+       "low": 0.1188,
+       "high": 0.1913,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2555,
+       "low": -0.3082,
+       "high": -0.2039,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0439,
+       "low": -0.0134,
+       "high": 0.0999,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9778,
+       "low": 0.9302,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 0.9524,
+       "low": 0.8571,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.9256,
+       "low": 0.8884,
+       "high": 0.9581,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.5315,
+       "low": 0.4414,
+       "high": 0.6216,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.8943,
+       "low": 0.8526,
+       "high": 0.9328,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.8485,
+       "low": 0.7892,
+       "high": 0.9038,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.7955,
+       "low": 0.7564,
+       "high": 0.8324,
+       "n": 528
+      }
+     }
+    }
+   },
+   "factcg, then the original": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9561,
+       "low": 0.9384,
+       "high": 0.9718,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0424,
+       "low": 0.0232,
+       "high": 0.0611,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9786,
+       "low": 0.9576,
+       "high": 0.9946,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0194,
+       "low": 0.0084,
+       "high": 0.0319,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0025,
+       "low": 0.0,
+       "high": 0.0067,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0428,
+       "low": 0.0183,
+       "high": 0.069,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.2181,
+       "low": 0.1921,
+       "high": 0.2462,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.4613,
+       "low": -0.4987,
+       "high": -0.4258,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.0187,
+       "low": -0.0408,
+       "high": -0.0024,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.9,
+       "low": 0.7949,
+       "high": 0.9756,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.9643,
+       "low": 0.88,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.9118,
+       "low": 0.8529,
+       "high": 0.9608,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.863,
+       "low": 0.7746,
+       "high": 0.9437,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9697,
+       "low": 0.9395,
+       "high": 0.9907,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 0.9722,
+       "low": 0.9091,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 0.9833,
+       "low": 0.9455,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9899,
+       "low": 0.9724,
+       "high": 1.0,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.8285,
+       "low": 0.805,
+       "high": 0.8522,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0962,
+       "low": 0.0731,
+       "high": 0.1222,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.747,
+       "low": 0.707,
+       "high": 0.7864,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0231,
+       "low": 0.0138,
+       "high": 0.033,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0027,
+       "low": 0.0,
+       "high": 0.007,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0515,
+       "low": 0.033,
+       "high": 0.0714,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1506,
+       "low": 0.1174,
+       "high": 0.1847,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2569,
+       "low": -0.3051,
+       "high": -0.2091,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0348,
+       "low": -0.0211,
+       "high": 0.0896,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9778,
+       "low": 0.9302,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 0.6667,
+       "low": 0.5,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.8419,
+       "low": 0.7907,
+       "high": 0.8884,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.6667,
+       "low": 0.5766,
+       "high": 0.7568,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.9434,
+       "low": 0.9094,
+       "high": 0.973,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.8909,
+       "low": 0.8397,
+       "high": 0.9363,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.7538,
+       "low": 0.7108,
+       "high": 0.7945,
+       "n": 528
+      }
+     }
+    }
+   },
+   "hhem": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9252,
+       "low": 0.9077,
+       "high": 0.9414,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.1397,
+       "low": 0.1098,
+       "high": 0.1715,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9947,
+       "low": 0.9855,
+       "high": 1.0,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": -0.0116,
+       "low": -0.0412,
+       "high": 0.0191,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0998,
+       "low": 0.0693,
+       "high": 0.1333,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0588,
+       "low": 0.0273,
+       "high": 0.0927,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1871,
+       "low": 0.1653,
+       "high": 0.2104,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.3641,
+       "low": -0.401,
+       "high": -0.3287,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.0027,
+       "low": -0.0123,
+       "high": 0.0059,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.975,
+       "low": 0.9231,
+       "high": 1.0,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.8214,
+       "low": 0.6429,
+       "high": 0.96,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.7549,
+       "low": 0.6632,
+       "high": 0.8333,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.7123,
+       "low": 0.6056,
+       "high": 0.8169,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9747,
+       "low": 0.9545,
+       "high": 0.9945,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9949,
+       "low": 0.9834,
+       "high": 1.0,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.7896,
+       "low": 0.7611,
+       "high": 0.8172,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0975,
+       "low": 0.0736,
+       "high": 0.1243,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.6652,
+       "low": 0.6172,
+       "high": 0.711,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": -0.0159,
+       "low": -0.0471,
+       "high": 0.0149,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0041,
+       "low": -0.0275,
+       "high": 0.035,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": -0.0303,
+       "low": -0.0875,
+       "high": 0.0266,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1117,
+       "low": 0.0771,
+       "high": 0.1466,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2555,
+       "low": -0.3052,
+       "high": -0.2058,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": -0.047,
+       "low": -0.0994,
+       "high": 0.0049,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9556,
+       "low": 0.8936,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 0.9048,
+       "low": 0.7143,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.8884,
+       "low": 0.8419,
+       "high": 0.9256,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.5766,
+       "low": 0.4865,
+       "high": 0.6667,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.9321,
+       "low": 0.8993,
+       "high": 0.962,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.8424,
+       "low": 0.7836,
+       "high": 0.8976,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.6742,
+       "low": 0.6281,
+       "high": 0.7199,
+       "n": 528
+      }
+     }
+    }
+   },
+   "hhem, then the original": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9368,
+       "low": 0.9097,
+       "high": 0.9602,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0399,
+       "low": 0.0222,
+       "high": 0.0579,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9358,
+       "low": 0.9029,
+       "high": 0.9651,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1987,
+       "low": 0.1651,
+       "high": 0.2323,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.4638,
+       "low": -0.4988,
+       "high": -0.4305,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.0615,
+       "low": -0.0949,
+       "high": -0.0319,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.875,
+       "low": 0.7692,
+       "high": 0.9744,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.9643,
+       "low": 0.88,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.9118,
+       "low": 0.8529,
+       "high": 0.9608,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.8767,
+       "low": 0.8,
+       "high": 0.9452,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9697,
+       "low": 0.9395,
+       "high": 0.9907,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 0.9167,
+       "low": 0.8333,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 0.95,
+       "low": 0.8909,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 0.925,
+       "low": 0.8378,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9495,
+       "low": 0.9192,
+       "high": 0.9779,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.8055,
+       "low": 0.7788,
+       "high": 0.8324,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0934,
+       "low": 0.0709,
+       "high": 0.119,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.6955,
+       "low": 0.65,
+       "high": 0.7397,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1275,
+       "low": 0.0931,
+       "high": 0.1635,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2596,
+       "low": -0.3079,
+       "high": -0.2117,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": -0.0167,
+       "low": -0.0734,
+       "high": 0.0406,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9778,
+       "low": 0.9302,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 0.6667,
+       "low": 0.5,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 0.9524,
+       "low": 0.8571,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.8419,
+       "low": 0.7907,
+       "high": 0.8884,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.6577,
+       "low": 0.5676,
+       "high": 0.7477,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.9434,
+       "low": 0.9094,
+       "high": 0.973,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.903,
+       "low": 0.8529,
+       "high": 0.9464,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.6932,
+       "low": 0.6464,
+       "high": 0.7398,
+       "n": 528
+      }
+     }
+    }
+   },
+   "counts words": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.7381,
+       "low": 0.7147,
+       "high": 0.7593,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.5037,
+       "low": 0.4749,
+       "high": 0.534,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9973,
+       "low": 0.9912,
+       "high": 1.0,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": -0.1987,
+       "low": -0.2323,
+       "high": -0.1651,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.4638,
+       "low": 0.4305,
+       "high": 0.4988,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0615,
+       "low": 0.0319,
+       "high": 0.0949,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.1071,
+       "low": 0.0,
+       "high": 0.2143,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9899,
+       "low": 0.9724,
+       "high": 1.0,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 0.9722,
+       "low": 0.9091,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.678,
+       "low": 0.6464,
+       "high": 0.7082,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.353,
+       "low": 0.3076,
+       "high": 0.4017,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.7121,
+       "low": 0.6657,
+       "high": 0.7574,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": -0.1275,
+       "low": -0.1635,
+       "high": -0.0931,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.2596,
+       "low": 0.2117,
+       "high": 0.3079,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0167,
+       "low": -0.0406,
+       "high": 0.0734,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.8667,
+       "low": 0.7647,
+       "high": 0.9565,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 0.8333,
+       "low": 0.5714,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 0.6667,
+       "low": 0.5238,
+       "high": 0.8095,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.8438,
+       "low": 0.7188,
+       "high": 0.9688,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.5209,
+       "low": 0.4558,
+       "high": 0.5907,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.6757,
+       "low": 0.5856,
+       "high": 0.7658,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.7962,
+       "low": 0.7407,
+       "high": 0.8467,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.4667,
+       "low": 0.386,
+       "high": 0.5488,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.7216,
+       "low": 0.6747,
+       "high": 0.7668,
+       "n": 528
+      }
+     }
+    }
+   },
+   "counts words, then the original": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9368,
+       "low": 0.9097,
+       "high": 0.9602,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0399,
+       "low": 0.0222,
+       "high": 0.0579,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9358,
+       "low": 0.9029,
+       "high": 0.9651,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1987,
+       "low": 0.1651,
+       "high": 0.2323,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.4638,
+       "low": -0.4988,
+       "high": -0.4305,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.0615,
+       "low": -0.0949,
+       "high": -0.0319,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.875,
+       "low": 0.7692,
+       "high": 0.9744,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.9643,
+       "low": 0.88,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.9118,
+       "low": 0.8529,
+       "high": 0.9608,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.8767,
+       "low": 0.8,
+       "high": 0.9452,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9697,
+       "low": 0.9395,
+       "high": 0.9907,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 0.9167,
+       "low": 0.8333,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 0.95,
+       "low": 0.8909,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 0.925,
+       "low": 0.8378,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9495,
+       "low": 0.9192,
+       "high": 0.9779,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.8055,
+       "low": 0.7788,
+       "high": 0.8324,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0934,
+       "low": 0.0709,
+       "high": 0.119,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.6955,
+       "low": 0.65,
+       "high": 0.7397,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0,
+       "low": 0.0,
+       "high": 0.0,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1275,
+       "low": 0.0931,
+       "high": 0.1635,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2596,
+       "low": -0.3079,
+       "high": -0.2117,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": -0.0167,
+       "low": -0.0734,
+       "high": 0.0406,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9778,
+       "low": 0.9302,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 0.6667,
+       "low": 0.5,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 0.9524,
+       "low": 0.8571,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.8419,
+       "low": 0.7907,
+       "high": 0.8884,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.6577,
+       "low": 0.5676,
+       "high": 0.7477,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.9434,
+       "low": 0.9094,
+       "high": 0.973,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.903,
+       "low": 0.8529,
+       "high": 0.9464,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.6932,
+       "low": 0.6464,
+       "high": 0.7398,
+       "n": 528
+      }
+     }
+    }
+   },
+   "as the app runs it": {
+    "certain": {
+     "alone": {
+      "right": {
+       "value": 0.9613,
+       "low": 0.9454,
+       "high": 0.9761,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0424,
+       "low": 0.0243,
+       "high": 0.061,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.9893,
+       "low": 0.9779,
+       "high": 1.0,
+       "n": 374
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.0245,
+       "low": 0.0116,
+       "high": 0.0398,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": 0.0025,
+       "low": 0.0,
+       "high": 0.0082,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": 0.0535,
+       "low": 0.0269,
+       "high": 0.0848,
+       "n": 374
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.2232,
+       "low": 0.1971,
+       "high": 0.2516,
+       "n": 775
+      },
+      "lets_false_through": {
+       "value": -0.4613,
+       "low": -0.4974,
+       "high": -0.4272,
+       "n": 401
+      },
+      "accepts_true": {
+       "value": -0.008,
+       "low": -0.0205,
+       "high": 0.0054,
+       "n": 374
+      }
+     },
+     "right_by_kind": {
+      "fragment (yes)": {
+       "value": 0.95,
+       "low": 0.8718,
+       "high": 1.0,
+       "n": 40
+      },
+      "name swapped (no)": {
+       "value": 0.9643,
+       "low": 0.88,
+       "high": 1.0,
+       "n": 28
+      },
+      "negated (no)": {
+       "value": 0.9118,
+       "low": 0.8529,
+       "high": 0.9608,
+       "n": 102
+      },
+      "number changed (no)": {
+       "value": 0.863,
+       "low": 0.7808,
+       "high": 0.9315,
+       "n": 73
+      },
+      "other passage (no)": {
+       "value": 0.9697,
+       "low": 0.9395,
+       "high": 0.9907,
+       "n": 198
+      },
+      "reported (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 36
+      },
+      "trimmed (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 60
+      },
+      "two sentences (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 40
+      },
+      "verbatim (yes)": {
+       "value": 0.9899,
+       "low": 0.9741,
+       "high": 1.0,
+       "n": 198
+      }
+     }
+    },
+    "people": {
+     "alone": {
+      "right": {
+       "value": 0.8235,
+       "low": 0.7982,
+       "high": 0.8487,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0989,
+       "low": 0.0758,
+       "high": 0.125,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.7394,
+       "low": 0.6969,
+       "high": 0.7812,
+       "n": 660
+      }
+     },
+     "to_the_original": {
+      "right": {
+       "value": 0.018,
+       "low": 0.0094,
+       "high": 0.0277,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": 0.0055,
+       "low": 0.0013,
+       "high": 0.0114,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0439,
+       "low": 0.0271,
+       "high": 0.0629,
+       "n": 660
+      }
+     },
+     "to_counting_words": {
+      "right": {
+       "value": 0.1455,
+       "low": 0.1121,
+       "high": 0.1805,
+       "n": 1388
+      },
+      "lets_false_through": {
+       "value": -0.2541,
+       "low": -0.3021,
+       "high": -0.2061,
+       "n": 728
+      },
+      "accepts_true": {
+       "value": 0.0273,
+       "low": -0.0273,
+       "high": 0.0817,
+       "n": 660
+      }
+     },
+     "right_by_kind": {
+      "answer (no)": {
+       "value": 0.9778,
+       "low": 0.9302,
+       "high": 1.0,
+       "n": 45
+      },
+      "answer (partial)": {
+       "value": 0.6667,
+       "low": 0.5,
+       "high": 1.0,
+       "n": 6
+      },
+      "answer (yes)": {
+       "value": 1.0,
+       "low": 1.0,
+       "high": 1.0,
+       "n": 21
+      },
+      "claim (no)": {
+       "value": 0.9688,
+       "low": 0.9062,
+       "high": 1.0,
+       "n": 32
+      },
+      "claim (partial)": {
+       "value": 0.8372,
+       "low": 0.786,
+       "high": 0.8837,
+       "n": 215
+      },
+      "claim (yes)": {
+       "value": 0.6937,
+       "low": 0.6036,
+       "high": 0.7748,
+       "n": 111
+      },
+      "part of a claim (no)": {
+       "value": 0.9396,
+       "low": 0.9051,
+       "high": 0.9696,
+       "n": 265
+      },
+      "part of a claim (partial)": {
+       "value": 0.8909,
+       "low": 0.8408,
+       "high": 0.9367,
+       "n": 165
+      },
+      "part of a claim (yes)": {
+       "value": 0.7386,
+       "low": 0.6947,
+       "high": 0.7815,
+       "n": 528
+      }
+     }
+    }
+   }
+  }
+ }
+}

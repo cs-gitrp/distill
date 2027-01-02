@@ -21,9 +21,10 @@ export function Header() {
   return (
     <header className="head">
       <div className="wrap">
-        <Link href="/" className="mark">
-          distill
-        </Link>
+        <div className="plate" data-plate>
+          <Link href="/" className="mark">distill</Link>
+        </div>
+        <div className="plate" data-plate>
         <nav aria-label="Pages">
           {PAGES.map(([href, name]) => (
             <Link key={href} href={href} aria-current={at === href || at === href.slice(0, -1) ? "page" : undefined}>
@@ -42,6 +43,7 @@ export function Header() {
               <path d="M10.500 2.500a8 8 0 0 1 0 16Z" fill="currentColor" stroke="none" />
             </svg>
           </button>
+        </div>
         </div>
       </div>
     </header>

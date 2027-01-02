@@ -3,15 +3,18 @@
 The judge reads every task and people a few. Where both looked, one sees by how much the judge is off, and that is taken
 off what it says about the rest (prediction-powered inference, https://arxiv.org/abs/2301.09633). How much the judge
 counts is worked out from how well it agrees (PPI++, https://arxiv.org/abs/2311.01453): one that agrees with nobody
-counts for nothing, and what is left is the labels alone. So a bad judge costs precision and never the truth. That holds
-for any judge, but only for labels drawn at random (`labels.Draw`).
+counts for nothing, and what is left is the labels alone. So a bad judge costs precision and not the truth, on two
+conditions. The labels are drawn at random (`labels.Draw`). And they had no part in choosing the judge or its prompt: a
+judge that was let in because it agrees with these very labels makes more mistakes on the next answers, and nothing
+takes those off. Such labels are refused.
 
 The papers' interval is made for many independent labels. Ours differs in three things, compared in ADR-0020:
 
 - **Whole conversations.** Tasks of one conversation succeed and fail together, so their errors are added up before
   they are squared, over what people labelled and what only the judge read.
 - **What hasn't been seen yet.** Fifty good answers in a row don't prove there are no bad ones. One made-up item of each
-  kind is counted in, as Agresti and Coull do for a share and `decide.py` for a difference.
+  kind is counted in, as Agresti and Coull do for a share and `decide.py` for a difference. What is missing may be a
+  whole conversation that went wrong, so where many labels come from one, that item weighs more (`heavy`).
 - **Few failures.** Where they are rare, the estimate errs further to one side, and how far it errs is itself hardly
   known. So the end on that side moves out (Johnson 1978), and the interval is as wide as the few conversations that
   hold the failures allow (Satterthwaite's degrees of freedom).
@@ -34,7 +37,7 @@ Codes = NDArray[np.intp]
 
 Z = 1.959964
 POWER = 0.8416  # added to Z: the interval ends inside the margin in 80% of tries
-LEAST_CONVERSATIONS = 10  # with labels in fewer, nobody can say how much conversations differ
+LEAST_CONVERSATIONS = 20  # with labels in fewer, nobody can say how much conversations differ
 # made-up items, as (what people say, what the judge says)
 A_RATE = ((0.0, 0.0), (0.0, 1.0), (1.0, 0.0), (1.0, 1.0))
 A_DIFFERENCE = ((-1.0, 0.0), (1.0, 0.0))
@@ -51,6 +54,28 @@ class Estimate:
 
 
 @dataclass(frozen=True, slots=True)
+class Spread:
+    """What an interval's width is made of, to foresee it for another number of labels."""
+
+    labels: int
+    together: float  # labels in a typical conversation
+    of_labels: float  # variance: half as much with twice the labels
+    made_up: float  # a quarter, if they all come from other conversations
+    fixed: float  # what conversations share, and what only the judge read: labels don't help
+    freedom: float
+
+    def reach(self, labels: int) -> float:
+        """How far below the truth the lower end is at most, in 4 of 5 tries."""
+        more = labels / self.labels
+        crowded = (1 + (self.together - 1) * more) / self.together  # more of them come from the same conversations
+        error = math.sqrt(self.of_labels / more + self.made_up * crowded / more**2 + self.fixed)
+        return (_t(self.freedom * more / crowded) + POWER) * error
+
+    def labels_for(self, margin: float, tasks: int) -> int | None:
+        return next((n for n in range(LEAST_CONVERSATIONS, tasks + 1) if self.reach(n) <= margin), None)
+
+
+@dataclass(frozen=True, slots=True)
 class Corrected:
     """A rate, or the new model's rate minus the current one's."""
 
@@ -61,18 +86,16 @@ class Corrected:
     differ: float  # share of the labelled tasks where people told the two models apart (one model: where it failed)
     unclear: int  # answers people couldn't settle: the interval holds whatever they are
     judge_cant_tell: int
-    _parts: tuple[float, float] = (0.0, 0.0)  # variance from the labels, and from the tasks only the judge read
+    _spread: Spread
 
     def as_difference(self) -> Difference:
         """For `decide`, whose margin and least number of tasks go for a judged slice too."""
         return Difference(self.best.n, self.best.mean, self.best.low, self.best.high, self.differ)
 
     def labels_for(self, margin: float) -> int | None:
-        """About how many labels it takes to show, in 4 of 5 tries, that two equal models are within the margin. None:
-        labels alone won't do, there are too few tasks."""
-        labels, tasks = self._parts
-        room = (margin / (Z + POWER)) ** 2 - tasks
-        return math.ceil(self.people.n * labels / room) if room > 0 else None
+        """About how many labels it takes to show, in 4 of 5 tries, that two equal models are within the margin (or, for
+        a rate, that it is at most so much lower). None: labelling the whole list wouldn't do, it takes more tasks."""
+        return self._spread.labels_for(margin, self.best.n)
 
 
 def rate(draw: Draw, people: Standing, judge: Mapping[str, str], worth: Mapping[str, float]) -> Corrected:
@@ -97,7 +120,9 @@ def _corrected(
         raise Refused(f"this needs {answers} answer{'s' * (answers > 1)} to every task")
     ids = [a for t in draw.listed for a in t.answers]
     if people.open:
-        raise Refused(f"{len(people.open)} of the {len(draw.items)} drawn answers have no label yet")
+        raise Refused(f"{len(people.open)} of the {len(draw.items)} drawn answers still need a label")
+    if used := people.compared + people.quoted:
+        raise Refused(f"{used} answers in the list helped to choose a judge or its prompt: draw without them")
     if set(draw.items) != {*people.settled, *people.unclear}:
         raise Refused("these labels belong to another draw")
     if missing := sum(i not in judge for i in ids):
@@ -124,7 +149,7 @@ def _corrected(
         float((scores(people.settled, ends[0])[drawn] != (1.0 if answers == 1 else 0.0)).mean()),
         len(people.unclear),
         sum(judge[i] == CANT_TELL for i in ids),
-        found[0].parts,
+        found[0].spread,
     )
 
 
@@ -138,6 +163,19 @@ def codes(names: Sequence[Hashable]) -> Codes:
     return np.array([seen.setdefault(n, len(seen)) for n in names], dtype=np.intp)
 
 
+def counts_for(talks: Codes) -> float:
+    """So many conversations of one size would tell as much as these (Kish's effective number). Where one long run holds
+    most of the tasks, all the others hardly count."""
+    sizes = np.bincount(talks).astype(np.float64)
+    return float(sizes.sum() ** 2 / (sizes**2).sum()) if len(talks) else 0.0
+
+
+def heavy(talks: Codes) -> float:
+    """What one made-up item weighs: the square root of the labels in a typical conversation. That is halfway between a
+    single task that goes wrong and a conversation in which all of them do."""
+    return math.sqrt(len(talks) / counts_for(talks))
+
+
 def sampled(draw: Draw, values: Mapping[str, float], made_up: Sequence[tuple[float, float]] = A_RATE) -> Estimate:
     """The mean over all listed answers of something known for the drawn ones."""
     listed = [(a, t) for t in draw.listed for a in t.answers]
@@ -149,18 +187,20 @@ def sampled(draw: Draw, values: Mapping[str, float], made_up: Sequence[tuple[flo
 
 def mean_95(
     values: Sequence[float], conversations: Sequence[Hashable], made_up: Sequence[tuple[float, float]] = A_RATE
-) -> Estimate:
-    """The mean of a sample and its interval, without a judge."""
-    y = np.asarray(values, dtype=np.float64)
+) -> Estimate | None:
+    """The mean of a sample and its interval, without a judge. None: too few conversations to say how sure it is."""
+    y, talks = np.asarray(values, dtype=np.float64), codes(conversations)
+    if counts_for(talks) < LEAST_CONVERSATIONS:
+        return None
     everything, one_kind = np.ones(len(y), dtype=bool), np.zeros(len(y), dtype=np.intp)
-    return estimate(y, np.zeros(len(y)), everything, codes(conversations), one_kind, made_up, 0.0).of
+    return estimate(y, np.zeros(len(y)), everything, talks, one_kind, made_up, 0.0).of
 
 
 @dataclass(frozen=True, slots=True)
 class Found:
     of: Estimate
     trust: float
-    parts: tuple[float, float]
+    spread: Spread
 
 
 def estimate(
@@ -176,8 +216,8 @@ def estimate(
     earns. It is worked out from the labels as they are; the made-up items only count in the interval."""
     y, f, rest = people[drawn], judge[drawn], ~drawn
     k, n_talks = int(kinds.max()) + 1, len(np.unique(talks[drawn]))
-    if n_talks < LEAST_CONVERSATIONS:
-        raise Refused(f"the labels come from {n_talks} conversations: it takes at least {LEAST_CONVERSATIONS}")
+    if (told := counts_for(talks[drawn])) < LEAST_CONVERSATIONS:
+        raise Refused(f"the labels count for {int(told)} conversations: it takes {LEAST_CONVERSATIONS}")
     mine, others = kinds[drawn], kinds[rest]
     n = np.bincount(mine, minlength=k).astype(np.float64)
     left = np.bincount(others, minlength=k).astype(np.float64)
@@ -200,27 +240,26 @@ def estimate(
 
     off = y - counts[mine] * f
     added = np.array([a - counts * b for a, b in made_up])  # one row per made-up item, one column per kind
-    part = n / n.sum()  # each kind gets its share of them
-    more = n + len(made_up) * part
-    centre = (np.bincount(mine, off, minlength=k) + (added * part).sum(axis=0)) / more
+    part, weight = n / n.sum(), heavy(talks[drawn])  # each kind gets its share of them
+    more = n + len(made_up) * weight * part
+    centre = (np.bincount(mine, off, minlength=k) + weight * (added * part).sum(axis=0)) / more
     unseen = mean(judge[rest], others, left)
 
     pull = np.zeros(len(judge))
     pull[drawn] = (share / more)[mine] * (off - centre[mine])
-    from_people = np.bincount(talks, pull)
+    of_labels = float((pull**2).sum())  # only the labelled ones are in it yet
     pull[rest] = (share * counts / np.maximum(left, 1))[others] * (judge[rest] - unseen[others])
     talk = np.bincount(talks, pull)
-    from_made_up = (share / more) * (added - centre)
+    from_made_up = weight * (share / more) * (added - centre)
     made = part * from_made_up**2
     groups = int(talks.max()) + 1
     square = float((talk**2).sum() + made.sum())
     variance = square + float((talk**2).sum()) / (groups - 1)
-    of_labels = float((from_people**2).sum()) * groups / (groups - 1) + float(made.sum())
 
     # A few conversations with failures in them say little about how much conversations differ, however many went well
     wobble = float((talk**4).sum() + (part * from_made_up**4).sum()) - square**2 / (groups + len(made_up))
     freedom = min(n_talks - k, 2 * square**2 / wobble) if wobble > 0 else n_talks - k
-    error, reach = math.sqrt(variance), _t(max(5.0, freedom))
+    error, reach = math.sqrt(variance), _t(freedom)
     lopsided = float((talk**3).sum() + (part * from_made_up**3).sum()) / error**3 if error else 0.0
     shift = lopsided * (2 * Z**2 + 1) / 6
     middle = float((share * (centre + counts * unseen)).sum())
@@ -229,11 +268,15 @@ def estimate(
     least, most = min(a for a, _ in made_up), max(a for a, _ in made_up)  # nothing is outside these
     value, low, high = (min(most, max(least, v)) for v in (value, low, high))
     of = Estimate(value, low, high, int(n.sum()))
-    return Found(of, trust, (of_labels, max(0.0, variance - of_labels)))
+    unseen_yet = float(made.sum())
+    fixed = max(0.0, variance - of_labels - unseen_yet)
+    return Found(of, trust, Spread(int(n.sum()), weight**2, of_labels, unseen_yet, fixed, freedom))
 
 
 def _t(freedom: float) -> float:
-    """The 97.5% point of Student's t (Cornish and Fisher's series; right to 0.01 from 5 degrees of freedom on)."""
+    """The 97.5% point of Student's t (Cornish and Fisher's series; right to 0.01 from 5 degrees of freedom on, so never
+    taken for fewer)."""
+    freedom = max(5.0, freedom)
     first = (Z**3 + Z) / 4
     second = (5 * Z**5 + 16 * Z**3 + 3 * Z) / 96
     third = (3 * Z**7 + 19 * Z**5 + 17 * Z**3 - 15 * Z) / 384

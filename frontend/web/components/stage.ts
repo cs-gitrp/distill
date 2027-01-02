@@ -1,34 +1,65 @@
 /** Moves the two creatures through the chapters of a page. Scrolling sets where they should be; springs, blinks and
  *  falling questions are added on top. */
-import { ball, Creature, painter, rgb, type Draw, type Pointer, type Rgb } from "@/lib/beads";
+import { ball, Creature, girth, painter, rgb, type Draw, type Pointer, type Rgb, type Thing } from "@/lib/beads";
+import { plain } from "@/lib/flat";
+import { Room, touches, type Box } from "@/lib/room";
 
-/** Millions of parameters: openai/gpt-oss-20b and Qwen/Qwen3.5-2B, from their files on Hugging Face. */
+/** Millions of parameters: openai/gpt-oss-20b and Qwen/Qwen3.5-0.8B, the one that sits the exam (ADR-0025), from their
+ *  files on Hugging Face. */
 export const BIG = 20_915;
-export const SMALL = 2_274;
+export const SMALL = 873;
 /** One bead has one size, so the small one's radius follows from the big one's. */
 export const SCALE = Math.sqrt(BIG / SMALL);
 
-/** Where somebody is and how they look. `up` is where the eyes sit: 1 is the top of the head, -1 the chin. */
-export type Who = { x: number; y: number; r: number; lid: number; tilt: number; pitch: number; up: number; eye: number; gap: number; roll: number };
-export type Pose = { big: Who; small: Who };
+/** Where somebody is and how they look. `up` is where the eyes sit: 1 is the top of the head, -1 the chin. `turn` is where
+ *  the face points, below zero to the left. `air` is 1 for somebody who doesn't stand on the ground. */
+export type Who = { x: number; y: number; r: number; lid: number; tilt: number; pitch: number; up: number; eye: number; gap: number; roll: number; turn: number; air: number };
+/** `nearer` is set where the giant stands in front of the small one; `roof` is something overhead that a jump stops at. */
+export type Pose = { big: Who; small: Who; nearer?: boolean; roof?: number };
+/** From one pose to another, `t` of the way. */
+export const between = (a: Pose, b: Pose, t: number): Pose => (t <= 0 ? a : t >= 1 ? b : { big: blend(a.big, b.big, t), small: blend(a.small, b.small, t), nearer: t < 0.5 ? a.nearer : b.nearer });
 /** Fills in what a pose leaves out: how each of the two looks when nothing is said about it. */
-export const big = (x: number, y: number, r: number, more: Partial<Who> = {}): Who => ({ x, y, r, lid: 0.25, tilt: -0.1, pitch: 0, up: 0.62, eye: 0.13, gap: 0.2, roll: 0, ...more });
-export const small = (x: number, y: number, r: number, more: Partial<Who> = {}): Who => ({ x, y, r, lid: 0.02, tilt: 0.05, pitch: 0, up: 0.34, eye: 0.21, gap: 0.27, roll: 0, ...more });
+export const big = (x: number, y: number, r: number, more: Partial<Who> = {}): Who => ({ x, y, r, lid: 0.25, tilt: -0.1, pitch: 0, up: 0.62, eye: 0.13, gap: 0.2, roll: 0, turn: 0, air: 0, ...more });
+export const small = (x: number, y: number, r: number, more: Partial<Who> = {}): Who => ({ x, y, r, lid: 0.02, tilt: 0.05, pitch: 0, up: 0.36, eye: 0.225, gap: 0.29, roll: 0, turn: 0, air: 0, ...more });
 
-/** Phones, and tablets held upright: the same rule as in the style sheets. */
-export const upright = (W: number, H: number) => (W < 820 && !low(W, H)) || H > W;
-/** A phone on its side, a page zoomed to 200%. There the words have the left half and the two the right one. */
-export const low = (W: number, H: number) => H <= 560 && W >= 640;
-/** The right half of such a window: how large the giant can be with the small one standing whole beside or under it. */
-export function right(W: number, H: number) {
+/** The right half of a low window: how large the giant can be with the small one standing whole beside or under it. */
+export function right({ W, H }: Room) {
   const r = Math.min(W * 0.3, H * 0.85);
   const you = r / SCALE;
   return { r, you, x: W - r * 0.52, me: W * 0.52 + you, floor: H - you * 0.86 };
 }
 
-/** What a page brings: where the two stand in each of its chapters, and the colour of the ground there. */
-export type Play<C extends string> = { pose: (chapter: C, W: number, H: number) => Pose; ground: Record<"light" | "dark", Record<C, string>> };
+/** Both in the right half of a low window, whole. */
+export function halves(m: Room, lid = 0.2, mine = 0): Pose {
+  const s = right(m);
+  return { big: big(s.x, m.H * 0.36 + s.r, s.r, { lid, tilt: lid === 1 ? 0 : -0.12 }), small: small(s.me, s.floor, s.you, { lid: mine }) };
+}
+/** Where somebody's eyes are, with a little air around them. */
+export function eyes(b: Who): Box {
+  const aside = Math.sin(b.turn) * Math.sqrt(1 - b.up * b.up) * 0.86;
+  const [mid, wide, y] = [b.x + b.r * aside, b.r * (b.gap * Math.cos(b.turn) + b.eye * 1.2), b.y - b.r * b.up];
+  return { left: mid - wide, right: mid + wide, top: y - b.r * b.eye * 1.2, bottom: y + b.r * b.eye * 1.2 };
+}
+/** Nobody stands in front of the giant's eyes: it steps aside, to the left (-1) or the right (1), and where that isn't
+ *  enough or would bring it to the words, the small one does, if it `may`. */
+export function faces(m: Room, p: Pose, way: 1 | -1, may = true): Pose {
+  let { big: him, small: me } = p;
+  const step = m.W * 0.004;
+  for (let i = 0; i < 120 && touches(me, eyes(him)); i++) {
+    const e = eyes(him);
+    const aside = { ...him, x: him.x + way * step };
+    const free = m.words.every((w) => !touches(aside, w) || touches(him, w));
+    if (free && (way > 0 ? e.right < m.W * 0.985 : e.left > m.W * 0.02)) him = aside;
+    else if (may && !m.words.some((w) => touches({ ...me, x: me.x - way * step }, w, 10)) && me.x - me.r > 0 && me.x + me.r < m.W) me = { ...me, x: me.x - way * step };
+    else break;
+  }
+  return { ...p, big: him, small: me };
+}
 
+/** What a page brings: where the two stand in each of its chapters, in the room its words leave, and the colour of the ground there. */
+export type Play<C extends string> = { pose: (chapter: C, room: Room, act: number) => Pose; ground: Record<"light" | "dark", Record<C, string>> };
+
+const GRAVITY = 3400; // px/s²
 const mix = (a: number, b: number, t: number) => a + (b - a) * t;
 const ease = (t: number) => t * t * (3 - 2 * t);
 const blend = (a: Who, b: Who, t: number): Who =>
@@ -54,6 +85,10 @@ export class Actor {
   shut = 0;
   /** Added to the pose: a mood set by the page. */
   mood = { lid: 0, tilt: 0, dizzy: 0 };
+  /** Seconds left of being happy: the lower lids go up. */
+  glad = 0;
+  /** How high it can jump from where it stands before it meets a word, in px. The stage keeps this up to date. */
+  room = 400;
   /** How much of the job it knows; the colour follows. */
   learnt = 1;
   /** Steps aside from its place, in px: set by the game, or when it is sent off. */
@@ -62,16 +97,22 @@ export class Actor {
   no = 0;
   constructor(readonly body: Creature) {}
 
-  jump(speed: number) {
-    if (this.hop > 0) return;
-    this.rise = speed;
+  /** Jumps this many times its own radius high, or as high as there is room for. Answers how long it takes, in seconds. */
+  jump(high: number): number {
+    return this.leap(Math.min(high * this.body.r, this.room));
+  }
+  /** The same in px, whatever is in the way. */
+  leap(px: number): number {
+    if (this.hop > 0 || px < 1) return 0;
+    this.rise = Math.sqrt(2 * GRAVITY * px);
     this.hop = 0.01;
     this.squash.speed -= 1.6;
+    return (2 * this.rise) / GRAVITY;
   }
   step(dt: number, to: Who, time: number) {
     const b = this.body;
     if (this.hop > 0) {
-      this.rise -= 3400 * dt;
+      this.rise -= GRAVITY * dt;
       this.hop += this.rise * dt;
       if (this.hop <= 0) {
         this.hop = 0;
@@ -89,7 +130,10 @@ export class Actor {
     const wink = this.shut > 0 ? Math.sin(this.shut * Math.PI) : 0;
     this.no = Math.max(0, this.no - dt);
     const x = to.x + this.aside + Math.sin(this.no * 34) * to.r * 0.05 * Math.min(1, this.no * 3);
-    Object.assign(b, { x, r: to.r, squash: s, y: to.y - this.hop + to.r * s * 0.9 });
+    Object.assign(b, { x, r: to.r, squash: s, y: to.y - this.hop + to.r * s * 0.9, turn: to.turn });
+    b.foot = to.air > 0.5 ? null : { x, y: to.y + to.r * 0.96, high: this.hop };
+    this.glad = Math.max(0, this.glad - dt);
+    b.cheek += (Math.min(1, this.glad * 2) * 0.3 - b.cheek) * (1 - Math.exp(-dt * 14));
     b.lid = Math.min(1, Math.max(wink, to.lid + this.mood.lid));
     b.tilt = to.tilt + this.mood.tilt;
     b.face = { size: to.eye, gap: to.gap, up: to.up };
@@ -103,12 +147,14 @@ export class Actor {
 }
 
 /** A question on its way: a pill of text that falls on somebody's head and is gone. */
-type Falling = { el: HTMLElement; to: Actor; x: number; y: number; vx: number; vy: number; turn: number; done?: (caught: boolean) => void; loose?: boolean };
+type Falling = { el: HTMLElement; to: Actor; x: number; y: number; vx: number; vy: number; turn: number; g: number; done?: (caught: boolean) => void; loose?: boolean };
 
 /** The steps of the opening film; "ready" is when the page takes over. */
 export type Scene = "bead" | "you" | "teacher" | "ready";
 export type StageOptions<C extends string> = Play<C> & { still: boolean; film?: boolean; onChapter?: (c: C) => void; onScene?: (s: Scene) => void };
 
+/** The one the visitor plays. */
+export const smallOne = () => new Creature(SMALL, ["#c22a00", "#ff5a1f", "#ffb48a", "#fff2c9"].map(rgb), { size: 0.225, gap: 0.29, up: 0.36 }, 0.57);
 /** Length of the opening film in seconds. */
 const FILM = 7;
 /** Width of a bead of the small one, as a share of its radius. */
@@ -127,19 +173,37 @@ const FRONT = (() => {
 
 export class Stage<C extends string = string> {
   readonly big = new Actor(new Creature(BIG, ["#101a8f", "#2f45ff", "#8fa2ff", "#ffffff"].map(rgb), { size: 0.13, gap: 0.2, up: 0.62 }));
-  readonly small = new Actor(new Creature(SMALL, ["#c22a00", "#ff5a1f", "#ffb48a", "#fff2c9"].map(rgb), { size: 0.21, gap: 0.27, up: 0.34 }));
+  readonly small = new Actor(smallOne());
   chapter: C;
   scene: Scene | null = null;
+  /** Where the story of this chapter stands, from 0 to 1: a pose may differ before and after something happened. */
+  act = 0;
+  private acted = 0;
+  /** How far the page is on its way out of (or into) this chapter: 0 at rest, 1 where the next one takes over. */
+  away = 0;
   /** Called on every frame while its chapter is on screen. */
   acts: Partial<Record<C, (dt: number, time: number) => void>> = {};
+  /** What stands in front of the two, if anything does. */
+  thing: Thing | null = null;
+  /** Moves that thing on, once the bodies are in their place. */
+  props?: (dt: number) => void;
   /** Called on every frame. */
   always?: (dt: number) => void;
   private draw: Draw;
-  private sections: { name: C; el: HTMLElement }[];
+  private sections: { name: C; el: HTMLElement; words: HTMLElement[]; boxes: Box[]; held: boolean }[];
+  /** The scroll position the two have walked to. They follow the page a little late, so the words are gone before they move. */
+  private at = scrollY;
+  private menu = 64;
+  /** What a pose can know now: the window, and the words of the chapter on screen. */
+  room() {
+    return new Room(innerWidth, innerHeight, this.sections.find((s) => s.name === this.chapter)!.boxes, this.menu);
+  }
+  /** The chapter whose words can be seen. */
+  private open: C | null = null;
   private pointer: Pointer & { seen: number } = { x: 0, y: 0, on: 0, seen: -99 };
   private look: { x: number; y: number; until: number } | null = null;
   private falling = new Set<Falling>();
-  private ground: Rgb;
+  ground: Rgb;
   private time = 0;
   private last = 0;
   private frame = 0;
@@ -148,9 +212,9 @@ export class Stage<C extends string = string> {
   private film = 0;
   private stop = new AbortController();
 
-  constructor(private canvas: HTMLCanvasElement, private air: HTMLElement, root: HTMLElement, private options: StageOptions<C>) {
-    this.draw = painter(canvas);
-    this.sections = [...root.querySelectorAll<HTMLElement>("[data-chapter]")].map((el) => ({ name: el.dataset.chapter as C, el }));
+  constructor(private canvas: HTMLCanvasElement, private sky: HTMLElement, root: HTMLElement, private options: StageOptions<C>) {
+    this.draw = painter(canvas) ?? plain(canvas);
+    this.sections = [...root.querySelectorAll<HTMLElement>("[data-chapter]")].map((el) => ({ name: el.dataset.chapter as C, el, words: [], boxes: [], held: false }));
     this.chapter = this.sections[0]!.name;
     options.onChapter?.(this.chapter);
     this.ground = rgb(this.groundOf(this.chapter));
@@ -158,12 +222,15 @@ export class Stage<C extends string = string> {
     addEventListener("pointermove", (e) => Object.assign(this.pointer, { x: e.clientX, y: e.clientY, seen: this.time }), on);
     addEventListener("pointerdown", (e) => this.touch(e), on);
     addEventListener("visibilitychange", () => (this.last = 0), on);
+    root.addEventListener("focusin", (e) => this.reveal(e.target as Element), on);
     this.small.learnt = this.small.body.learnt = 0;
+    this.measure(1);
     if (options.still) {
       this.show("ready");
       const again = () => this.once();
       addEventListener("scroll", again, on);
       addEventListener("resize", again, on);
+      new ResizeObserver(again).observe(root);
       new MutationObserver(again).observe(document.documentElement, { attributeFilter: ["data-theme"] });
       this.once();
     } else {
@@ -181,6 +248,39 @@ export class Stage<C extends string = string> {
     for (const f of this.falling) f.el.remove();
   }
 
+  /**
+   * Where the words of every chapter are when nothing moves. Offsets, not what is on screen: a word that is still on its
+   * way in counts as having arrived. `k` is how much of the way the boxes go to a new place, so that the two walk and
+   * don't jump when a sentence changes.
+   */
+  private measure(k: number) {
+    this.menu = document.querySelector<HTMLElement>(".head .wrap")?.offsetHeight ?? 64;
+    for (const s of this.sections) {
+      s.words = [...s.el.querySelectorAll<HTMLElement>("[data-words]")];
+      const held = s.words[0]?.closest<HTMLElement>("[data-held]") ?? null;
+      s.held = Boolean(held) && getComputedStyle(held!).position === "fixed";
+      const now = s.words.filter((e) => e.offsetWidth).map((e) => {
+        let [x, y] = [0, 0];
+        let pinned = false;
+        for (let p: HTMLElement | null = e; p && p !== held; p = p.offsetParent as HTMLElement | null) {
+          x += p.offsetLeft;
+          if (pinned) continue;
+          y += p.offsetTop;
+          const css = getComputedStyle(p); // words that stay on screen while the page goes by: there they are
+          if (css.position === "sticky" && css.top !== "auto") [y, pinned] = [y - p.offsetTop + parseFloat(css.top), true];
+        }
+        if (!s.held && !pinned) y -= s.el.offsetTop; // words that scroll: where they are when their chapter begins
+        return { left: x, top: y, right: x + e.offsetWidth, bottom: y + e.offsetHeight };
+      });
+      s.boxes = now.map((b, i) => (s.boxes.length === now.length && k < 1 ? (Object.fromEntries((Object.keys(b) as (keyof Box)[]).map((e) => [e, Math.abs(b[e] - s.boxes[i]![e]) < 0.5 ? b[e] : mix(s.boxes[i]![e], b[e], k)])) as Box) : b));
+    }
+  }
+  /** Somebody walks through the page with the keyboard: the chapter of what they are on has to be the one on screen. */
+  private reveal(e: Element) {
+    const s = this.sections.find((s) => s.el.contains(e));
+    if (s?.held && s.name !== this.open && e.matches(":focus-visible")) scrollTo({ top: s.el.offsetTop + (s.el.offsetHeight - innerHeight) / 2 });
+  }
+
   private show(s: Scene) {
     if (this.scene !== s) this.options.onScene?.((this.scene = s));
   }
@@ -193,52 +293,86 @@ export class Stage<C extends string = string> {
     this.look = { x, y, until: this.time + seconds };
   }
 
-  /** Drops a question on somebody. `from` is where it starts; without it, above the screen. */
+  /** Throws a question at somebody's head. `from` is where it starts; without it, it comes in from the right edge, below the menu and the words. */
   drop(text: string, to: Actor, look = "", done?: (caught: boolean) => void, from?: { x: number; y: number }, spread = 0.7) {
     if (this.options.still || this.falling.size > 40) return;
     const el = document.createElement("span");
     el.textContent = text;
     el.dataset.pill = look;
-    this.air.append(el);
+    this.sky.append(el);
     const b = to.body;
     const aim = b.x + (Math.random() - 0.5) * b.r * spread;
-    const f: Falling = { el, to, x: aim, y: -60, vx: 0, vy: 120, turn: (Math.random() - 0.5) * 24, done };
-    if (from) {
+    const f: Falling = { el, to, x: aim, y: -60, vx: 0, vy: 0, turn: (Math.random() - 0.5) * 24, g: 2600, done };
+    if (!from) {
+      const half = el.offsetWidth / 2 + 10;
+      const free = this.room().under(aim - half, innerWidth) + el.offsetHeight + 16;
+      const head = b.y - Math.sqrt(Math.max(0, 1 - ((aim - b.x) / (b.r * 1.1)) ** 2)) * b.r;
+      const y = Math.min(free + Math.random() * innerHeight * 0.05, head - 30);
+      f.g = 1500;
+      const T = Math.sqrt((2 * (head - y)) / f.g);
+      Object.assign(f, { x: innerWidth + half, y, vx: (aim - innerWidth - half) / T });
+    } else {
       const T = 0.75; // seconds in the air, on an arc that ends on the head
       Object.assign(f, from, { vx: (aim - from.x) / T, vy: (b.top + b.r * 0.1 - from.y) / T - 0.5 * 2600 * T });
     }
     this.falling.add(f);
   }
 
-  /** Lets a question fall at a place of its own. Whoever it was for has to be there. */
-  toss(text: string, x: number, to: Actor, look: string, speed: number, done: (caught: boolean) => void) {
-    this.drop(text, to, look, done, undefined);
+  /** The giant throws a question from its head to a place on the floor. The small one has to be there to catch it. */
+  toss(text: string, x: number, look: string, seconds: number, done: (caught: boolean) => void) {
+    this.drop(text, this.small, look, done, undefined);
     const f = [...this.falling].at(-1);
-    if (f) Object.assign(f, { x, vy: speed, loose: true });
+    if (!f || f.done !== done) return;
+    const [from, to] = [this.big.body, this.small.body];
+    const y = from.top + 6;
+    // as high as there is room for under the words
+    const words = this.sections.find((s) => s.name === this.chapter)!.boxes.reduce((y, b) => Math.max(y, b.bottom), this.menu);
+    const up = Math.max(14, Math.min(innerHeight * 0.16, y - words - f.el.offsetHeight - 18));
+    const down = Math.max(up, up + to.y - to.r - y);
+    const g = ((Math.sqrt(2 * up) + Math.sqrt(2 * down)) / seconds) ** 2;
+    const start = from.x - from.r * 0.2;
+    Object.assign(f, { x: start, y, vx: (x - start) / seconds, vy: -Math.sqrt(2 * g * up), g, loose: true });
   }
 
-  /** Hands a question up to the face that hangs over the page. */
+  /** The small one hands a question up to the giant, which eats it. */
   handUp(text: string, done: () => void) {
     if (this.options.still) return done();
     const el = document.createElement("span");
     el.textContent = text;
     el.dataset.pill = "first";
-    this.air.append(el);
-    const [X, H] = [this.big.body.x, innerHeight];
-    const chin = this.big.body.y + this.big.body.r;
+    this.sky.append(el);
+    const [from, to] = [this.small.body, this.big.body];
+    const [left, y, r] = to.eye(-1);
+    const mouth = { x: Math.min(innerWidth - 40, left * 0.3 + to.eye(1)[0] * 0.7), y: y + r * 2.1 };
     // the size belongs in here: as a property of its own it would shrink the way it travels as well
-    const at = (y: number, turn: number, size: number) => `translate(${X}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${size})`;
-    this.lookAt(X, H * 0.6, 0.9);
-    this.small.jump(900);
-    const up = el.animate([{ transform: at(H * 0.86, 8, 0.4) }, { transform: at(H * 0.5, -5, 1), offset: 0.55 }, { transform: at(chin - 10, 2, 0.5) }], { duration: 1150, easing: "cubic-bezier(.3,.1,.3,1)" });
+    const at = (x: number, y: number, turn: number, size: number) => `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${turn}deg) scale(${size})`;
+    const half = el.offsetWidth / 2 + 12;
+    const top = Math.min(from.top, mouth.y) - 60;
+    this.lookAt(mouth.x, mouth.y, 0.9);
+    this.small.jump(0.5);
+    const up = el.animate([{ transform: at(from.x, from.top + 20, 8, 0.3) }, { transform: at(Math.min(innerWidth - half, (from.x + mouth.x) / 2), top, -4, 1), offset: 0.5 }, { transform: at(mouth.x, mouth.y, 2, 0.4) }], { duration: 1250, easing: "cubic-bezier(.3,.1,.3,1)" });
     up.onfinish = () => {
       el.remove();
-      this.big.body.poke(X, chin - 12, 1.3);
+      this.big.body.poke(mouth.x, mouth.y, 1.3);
       this.big.squash.speed += 0.5;
       done();
     };
   }
 
+  /**
+   * Tells the page the colour of the ground as it is drawn now: whatever has to look cut out of it uses `--air`. The menu
+   * is on screen while the ground goes from light to dark, so its ink, `--over`, turns when the ground does.
+   */
+  private air_ = "";
+  private air() {
+    const c = `rgb(${this.ground.map((v) => Math.round(v * 255)).join(" ")})`;
+    if (c === this.air_) return;
+    const { style, dataset } = document.documentElement;
+    style.setProperty("--air", (this.air_ = c));
+    const dark = light(this.ground) < 0.2;
+    const inkIsDark = dataset.theme !== "dark" && light(rgb(this.groundOf(this.chapter))) > 0.2;
+    style.setProperty("--over", dark !== inkIsDark ? "var(--ink)" : dark ? "#ffffff" : "#0d1440");
+  }
   private groundOf(c: C) {
     return this.options.ground[document.documentElement.dataset.theme === "dark" ? "dark" : "light"][c];
   }
@@ -250,38 +384,82 @@ export class Stage<C extends string = string> {
       b.poke(e.clientX, e.clientY, 1.2);
       a.squash.speed += a === this.big ? 0.9 : 2;
       a.shut = 1;
-      if (a === this.small) a.jump(700);
+      if (a === this.small) a.jump(0.45);
       return;
     }
   }
 
-  /** The chapter in the middle of the screen, and the pose between it and its neighbour. */
-  private place(): Pose {
-    const [W, H] = [innerWidth, innerHeight];
-    const mid = H / 2;
-    const at = this.sections.map((s) => ({ ...s, box: s.el.getBoundingClientRect() }));
-    let i = at.findIndex((s) => s.box.bottom > mid);
-    if (i < 0) i = at.length - 1;
-    const now = at[i]!;
-    if (now.name !== this.chapter) this.options.onChapter?.((this.chapter = now.name));
-    // hold the pose while a chapter is read, move during the last and first 45% of a screen
-    const room = H * 0.45;
-    const after = now.box.bottom - mid;
-    const before = mid - now.box.top;
-    const here = this.options.pose(now.name, W, H);
-    const other = after < room ? at[i + 1] : before < room ? at[i - 1] : undefined;
-    if (!other) return here;
-    const t = ease(0.5 - 0.5 * (Math.min(after, before) / room));
-    const there = this.options.pose(other.name, W, H);
-    return { big: blend(here.big, there.big, t), small: blend(here.small, there.small, t) };
+  /** The chapter in the middle of the screen, how far the page is on its way to the next one, and which that is. */
+  private where(scroll: number) {
+    const H = innerHeight;
+    const mid = scroll + H / 2;
+    const tops = this.sections.map((s) => s.el.offsetTop);
+    let i = this.sections.findIndex((s, k) => tops[k]! + s.el.offsetHeight > mid);
+    if (i < 0) i = this.sections.length - 1;
+    // hold the pose while a chapter is read, and walk during the last and first third of a screen
+    const room = H * 0.34;
+    const after = tops[i]! + this.sections[i]!.el.offsetHeight - mid;
+    const before = mid - tops[i]!;
+    const next = after < room ? i + 1 : before < room ? i - 1 : -1;
+    const other = this.sections[next] && next >= 0 ? next : -1;
+    return { i, other, t: other < 0 ? 0 : ease(0.5 - 0.5 * (Math.min(after, before) / room)) };
   }
+  private place(still = false): Pose {
+    const room = (i: number) => new Room(innerWidth, innerHeight, this.sections[i]!.boxes, this.menu);
+    const far = innerHeight * 1.1; // after a jump down the page they come from next door, not through every chapter
+    if (still) this.at = scrollY;
+    else this.at = Math.min(scrollY + far, Math.max(scrollY - far, this.at));
+    const { i, other, t } = this.where(this.at);
+    this.away = still ? 0 : Math.min(1, t * 2);
+    const now = this.sections[i]!;
+    if (now.name !== this.chapter) this.options.onChapter?.((this.chapter = now.name));
+    // words that stay in their place are only there while the two stand still
+    const real = this.where(scrollY);
+    // (with reduced motion they may stay until the next ones take their place, unless something scrolls in between)
+    const swap = still && (other < 0 || (now.held && this.sections[other]!.held));
+    const open = swap || (real.i === i && Math.max(t, real.t) < 0.045) ? now.name : null;
+    if (open !== this.open) {
+      this.open = open;
+      for (const s of this.sections) s.el.toggleAttribute("data-open", s.name === open);
+    }
+    const here = this.options.pose(now.name, room(i), still ? this.act : ease(this.acted));
+    const me = here.small;
+    this.small.room = Math.min(room(i).above({ ...me, x: me.x + this.small.aside }, 14), me.y - me.r - (here.roof ?? -1e4));
+    return other < 0 || still ? here : between(here, this.options.pose(this.sections[other]!.name, room(other), 0), t);
+  }
+
+  /** Cuts the words that stand between the two along their outlines: behind the small one, white on the giant. */
+  private cut() {
+    const s = this.sections.find((s) => s.name === this.chapter)!;
+    for (const e of s.el.querySelectorAll<HTMLElement>("[data-through]")) {
+      const box = e.getBoundingClientRect();
+      const line = (c: Creature) =>
+        [...Array(49)].map((_, i) => {
+          const a = (i / 48) * Math.PI * 2;
+          const up = Math.cos(a);
+          return `${(c.x + Math.sign(Math.sin(a)) * girth(up) * c.r * (1 + c.squash * 0.55) - box.left).toFixed(1)}px ${(c.y - up * c.r * 1.01 * (1 - c.squash) - box.top).toFixed(1)}px`;
+        });
+      const all = "-9999px -9999px, 9999px -9999px, 9999px 9999px, -9999px 9999px, -9999px -9999px";
+      const without = (c: Creature) => {
+        const l = line(c);
+        return `polygon(evenodd, ${all}, ${l.join(", ")}, ${l[0]}, -9999px -9999px)`;
+      };
+      e.style.clipPath = without(this.small.body);
+      (e.firstElementChild as HTMLElement).style.clipPath = without(this.big.body);
+      (e.lastElementChild as HTMLElement).style.clipPath = `polygon(${line(this.big.body).join(", ")})`;
+    }
+  }
+
+  /** Whoever is further away is drawn first. */
+  private order = (p: Pose) => (p.nearer ? [this.small.body, this.big.body] : [this.big.body, this.small.body]);
 
   /** With reduced motion nothing is drawn by itself: call this after changing somebody. */
   redraw() {
     if (this.options.still) this.once();
   }
   private once() {
-    const p = this.place();
+    this.measure(1);
+    const p = this.place(true);
     for (const [a, to] of [[this.big, p.big], [this.small, p.small]] as const) {
       a.no = 0;
       a.step(0, to, 0);
@@ -289,7 +467,11 @@ export class Stage<C extends string = string> {
       a.body.age(9); // no dents left
       a.body.gaze = a === this.big ? [0.5, 0.3] : [-0.6, -0.4];
     }
-    this.draw(0, [this.big.body, this.small.body], { x: 0, y: 0, on: 0 }, rgb(this.groundOf(this.chapter)));
+    this.cut();
+    this.ground = rgb(this.groundOf(this.chapter));
+    this.air();
+    this.props?.(0);
+    this.draw(0, this.order(p), { x: 0, y: 0, on: 0 }, this.ground, this.thing);
     this.always?.(0);
   }
 
@@ -299,24 +481,32 @@ export class Stage<C extends string = string> {
     this.last = now;
     if (document.hidden) return;
     this.time += dt;
+    this.at += (scrollY - this.at) * (1 - Math.exp(-dt * 11));
+    if (Math.abs(scrollY - this.at) < 0.4) this.at = scrollY;
+    this.measure(1 - Math.exp(-dt * 9));
+    this.acted += Math.max(-dt / 0.9, Math.min(dt / 0.9, this.act - this.acted));
     const p = this.filmed(dt, this.place());
     this.big.step(dt, p.big, this.time);
     this.small.step(dt, p.small, this.time + 1);
     this.fall(dt);
     this.gaze(dt);
     this.acts[this.chapter]?.(dt, this.time);
+    this.props?.(dt);
     this.always?.(dt);
     const to = rgb(this.groundOf(this.chapter));
-    const k = 1 - Math.exp(-dt * 9);
+    // in a low window the words scroll with the page: there a light ground becomes a dark one at once, like a cut in a film
+    const k = innerHeight <= 560 && Math.abs(light(to) - light(this.ground)) > 0.3 ? 1 : 1 - Math.exp(-dt * 9);
     this.ground = this.ground.map((v, i) => mix(v, to[i]!, k)) as Rgb;
+    this.air();
     const idle = this.time - this.pointer.seen;
     this.pointer.on = mix(this.pointer.on, idle < 1.5 ? 1 : 0, 0.1);
     for (const a of [this.big, this.small]) a.body.age(dt);
-    this.draw(this.time, [this.big.body, this.small.body], this.pointer, this.ground);
+    this.cut();
+    this.draw(this.time, this.order(p), this.pointer, this.ground, this.thing);
   };
 
   /**
-   * The film. It starts on a single bead that fills the screen, pulls back until all 2,274 of them are somebody, and
+   * The film. It starts on a single bead that fills the screen, pulls back until all 873 of them are somebody, and
    * pulls back again until the wall behind turns out to have eyes.
    */
   private filmed(dt: number, p: Pose): Pose {
@@ -344,13 +534,13 @@ export class Stage<C extends string = string> {
       big: { ...p.big, x: W / 2, y: H * 0.1 + R + (1 - teacher) * H * 0.5, r: R, up: 0.8, lid: 0.3 },
     };
     const k = ease(1 - this.film);
-    return { big: blend(scene.big, p.big, k), small: blend(scene.small, p.small, k) };
+    return between(scene, p, k);
   }
 
   private fall(dt: number) {
     for (const f of this.falling) {
       const b = f.to.body;
-      f.vy += 2600 * dt;
+      f.vy += f.g * dt;
       f.x += f.vx * dt;
       f.y += f.vy * dt;
       const off = Math.min(1, Math.abs(f.x - b.x) / (b.r * 1.1));
@@ -391,6 +581,8 @@ export class Stage<C extends string = string> {
   }
 }
 
+/** How light a colour is to the eye, from 0 to 1. */
+const light = (c: Rgb) => c.reduce((s, v, i) => s + (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4) * [0.2126, 0.7152, 0.0722][i]!, 0);
 const clamp = (t: number) => Math.min(1, Math.max(0, t));
 /** Goes a little past the end and comes back. */
 const back = (t: number) => (t <= 0 ? 0 : 1 + 2.7 * (t - 1) ** 3 + 1.7 * (t - 1) ** 2);

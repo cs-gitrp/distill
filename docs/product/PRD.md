@@ -1,7 +1,7 @@
 # Distill: Product Requirements
 
-**Status:** phase 1 (the first slice) is being built; no small model has been trained on recorded work or promoted yet ·
-25 Dec 2026 · **Owner:** Chandan · **Companion docs:** [TRD](TRD.md) (how) · [PLAN](PLAN.md) (when) · [EVALS](EVALS.md)
+**Status:** phase 1 (the first slice) is being built; the first small model was trained and turned down by its exam, none
+has been promoted yet · 29 Dec 2026 · **Owner:** Chandan · **Companion docs:** [TRD](TRD.md) (how) · [PLAN](PLAN.md) (when) · [EVALS](EVALS.md)
 (how we know) · [DATA](DATA.md) (what we use) · [DEFENSE](DEFENSE.md) (interviews) · [DESIGN](DESIGN.md) (how it looks)
 · [ADR](../../adr/) (decisions)
 
@@ -138,8 +138,9 @@ and no screen. **Planned:** M3 and M5, whose hard gate is already in the decisio
 ### 5.3 Train: the cheapest-first ladder
 
 **Built:** L1, L8, L9 and L10, and L7 in part; L2 and L3 for one slice, with their results in the ledger: no cheaper model
-may be asked yet, and better instructions alone missed the bar
-([ADR-0024](../../adr/0024-fixes-without-training.md)). The training job of L4 is built and not yet run for real.
+might be asked (two may be since 29 Dec, once somebody pays for the questions), and better instructions alone missed the bar
+([ADR-0024](../../adr/0024-fixes-without-training.md)). L4 has trained the first two students; the one
+that sat the exam was turned down ([EVALS §9.1](EVALS.md)).
 **Planned:** L5 and L6.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
@@ -159,7 +160,7 @@ may be asked yet, and better instructions alone missed the bar
 
 **Built:** P4, tested on simulated models, and for the first slice the code of P1, P6 (total time, not TTFT) and P7. No
 candidate has been measured yet. The machinery of P2 and P3 is built and tried on made-up judges; it waits for a written
-question and 200 labels by people. **Planned:** P5 and P8.
+question, 200 labels by people to admit a judge, and others for each rate it gives. **Planned:** P5 and P8.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -176,7 +177,8 @@ question and 200 labels by people. **Planned:** P5 and P8.
 
 **Built:** S7; S6 without grading the pairs; S8 with simulated replies; of S4 a fixed route per task that hands back to
 the original. The canary watches whether the app can read an answer, errors, hand-backs and speed, not yet whether the
-answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond a rehearsed packing job.
+answer is right. **Planned:** S2, S3, S5, the learned router, and S1 beyond
+the 8-bit GGUF the first students were packed in.
 
 | ID | Feature | Pri | What the user gets | Acceptance |
 |---|---|---|---|---|
@@ -234,8 +236,8 @@ of A3, a separate approver's key without which no rollout starts; of A4, budgets
 
 ### 5.9 Signature UI (see [DESIGN](DESIGN.md))
 
-**Built:** four pages: Home, Replay (U3, the original's side only), Proof (U4 and U7, with no result to show yet) and
-Logbook. Until the real recording exists they show a rehearsal and a simulated drill. **Planned:** U1, U2, U5, U6, U8.
+**Built:** four pages: Home, Replay (U3, the original's side only), Proof (U4 and U7, with the first student's no) and
+Logbook. The drill on the home page is simulated, and says so. **Planned:** U1, U2, U5, U6, U8.
 
 | ID | Feature | Pri | What the user gets |
 |---|---|---|---|

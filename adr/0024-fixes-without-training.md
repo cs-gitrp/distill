@@ -1,7 +1,7 @@
 # ADR-0024: Two fixes without training: an existing model, and better instructions
 
 **Status:** accepted, 26 Dec 2026 · rungs 1 and 2 of ADR-0006 · both in the ledger
-for the first slice: rung 1 skipped (nobody may be asked yet), rung 2 missed (28 Dec 2026)
+for the first slice: rung 1 skipped (nobody could be asked; since 29 Dec 2026 two may, and wait for somebody to pay), rung 2 missed (28 Dec 2026)
 
 ## Context
 
@@ -80,6 +80,9 @@ The original needs 353 tokens in and 92 out for a question, 59 of these hidden, 
   [OpenRouter](https://openrouter.ai/openai/gpt-oss-20b).
 - **None may be asked yet.** Four are at companies that DocuMind's privacy page doesn't name. The fifth, Llama at Groq,
   involves only companies it does name, and waits for the owner to accept the model's licence and OpenRouter's terms.
+- **Since 29 Dec 2026 two may be:** the owner said yes to gpt-oss-20b at DeepInfra, for made-up questions first, and to
+  Llama 3.1 8B at Groq ([the list](../config/companies.json)). Neither was asked so far: it would cost money, and nobody
+  has said yes to that.
 
 So what stands in the way isn't price, and how good they are is not known. It is a decision of the app's owner, and a
 small model has to be compared with these prices honestly.

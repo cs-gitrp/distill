@@ -286,8 +286,8 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
             "that was announced before. Only this one saw the goldens.",
             f"The questions come from {len(documents)} documents and count as independent. That makes the intervals a "
             "little narrower than they should be. The difference on each document is with the measurements.",
-            f"The small model's cost is for a machine that is always busy, with {load['in_flight']} questions at a "
-            f"time. Rented around the clock, it only pays from {cost['break_even_a_day']:,} questions a day.",
+            f"The small model's cost is for a machine that is always busy, {_at_once(load['in_flight'])}. "
+            f"Rented around the clock, it only pays from {cost['break_even_a_day']:,} questions a day.",
             "Its time was measured on the machine it runs on, at that same load; the original's is the provider's own "
             "timer. Neither includes the network.",
             "The original that taught it and sat the exam was run by us on Kaggle's free cards. Its speed and token "
@@ -301,6 +301,10 @@ def card(m: dict[str, Any], source: str, ledger: list[Entry], entry: int) -> dic
             ),
         ],
     )
+
+
+def _at_once(n: int) -> str:
+    return f"with {'one question' if n == 1 else f'{n} questions'} at a time"
 
 
 def _worse(r: dict[str, Any], places: int) -> bool:

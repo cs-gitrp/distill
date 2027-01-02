@@ -63,6 +63,7 @@ class Slice:
     cases: tuple[dict[str, Any], ...] = field(default=(), repr=False)  # must-pass, asked of the live model
     ending: str = ""  # how it ends, from the card
     from_people: bool = False  # what its small model learned from, from the card
+    weights: str = ""  # which ones it is about, from the card
 
     @property
     def key(self) -> Key:
@@ -141,7 +142,8 @@ def _with_card(s: Slice, card: Mapping[str, Any], root: Path) -> Slice:
             s.student.words.put(case["prompt"])  # raises when the cases aren't in the words that it replaces
     exact = {"opening": serves["opening"], "ending": serves["ending"]}
     people = set(card["learned_from"]) != {MADE_UP}
-    return replace(s, card=print_, slow_s=float(serves["slow_s"]), cases=asked, from_people=people, **exact)
+    out = replace(s, card=print_, slow_s=float(serves["slow_s"]), cases=asked, from_people=people, **exact)
+    return replace(out, weights=str(card["model"]["weights"]))
 
 
 class Diary:
@@ -236,7 +238,8 @@ def routes_for(slices: list[Slice], diary: Diary, webhook: str | None = None) ->
         rollout.tell = _teller(s, rollout, diary, hook)
         alert = hook.say if hook else None
         cases = list(s.cases)
-        routes[s.key] = Route(rollout, s.student, s.opening, s.reads, cases, s.ending, alert, s.from_people)
+        whose = s.from_people, s.weights
+        routes[s.key] = Route(rollout, s.student, s.opening, s.reads, cases, s.ending, alert, *whose)
     return Routes(routes)
 
 
@@ -316,6 +319,8 @@ def add_controls(
             return error(409, "That is not this task's evidence card, or it has none to approve.", "card_mismatch")
         except ValueError as e:
             return error(409, f"{str(e).capitalize()}.", "wrong_stage")
+        if why := await run_in_threadpool(refuses, key) if refuses else None:  # it came true while this was written
+            routes.roll_back(key, clock.now(), why)
         return JSONResponse(seen(*key[:2]))
 
 

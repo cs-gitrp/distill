@@ -1,3 +1,4 @@
+import { number } from "./replay.ts";
 import type { Entry } from "./types.ts";
 
 export type Gate = { name: string; value: number | null; limit: string; ok: boolean | null };
@@ -71,29 +72,34 @@ export const points = (share: number) => {
 /** The answer in words, and what it means for the job. */
 export function verdict(c: Card): { word: string; tone: "good" | "bad" | "open"; says: string } {
   const margin = +(c.rule.margin * 100).toFixed(1);
-  const failed = c.gates.filter((g) => g.ok === false).map((g) => `“${PLAIN[g.name] ?? g.name}”`);
+  const failed = c.gates.filter((g) => g.ok === false && g.name !== "must-pass cases").map((g) => `“${PLAIN[g.name] ?? g.name}”`);
+  const wrong = Object.keys(c.must_pass?.failed ?? {}).length;
   if (c.answer === "promote")
     return { word: "PROVED", tone: "good", says: `Not worse by more than ${margin} points: at worst ${points(c.quality.low)}. Every other condition is met too.` };
-  if (c.answer === "reject")
-    return { word: "NOT GOOD ENOUGH", tone: "bad", says: `Not met: ${failed.join(", ")}. The giant keeps the job.` };
   const open = c.gates.filter((g) => g.ok === null).map((g) => `“${PLAIN[g.name] ?? g.name}”`);
+  if (c.answer === "reject") {
+    const close = open.length ? ` ${number(open.length)} more ${open.length === 1 ? "is" : "are"} too close to call.` : "";
+    const cases = wrong ? `${number(wrong)} of the ${c.must_pass.must} questions nobody may miss came out wrong. ` : "";
+    const rest = failed.length ? `${wrong ? "Also not met" : "Not met"}: ${failed.join(", ")}.` : "";
+    return { word: "NOT GOOD ENOUGH", tone: "bad", says: `${cases}${rest}${close} The giant keeps the job.`.replace(/\s+/g, " ") };
+  }
   const more = c.more_goldens ? ` About ${c.more_goldens} more questions would settle the first.` : "";
   return { word: "CAN'T TELL", tone: "open", says: `Not settled: ${open.join(", ")}.${more} Until then the giant keeps the job.` };
 }
 
-export function reading(g: Gate): string {
+export function reading(g: Gate, must?: number): string {
   if (g.value === null) return g.name === "judge checked against people" && g.ok ? "no judge used" : "not measured";
   if (["quality", "solved in every try", "finds the exact answer", "knows when an opinion is asked"].includes(g.name)) return `${points(g.value)} points at worst`;
   if (g.name === "sees the questions that ask for an opinion") return `${Math.round(g.value * 100)}% of the giant’s lead`;
   if (g.name === "the exam catches a wrong model") return `${points(-g.value)} points`;
-  if (g.name === "must-pass cases") return `${Math.floor(g.value * 1000) / 10}% passed`;
+  if (g.name === "must-pass cases") return must ? `${Math.round(g.value * must)} of ${must} right` : `${Math.floor(g.value * 1000) / 10}% passed`;
   if (g.name.includes("against the current model")) return `${g.value < 0.1 ? g.value.toFixed(3) : g.value.toFixed(2)} times the giant’s`;
   return String(g.value);
 }
 
-/** A measured number the way it is said. */
+/** A measured number the way it is said. A card keeps four decimals of a share, so more than whole percents could be rounded twice. */
 export const amount = (value: number | null, unit: string) =>
-  value === null ? "–" : unit === "share of questions" ? `${(value * 100).toFixed(1)}%` : String(value);
+  value === null ? "–" : unit === "share of questions" ? `${Math.round(value * 100)}%` : String(value);
 
 /** What came of the students so far, newest last, in one or two sentences. */
 export function told(answers: Answer[]): string {
@@ -104,6 +110,22 @@ export function told(answers: Answer[]): string {
   const before = answers.slice(0, -1).filter((a) => a === "promote").length;
   const earlier = n === 2 ? ` The one before it ${before ? "passed" : "didn’t pass"}.` : n > 2 ? ` Of the ${n - 1} before it, ${before || "none"} passed.` : "";
   return `Its ${which} real student ${last}.${earlier}`;
+}
+
+/** What is tried before anybody trains a model, from the logbook: the last word about each. */
+export type Step = { rung: number; name: string; asks: string; says: string; ok: "true" | "false" | "wait"; seq: number };
+const RUNGS: Record<number, [string, string]> = {
+  1: ["A cheaper model, ready made", "Does somebody sell one that does the job for a third of the price?"],
+  2: ["Better instructions", "Can the small one do it untrained, if it is asked better?"],
+};
+export function steps(book: Entry[], slice: string): Step[] {
+  return Object.entries(RUNGS).flatMap(([n, [name, asks]]) => {
+    const about = book.findLast((e) => e.body.slice === slice && e.body.rung === +n && (e.kind === "decision" || e.kind === "preregister"));
+    if (!about) return [];
+    const result = about.kind === "preregister" ? book.findLast((e) => e.kind === "result" && e.body.of === about.seq) : about;
+    const came = { passed: "good enough", missed: "not good enough", undecided: "can’t tell", stopped: "stopped", skipped: "not asked yet" }[String(result?.body.outcome)];
+    return [{ rung: +n, name, asks, says: came ?? "no result yet", ok: came === "good enough" ? "true" : came === "not good enough" ? "false" : "wait", seq: (result ?? about).seq } as Step];
+  });
 }
 
 /** Who said yes to this card, and whether that still holds: the last decision about it counts. */

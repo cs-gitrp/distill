@@ -6,7 +6,7 @@ from distill_envs.episodes import Call
 from distill_envs.play import play, teacher
 from distill_envs.session import Tools
 from distill_evals.decide import Measured, Rule, decide
-from distill_evals.tries import all_of, paired, pass_k, step_agreement, steps
+from distill_evals.tries import StepAgreement, all_of, paired, pass_k, step_agreement, steps
 
 FOUND = made_up.unscrubbed(made_up.runs(30)).episodes
 TOOLS = Tools(made_up.KINDS)
@@ -32,6 +32,16 @@ def test_tries_nobody_could_grade_are_counted():
     found = pass_k(tries, 4)
     assert (found.share.n, found.left_out, found.ungraded) == (20, 1, 1)
     assert found.share.mean == 1 and found.share.low < 0.95  # twenty tasks prove little
+
+
+def test_too_few_to_say_how_sure_is_no_number_and_no_crash():
+    nothing = pass_k({"a": [None, True], "b": [True]}, 4)
+    assert (nothing.share, nothing.left_out, nothing.ungraded) == (None, 2, 1)
+    assert pass_k({}, 4).share is None
+    assert pass_k({f"t{n}": [True] * 4 for n in range(19)}, 4).share is None
+    assert step_agreement([]) == StepAgreement(0, None, None, None, None, 0)
+    few = step_agreement([(e, play(e, TOOLS, teacher(e))) for e in FOUND[:9]])
+    assert (few.runs, few.tool, few.exact) == (9, None, None)
 
 
 def test_tasks_of_one_conversation_widen_the_interval():
@@ -84,5 +94,5 @@ def test_each_call_is_graded_and_what_is_missing_named():
     assert wrong.tool == 1 and wrong.arguments < 1 and wrong.calls[0].like == call
     nothing = steps(e, play(e, TOOLS, model([])))
     assert nothing.calls == () and nothing.missed == (call,) and nothing.tool == 0
-    found = step_agreement([(e, play(e, TOOLS, teacher(e))) for e in FOUND[:15]] + [(e, play(e, TOOLS, model([])))])
+    found = step_agreement([(e, play(e, TOOLS, teacher(e))) for e in FOUND[:29]] + [(e, play(e, TOOLS, model([])))])
     assert found.exact.mean == pytest.approx(1 - 1 / found.exact.n)

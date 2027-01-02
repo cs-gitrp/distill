@@ -4,9 +4,14 @@
 at least 5x on the jobs a small model takes over; the stretch goal is 10x. The bar for each job, fixed before any
 result: at most a third of the original's cost, and at most 3 points worse.
 
-**Status: phase 1 of 9, the first slice** (25 Dec 2026, [plan](docs/product/PLAN.md)). The proving and the safe
-hand-over are built. The first small model isn't trained yet, so there is no saving and no quality result to show. Every
-saving, quality or speed number in these documents is a target unless its source is named.
+**Status: phase 1 of 9, the first slice** (29 Dec 2026, [plan](docs/product/PLAN.md)). The first small model has been
+trained and has sat its exam, and **it was turned down**: it breaks 4 of the 36 cases that nobody may miss. On quality
+alone the answer would have been "can't tell yet": it finds the right part of the document 3.8 points less often (95%
+interval: 1.3 to 6.4; the bar wants it surely under 3). Asked one question at a time it is as quick as the original (95 in
+100 answers within 0.18 s), and on a machine that never stands idle a question would cost 16% as much
+([everything measured](results/2026-12-29-documind-rewrite-e2d40fea1f81.json),
+[what it says](docs/product/EVALS.md)). So there is no saving to show yet. Every other saving, quality or speed number in
+these documents is a target unless its source is named.
 
 ## The idea
 
@@ -42,20 +47,23 @@ written and off by default. CardioSense and a public result on tau2-bench come l
 - **The web app**, where you play the small model. It has no public address yet: `cd frontend/web`, `npm install`,
   `npm run dev`.
 
-**Next:** train two small models on DocuMind's follow-up questions, let the better one that is quick enough sit the exam
-once ([how it is picked](adr/0025-two-students-and-shorter-replies.md)), and publish the answer whatever it is. The
-[cheaper steps](adr/0024-fixes-without-training.md) came first. No existing model may be asked yet, and better
-instructions for an untrained small one weren't enough: 26 of 36 must-pass cases right, where all are needed.
+**How it got there.** The [cheaper steps](adr/0024-fixes-without-training.md) came first. Of the ready-made models that
+are cheap enough, none might be asked (two may be since 29 Dec, once somebody pays for the questions), and better instructions for an untrained small one weren't enough: 26 of 36 must-pass cases right, where all are
+needed. Then two small models were trained on DocuMind's follow-up questions, and the one that was quick enough sat the
+exam once ([how it is picked](adr/0025-two-students-and-shorter-replies.md)).
+
+**Next:** a second round with better lessons and new exam questions. The first student still hands on questions like "when do they
+do that?" as they came. The untrained model did the same, word for word, and training didn't cure it.
 
 ## The 60-second demo (the goal)
 
 | Time | What you will see | Today |
 |---|---|---|
-| 0-10 s | A film from one bead (a million parameters) to a giant of [20,915](docs/product/DESIGN.md), the original model. You are the small one, with 2,274. | Works |
+| 0-10 s | A film from one bead (a million parameters) to a giant of [20,915](docs/product/DESIGN.md), the original model. You are the small one, with 873. | Works |
 | 10-20 s | The jobs: "rewrite a follow-up question" is a big share of calls, and this is the ₹/month a small model could save. | Not built |
-| 20-32 s | The logbook: what was tried, what failed, what passed. Each test announced before its result. | Works, with no test announced yet |
-| 32-42 s | The replay: every token the original reads rains on its head and the bill grows on its belly. Then the small model answers the same question, with its own bill. | The original's half, with a rehearsal's data |
-| 42-50 s | The proof: the bar hangs first and can't be pulled down, then the small model jumps. A person says yes. | The page works; nobody has jumped yet |
+| 20-32 s | The logbook: what was tried, what failed, what passed. Each test announced before its result. | Works: ten entries, the first student's exam among them |
+| 32-42 s | The replay: every token the original reads rains on its head and the bill grows on its belly. Then the small model answers the same question, with its own bill. | The original's half |
+| 42-50 s | The proof: the bar hangs first and can't be pulled down, then the small model jumps. A person says yes. | Works, and the first one to jump didn't make it |
 | 50-60 s | Break it: a broken model goes in at 5%, is caught and sent off, and the giant takes over. | Works, with simulated answers |
 
 ## Why it matters
@@ -89,7 +97,7 @@ They describe the whole product; "Built" and "Planned" lines say which part exis
 ## Stack
 
 **In the code today:** Python 3.12, FastAPI, httpx, DuckDB, numpy · GLiNER (names) · TRL + PEFT, vLLM and llama.cpp in
-Kaggle T4 jobs · Qwen3.5-2B as the student, gpt-oss-20b as the teacher · Next.js 16 / React 19 and plain WebGL · GitHub
+Kaggle T4 jobs · Qwen3.5-0.8B and 2B as students, gpt-oss-20b as the teacher · Next.js 16 / React 19 and plain WebGL · GitHub
 Actions · one free Hugging Face Space. It costs ₹0 to run.
 
 **Planned:** Temporal · OPA · ClickHouse · Postgres + pgvector · Redis · Redpanda · bge-m3 + HDBSCAN · Unsloth,

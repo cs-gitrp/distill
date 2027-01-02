@@ -27,7 +27,8 @@ class World:
         student = Student("s1", "http://student/v1", "tiny")
         reads = {"question": {"text": [3, 400]}}
         routes = Routes({("t", "a", "rewrite"): Route(self.rollout, student, "Rewrite", reads)})
-        http = httpx.AsyncClient(transport=httpx.MockTransport(self.model))
+        self.routes = routes
+        http = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: self.model(request)))
         self.client = TestClient(create_app(SETTINGS, None, http, router=routes))
 
     async def model(self, request):
@@ -76,6 +77,27 @@ def test_in_shadow_people_only_get_the_original():
     w = World(stage=Stage.SHADOW)
     with w.client:
         assert {w.ask(n)[0] for n in range(20)} == {"original"}
+
+
+@pytest.mark.parametrize("stage", [Stage.SHADOW, Stage.CANARY])
+def test_a_small_model_on_hold_is_asked_nothing_and_goes_on_afterwards(stage):
+    w = World(stage=stage)
+    asked, answer = [], w.model
+
+    async def model(request):
+        asked.append(request.url.host)
+        return await answer(request)
+
+    w.model = model
+    routes = w.routes
+    with w.client:
+        routes.hold(("t", "a", "rewrite"), "the list can't be read")
+        assert {w.ask(n)[0] for n in range(20)} == {"original"} and routes.look("t", "a")[0]["held"]
+        time.sleep(0.1)
+        assert set(asked) == {"up"} and w.rollout.stage is stage
+        routes.hold(("t", "a", "rewrite"), None)
+        if stage is Stage.CANARY:
+            assert w.ask(1)[0] == "student:s1"
 
 
 def test_other_tasks_are_left_alone():

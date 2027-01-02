@@ -71,10 +71,9 @@ def existing(
 
 def _not_allowed(p: Mapping[str, Any], terms: Sequence[Mapping[str, Any]], app: Mapping[str, Any]) -> list[str]:
     """Whoever runs the model sees the questions, and so does whoever passes them on. Both count."""
-    signed = any(
-        (a["model"], a["provider"], a.get("via")) == (p["model"], p["provider"], p.get("via")) for a in app["allows"]
-    )
-    out = []
+    who = (p["model"], p["provider"], p.get("via"))
+    signed = next((a for a in app["allows"] if (a["model"], a["provider"], a.get("via")) == who), None)
+    out = [] if not signed or signed["pays"] else ["it costs money, and the owner hasn't said yes to the bill"]
     for company in filter(None, (p["provider"], p.get("via"))):
         if company not in app["sends_questions_to"] and not signed:
             out.append(f"{company} would see people's questions, and the owner hasn't allowed that")

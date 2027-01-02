@@ -65,7 +65,8 @@ class AskFirst:
         return str(self._ask("/v1/registry", plan | {"made_up": True})["ticket"])
 
     def ready(self, name: str, ticket: str, weights: str, serves_as: str) -> None:
-        self._ask(f"/v1/registry/{name}/ready", {"ticket": ticket, "weights": weights, "serves_as": serves_as})
+        said = {"ticket": ticket, "weights": weights, "serves_as": serves_as}
+        self._ask(f"/v1/registry/{urllib.parse.quote(name, safe='')}/ready", said)
 
     def _ask(self, path: str, what: Mapping[str, Any]) -> dict[str, Any]:
         headers = {"Authorization": f"Bearer {self._key}", "Content-Type": "application/json"}

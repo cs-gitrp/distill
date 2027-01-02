@@ -1,0 +1,14 @@
+{
+  "registered": "2026-12-29",
+  "phase": "1",
+  "deviates_from": "2026-12-25-phase1-l4-method.json",
+  "bars_touched": [
+    "L4.reproducible",
+    "S1.quantisation_loss"
+  ],
+  "what": "Three things that the file of 25 Dec promised were done in another way. (1) The training wasn't repeated with the same seed: the smaller student was trained a second time with another one. (2) Only the copy packed in 8 bits sat the exam; the 16-bit weights didn't. (3) The student was timed on llama.cpp instead of vLLM.",
+  "why": "(1) Another seed says how much of a score is luck, which the same seed can't. (2) The 8-bit copy is what would answer people: in that form the student came closest to the time limit (adr/0025). An exam question is asked once, so a second candidate would have used the exam up for nothing. (3) The student was closest to the time limit there.",
+  "known_before_this_was_written": "Everything: the exam's result is of the same day. The plan before the training (ledger entry 7) already named the other seed, the 8-bit weights and llama.cpp, but nobody wrote down that this departs from the file of 25 Dec. A reviewer found it afterwards.",
+  "consequence": "L4.reproducible stays unmeasured as it was registered; with different seeds, which is the harder test, the main measure is 0.8 points apart. S1.quantisation_loss is measured on the development questions instead of the exam's: no question's verdict changed. Neither would have changed the answer, a no for four broken must-pass cases. The numbers are in results/2026-12-29-documind-rewrite-two-seeds.json.",
+  "also": "The hand-read samples promised under who_marks_the_answer were read after the result, by Claude, the AI that builds Distill: results/2026-12-29-documind-answer-key-sample.json."
+}

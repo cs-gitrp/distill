@@ -39,7 +39,7 @@ A package of its own, `backend/mcp` (`distill_mcp`), that talks to the Distill s
 - **Nothing is kept between requests:** no session, no cookie, no answer. So there is nothing to mix up between two
   callers. The HTTP server doesn't read keys from its environment, so it can't answer anybody with somebody else's.
 - **Without a sound key there is only a 401,** also for the list of tools. Before that, a wrong Host or Origin is
-  refused.
+  refused. The server's own counts (`check_health`) are for keys that the Distill server knows: it is asked first.
 
 **What the model reads**
 
@@ -47,7 +47,9 @@ A package of its own, `backend/mcp` (`distill_mcp`), that talks to the Distill s
   line of JSON. Nothing recorded stands outside it, in a description or in an error message of ours.
 - **Fields are listed one by one.** What the API adds later isn't shown until somebody decided so.
 - **What was said is left out unless asked for.** Names and texts are cut and say so; characters nobody can see are
-  replaced.
+  replaced, and of the two that Hindi and emoji need, more than one in a row.
+- **A share is a share of what the small model may answer.** Streamed requests always go to the original, also in
+  production, and the tool says so. How many they are isn't counted yet.
 - **Text only.** Structured output would be the same data a second time, without the fence.
 
 ## Alternatives
