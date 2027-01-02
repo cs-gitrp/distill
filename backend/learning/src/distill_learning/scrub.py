@@ -16,6 +16,7 @@ from typing import Any
 
 from distill_core.store import Scrubbed
 
+from distill_learning.doubts import TAG, Doubt, Doubts
 from distill_learning.exchange import Unreadable, mended, read_reply, read_request
 from distill_learning.names import introduced, is_nobody
 from distill_learning.pii_rules import MONTHS, UNLOCKS, Span, find, mentioned, ordinary, rare, without_overlaps
@@ -142,6 +143,10 @@ class Scrubber:
 
     def look(self, sides: Iterable[Any]) -> Found:
         """Everything that would be replaced in these texts or JSON values, which belong to one request."""
+        return self.weigh(sides)[0]
+
+    def weigh(self, sides: Iterable[Any]) -> tuple[Found, Doubts]:
+        """Everything that would be replaced, and everything that isn't sure."""
         spans: Found = {}
 
         def look(text: str, field: str | None) -> str:
@@ -152,20 +157,31 @@ class Scrubber:
         for side in sides:
             _walk(side, look)
         _find_again(spans, self._names)
-        return spans
+        doubts = {key: found for key, hidden in spans.items() if (found := self._doubts(*key, hidden))}
+        return spans, doubts
+
+    def _doubts(self, text: str, field: str | None, hidden: list[Span]) -> list[Doubt]:
+        return []
 
     def _scrub(self, run: str, sides: tuple[dict[str, Any], dict[str, Any]]) -> tuple[Scrubbed, Scrubbed] | None:
-        spans = self.look(sides)
+        spans, doubts = self.weigh(sides)
         people = sorted(v for _, k, v in _values(spans) if k == "PERSON")
         stand_ins = StandIns(self._key, run, people, self._known(run))
         out = []
         for side in sides:
-            tags: set[str] = set()
+            tags, unsure = set[str](), set[str]()
 
-            def swap(make: Callable[[str, str], str], tags: set[str] = tags) -> Visit:
+            def swap(
+                make: Callable[[str, str], str], shown: bool, tags: set[str] = tags, unsure: set[str] = unsure
+            ) -> Visit:
                 def visit(text: str, field: str | None) -> str:
                     parts, at = [], 0
-                    for s in spans[text, field]:
+                    those, about = spans[text, field], doubts.get((text, field), [])
+                    unsure.update(d.kind for d in about)
+                    if shown and about:  # people don't read what may be somebody's either
+                        maybe = [Span(d.start, d.end, TAG[d.kind]) for d in about if not d.hidden and d.kind in TAG]
+                        those = without_overlaps([*those, *maybe])
+                    for s in those:
                         parts += [text[at : s.start], make(s.kind, text[s.start : s.end])]
                         tags.add(s.kind)
                         at = s.end
@@ -173,9 +189,9 @@ class Scrubber:
 
                 return visit
 
-            display, train = (_walk(side, swap(make)) for make in (stand_ins.tag, stand_ins.value))
+            display, train = _walk(side, swap(stand_ins.tag, True)), _walk(side, swap(stand_ins.value, False))
             texts = [json.dumps(mended(x), ensure_ascii=False) for x in (display, train)]
-            out.append(Scrubbed(texts[0], texts[1], tuple(sorted(tags))))
+            out.append(Scrubbed(texts[0], texts[1], tuple(sorted(tags)), tuple(sorted(unsure))))
 
         originals = {
             plain(v)

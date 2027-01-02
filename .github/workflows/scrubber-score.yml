@@ -1,12 +1,14 @@
 name: Scrubber score
 
-# The development half runs on every change to the scrubber. The others are started by hand, once each: the test half,
+# The development half runs on every change to the scrubber. The others are started by hand. Once each: the test half,
 # the second set, which nobody who works on the scrubber opens before its score is out, and the names that are words, three
-# sets of them.
+# sets of them. `privacy` is about a set in evals/sets (ADR-0035): a practice set as often as it helps, a blind one once.
+# `findings` only writes down what the name model answers on the practice sets, to compare rules without it.
 on:
   workflow_dispatch:
     inputs:
-      split: { type: choice, options: [dev, test, second, words, words-2, words-3], default: dev }
+      split: { type: choice, options: [dev, test, second, words, words-2, words-3, privacy, findings], default: dev }
+      set: { type: string, description: "for privacy: a file in evals/sets", default: 2027-01-02-privacy-practice.jsonl }
   push:
     paths:
       - backend/learning/src/distill_learning/**
@@ -20,7 +22,7 @@ permissions:
 jobs:
   score:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
     defaults:
       run:
         working-directory: backend
@@ -35,9 +37,16 @@ jobs:
         run: uv run --no-sync python tools/measure_scrubber.py second | tee score.json
       - if: inputs.split == 'words-3'
         run: uv run --no-sync python tools/measure_scrubber.py third | tee score.json
-      - if: ${{ !startsWith(inputs.split, 'words') }}
+      - if: inputs.split == 'privacy'
+        env: { SET: '${{ inputs.set }}' }
+        run: uv run --no-sync python tools/score_privacy.py "../evals/sets/$SET" --save findings.jsonl | tee score.json
+      - if: inputs.split == 'findings'
+        run: uv run --no-sync python tools/save_findings.py findings.jsonl | tee score.json
+      - if: ${{ !startsWith(inputs.split, 'words') && inputs.split != 'privacy' && inputs.split != 'findings' }}
         run: uv run --no-sync python tools/score_scrubber.py ${{ inputs.split || 'dev' }} 1000 ${{ inputs.split == 'test' && 2026 || inputs.split == 'second' && 4051 || 1 }} | tee score.json
       - uses: actions/upload-artifact@v4
         with:
           name: scrubber-${{ inputs.split || 'dev' }}
-          path: backend/score.json
+          path: |
+            backend/score.json
+            backend/findings.jsonl

@@ -332,7 +332,7 @@ class Rule:
         if self.check and not self.check(value):
             return False
         before = BEFORE_CHECKED if self.kind in CHECKED else BEFORE
-        return self.kind in SURE or "+" in value or not _is_everyday_here(text, start, end, before)
+        return self.kind in SURE or "+" in value or not is_everyday_number(text, start, end, before)
 
 
 RULES = [Rule(*shape) for shape in SHAPES] + [
@@ -377,7 +377,7 @@ SURE = {"EMAIL", "UPI", "IBAN", "GSTIN", "PAN", "PASSPORT", "VOTER_ID"}
 CHECKED = {"AADHAAR", "CARD"}  # nine in ten ordinary numbers fail the check digit already
 
 
-def _is_everyday_here(text: str, start: int, end: int, before: re.Pattern[str] = BEFORE) -> bool:
+def is_everyday_number(text: str, start: int, end: int, before: re.Pattern[str] = BEFORE) -> bool:
     if before.search(text[max(0, start - 40) : start]) or AFTER.match(text, end):
         return True
     return any(m.start() <= start and end <= m.end() for m in UUID.finditer(text, max(0, start - 36), end + 36))
@@ -604,13 +604,13 @@ def _is_code(gap: str, value: str, word: str) -> bool:
 def _codes(text: str) -> Iterator[Span]:
     for pattern in CODES:
         for m in pattern.finditer(text):
-            if not _is_code(m["gap"], m["value"], m["word"]) or _is_everyday_here(text, *m.span("value")):
+            if not _is_code(m["gap"], m["value"], m["word"]) or is_everyday_number(text, *m.span("value")):
                 continue
             yield Span(*m.span("value"), "SECRET")
             at = m.end("value")
             while (n := NEXT_CODE.match(text, at)) and len(n["value"]) == len(m["value"]):
                 at = n.end("value")
-                if not _is_everyday_here(text, *n.span("value")):
+                if not is_everyday_number(text, *n.span("value")):
                     yield Span(*n.span("value"), "SECRET")
     for m in LETTER_CODE.finditer(text):
         yield Span(*m.span("value"), "SECRET")
@@ -680,7 +680,7 @@ def _columns(text: str) -> Iterator[Span]:
         for i, (start, end) in enumerate(cells):
             for kind, shape, check in under.get(i, ()):
                 for m in shape.finditer(text, at + start, at + end):
-                    if (not check or check(m[0])) and not _is_everyday_here(text, *m.span()):
+                    if (not check or check(m[0])) and not is_everyday_number(text, *m.span()):
                         yield Span(*m.span(), kind)
         if named:
             a_table = here in "|\t" or f"{here} " not in line  # and not a sentence or code with commas
@@ -700,7 +700,7 @@ def rare(text: str, kinds: Iterable[str]) -> list[Span]:
         Span(*m.span(), kind)
         for kind in kinds
         for m in RARE_SHAPE[kind].finditer(text)
-        if not _everyday(_digits(m[0])) and not _is_everyday_here(text, *m.span())
+        if not _everyday(_digits(m[0])) and not is_everyday_number(text, *m.span())
     ]
 
 

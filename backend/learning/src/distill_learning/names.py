@@ -46,6 +46,7 @@ from distill_learning.word_or_name import SMALL, Around, with_care
 MODEL = "urchade/gliner_multi_pii-v1"
 REVISION = "1fcf13e85f4eef5394e1fcd406cf2ca9ea82351d"  # it reads raw text: a changed one must not come in by itself
 THRESHOLD = 0.5
+HALF = 0.05  # from here on it half sees somebody: not enough to hide, and maybe enough for a doubt
 WINDOW, OVERLAP = 600, 100  # characters; the model reads a limited number of words at once
 REMEMBERED = 20_000  # pieces
 # not "my": a mother may write "my divine is five"
@@ -286,6 +287,9 @@ def introduced(text: str) -> list[tuple[int, int]]:
     return out
 
 
+Seen = tuple[int, int, float]  # from where to where, and how sure the model is that this is somebody
+
+
 class NameFinder:
     def __init__(self, model: Any = None) -> None:
         if model is None:
@@ -293,7 +297,7 @@ class NameFinder:
 
             model = GLiNER.from_pretrained(MODEL, revision=REVISION)
         self._model = model
-        self._seen: OrderedDict[bytes, list[tuple[int, int]]] = OrderedDict()  # hashes and positions, never text
+        self._seen: OrderedDict[bytes, list[Seen]] = OrderedDict()  # hashes and positions, never text
 
     def __call__(self, text: str) -> list[tuple[int, int]]:
         if not re.search(r"[^\W\d_]{2}", text):
@@ -308,18 +312,35 @@ class NameFinder:
         babies = [m.span() for m in A_BABY.finditer(text)]
         return sorted({*introduced(text), *((a, b) for a, b in found if not any(x <= a and b <= y for x, y in babies))})
 
-    def _ask(self, text: str) -> set[tuple[int, int]]:
-        return {(at + a, at + b) for at, piece in windows(text) for a, b in self._in_piece(piece)}
+    def seen(self, text: str) -> list[Seen]:
+        """Everything the model sees somebody in, sure or not, with how sure it is. It isn't asked again for this: the
+        answers are those from looking for names."""
+        again, places = asked_again(text)
+        found = self._answers(text)
+        if places:
+            found += [s for s in self._answers(again) if any(s[0] <= x and y <= s[1] for x, y in places)]
+        best = dict[tuple[int, int], float]()
+        for a, b, how in found:
+            best[a, b] = max(how, best.get((a, b), 0.0))
+        return sorted((a, b, how) for (a, b), how in best.items())
 
-    def _in_piece(self, piece: str) -> list[tuple[int, int]]:
+    def _ask(self, text: str) -> set[tuple[int, int]]:
+        return {(a, b) for a, b, how in self._answers(text) if how >= THRESHOLD}
+
+    def _answers(self, text: str) -> list[Seen]:
+        if not re.search(r"[^\W\d_]{2}", text):
+            return []
+        return [(at + a, at + b, how) for at, piece in windows(text) for a, b, how in self._in_piece(piece)]
+
+    def _in_piece(self, piece: str) -> list[Seen]:
         """Remembered by piece: an app's prompt always begins the same way, and an agent repeats its history."""
         key = hashlib.sha256(piece.encode("utf-8", "surrogatepass")).digest()
         if key in self._seen:
             self._seen.move_to_end(key)
             return self._seen[key]
-        found = self._model.predict_entities(piece, ["person"], threshold=THRESHOLD)
-        places = [(e["start"], e["end"]) for e in found]
-        spans = [part for a, b in places for part in narrowed(piece, a, b)]
+        found = self._model.predict_entities(piece, ["person"], threshold=HALF)
+        places = [(e["start"], e["end"], float(e.get("score", 1.0))) for e in found]
+        spans = [(x, y, how) for a, b, how in places for x, y in narrowed(piece, a, b)]
         self._seen[key] = spans
         if len(self._seen) > REMEMBERED:
             self._seen.popitem(last=False)

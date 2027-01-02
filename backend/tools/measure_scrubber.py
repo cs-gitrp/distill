@@ -36,8 +36,8 @@ FRAME = frame(Path(__file__).resolve().parents[2] / "evals" / "must_pass" / "doc
 class Saved:
     """Stands in for the model."""
 
-    def __init__(self, path: Path) -> None:
-        rows = map(json.loads, path.read_text(encoding="utf-8").splitlines())
+    def __init__(self, *paths: Path) -> None:
+        rows = [json.loads(line) for p in paths for line in p.read_text(encoding="utf-8").splitlines()]
         self._found = {r["id"]: r["found"] for r in rows}
         self.unknown = 0
 

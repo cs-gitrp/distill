@@ -18,7 +18,7 @@ from collections.abc import Iterable
 from pathlib import Path
 from typing import Any
 
-from distill_evals import pii_set, quiet_names, word_names, word_names_2
+from distill_evals import pii_set, quiet_names, word_names, word_names_2, word_names_3
 from distill_learning.names import MODEL, REVISION, NameFinder
 from distill_learning.recorded import events
 from distill_learning.scrub import Scrubber
@@ -38,9 +38,16 @@ def ask(messages: list[str]) -> bytes:
 
 
 def practice() -> list[bytes]:
-    """The same conversations `measure_scrubber.py` asks about."""
-    talks = [*word_names.build("dev", 600, 1), *quiet_names.build(400, 1), *word_names_2.build()]
+    """The same conversations `measure_scrubber.py` asks about, and the half of the third set that was used since."""
+    # with the names of its scenes, which `build` leaves out. The file itself was announced with its fingerprint
+    third = [t for _, scene, t in word_names_3._build("third", 1200, 2912) if not put_aside(scene)]
+    talks = [*word_names.build("dev", 600, 1), *quiet_names.build(400, 1), *word_names_2.build(), *third]
     return [ask([s.text]) for s in pii_set.build("dev", 1000, 1)] + [ask([m]) for t in talks for m in t.messages]
+
+
+def put_aside(scene: str) -> bool:
+    """The half of the third set that stays unread and unscored (ADR-0015)."""
+    return hashlib.sha256(f"quiet4|{scene}".encode()).digest()[0] % 2 == 1
 
 
 class Writing:
